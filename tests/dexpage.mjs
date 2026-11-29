@@ -754,6 +754,23 @@ const ENCORE=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(ENCORE.total===130&&!ENCORE.failures.length,'アンコール：直前技・残りPP・無効条件・元データ保持 '+JSON.stringify(ENCORE.failures.slice(0,5)));
+const ROCK=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  const types=[[['ほのお','ひこう'],4],[['ひこう'],2],[['ノーマル'],1],[['かくとう'],.5],[['かくとう','はがね'],.25]];
+  for(const [t,eff] of types)for(const max of [1,2,7,8,15,16,31,32,199,200,201])for(const hp of [...new Set([1,Math.max(1,Math.floor(max/2)),max])])for(const ab of ['pressure','magic-guard','multiscale','sturdy','levitate','disguise']){
+    const d={p:{t},hp,max,ab,item:null},before=JSON.stringify(d);
+    const loss=ab==='magic-guard'?0:Math.min(hp,Math.max(1,Math.floor(max*eff/8)));
+    const expected={eff,loss,hp:hp-loss,fainted:hp===loss,fullHP:hp-loss===max};
+    const actual=reviewedStealthRockEntry(d);total++;
+    if(JSON.stringify(actual)!==JSON.stringify(expected)||JSON.stringify(d)!==before)failures.push({d,expected,actual});
+  }
+  const d={p:{t:['ノーマル']},hp:100,max:100,ab:'pressure',item:null};
+  for(const patch of [{hp:0},{hp:101},{hp:1.5},{max:0},{max:100.5},{item:'leftovers'},{item:'heavydutyboots'},{ab:'unreviewed'},{formErr:true},{p:{t:[]}},{p:{t:['ノーマル','ノーマル']}},{p:{t:['invalid']}},{p:{t:['ほのお','ひこう','みず']}}]){
+    total++;if(reviewedStealthRockEntry({...d,...patch})!==null)failures.push({patch});
+  }
+  return {total,failures};
+});
+ok(ROCK.total===913&&!ROCK.failures.length,'ステルスロック：相性・丸め・残りHP・無効・未対応条件 '+JSON.stringify(ROCK.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
