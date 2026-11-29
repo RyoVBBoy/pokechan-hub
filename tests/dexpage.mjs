@@ -231,7 +231,7 @@ const IC=await pg.evaluate(()=>{
           const loss=Math.max(...rolls.map(n=>rolls.surv&&a.hp===rolls.surv.max?Math.min(n,a.hp-1):n+(rolls.loss||0)));
           const hp=Math.max(0,a.hp-loss);
           if(row.wallHP[j]!==hp||hp<r.baseline.rows[i].wallHP[j])return true;
-          const order=reviewedDoubleOrder(a,{id,cls:2,pri:a.ab==='prankster'?1:0},op,m);
+          const order=reviewedScreenOrder(a,id,op,m);
           const plain=dmgRolls(op,m,a,{format:'single',spread:false,crit:false,protean:true,noNext:true,screen:false});
           if(!plain.length||plain.dist||plain.fband||!plain.every(Number.isFinite))return true;
           const plainLoss=Math.max(...plain.map(n=>plain.surv&&a.hp===plain.surv.max?Math.min(n,a.hp-1):n+(plain.loss||0)));
@@ -581,6 +581,21 @@ const DO=await pg.evaluate(()=>{
   return {total:rows.length,errors:rows.filter(Boolean).length};
 });
 ok(DO.total===288&&DO.errors===0,'ダブル行動順：おいかぜ・トリックルーム・優先度・同速 '+JSON.stringify(DO));
+const SO=await pg.evaluate(()=>{
+  const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
+  let total=0;const failures=[];
+  for(const id of [113,115])for(const sa of [60,100,200])for(const sd of [60,100,200])for(const ab of ['pressure','prankster','quick-feet'])for(const status of [null,'par'])for(const pri of [0,1,2]){
+    const a=mk(445,sa,ab,status),d=mk(184,sd,'pressure'),m={...mvObj(89),pri},before=JSON.stringify([a,d]);
+    const pa=ab==='prankster'?1:0,speed=Math.floor(sa*(ab==='quick-feet'&&status?1.5:status==='par'?.5:1));
+    const expected=Math.sign(pa-pri)||Math.sign(speed-sd),v=reviewedScreenOrder(a,id,d,m);
+    total++;if(!v||v.order!==expected||v.sa!==speed||JSON.stringify([a,d])!==before)failures.push({id,sa,sd,ab,status,pri,expected,v});
+  }
+  for(const item of ['quickclaw','custapberry','laggingtail','fullincense']){
+    total++;if(reviewedScreenOrder(mk(445,200,'pressure',null,item),113,mk(184,60,'pressure'),mvObj(89))!==null)failures.push({item});
+  }
+  return {total,failures};
+});
+ok(SO.total===328&&!SO.failures.length,'壁発動順：優先度・同速・まひ・はやあし・未対応持ち物 '+JSON.stringify(SO.failures));
 const DS=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(184),p:{...byNo[184],t:['ノーマル']}},rows=[];
