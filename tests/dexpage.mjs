@@ -243,15 +243,17 @@ const IC=await pg.evaluate(()=>{
       }));
       const statusBad=[r.baseline,...r.best].some(v=>v.rows.some((row,i)=>{
         const ids=r.statusIds||[],op=r.opponents[i],x=v.x,ref=r.baseline.rows[i];
-        if(!Array.isArray(row.statusScores)||row.statusScores.length!==ids.length*6||row.statusScores.some((n,j)=>!Number.isFinite(n)||n<ref.statusScores[j]))return true;
+        if(!Array.isArray(row.statusScores)||row.statusScores.length!==ids.length*7||row.statusScores.some((n,j)=>!Number.isFinite(n)||n<ref.statusScores[j]))return true;
         if(!ids.length)return false;
         const a=mkMon(p,'me',{...x,moves:x.moves.filter(id=>MV[id]).map(mvObj)});
         for(let j=0;j<ids.length;j++){
-          const v=reviewedStatusState(a,ids[j],op),[quality,hp,order,acc,turnHP,chance]=row.statusScores.slice(6*j,6*j+6);
+          const v=reviewedStatusState(a,ids[j],op),[quality,hp,order,acc,turnHP,chance,burnLoss]=row.statusScores.slice(7*j,7*j+7);
           if(!v||acc!==reviewedStatusAccuracy(a,ids[j],op)||!Number.isInteger(turnHP)||turnHP<0||turnHP>a.max||chance<0||chance>acc||quality<0||quality>1||!Number.isInteger(hp)||hp<0||hp>a.max||![-1,0,1].includes(order))return true;
-          if(v.blocked){if(quality!==0||hp!==0||order!==0||turnHP!==0||chance!==0)return true;continue;}
+          if(v.blocked){if(quality!==0||hp!==0||order!==0||turnHP!==0||chance!==0||burnLoss!==0)return true;continue;}
           const target=v.state;
           if(order!==Math.sign(effSpd(a,target)-effSpd(target,a)))return true;
+          const expectedBurn=ids[j]===261&&target.ab!=='magic-guard'?Math.min(target.hp,Math.max(1,Math.floor(target.max/16))):0;
+          if(burnLoss!==expectedBurn)return true;
         }
         return false;
       }));
@@ -659,6 +661,21 @@ const STE=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(STE.total===432&&!STE.failures.length,'状態異常使用ターン：命中・失敗・先後・同速・ひんし '+JSON.stringify(STE.failures.slice(0,5)));
+const BRE=await pg.evaluate(()=>{
+  let total=0;const failures=[];
+  for(const max of [1,15,16,17,31,32,159,160,161,200])for(const ab of ['pressure','magic-guard','guts','quick-feet','marvel-scale'])for(const mode of [0,1,2,3]){
+    const hp=[0,1,Math.max(1,Math.floor(max/2)),max][mode],d={max,hp,ab,status:'brn',item:null},before=JSON.stringify(d);
+    const loss=ab==='magic-guard'||hp===0?0:Math.min(hp,Math.max(1,Math.floor(max/16)));
+    const v=reviewedBurnEnd(d);total++;
+    if(!v||v.loss!==loss||v.hp!==hp-loss||v.fainted!==(hp===loss)||JSON.stringify(d)!==before)failures.push({d,v,loss});
+  }
+  const base={max:160,hp:160,ab:'pressure',status:'brn',item:null};
+  for(const patch of [{item:'leftovers'},{ab:'unreviewed'},{status:'par'},{hp:-1},{hp:161},{max:0},{hp:1.5}]){
+    total++;if(reviewedBurnEnd({...base,...patch})!==null)failures.push({patch});
+  }
+  return {total,failures};
+});
+ok(BRE.total===207&&!BRE.failures.length,'やけど継続ダメージ：端数・最低値・ひんし・特性・対象外条件 '+JSON.stringify(BRE.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
