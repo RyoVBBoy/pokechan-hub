@@ -771,6 +771,25 @@ const ROCK=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(ROCK.total===913&&!ROCK.failures.length,'ステルスロック：相性・丸め・残りHP・無効・未対応条件 '+JSON.stringify(ROCK.failures.slice(0,5)));
+const ROCK_FOLLOW=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  for(const ab of ['multiscale','sturdy','disguise','magic-guard','pressure'])for(const hp of [1,50,100])for(const t of [['ノーマル'],['ほのお','ひこう'],['かくとう','はがね']]){
+    const d={p:{t},hp,max:100,ab,item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0},disg:ab==='disguise'},before=JSON.stringify(d);
+    const entry=reviewedStealthRockEntry(d);let called=0;
+    const actual=reviewedRockFollowup(d,state=>{
+      called++;if(state.hp!==entry.hp||state.stg===d.stg||state.disg!==d.disg||state.fainted)failures.push({state:'copy',ab,hp,t});
+      return [Math.max(0,state.hp-60),Math.max(0,state.hp-40)];
+    });
+    const expected={...entry,remaining:[Math.max(0,entry.hp-60),Math.max(0,entry.hp-40)],attackEvaluated:!entry.fainted};
+    total++;if(JSON.stringify(actual)!==JSON.stringify(expected)||called!==Number(!entry.fainted)||JSON.stringify(d)!==before)failures.push({ab,hp,t,expected,actual,called});
+  }
+  const d={p:{t:['ノーマル']},hp:100,max:100,ab:'pressure',item:null,stg:{}};
+  for(const fn of [null,()=>null,()=>[90,100],()=>[40,20],()=>[-1,20],()=>[1.5,2],()=>[1]]){
+    total++;if(reviewedRockFollowup(d,fn)!==null)failures.push({invalid:true});
+  }
+  return {total,failures};
+});
+ok(ROCK_FOLLOW.total===52&&!ROCK_FOLLOW.failures.length,'ステルスロック後の独立計算：状態保持・瀕死・不正結果 '+JSON.stringify(ROCK_FOLLOW.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
