@@ -27,3 +27,15 @@ Metrics:
 Incidents:
 Three highest-priority actions:
 Release decision:
+
+
+## Verified source inventory — 2026-11-29
+Source: `src/js/25-admin.js`, `quotaHTML(j)`, fetched from this branch. UI consumes authenticated `/api/admin/quota`; runtime response has not been accessed.
+- `days[today].visit`, `view`: visit and view counters, NOT verified unique active users.
+- `days[today].req`: UI describes sampled server-request estimate (1 in 20); not exact billing usage.
+- `days[today].ai`, `ai_ng`: AI calls and rejected calls; not token counts, successful conversations or billed cost.
+- `users`, `notes`, `opp_reads`, `replay_reads`: existing displayed counters; confirm server definitions and time windows before reporting.
+- `db_bytes`, `media`: existing storage indicators; not invoice amounts.
+- Seven-day table: daily requests, calls, rejected calls and visits.
+
+Next operational record: obtain authorized aggregate admin response and provider billing export for matching dates. Record absent data as unknown. Do not infer retention from visit counts or AI unit cost from call counts alone. No additional tracking or credentials committed.
