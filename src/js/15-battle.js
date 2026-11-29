@@ -866,7 +866,7 @@ function reviewedSteelBeamCost(a,mv,executed){
   if(executed&&a.hp>0&&a.ab!=='magic-guard')out.hp=Math.max(0,a.hp-Math.ceil(a.max/2));
   return out;
 }
-const REVIEWED_RECOIL={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100]};
+const REVIEWED_RECOIL={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100],617:[1,2]};
 function reviewedMoveRecoilAfterHit(a,mv,dealt){
   const ratio=REVIEWED_RECOIL[mv.id];
   if(!ratio||!Number.isSafeInteger(dealt)||dealt<0||!Number.isInteger(a.hp)||!Number.isInteger(a.max)||a.max<1||a.hp<0||a.hp>a.max)return null;
