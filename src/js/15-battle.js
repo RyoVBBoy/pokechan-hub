@@ -989,6 +989,14 @@ function reviewedStatusState(a,id,d){
   if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
   return {blocked:false,state:{...d,stg:{...d.stg},status:spec[1]}};
 }
+// Independent end-of-turn burn loss, with no other residual effects.
+// Reference formula already used by the legacy battle engine; device verification pending.
+function reviewedBurnEnd(d){
+  if(!d||d.status!=='brn'||d.item||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<0||d.hp>d.max)return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  const loss=d.hp===0||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max/16)));
+  return {loss,hp:d.hp-loss,fainted:d.hp-loss===0};
+}
 // Conditional status move accuracy, not probability of completing a turn.
 // Standard reference values; reject local metadata drift where the usage table supplies accuracy.
 function reviewedStatusAccuracy(a,id,d){
