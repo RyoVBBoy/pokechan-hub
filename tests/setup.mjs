@@ -197,6 +197,8 @@ for(const W of [390,1280]){
   await pg.evaluate(()=>{setupReset('a');setupReset('d');const d=document.getElementById('su-box');d.open=true;d.dispatchEvent(new Event('toggle'));d.scrollIntoView();scrTo(0,scrY()-200)});
   await pg.click('#su-box [data-su-side="d"]');await W8();
   const bt=()=>pg.$eval('#su-box [data-su-st="def"][data-su-d="1"]',e=>Math.round(e.getBoundingClientRect().top));
+  /* はじめから画面の中に置く（画面の外だと、押す道具が先にスクロールして位置が変わるため） */
+  await pg.$eval('#su-box [data-su-st="def"][data-su-d="1"]',e=>e.scrollIntoView({block:'center'}));await W8(150);
   const t0=await bt();const ts=[],kos=new Set();
   for(let i=0;i<6;i++){await pg.click('#su-box [data-su-st="def"][data-su-d="1"]');await W8(150);ts.push(await bt());kos.add(await pg.$eval('.cv-ko',e=>e.textContent))}
   ok(kos.size>1&&ts.every(t=>t===t0),W+'：結果の文が変わっても、押したボタンは同じ位置のまま',[t0,ts,kos.size]);
