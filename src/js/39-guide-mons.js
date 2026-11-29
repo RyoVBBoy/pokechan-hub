@@ -931,7 +931,7 @@ function monGuide(p,o={}){
       // Reviewed fixed-damage attacks: reuse bcalc immunity and current HP handling.
       const fixedSimple=new Set([69,101,162]);
       const statSimple=new Set([776,492,473,573]);
-      const variableSimple=new Set([284,323,360,484,486,500,535,681]);
+      const variableSimple=new Set([284,323,360,484,486,500,535,681,506,263,707,663]);
       // Fixed and variable hit counts use the conditional-on-first-hit HP distribution.
       // Repeated accuracy checks after the first hit are included in that distribution.
       const multiSimple=new Set([24,458,751,814,31,42,198,292,331,333,350,541,594,813]);
@@ -989,6 +989,12 @@ function monGuide(p,o={}){
         if(m.id===503&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='みず'||m.maxH!==1))return null;
         if(m.id===539&&(m.pow!==90||m.acc!==95||m.cls!==1||m.t!=='あく'||m.maxH!==1))return null;
         if(m.id===836&&(m.pow!==120||m.acc!==85||m.cls!==0||m.t!=='こおり'||m.maxH!==1))return null;
+        // Fresh independent attacks: Stomping Tantrum uses ordinary power,
+        // never assumes a failed preceding move. Hex/Facade use current status.
+        if(m.id===506&&(m.pow!==65||m.acc!==100||m.cls!==1||m.t!=='ゴースト'||m.maxH!==1))return null;
+        if(m.id===263&&(m.pow!==70||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1))return null;
+        if(m.id===707&&(m.pow!==75||m.acc!==100||m.cls!==0||m.t!=='じめん'||m.maxH!==1))return null;
+        if(m.id===663&&(m.pow!==85||m.acc!==100||m.cls!==0||m.t!=='あく'||m.maxH!==1))return null;
         if((m.id===492&&!m.e?.fp)||(m.id===473&&!m.e?.ps))return null;
         if([484,535].includes(m.id)&&[a,d].some(x=>!((WT[x.p.no]||WT[x.p.base])>0)))return null;
         if([500,681].includes(m.id)&&m.pow!==20)return null;
