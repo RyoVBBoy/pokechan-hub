@@ -722,7 +722,7 @@ ok(DH.rows.every(x=>!x.error)&&DH.guard,'吸収技のHP回復・上限・端数�
 const SU=await pg.evaluate(()=>{
   const specs={349:{atk:1,spe:1},14:{atk:2},417:{spa:2},483:{spa:1,spd:1,spe:1},504:{atk:2,spa:2,spe:2,def:-1,spd:-1},347:{spa:1,spd:1},339:{atk:1,def:1},97:{spe:2},334:{def:2},133:{spd:2},397:{spe:2}};
   const rows=[];
-  for(const [id,delta] of Object.entries(specs))for(const stage of [-6,-5,-1,0,1,5,6])for(const ab of ['multiscale','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary'])for(const item of ['lifeorb','leftovers']){
+  for(const [id,delta] of Object.entries(specs))for(const stage of [-6,-5,-1,0,1,5,6])for(const ab of ['multiscale','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary','magic-bounce','sharpness'])for(const item of ['lifeorb','leftovers']){
     const a={hp:167,max:167,ab,item,stg:Object.fromEntries(['atk','def','spa','spd','spe'].map(k=>[k,stage]))},before=JSON.stringify(a);
     const x=reviewedSetupState(a,Number(id),{ab:'rough-skin'});
     const expected={...a.stg};for(const [k,v] of Object.entries(delta))expected[k]=Math.max(-6,Math.min(6,stage+v*(ab==='simple'?2:ab==='contrary'?-1:1)));
