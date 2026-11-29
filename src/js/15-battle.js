@@ -1010,6 +1010,20 @@ function reviewedEncoreOptions(a,d,ids,last,pp){
   if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','oblivious'].includes(d.ab))return null;
   return {blocked:false,available:[last],disabled:ids.filter(id=>id!==last)};
 }
+// Isolated entry damage with Stealth Rock already established.
+// Standard reference arithmetic, Champions device rounding not yet verified.
+// Exclude held items and unreviewed form/type/ability interactions; no other hazards.
+function reviewedStealthRockEntry(d){
+  if(!d||d.formErr||d.item!=null||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<1||d.hp>d.max)return null;
+  const types=d.p?.t;
+  if(!Array.isArray(types)||types.length<1||types.length>2||new Set(types).size!==types.length||types.some(t=>!T.includes(t)))return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','sturdy','disguise','contrary','prankster'].includes(d.ab))return null;
+  const eff=mult('いわ',types);
+  if(![.25,.5,1,2,4].includes(eff))return null;
+  const loss=d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max*eff/8)));
+  const hp=d.hp-loss;
+  return {eff,loss,hp,fainted:hp===0,fullHP:hp===d.max};
+}
 // Independent end-of-turn burn loss, with no other residual effects.
 // Reference formula already used by the legacy battle engine; device verification pending.
 function reviewedBurnEnd(d){
