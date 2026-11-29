@@ -22,3 +22,15 @@ export function requiredMembers(options={},annualTarget=10000000){
   if(!Number.isSafeInteger(n))return null;
   return n;
 }
+
+
+// Maximum average AI cost per paid member under an annual profit target.
+// Null means there are no paying members or the target cannot be met even at zero AI cost.
+export function aiCostCeiling(options={},annualTarget=0){
+  if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
+  const base=scenario({...options,aiPerMember:0});
+  const members=options.members??0;
+  if(!members)return null;
+  const ceiling=(base.monthlyProfit-annualTarget/12)/members;
+  return ceiling<0?null:Math.floor(ceiling);
+}
