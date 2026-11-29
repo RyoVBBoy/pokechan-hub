@@ -1,0 +1,12 @@
+// Offline aggregate only. Input: authorized admin quota response; no network or persistence.
+// Missing or invalid observations remain null; visits are not unique users.
+export function summarizeWeek(days,dates){
+  if(!days||typeof days!=='object'||!Array.isArray(dates)||dates.length!==7||new Set(dates).size!==7||dates.some(d=>typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)))throw new RangeError('Expected seven distinct date labels');
+  const out={};
+  for(const key of ['visit','view','req','ai','ai_ng']){
+    const values=dates.map(d=>days[d]?.[key]);
+    const valid=values.filter(v=>Number.isSafeInteger(v)&&v>=0);
+    out[key]={observedDays:valid.length,total:valid.length===7?valid.reduce((a,b)=>a+b,0):null};
+  }
+  return out;
+}
