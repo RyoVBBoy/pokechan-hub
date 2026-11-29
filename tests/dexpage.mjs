@@ -11,6 +11,19 @@ await pg.route(/^https?:/,r=>r.abort());await pg.goto('file://'+root+'/dist/inde
 const open=async no=>{await pg.evaluate(n=>{location.hash='#/p/'+n},String(no));await pg.waitForTimeout(500)};
 const tab=async i=>{await pg.click(`#seg [data-i="${i}"]`);await pg.waitForTimeout(i===4||i===0?900:350)};
 /* 1枚の姿・メガのある姿・タイプが変わるメガ・特性が変わるメガ（リザードン）・戦闘中に姿が変わる（ギルガルド）・天気（ペリッパー・イダイトウ） */
+const FA=await pg.evaluate(()=>{
+  const expected={200:[120,100,0,'ドラゴン'],80:[120,100,1,'くさ'],253:[90,100,1,'ノーマル'],833:[120,100,0,'ほのお'],37:[120,100,0,'ノーマル'],369:[70,100,0,'むし'],812:[60,100,0,'みず'],521:[70,100,1,'でんき'],676:[90,100,1,'むし'],861:[80,100,0,'こおり']};
+  const failures=[];let total=0;
+  for(const [key,v] of Object.entries(expected)){
+    const id=Number(key);if(!MV[id]){failures.push({id,reason:'missing'});continue;}
+    const m=mvObj(id),spec=gmFirstActionSpec(m);total++;
+    if(!spec||JSON.stringify(spec.slice(0,4))!==JSON.stringify(v))failures.push({id,reason:'metadata'});
+    for(const [k,b] of Object.entries({pow:1,acc:1,cls:2,t:'エスパー',pri:1,tg:1,minH:2,maxH:2,drain:-50,e:{}})){total++;if(gmFirstActionSpec({...m,[k]:b}))failures.push({id,k});}
+  }
+  return {total,failures};
+});
+console.log('first action scope audit '+JSON.stringify(FA));
+ok(FA.total===110&&!FA.failures.length,'初回限定技10種：実データ照合と未対応条件の拒否 '+JSON.stringify(FA.failures));
 const SAMPLE=[445,10058,10309,6,681,279,902,130];
 for(const no of SAMPLE){
   await open(no);
