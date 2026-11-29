@@ -912,7 +912,7 @@ const PSYCHIC_FANGS_AUDIT=await pg.evaluate(()=>{
   check('contact and bite',mfl(m,'c')&&mfl(m,'b'));
   check('not sheer force',!sfOn({ab:'sheer-force'},m));
   const make=(no,moves)=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[0,32,0,0,0,32],up:1,dn:3,moves:moves.map(mvObj)});
-  const a=make(149,[706,337]),d=make(184,[89]),weather=B.weather;
+  const a=make(149,[706,337]),target=make(184,[89]),d={...target,p:{...target.p,t:['ノーマル']}},weather=B.weather;
   try{
     B.weather=null;
     for(const format of ['single','double'])for(let r=85;r<=100;r++){
