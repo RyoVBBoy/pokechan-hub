@@ -23,10 +23,21 @@ function gmIntegratedBuildRank(a,b){
   return 0;
 }
 // Separate first-use damage evidence; never enroll these moves in joint search.
-const GM_FIRST_ACTION={"37":[120,100,0,"ノーマル","連続行動・こんらん"],"80":[120,100,1,"くさ","連続行動・こんらん"],"200":[120,100,0,"ドラゴン","連続行動・こんらん"],"253":[90,100,1,"ノーマル","連続行動・眠り防止"],"369":[70,100,0,"むし","交代"],"521":[70,100,1,"でんき","交代"],"676":[90,100,1,"むし","味方への回復"],"812":[60,100,0,"みず","交代"],"833":[120,100,0,"ほのお","連続行動・こんらん"],"861":[80,100,0,"こおり","フィールド解除"]};
+const GM_FIRST_ACTION={"37":[120,100,0,"ノーマル","連続行動・こんらん"],"80":[120,100,1,"くさ","連続行動・こんらん"],"136":[130,90,0,"かくとう","失敗時のHP消費",0,"crash"],"200":[120,100,0,"ドラゴン","連続行動・こんらん"],"253":[90,100,1,"ノーマル","連続行動・眠り防止"],"369":[70,100,0,"むし","交代"],"521":[70,100,1,"でんき","交代"],"609":[20,100,0,"でんき","まひと行動順の変化",0,"par"],"676":[90,100,1,"むし","味方への回復"],"682":[130,100,1,"ほのお","使用後のタイプ消失",0,"fire"],"690":[120,100,0,"ひこう","準備中の接触によるやけど",-3],"812":[60,100,0,"みず","交代"],"833":[120,100,0,"ほのお","連続行動・こんらん"],"861":[80,100,0,"こおり","フィールド解除"],"892":[120,100,0,"でんき","使用後のタイプ消失",0,"electric"],"893":[160,100,0,"はがね","連続使用制限"],"916":[100,95,0,"でんき","失敗時のHP消費",0,"crash"],"917":[75,100,1,"エスパー","回復封じ"]};
 function gmFirstActionSpec(m){
   const v=m&&GM_FIRST_ACTION[m.id];
-  return v&&m.pow===v[0]&&m.acc===v[1]&&m.cls===v[2]&&m.t===v[3]&&m.pri===0&&m.tg===0&&m.minH===1&&m.maxH===1&&m.drain===0&&m.e?.o===1?v:null;
+  if(!v||m.pow!==v[0]||m.acc!==v[1]||m.cls!==v[2]||m.t!==v[3]||m.pri!==(v[5]||0)||m.tg!==0||m.minH!==1||m.maxH!==1||m.drain!==0)return null;
+  const effect=v[6]==='crash'?m.e?.cx===1:v[6]==='par'?m.e?.a?.[0]==='par'&&m.e.a[1]===100:m.e?.o===1;
+  return effect?v:null;
+}
+function gmFirstActionCondition(m,a,d){
+  const v=gmFirstActionSpec(m);
+  if(!v)return false;
+  if(v[6]==='fire'||v[6]==='electric'){
+    if(['protean','libero','color-change'].includes(a.ab))return false;
+    return Array.isArray(a.t)&&a.t.includes(v[3]);
+  }
+  return true;
 }
 const GM_PSET=['swordsdance','dragondance','bulkup','bellydrum','shiftgear','coil','tidyup','curse','noretreat','victorydance','howl','honeclaws','filletaway'];
 const GM_SSET=['nastyplot','quiverdance','calmmind','tailglow','geomancy','takeheart'];
@@ -709,13 +720,15 @@ function monGuide(p,o={}){
     const firstActionHTML=(a,d)=>{
       if(a.formErr||d.formErr||[a,d].some(x=>CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)||x.ab==='parental-bond'))return '';
       const rows=a.moves.flatMap(m=>{
-        const spec=gmFirstActionSpec(m);if(!spec||!moveUsable(m,{a,d}).ok)return [];
+        if(m.id===248)return ['<p>'+esc(mName(m.id))+'：2ターン後の攻撃。着弾時の相手・能力・場を評価できないためダメージ計算対象外。</p>'];
+        if(m.id===809&&!d.item)return ['<p>'+esc(mName(m.id))+'：この比較相手は持ち物なしのため失敗。持ち物がある場合の評価は未対応。</p>'];
+        const spec=gmFirstActionSpec(m);if(!spec||!gmFirstActionCondition(m,a,d)||!moveUsable(m,{a,d}).ok)return [];
         const r=dmgRolls(a,m,d,{format:'single',spread:false,crit:false,protean:true,noNext:true});
         if(!r.length||r.dist||r.fband||!r.every(Number.isFinite))return [];
         const acc=accOf(a,m,d);if(!Number.isFinite(acc))return [];
         return ['<p>'+esc(mName(m.id))+'：'+Math.min(...r)+'〜'+Math.max(...r)+' / '+d.max+' HP（命中 '+acc+'%）／未評価：'+esc(spec[4])+'</p>'];
       });
-      return rows.length?'<details class="gset-alt"><summary>初回の攻撃ダメージ（特殊効果は別）</summary><p class="vcap">シングル・初回・命中時の通常ダメージのみ。交代、連続行動、混乱、回復、場の変化、攻撃後のHPや確定数は評価しません。統合最適化の対象外です。</p>'+rows.join('')+'</details>':'';
+      return rows.length?'<details class="gset-alt"><summary>初回の攻撃ダメージ（特殊効果は別）</summary><p class="vcap">シングル・初回・命中時の通常ダメージのみ。交代、連続行動、混乱、回復、場の変化、攻撃後のHPや確定数、失敗時の反動、状態異常、タイプ消失、行動制限、遅延攻撃の着弾は評価しません。統合最適化の対象外です。</p>'+rows.join('')+'</details>':'';
     };
     // Exact one-axis search, with the other allocations held fixed.
     // Only show targets that the existing build achieves and can preserve with fewer AP.
