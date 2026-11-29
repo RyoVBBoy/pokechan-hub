@@ -662,6 +662,9 @@ function monGuide(p,o={}){
                   const active=id===115?n.cls===0:n.cls===1;
                   const v=rollSupport(op,c,n,{spread:!!n.tg,screen:active});if(!v)return null;
                   scores.push(Math.max(0,c.hp-v[1]));
+                  const order=reviewedDoubleOrder(c,{id,cls:2,pri:0},op,n);
+                  const plain=rollSupport(op,c,n,{spread:!!n.tg,screen:false});if(!plain)return null;
+                  scores.push(Math.max(0,c.hp-(order?.order===1?v[1]:order?.order===0?Math.max(v[1],plain[1]):plain[1])));
                 }
               }else{
                 for(const n of op.moves){
@@ -1146,20 +1149,24 @@ function monGuide(p,o={}){
             if(outcomes.some(v=>!v))return reject('recovery exchange',{opponent:op.p.no,item:c.item});
             recoveryHP=Math.min(...outcomes.map(v=>v.minEndHP));
           }
-          const wallHP=[];
+          const wallHP=[],wallTurnHP=[];
           // Each registered wall is established independently, from fresh HP.
           for(const id of screens)for(const m of op.moves){
             const active=id===115?m.cls===0:m.cls===1;
             const v=bounds(op,a,m,active);if(!v)return reject('screen bounds',{id,move:m.id,opponent:op.p.no});
             wallHP.push(Math.max(0,a.hp-v.lossHi));
+            // Independent neutral-field first action; unknown order is conservatively unshielded.
+            const order=reviewedDoubleOrder(a,{id,cls:2,pri:a.ab==='prankster'?1:0},op,m);
+            const plain=bounds(op,a,m,false);if(!plain)return reject('screen turn bounds',{id,move:m.id});
+            wallTurnHP.push(Math.max(0,a.hp-(order?.order===1?v.lossHi:order?.order===0?Math.max(v.lossHi,plain.lossHi):plain.lossHi)));
           }
-          rows.push({no:op.p.no,name:op.p.n,...choice,recoveryHP,wallHP,hp:op.hp,remaining:c.hp,max:c.max,speed,order:Math.sign(speed-oppSpeed),item:c.item});
+          rows.push({no:op.p.no,name:op.p.n,...choice,recoveryHP,wallHP,wallTurnHP,hp:op.hp,remaining:c.hp,max:c.max,speed,order:Math.sign(speed-oppSpeed),item:c.item});
         }
         const v={x,rows};cache.set(k,v);return v;
       };
       const baseline=evaluate(s);if(!baseline){if(typeof o.auditBaselineFailure==='function')o.auditBaselineFailure(baselineReason||{reason:'unknown'});return skip('unsupported baseline');}
-      const compare=(a,b)=>a.rows.every((r,i)=>r.quality+1e-9>=b.rows[i].quality&&r.repeatQuality+1e-9>=b.rows[i].repeatQuality&&r.margin>=b.rows[i].margin&&r.postMargin>=b.rows[i].postMargin&&r.postHP>=b.rows[i].postHP&&r.endHP>=b.rows[i].endHP&&r.postOrder>=b.rows[i].postOrder&&(r.recoveryHP===null||r.recoveryHP>=b.rows[i].recoveryHP)&&r.order>=b.rows[i].order&&r.wallHP.every((hp,j)=>hp>=b.rows[i].wallHP[j]));
-      const improves=(a,b)=>compare(a,b)&&a.rows.some((r,i)=>r.quality>b.rows[i].quality+1e-9||r.repeatQuality>b.rows[i].repeatQuality+1e-9||r.margin>b.rows[i].margin||r.postMargin>b.rows[i].postMargin||r.postHP>b.rows[i].postHP||r.endHP>b.rows[i].endHP||r.postOrder>b.rows[i].postOrder||(r.recoveryHP!==null&&r.recoveryHP>b.rows[i].recoveryHP)||r.order>b.rows[i].order||r.wallHP.some((hp,j)=>hp>b.rows[i].wallHP[j]));
+      const compare=(a,b)=>a.rows.every((r,i)=>r.quality+1e-9>=b.rows[i].quality&&r.repeatQuality+1e-9>=b.rows[i].repeatQuality&&r.margin>=b.rows[i].margin&&r.postMargin>=b.rows[i].postMargin&&r.postHP>=b.rows[i].postHP&&r.endHP>=b.rows[i].endHP&&r.postOrder>=b.rows[i].postOrder&&(r.recoveryHP===null||r.recoveryHP>=b.rows[i].recoveryHP)&&r.order>=b.rows[i].order&&r.wallHP.every((hp,j)=>hp>=b.rows[i].wallHP[j])&&r.wallTurnHP.every((hp,j)=>hp>=b.rows[i].wallTurnHP[j]));
+      const improves=(a,b)=>compare(a,b)&&a.rows.some((r,i)=>r.quality>b.rows[i].quality+1e-9||r.repeatQuality>b.rows[i].repeatQuality+1e-9||r.margin>b.rows[i].margin||r.postMargin>b.rows[i].postMargin||r.postHP>b.rows[i].postHP||r.endHP>b.rows[i].endHP||r.postOrder>b.rows[i].postOrder||(r.recoveryHP!==null&&r.recoveryHP>b.rows[i].recoveryHP)||r.order>b.rows[i].order||r.wallHP.some((hp,j)=>hp>b.rows[i].wallHP[j])||r.wallTurnHP.some((hp,j)=>hp>b.rows[i].wallTurnHP[j]));
       // Seed each legal held item and one-slot move alternative before searching AP.
       // Keep a small deterministic beam; cap calculation work per page.
       const variants=[s.moves];
@@ -1189,7 +1196,7 @@ function monGuide(p,o={}){
       const best=[...cache.values()].filter(v=>v&&improves(v,baseline)).sort(rank).slice(0,3);
       if(typeof o.auditIntegrated==='function')o.auditIntegrated({baseline,best,attempts,valid:[...cache.values()].filter(Boolean).length,elapsedMs:performance.now()-started,setup,recovery,screens,opponents,attemptedItems:[...new Set([...cache.keys()].map(k=>JSON.parse(k)[0]))],eligibleItems:itemPool});
       const render=v=>'<div class="gdoc"><b>'+esc(ITEMN[v.x.item])+'</b><p>'+v.x.moves.map(id=>esc(mName(id))).join('・')+'</p><p>'+v.x.sp.map((n,i)=>esc(SN[i])+n).join('・')+'（合計'+budget+'）</p>'+v.rows.map((r,i)=>'<p>'+esc(r.name)+'：'+esc(mName(baseline.rows[i].hit.id))+' '+baseline.rows[i].hit.lo+'〜'+baseline.rows[i].hit.hi+' → '+esc(mName(r.hit.id))+' '+r.hit.lo+'〜'+r.hit.hi+' / '+r.hp+' HP（命中 '+baseline.rows[i].hit.acc+' → '+r.hit.acc+'%）／被弾後の残りHP指標 '+baseline.rows[i].margin+' → '+r.margin+'／使用直後のHP '+baseline.rows[i].postHP+' → '+r.postHP+'／使用後の残りHP指標 '+baseline.rows[i].postMargin+' → '+r.postMargin+ '／被弾とたべのこしのみを仮定した残りHP '+baseline.rows[i].endHP+' → '+r.endHP+(r.recoveryHP===null?'':'／半分HPから回復技を使用した場合の最小残りHP '+baseline.rows[i].recoveryHP+' → '+r.recoveryHP)+(screens.length?'／'+screens.map((id,j)=>esc(mName(id))+'成立後の最小残りHP '+Math.min(...baseline.rows[i].wallHP.slice(j*opponents[i].moves.length,(j+1)*opponents[i].moves.length))+' → '+Math.min(...r.wallHP.slice(j*opponents[i].moves.length,(j+1)*opponents[i].moves.length))).join('／'):'')+'／使用後の同じ技 '+baseline.rows[i].repeat.lo+'〜'+baseline.rows[i].repeat.hi+' → '+r.repeat.lo+'〜'+r.repeat.hi+'／素早さ '+baseline.rows[i].speed+' → '+r.speed+'／使用後の素早さ '+baseline.rows[i].postSpeed+' → '+r.postSpeed+'</p>').join('')+'</div>';
-      return '<details class="gset-alt"><summary>技・持ち物・能力ポイントの一体比較</summary><p class="vcap">'+(setup?esc(mName(setup))+'が満タンから1回成功した後':'通常時')+ 'の比較。'+(base?'メガシンカ後の姿・対応するメガストーン固定で技と能力ポイントを比較します。':'')+'相手全員への命中を考慮した最小ダメージ、被弾後の残りHP指標、同優先度での行動順に加え、対応する能力変化技の使用後の火力・耐久・行動順指標も悪化させない候補だけを掲載。</p>'+(best.length?best.map(render).join(''):'<p>今回の探索範囲では全条件を維持しながら改善する候補は見つかりませんでした。</p>')+'<p class="vcap">比較した育成 '+[...cache.values()].filter(Boolean).length+'件（探索試行 '+attempts+'件）。限定した技・持ち物・配分移動による探索で、全組み合わせの最適解ではありません。通常技の偶発的な急所は含まず、対応する確定急所技は急所防止特性を含めて計算します。単発技と対応する連続攻撃のタスキ・がんじょう・ばけのかわによるHP減少を考慮。連続技は初撃命中後に起こり得る最小・最大のHP減少を使い、初撃の命中率は別に評価します。連続技の表示値は実際のHP減少（HP上限まで）で、単発技は通常のダメージ幅。対応する12種類の技は初撃命中後の自分の能力変化を反映し、いのちのたまのHP消費と対応する反動技10種類の最大実ダメージに基づく反動、てっていこうせんの使用時HP消費（オボンのみ併用は未評価）と、対応する吸収技8種類の最小実ダメージに基づく命中時の回復も考慮して、相手への対応する8種類の能力低下技も、相手が生存したと仮定しHP満タンのまま能力変化だけを反映して再攻撃・被弾を別々に比較します。Gのちからは通常時のみで、じゅうりょくによる威力変化は含みません。実際の2ターンの進行ではありません。リフレクター・ひかりのかべは既に成立した状態の個別の最大被弾を比較し、発動順・継続ターン・壁の併用・後続への恩恵は含みません。たべのこしは使用後の最大被弾を仮定し、生存時のみ回復を加えた独立指標です。対応する通常回復技は最大HPの半分（切り捨て、最低1）の開始HPから相手の各攻撃との先後を比較し、同速は両順序を評価します。未対応の技の反動、被弾後のきのみ発動、たべのこし以外のターン終了処理、積む際の被弾、その他の技の追加効果（ぼうふうの混乱・ねっさのだいちのやけど・サイコファングの壁破壊による後続の恩恵・じごくづきの音技封じを含む）は含みません。こだわり系は相手ごとに選んだ1回の攻撃だけを評価します。</p></details>';
+      return '<details class="gset-alt"><summary>技・持ち物・能力ポイントの一体比較</summary><p class="vcap">'+(setup?esc(mName(setup))+'が満タンから1回成功した後':'通常時')+ 'の比較。'+(base?'メガシンカ後の姿・対応するメガストーン固定で技と能力ポイントを比較します。':'')+'相手全員への命中を考慮した最小ダメージ、被弾後の残りHP指標、同優先度での行動順に加え、対応する能力変化技の使用後の火力・耐久・行動順指標も悪化させない候補だけを掲載。</p>'+(best.length?best.map(render).join(''):'<p>今回の探索範囲では全条件を維持しながら改善する候補は見つかりませんでした。</p>')+'<p class="vcap">比較した育成 '+[...cache.values()].filter(Boolean).length+'件（探索試行 '+attempts+'件）。限定した技・持ち物・配分移動による探索で、全組み合わせの最適解ではありません。通常技の偶発的な急所は含まず、対応する確定急所技は急所防止特性を含めて計算します。単発技と対応する連続攻撃のタスキ・がんじょう・ばけのかわによるHP減少を考慮。連続技は初撃命中後に起こり得る最小・最大のHP減少を使い、初撃の命中率は別に評価します。連続技の表示値は実際のHP減少（HP上限まで）で、単発技は通常のダメージ幅。対応する12種類の技は初撃命中後の自分の能力変化を反映し、いのちのたまのHP消費と対応する反動技10種類の最大実ダメージに基づく反動、てっていこうせんの使用時HP消費（オボンのみ併用は未評価）と、対応する吸収技8種類の最小実ダメージに基づく命中時の回復も考慮して、相手への対応する8種類の能力低下技も、相手が生存したと仮定しHP満タンのまま能力変化だけを反映して再攻撃・被弾を別々に比較します。Gのちからは通常時のみで、じゅうりょくによる威力変化は含みません。実際の2ターンの進行ではありません。リフレクター・ひかりのかべは成立後と発動ターンの個別の最大被弾を比較します。同速は不利な順序、順序未対応の特性・持ち物は壁なしで保守的に評価します。継続ターン・壁の併用・後続への恩恵・発動妨害は含みません。たべのこしは使用後の最大被弾を仮定し、生存時のみ回復を加えた独立指標です。対応する通常回復技は最大HPの半分（切り捨て、最低1）の開始HPから相手の各攻撃との先後を比較し、同速は両順序を評価します。未対応の技の反動、被弾後のきのみ発動、たべのこし以外のターン終了処理、積む際の被弾、その他の技の追加効果（ぼうふうの混乱・ねっさのだいちのやけど・サイコファングの壁破壊による後続の恩恵・じごくづきの音技封じを含む）は含みません。こだわり系は相手ごとに選んだ1回の攻撃だけを評価します。</p></details>';
     };
     const sw=B.weather;B.weather=null;
     try{
