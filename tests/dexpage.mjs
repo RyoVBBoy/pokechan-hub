@@ -271,7 +271,7 @@ const IA=await pg.evaluate(()=>{
           const drain={409:[1,2],202:[1,2],141:[1,2],532:[1,2],577:[3,4],71:[1,2],72:[1,2],613:[3,4]}[mv.id];
           if(drain&&Math.max(...raw)>0&&row.hit.acc>0&&post.hp>0)post.hp=Math.min(post.max,post.hp+Math.floor((2*Math.min(op.hp,Math.max(0,Math.min(...raw)))*drain[0]+drain[1])/(2*drain[1])));
           if(post.item==='lifeorb'&&post.ab!=='magic-guard'&&Math.max(...raw)>0&&row.hit.acc>0)post.hp=Math.max(0,post.hp-Math.max(1,Math.floor(post.max/10)));
-          const targetDelta={491:['spd',-2],855:['spd',-2],886:['atk',-1],679:['atk',-1],688:['atk',-1]}[mv.id];
+          const targetDelta={491:['spd',-2],855:['spd',-2],886:['atk',-1],679:['atk',-1],688:['atk',-1],595:['spa',-1],555:['spa',-1]}[mv.id];
           const target={...op,stg:{...op.stg}};
           if(targetDelta&&Math.max(...raw)>0&&row.hit.acc>0&&!sfSup(a,mv))target.stg[targetDelta[0]]=Math.max(-6,target.stg[targetDelta[0]]+targetDelta[1]);
           if(Object.keys(target.stg).some(k=>row.targetStages[k]!==target.stg[k]))errors.push('target stages mismatch');
@@ -835,9 +835,9 @@ const SA=await pg.evaluate(()=>{
   return {total:rows.length,failed:rows.filter(x=>x.error)};
 });
 const TD=await pg.evaluate(()=>{
-  const rows=[],specs={491:['spd',-2],855:['spd',-2],886:['atk',-1],679:['atk',-1],688:['atk',-1]};
+  const rows=[],specs={491:['spd',-2],855:['spd',-2],886:['atk',-1],679:['atk',-1],688:['atk',-1],595:['spa',-1],555:['spa',-1]};
   for(const [key,[stat,delta]] of Object.entries(specs)){
-    const id=Number(key);if(!MV[id])continue;
+    const id=Number(key);if(!MV[id]){if([595,555].includes(id))rows.push({id,error:true,reason:'missing move'});continue;}
     const m=mvObj(id);
     for(const ab of ['pressure','clear-body','white-smoke','full-metal-body','hyper-cutter','shield-dust','contrary','simple','defiant','competitive'])for(const source of ['pressure','mold-breaker','sheer-force'])for(const item of [null,'covertcloak'])for(const stage of [-6,-5,0,5,6])for(const connected of [false,true]){
       const a={ab:source},d={ab,item,stg:{atk:stage,def:stage,spa:stage,spd:stage,spe:stage}},before=JSON.stringify(d),x=reviewedTargetStageAfterHit(a,m,d,connected);
