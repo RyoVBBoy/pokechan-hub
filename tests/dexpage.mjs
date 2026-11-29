@@ -830,6 +830,21 @@ const ROCK_CALC=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(ROCK_CALC.total===46&&!ROCK_CALC.failures.length,'ステルスロック：実計算との連携・全乱数・満タン特性 '+JSON.stringify(ROCK_CALC.failures.slice(0,5)));
+const SPIKES=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  for(const layers of [1,2,3])for(const t of [['ノーマル'],['ひこう'],['ほのお','ひこう'],['はがね']])for(const ab of ['pressure','levitate','magic-guard','multiscale','sturdy'])for(const max of [1,2,6,7,8,15,16,199,200,201])for(const hp of [...new Set([1,Math.max(1,Math.floor(max/2)),max])]){
+    const d={p:{t},ab,max,hp,item:null},before=JSON.stringify(d);
+    const airborne=t.includes('ひこう')||ab==='levitate',loss=airborne||ab==='magic-guard'?0:Math.min(hp,Math.max(1,Math.floor(max/[0,8,6,4][layers])));
+    const expected={layers,airborne,loss,hp:hp-loss,fainted:hp===loss,fullHP:hp-loss===max};
+    const actual=reviewedSpikesEntry(d,layers);total++;
+    if(JSON.stringify(actual)!==JSON.stringify(expected)||JSON.stringify(d)!==before)failures.push({d,layers,actual,expected});
+  }
+  const d={p:{t:['ノーマル']},ab:'pressure',max:100,hp:100,item:null};
+  for(const layers of [0,4,-1,1.5,null,'1']){total++;if(reviewedSpikesEntry(d,layers)!==null)failures.push({layers});}
+  for(const patch of [{item:'ironball'},{item:'airballoon'},{gravity:true},{grounded:true},{volatiles:{magnetrise:true}},{hp:0},{ab:'unreviewed'}]){total++;if(reviewedSpikesEntry({...d,...patch},1)!==null)failures.push({patch});}
+  return {total,failures};
+});
+ok(SPIKES.total===1633&&!SPIKES.failures.length,'まきびし：設置回数・接地・HP境界・状態保持 '+JSON.stringify(SPIKES.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
