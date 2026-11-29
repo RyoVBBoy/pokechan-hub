@@ -676,6 +676,27 @@ const BRE=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(BRE.total===207&&!BRE.failures.length,'やけど継続ダメージ：端数・最低値・ひんし・特性・対象外条件 '+JSON.stringify(BRE.failures.slice(0,5)));
+const TAE=await pg.evaluate(()=>{
+  let total=0;const failures=[];
+  const mk=(ab,types=['ノーマル'])=>({ab,p:{t:types},hp:100,max:100,item:null});
+  const groups=[[89,105],[89,105,113,115],[105,113],[89,58],[182,89],[197,89]];
+  const statuses=new Set([105,113,115,182,197]);
+  for(const source of ['pressure','prankster'])for(const ab of ['pressure','oblivious','aroma-veil','magic-bounce','good-as-gold'])for(const types of [['ノーマル'],['あく']])for(const ids of groups){
+    const a=mk(source),d=mk(ab,types),before=JSON.stringify([a,d,ids]);
+    const blocked=ab!=='pressure'||(source==='prankster'&&types.includes('あく'));
+    const expected={blocked,disabled:blocked?[]:ids.filter(id=>statuses.has(id)),available:blocked?ids.slice():ids.filter(id=>!statuses.has(id))};
+    const v=reviewedTauntOptions(a,d,ids);total++;
+    if(JSON.stringify(v)!==JSON.stringify(expected)||before!==JSON.stringify([a,d,ids]))failures.push({source,ab,types,ids,v,expected});
+  }
+  for(const ids of [[],[89,89],[-1]]){
+    total++;if(reviewedTauntOptions(mk('pressure'),mk('pressure'),ids)!==null)failures.push({ids});
+  }
+  for(const patch of [{item:'mentalherb'},{hp:0},{prot:true},{ab:'unreviewed'}]){
+    total++;if(reviewedTauntOptions(mk('pressure'),{...mk('pressure'),...patch},[89,105])!==null)failures.push({patch});
+  }
+  return {total,failures};
+});
+ok(TAE.total===127&&!TAE.failures.length,'ちょうはつ：技分類・無効条件・元データ保持 '+JSON.stringify(TAE.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
