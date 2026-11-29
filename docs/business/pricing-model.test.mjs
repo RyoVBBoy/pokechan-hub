@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {scenario} from './pricing-model.mjs';
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
+const v=scenario({price:480,members:2500,aiPerMember:60,freeAiCost:50000,fixed:100000});
+near(v.gross,1200000); near(v.net,1200000/1.1);
+near(v.costs,360000);near(v.monthlyProfit,1200000/1.1-360000);
+near(v.annualizedProfit,v.monthlyProfit*12);
+near(scenario({members:0,fixed:10000}).annualizedProfit,-120000);
+near(scenario({price:500,members:100,refundRate:.1,otherRevenue:1000}).net,45000/1.1);
+for(const patch of [{price:501},{members:-1},{members:1.5},{feeRate:1.1},{refundRate:1.1},{fixed:NaN},{aiPerMember:-1}])assert.throws(()=>scenario(patch),RangeError);
+console.log('Pricing scenario tests passed');
