@@ -1035,6 +1035,18 @@ function reviewedRockFollowup(d,evaluate){
   if(!Array.isArray(remaining)||remaining.length!==2||!remaining.every(n=>Number.isInteger(n)&&n>=0&&n<=entry.hp)||remaining[0]>remaining[1])return null;
   return {...entry,remaining:[...remaining],attackEvaluated:true};
 }
+// Isolated established Spikes; ordinary grounding only. No held item,
+// gravity, temporary grounding/airborne effects or simultaneous hazards.
+function reviewedSpikesEntry(d,layers){
+  if(![1,2,3].includes(layers)||!d||d.item!=null||d.gravity||d.grounded||d.volatiles&&Object.keys(d.volatiles).length)return null;
+  // Reuse the restricted entry-state validation, not the rock damage.
+  if(!reviewedStealthRockEntry(d))return null;
+  const airborne=d.p.t.includes('ひこう')||d.ab==='levitate';
+  const divisor=[0,8,6,4][layers];
+  const loss=airborne||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max/divisor)));
+  const hp=d.hp-loss;
+  return {layers,airborne,loss,hp,fainted:hp===0,fullHP:hp===d.max};
+}
 // Independent end-of-turn burn loss, with no other residual effects.
 // Reference formula already used by the legacy battle engine; device verification pending.
 function reviewedBurnEnd(d){
