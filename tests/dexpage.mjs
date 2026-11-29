@@ -243,12 +243,12 @@ const IC=await pg.evaluate(()=>{
       }));
       const statusBad=[r.baseline,...r.best].some(v=>v.rows.some((row,i)=>{
         const ids=r.statusIds||[],op=r.opponents[i],x=v.x,ref=r.baseline.rows[i];
-        if(!Array.isArray(row.statusScores)||row.statusScores.length!==ids.length*3||row.statusScores.some((n,j)=>!Number.isFinite(n)||n<ref.statusScores[j]))return true;
+        if(!Array.isArray(row.statusScores)||row.statusScores.length!==ids.length*4||row.statusScores.some((n,j)=>!Number.isFinite(n)||n<ref.statusScores[j]))return true;
         if(!ids.length)return false;
         const a=mkMon(p,'me',{...x,moves:x.moves.filter(id=>MV[id]).map(mvObj)});
         for(let j=0;j<ids.length;j++){
-          const v=reviewedStatusState(a,ids[j],op),[quality,hp,order]=row.statusScores.slice(3*j,3*j+3);
-          if(!v||quality<0||quality>1||!Number.isInteger(hp)||hp<0||hp>a.max||![-1,0,1].includes(order))return true;
+          const v=reviewedStatusState(a,ids[j],op),[quality,hp,order,acc]=row.statusScores.slice(4*j,4*j+4);
+          if(!v||acc!==reviewedStatusAccuracy(a,ids[j],op)||quality<0||quality>1||!Number.isInteger(hp)||hp<0||hp>a.max||![-1,0,1].includes(order))return true;
           if(v.blocked){if(quality!==0||hp!==0||order!==0)return true;continue;}
           const target=v.state;
           if(order!==Math.sign(effSpd(a,target)-effSpd(target,a)))return true;
@@ -629,6 +629,21 @@ const ST=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(ST.total===30&&!ST.failures.length,'状態異常技：タイプ・特性・優先度・対象条件・元データ保持 '+JSON.stringify(ST.failures));
+const STA=await pg.evaluate(()=>{
+  let total=0;const failures=[];
+  const mk=(ab,item,types=['ノーマル'])=>({ab,item,p:{t:types},hp:100,max:100,stg:{atk:0,def:0,spa:0,spd:0,spe:0,acc:0,eva:0}});
+  for(const id of [86,261])for(const stage of [-2,-1,0,1,2])for(const ev of [-1,0,1])for(const ab of ['pressure','prankster']){
+    const a=mk(ab,null),d=mk('pressure',null);a.stg.acc=stage;d.stg.eva=ev;
+    const base=id===86?90:85,k=stage-ev,expected=Math.min(100,Math.trunc(k>=0?base*(3+k)/3:base*3/(3-k)));
+    const before=JSON.stringify([a,d]),actual=reviewedStatusAccuracy(a,id,d);total++;
+    if(actual!==expected||before!==JSON.stringify([a,d]))failures.push({id,stage,ev,ab,actual,expected});
+  }
+  for(const id of [86,261]){
+    total++;if(reviewedStatusAccuracy(mk('pressure',null),id,mk('pressure',null,[id===86?'でんき':'ほのお']))!==0)failures.push({id,reason:'immune'});
+  }
+  return {total,failures};
+});
+ok(STA.total===62&&!STA.failures.length,'状態異常命中率：命中回避ランク・無効条件・元データ保持 '+JSON.stringify(STA.failures));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
