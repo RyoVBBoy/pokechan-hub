@@ -987,8 +987,8 @@ function monGuide(p,o={}){
         if(m.id===309&&(m.pow!==90||m.acc!==90||m.cls!==0||m.t!=='はがね'||m.maxH!==1))return null;
         if(m.id===330&&(m.pow!==90||m.acc!==85||m.cls!==1||m.t!=='みず'||m.maxH!==1))return null;
         if(m.id===503&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='みず'||m.maxH!==1))return null;
-        if(m.id===539&&(m.pow!==85||m.acc!==95||m.cls!==1||m.t!=='あく'||m.maxH!==1))return null;
-        if(m.id===836&&(m.pow!==100||m.acc!==85||m.cls!==0||m.t!=='こおり'||m.maxH!==1))return null;
+        if(m.id===539&&(m.pow!==90||m.acc!==95||m.cls!==1||m.t!=='あく'||m.maxH!==1))return null;
+        if(m.id===836&&(m.pow!==120||m.acc!==85||m.cls!==0||m.t!=='こおり'||m.maxH!==1))return null;
         if((m.id===492&&!m.e?.fp)||(m.id===473&&!m.e?.ps))return null;
         if([484,535].includes(m.id)&&[a,d].some(x=>!((WT[x.p.no]||WT[x.p.base])>0)))return null;
         if([500,681].includes(m.id)&&m.pow!==20)return null;
