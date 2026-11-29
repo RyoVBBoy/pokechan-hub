@@ -1024,6 +1024,17 @@ function reviewedStealthRockEntry(d){
   const hp=d.hp-loss;
   return {eff,loss,hp,fainted:hp===0,fullHP:hp===d.max};
 }
+// Independent established-hazard state followed by a caller-supplied attack
+// evaluation. No simulated switching order, ability activation or other hazards.
+function reviewedRockFollowup(d,evaluate){
+  const entry=reviewedStealthRockEntry(d);
+  if(!entry||typeof evaluate!=='function'||!d.stg)return null;
+  if(entry.fainted)return {...entry,remaining:[0,0],attackEvaluated:false};
+  const state={...d,stg:{...d.stg},hp:entry.hp,fainted:false};
+  const remaining=evaluate(state);
+  if(!Array.isArray(remaining)||remaining.length!==2||!remaining.every(n=>Number.isInteger(n)&&n>=0&&n<=entry.hp)||remaining[0]>remaining[1])return null;
+  return {...entry,remaining:[...remaining],attackEvaluated:true};
+}
 // Independent end-of-turn burn loss, with no other residual effects.
 // Reference formula already used by the legacy battle engine; device verification pending.
 function reviewedBurnEnd(d){
