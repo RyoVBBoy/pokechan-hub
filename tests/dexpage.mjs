@@ -790,6 +790,37 @@ const ROCK_FOLLOW=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(ROCK_FOLLOW.total===52&&!ROCK_FOLLOW.failures.length,'ステルスロック後の独立計算：状態保持・瀕死・不正結果 '+JSON.stringify(ROCK_FOLLOW.failures.slice(0,5)));
+// Actual calculator integration: enumerate every ordinary damage roll after entry.
+const ROCK_CALC=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  const make=(no,ab)=>mkMon(byNo[no],'me',{ab,item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const a=make(445,'rough-skin');
+  const opt={format:'single',spread:false,crit:false,protean:false,surv:true};
+  const weather=B.weather;B.weather=null;
+  try{
+    for(const ab of ['multiscale','sturdy','disguise','magic-guard','pressure'])for(const id of [89,337,245])for(const hpKind of ['full','half','one']){
+      const base=make(149,ab),d={...base,ab,disg:ab==='disguise',hp:hpKind==='full'?base.max:hpKind==='half'?Math.floor(base.max/2):1};
+      const m=mvObj(id),before=JSON.stringify([a,d]);
+      const remaining=state=>{
+        const dist=hitRemainingDist(a,m,state,{...opt,hits:1,nHits:1});
+        return dist.length?[Math.min(...dist.map(x=>x[0])),Math.max(...dist.map(x=>x[0]))]:null;
+      };
+      const actual=reviewedRockFollowup(d,remaining);
+      const loss=ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max/4)));
+      const hp=d.hp-loss;
+      const rolls=hp?Array.from({length:16},(_,i)=>Math.max(0,bhits(a,m,{...d,hp},{...opt,hits:1,nHits:1,rolls:[85+i]}).state.hp)):[0];
+      const expected=[Math.min(...rolls),Math.max(...rolls)];
+      total++;
+      if(!actual||actual.loss!==loss||actual.hp!==hp||actual.attackEvaluated!==!!hp||JSON.stringify(actual.remaining)!==JSON.stringify(expected)||JSON.stringify([a,d])!==before)failures.push({ab,id,hpKind,actual,expected,loss});
+    }
+    // A neutral ordinary hit must lose Multiscale's reduction after entry.
+    const d=make(149,'multiscale'),m=mvObj(245),entry=reviewedStealthRockEntry(d);
+    const clean=bcalc(a,m,d,{...opt,r:100}).dmg,after=bcalc(a,m,{...d,hp:entry.hp},{...opt,r:100}).dmg;
+    total++;if(!(after>clean))failures.push({multiscale:{clean,after}});
+  }finally{B.weather=weather;}
+  return {total,failures};
+});
+ok(ROCK_CALC.total===46&&!ROCK_CALC.failures.length,'ステルスロック：実計算との連携・全乱数・満タン特性 '+JSON.stringify(ROCK_CALC.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
