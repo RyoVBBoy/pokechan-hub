@@ -219,6 +219,12 @@ function calcSwap(draw){
   ns.forEach(el=>{el.classList.add('cv-swm');el.style.transform='';el.style.opacity=''});
   clearTimeout(calcSwap.t);calcSwap.t=setTimeout(()=>{nb.classList.remove('cv-anim');ns.forEach(el=>el.classList.remove('cv-swm'))},340);
 }
+/* 描き直しても、押した部品（sel）が押す前と同じ画面の位置にあるようにスクロールを合わせる（2026/11/29）。見つからなければ前のスクロール位置のまま */
+function calcKeep(sel,draw){
+  const y=scrY(),q=()=>sel&&document.querySelector('#calc-root '+sel),e0=q(),t0=e0?e0.getBoundingClientRect().top:null;
+  draw();scrTo(0,y);
+  const e1=q();if(t0!=null&&e1){const d=e1.getBoundingClientRect().top-t0;if(Math.abs(d)>.5)scrTo(0,scrY()+d)}
+}
 function calcView(){
   setHeader('ダメージ計算','#/tools');
   if(!CS)calcInit();
@@ -329,12 +335,12 @@ function calcView(){
           else if(k2==='stg')X.stg[k3]=+v;
           else if(k2.startsWith('sp')){const i=+k2.slice(2),others=X.sp.reduce((s,x,j)=>j===i?s:s+x,0);X.sp[i]=Math.max(0,Math.min(+v||0,SP_CAP,SP_TOTAL-others))}
         }
-        const y=scrY();if(el.tagName==='INPUT')setTimeout(()=>{draw();scrTo(0,y);calcEv(s0)},0);else{draw();scrTo(0,y);calcEv(s0)}
+        const as=`[data-c="${el.dataset.c}"]${el.dataset.v!=null?`[data-v="${el.dataset.v}"]`:''}`;if(el.tagName==='INPUT')setTimeout(()=>{calcKeep(as,draw);calcEv(s0)},0);else{calcKeep(as,draw);calcEv(s0)}
       });
     });
-    root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const s0=calcSig();CS[b.dataset.t]=!CS[b.dataset.t];const y=scrY();draw();scrTo(0,y);calcEv(s0)});
+    root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const s0=calcSig();CS[b.dataset.t]=!CS[b.dataset.t];calcKeep(`[data-t="${b.dataset.t}"]`,draw);calcEv(s0)});
     /* 積み技・ランク（86-setup.js）：操作の前の指紋 s0 を受け取り、変わったときだけ数える */
-    if(typeof setupBind==='function')setupBind(root,s0=>{const y=scrY();draw();scrTo(0,y);calcEv(s0)});
+    if(typeof setupBind==='function')setupBind(root,(s0,sel)=>{calcKeep(sel,draw);calcEv(s0)});
     bindFmt(root,()=>{CS.a=calcX(CS.a.no,CS.a.src);CS.d=calcX(CS.d.no,CS.d.src);draw();calcEnsure(CS.a.no,CS.d.no).then(c=>{if(c&&keyOf(cur)==='calc'){CS.a=calcX(CS.a.no,CS.a.src);CS.d=calcX(CS.d.no,CS.d.src);draw()}})});
     calcVerBind(R,draw);
     root.querySelectorAll('[data-mvpick]').forEach(b=>b.onclick=()=>{const s0=calcSig();CS.mv=+b.dataset.mvpick;CS.hits=0;const y=scrY();draw();scrTo(0,y);calcEv(s0)});

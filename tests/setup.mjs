@@ -192,6 +192,15 @@ for(const W of [390,1280]){
   ok(L2.over<=1&&L2.minH>=30,W+'：開いてもはみ出さず、押しやすい',L2);
   if(SHOT){await tap(14);const y=await pg.$eval('#su-box',e=>{e.scrollIntoView({block:'center'});return 0});await W8(300);
     const r=await pg.$eval('#su-box',e=>{const r=e.getBoundingClientRect();return{y:r.top-70,h:r.height+90}});await pg.screenshot({path:path.join(SHOT,`setup-${W}.png`),clip:{x:0,y:Math.max(0,r.y),width:W<700?W:900,height:Math.min(700,r.h)}})}
+  /* 押したボタンが動かない（2026/11/29 依頼主「押すと動きがおかしい」：上の結果の文が1行↔2行に変わると欄がずれ、続けて押すと別のボタンに当たっていた） */
+  await pg.goto(URL0+'#/');await pg.goto(URL0+'#/calc');await pg.waitForSelector('#su-box');await W8(300);
+  await pg.evaluate(()=>{setupReset('a');setupReset('d');const d=document.getElementById('su-box');d.open=true;d.dispatchEvent(new Event('toggle'));d.scrollIntoView();scrTo(0,scrY()-200)});
+  await pg.click('#su-box [data-su-side="d"]');await W8();
+  const bt=()=>pg.$eval('#su-box [data-su-st="def"][data-su-d="1"]',e=>Math.round(e.getBoundingClientRect().top));
+  const t0=await bt();const ts=[],kos=new Set();
+  for(let i=0;i<6;i++){await pg.click('#su-box [data-su-st="def"][data-su-d="1"]');await W8(150);ts.push(await bt());kos.add(await pg.$eval('.cv-ko',e=>e.textContent))}
+  ok(kos.size>1&&ts.every(t=>t===t0),W+'：結果の文が変わっても、押したボタンは同じ位置のまま',[t0,ts,kos.size]);
+  ok(/%/.test(await pg.$eval('#su-box .su-res',e=>e.textContent)),W+'：欄の中にいまの計算の答え');
   ok(!errs.length,W+'：エラーなし',errs);await ctx.close();
 }
 await b.close();
