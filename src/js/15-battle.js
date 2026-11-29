@@ -821,7 +821,7 @@ function reviewedSelfStageAfterHit(a,mv,connected){
    target. Reference: Showdown data/abilities.ts, data/moves.ts; Covert Cloak
    blocks secondary effects, including guaranteed drops. No reflection chains,
    Substitute, Mist, Flower Veil, Ability Shield or field state modeled. */
-const REVIEWED_TARGET_STAGES={491:{spd:-2},855:{spd:-2},886:{atk:-1},679:{atk:-1},688:{atk:-1},595:{spa:-1},555:{spa:-1}};
+const REVIEWED_TARGET_STAGES={491:{spd:-2},855:{spd:-2},886:{atk:-1},679:{atk:-1},688:{atk:-1},595:{spa:-1},555:{spa:-1},788:{def:-1}};
 const REVIEWED_TARGET_AB=new Set(['multiscale','huge-power','rough-skin','pressure','levitate','inner-focus','magic-guard','clear-body','white-smoke','full-metal-body','hyper-cutter','shield-dust','contrary','simple','defiant','competitive']);
 function reviewedTargetStageAfterHit(a,mv,d,connected){
   const delta=REVIEWED_TARGET_STAGES[mv.id];
