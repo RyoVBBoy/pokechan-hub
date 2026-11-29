@@ -989,6 +989,17 @@ function reviewedStatusState(a,id,d){
   if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
   return {blocked:false,state:{...d,stg:{...d.stg},status:spec[1]}};
 }
+// Conditional status move accuracy, not probability of completing a turn.
+// Standard reference values; reject local metadata drift where the usage table supplies accuracy.
+function reviewedStatusAccuracy(a,id,d){
+  const v=reviewedStatusState(a,id,d);if(!v)return null;
+  if(v.blocked)return 0;
+  const spec={86:{t:'でんき',acc:90},261:{t:'ほのお',acc:85}}[id];
+  const m={id,t:spec.t,acc:spec.acc,cls:2,pri:0};
+  if(!a.stg||!d.stg)return null;
+  const acc=accOf(a,m,d);
+  return Number.isFinite(acc)&&acc>=0&&acc<=100?acc:null;
+}
 // Neutral-field screen order. Prankster boosts self-side status moves, not opposing attacks.
 // Unknown priority effects deliberately return null; callers use unshielded damage.
 function reviewedScreenOrder(a,id,d,m){
