@@ -713,6 +713,26 @@ const TAE=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(TAE.total===187&&!TAE.failures.length,'ちょうはつ：技分類・無効条件・元データ保持 '+JSON.stringify(TAE.failures.slice(0,5)));
+const ENCORE=await pg.evaluate(()=>{
+  let total=0;const failures=[];
+  const mk=(ab,t=['ノーマル'])=>({ab,p:{t},hp:100,max:100,item:null});
+  const ids=[89,14,105,182];
+  for(const source of ['pressure','prankster','contrary'])for(const ab of ['pressure','oblivious','aroma-veil','magic-bounce','good-as-gold'])for(const t of [['ノーマル'],['あく']])for(const last of ids){
+    const a=mk(source),d=mk(ab,t),before=JSON.stringify([a,d,ids]);
+    const blocked=['aroma-veil','magic-bounce','good-as-gold'].includes(ab)||(source==='prankster'&&t.includes('あく'));
+    const expected={blocked,available:blocked?ids.slice():[last],disabled:blocked?[]:ids.filter(id=>id!==last)};
+    const v=reviewedEncoreOptions(a,d,ids,last,1);total++;
+    if(JSON.stringify(v)!==JSON.stringify(expected)||before!==JSON.stringify([a,d,ids]))failures.push({source,ab,t,last,v,expected});
+  }
+  for(const [moves,last,pp] of [[ids,9999,1],[ids,89,0],[ids,89,-1],[ids,89,1.5],[[89,89],89,1],[[227,89],227,1]]){
+    total++;if(reviewedEncoreOptions(mk('pressure'),mk('pressure'),moves,last,pp)!==null)failures.push({moves,last,pp});
+  }
+  for(const patch of [{item:'mentalherb'},{hp:0},{prot:true},{ab:'unreviewed'}]){
+    total++;if(reviewedEncoreOptions(mk('pressure'),{...mk('pressure'),...patch},ids,89,1)!==null)failures.push({patch});
+  }
+  return {total,failures};
+});
+ok(ENCORE.total===130&&!ENCORE.failures.length,'アンコール：直前技・残りPP・無効条件・元データ保持 '+JSON.stringify(ENCORE.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
