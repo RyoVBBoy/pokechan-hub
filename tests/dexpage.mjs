@@ -364,6 +364,31 @@ const VP=await pg.evaluate(()=>{
 });
 console.log('variable power audit '+JSON.stringify(VP));
 ok(VP.total>0&&!VP.failed.length,'威力変動技：素早さ・HP・能力ランク・体重 '+JSON.stringify(VP));
+// Independent damage comparisons for newly admitted attacks, with no assumed previous failure.
+const CONDITIONAL_ATTACK_AUDIT=await pg.evaluate(()=>{
+  const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const a={...mk(445),p:{...byNo[445],t:['ノーマル']}},d={...mk(65),p:{...byNo[65],t:['エスパー']}},rows=[];
+  const check=(label,pass)=>rows.push({label,pass});
+  const weather=B.weather; B.weather=null;
+  try{
+    const opt={format:'single',spread:false,crit:false,protean:false,noNext:true,r:100};
+    const hex=mvObj(506),facade=mvObj(263),tantrum=mvObj(707),lariat=mvObj(663);
+    for(const [m,pow,cls,t] of [[hex,65,1,'ゴースト'],[facade,70,0,'ノーマル'],[tantrum,75,0,'じめん'],[lariat,85,0,'あく']])check(m.id+' metadata',m.pow===pow&&m.acc===100&&m.cls===cls&&m.t===t&&m.maxH===1);
+    for(const status of [null,'brn','psn','tox','par','slp','frz']){
+      check('hex '+status,varPow(a,hex,{...d,status},{})===(status?130:65));
+      const damage=bcalc({...a,status},facade,d,opt).dmg,base=bcalc(a,facade,d,opt).dmg;
+      check('facade '+status,['brn','psn','tox','par'].includes(status)?damage>base:damage===base);
+    }
+    check('tantrum ordinary',varPow(a,tantrum,d,{})===75);
+    check('tantrum conditional',varPow(a,tantrum,d,{cond:true})===150);
+    const base=bcalc(a,lariat,d,opt).dmg;
+    check('lariat positive',base>0);
+    for(const def of [-6,-3,-1,0,1,3,6])check('lariat defense '+def,bcalc(a,lariat,{...d,stg:{...d.stg,def}},opt).dmg===base);
+  }finally{B.weather=weather;}
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('conditional attack audit '+JSON.stringify(CONDITIONAL_ATTACK_AUDIT));
+ok(CONDITIONAL_ATTACK_AUDIT.total===28&&!CONDITIONAL_ATTACK_AUDIT.failed.length,'条件付き攻撃技4種 '+JSON.stringify(CONDITIONAL_ATTACK_AUDIT));
 const CR=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(65),p:{...byNo[65],t:['ノーマル']}},rows=[];
