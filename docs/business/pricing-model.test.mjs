@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {scenario,requiredMembers} from './pricing-model.mjs';
+import {scenario,requiredMembers,aiCostCeiling} from './pricing-model.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
 const v=scenario({price:480,members:2500,aiPerMember:60,freeAiCost:50000,fixed:100000});
 near(v.gross,1200000); near(v.net,1200000/1.1);
@@ -20,3 +20,14 @@ for(const price of [300,390,480,500]){
 assert.equal(requiredMembers({price:300,aiPerMember:300}),null);
 assert.equal(requiredMembers({otherRevenue:1000000}),0);
 assert.throws(()=>requiredMembers({},-1),RangeError);
+
+for(const price of [300,390,480,500]){
+  const options={price,members:5000,freeAiCost:50000,fixed:100000};
+  const cap=aiCostCeiling(options,10000000);
+  assert.ok(Number.isSafeInteger(cap)&&cap>=0);
+  assert.ok(scenario({...options,aiPerMember:cap}).annualizedProfit>=10000000);
+  assert.ok(scenario({...options,aiPerMember:cap+1}).annualizedProfit<10000000);
+}
+assert.equal(aiCostCeiling({members:0}),null);
+assert.equal(aiCostCeiling({members:1,fixed:100000}),null);
+assert.throws(()=>aiCostCeiling({},-1),RangeError);
