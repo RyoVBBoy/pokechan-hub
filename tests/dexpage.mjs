@@ -854,7 +854,7 @@ ok(MO.mega>0&&!MO.failed.length,'メガ固定石・回復技の優先度・同�
 const SA=await pg.evaluate(()=>{
   const rows=[];
   const deltas={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1},359:{spe:-1},838:{def:-1,spd:-1},665:{spe:-1}};
-  for(const [key,delta] of Object.entries(deltas))for(const ab of ['levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof'])for(const stage of [-6,-5,0,5,6])for(const connected of [false,true]){
+  for(const [key,delta] of Object.entries(deltas))for(const ab of ['levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','keen-eye','scrappy','clear-body','sharpness','unnerve','battle-armor','magic-bounce','lightning-rod','strong-jaw','tough-claws','regenerator'])for(const stage of [-6,-5,0,5,6])for(const connected of [false,true]){
     const id=Number(key);if(!MV[id])continue;const a={ab,item:null,stg:Object.fromEntries(['atk','def','spa','spd','spe'].map(k=>[k,stage]))},before=JSON.stringify(a);
     const x=reviewedSelfStageAfterHit(a,mvObj(id),connected),expected={...a.stg};
     if(connected)for(const [k,v] of Object.entries(delta))expected[k]=Math.max(-6,Math.min(6,stage+v));
@@ -891,7 +891,7 @@ const SB=await pg.evaluate(()=>[488,885,872,871].filter(id=>!!MV[id]).map(id=>{
 }));
 ok(SB.every(x=>!x.error),'自己能力上昇：ちからずくによる追加効果の抑止 '+JSON.stringify(SB));
 console.log('expanded post-stage audit '+JSON.stringify(SA));
-ok(!SA.failed.length,'能力低下技：追加特性7種との組み合わせ '+JSON.stringify(SA));
+ok(!SA.failed.length,'能力低下技：追加特性18種との組み合わせ '+JSON.stringify(SA));
 console.log('remaining HP audit '+JSON.stringify(HR));
 ok(HR.every(x=>x.error===false&&x.trials>0),'独立乱数の全列挙と残りHP分布が一致 '+JSON.stringify(HR));
 console.log('integrated audit '+JSON.stringify(IA));
