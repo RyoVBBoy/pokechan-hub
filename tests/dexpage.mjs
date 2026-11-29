@@ -581,6 +581,36 @@ const DO=await pg.evaluate(()=>{
   return {total:rows.length,errors:rows.filter(Boolean).length};
 });
 ok(DO.total===288&&DO.errors===0,'ダブル行動順：おいかぜ・トリックルーム・優先度・同速 '+JSON.stringify(DO));
+const ST=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  const mk=(types,ab,item=null)=>({p:{t:types},hp:100,max:100,ab,item,stg:{atk:0,def:0,spa:0,spd:0,spe:0}});
+  const checks=[
+    [86,['でんき'], 'pressure',true],[86,['じめん','ひこう'],'pressure',true],
+    [261,['ほのお'],'pressure',true],[86,['ノーマル'],'limber',true],
+    [86,['ノーマル'],'volt-absorb',true],[86,['ノーマル'],'lightning-rod',true],
+    [86,['ノーマル'],'motor-drive',true],[261,['ノーマル'],'water-veil',true],
+    [261,['ノーマル'],'water-bubble',true],[261,['ノーマル'],'thermal-exchange',true],
+    [261,['ノーマル'],'flash-fire',true],
+    [86,['ノーマル'],'magic-bounce',true],[261,['ノーマル'],'good-as-gold',true],
+    [86,['ノーマル'],'pressure',false],[261,['ノーマル'],'pressure',false],
+    [86,['ノーマル'],'quick-feet',false],[261,['ノーマル'],'guts',false],
+    [261,['ノーマル'],'marvel-scale',false]
+  ];
+  for(const [id,types,ab,blocked] of checks){
+    const a=mk(['ノーマル'],'pressure'),d=mk(types,ab),before=JSON.stringify([a,d]);
+    const v=reviewedStatusState(a,id,d);total++;
+    if(!v||v.blocked!==blocked||(!blocked&&(v.state.status!==(id===86?'par':'brn')||v.state===d||v.state.stg===d.stg))||before!==JSON.stringify([a,d]))failures.push({id,types,ab,v});
+  }
+  for(const id of [86,261]){
+    const a=mk(['ノーマル'],'prankster'),d=mk(['あく'],'pressure');
+    total++;if(reviewedStatusState(a,id,d)?.blocked!==true)failures.push({id,reason:'dark'});
+    for(const target of [{...d,item:'lumberry'},{...d,status:'psn'},{...d,hp:0},{...d,prot:true},{...d,ab:'unreviewed'}]){
+      total++;if(reviewedStatusState({...a,ab:'pressure'},id,target)!==null)failures.push({id,target});
+    }
+  }
+  return {total,failures};
+});
+ok(ST.total===30&&!ST.failures.length,'状態異常技：タイプ・特性・優先度・対象条件・元データ保持 '+JSON.stringify(ST.failures));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
