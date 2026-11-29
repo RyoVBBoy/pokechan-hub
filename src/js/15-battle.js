@@ -998,6 +998,18 @@ function reviewedTauntOptions(a,d,ids){
   if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
   return {blocked:false,disabled:ids.filter(id=>MVU[id][1]===2),available:ids.filter(id=>MVU[id][1]!==2)};
 }
+// Independent Encore eligibility after a specified successful previous action.
+// Deliberately excludes PP depletion, active volatiles, reflection resolution,
+// switching, duration and moves with special Encore restrictions.
+function reviewedEncoreOptions(a,d,ids,last,pp){
+  if(!a||!d||a.formErr||d.formErr||a.hp<=0||d.hp<=0||d.item||d.prot||!Array.isArray(d.p?.t)||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!MD[id])||!ids.includes(last)||!Number.isInteger(pp)||pp<=0)return null;
+  if(!['pressure','prankster','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','contrary'].includes(a.ab))return null;
+  // Restrict initial coverage to explicitly reviewed ordinary moves.
+  if(![89,58,85,94,337,245,453,583,14,349,187,105,355,113,115,446,182,197].includes(last))return null;
+  if((a.ab==='prankster'&&d.p.t.includes('あく'))||['aroma-veil','magic-bounce','good-as-gold'].includes(d.ab))return {blocked:true,available:ids.slice(),disabled:[]};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','oblivious'].includes(d.ab))return null;
+  return {blocked:false,available:[last],disabled:ids.filter(id=>id!==last)};
+}
 // Independent end-of-turn burn loss, with no other residual effects.
 // Reference formula already used by the legacy battle engine; device verification pending.
 function reviewedBurnEnd(d){
