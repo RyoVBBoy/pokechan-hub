@@ -8,3 +8,17 @@ export function scenario({price=480,members=0,aiPerMember=0,freeAiCost=0,fixed=0
   const profit=net+otherRevenue-costs;
   return {gross,net,costs,monthlyProfit:profit,annualizedProfit:profit*12};
 }
+
+
+// Minimum average paid membership for a hypothetical annual operating profit.
+export function requiredMembers(options={},annualTarget=10000000){
+  if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
+  const zero=scenario({...options,members:0});
+  const one=scenario({...options,members:1});
+  const contribution=one.monthlyProfit-zero.monthlyProfit;
+  if(zero.annualizedProfit>=annualTarget)return 0;
+  if(contribution<=0)return null;
+  const n=Math.ceil((annualTarget/12-zero.monthlyProfit)/contribution);
+  if(!Number.isSafeInteger(n))return null;
+  return n;
+}
