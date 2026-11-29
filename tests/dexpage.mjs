@@ -257,8 +257,20 @@ const IC=await pg.evaluate(()=>{
         }
         return false;
       }));
-      const bad=statusBad||screenBad||recoveryBad||megaBad||r.attempts>360||r.valid<1||r.valid>r.attempts||r.eligibleItems.some(x=>!r.attemptedItems.includes(x))||!h.includes('技・持ち物・能力ポイントの一体比較');
-      return {no:p.no,name:p.n,status:bad?'invalid report':'evaluated',ms,searchMs:Math.round(r.elapsedMs),candidates:r.best.length,attempts:r.attempts,recovery:r.recovery||null,screens:r.screens||[],statusIds:r.statusIds||[],leftovers:r.eligibleItems.includes('leftovers')};
+      const tauntBad=[r.baseline,...r.best].some(v=>v.rows.some((row,i)=>{
+        const ref=r.baseline.rows[i],op=r.opponents[i];
+        if(!Array.isArray(row.tauntScores)||row.tauntScores.length!==(r.taunt?2:0)||row.tauntScores.some((n,j)=>!Number.isInteger(n)||n<0||n>2||n<ref.tauntScores[j]))return true;
+        if(!r.taunt)return false;
+        const a=mkMon(p,'me',{...v.x,moves:v.x.moves.filter(id=>MV[id]).map(mvObj)});
+        const attacks=op.moves.map(m=>m.id),learn=LSD[op.p.no]?.[1]||[];
+        const extra=[349,187,14,105,355,113,115,446].filter(id=>learn.includes(id)&&MD[id]&&MVU[id]?.[1]===2).slice(0,Math.max(0,4-attacks.length));
+        const options=reviewedTauntOptions(a,op,[...attacks,...extra]);
+        if(!extra.length||!options)return true;
+        const disabled=options.disabled.length,prevented=!options.blocked&&(a.ab==='prankster'||effSpd(a,op)>effSpd(op,a))?disabled:0;
+        return row.tauntScores[0]!==disabled||row.tauntScores[1]!==prevented;
+      }));
+      const bad=tauntBad||statusBad||screenBad||recoveryBad||megaBad||r.attempts>360||r.valid<1||r.valid>r.attempts||r.eligibleItems.some(x=>!r.attemptedItems.includes(x))||!h.includes('技・持ち物・能力ポイントの一体比較');
+      return {no:p.no,name:p.n,status:bad?'invalid report':'evaluated',ms,searchMs:Math.round(r.elapsedMs),candidates:r.best.length,attempts:r.attempts,recovery:r.recovery||null,screens:r.screens||[],statusIds:r.statusIds||[],taunt:!!r.taunt,leftovers:r.eligibleItems.includes('leftovers')};
     }catch(e){return {no:p.no,name:p.n,status:'exception',error:String(e)}}
   });
 });
@@ -266,6 +278,7 @@ const ICS={total:IC.length,counts:IC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)
 console.log('integrated coverage '+JSON.stringify(ICS));
 console.log('integrated screen coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.screens?.length)));
 console.log('integrated status coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.statusIds?.length)));
+console.log('integrated taunt coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.taunt)));
 console.log('integrated recovery coverage '+JSON.stringify({direct:IC.filter(x=>x.status==='evaluated'&&x.recovery),leftovers:IC.filter(x=>x.status==='evaluated'&&x.leftovers).length}));
 ok(IC.some(x=>x.status==='evaluated'&&x.leftovers),'統合探索：たべのこし候補を実際に評価');
 const megaNos=await pg.evaluate(()=>MEGAP.map(p=>p.no));
@@ -289,6 +302,9 @@ const DC=await pg.evaluate(()=>[...new Map([...P,...MEGAP].map(p=>[p.no,p])).val
 const DCS={total:DC.length,counts:DC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{}),rows:DC};
 console.log('double integrated coverage '+JSON.stringify(DCS));
 console.log('double joint actual coverage '+JSON.stringify({total:DC.length,evaluated:DC.filter(x=>x.joint).length,withCandidates:DC.filter(x=>x.joint?.best>0).length,attempts:DC.reduce((n,x)=>n+(x.joint?.attempts||0),0),reasons:DC.reduce((a,x)=>{const k=x.jointReason||x.status;a[k]=(a[k]||0)+1;return a},{})}));
+const doubleTaunt=DC.filter(x=>x.joint&&x.moves.includes(269));
+console.log('double taunt integrated coverage '+JSON.stringify(doubleTaunt));
+ok(doubleTaunt.every(x=>x.joint.statusReviewed.includes(269)&&!x.joint.statusUnreviewed.includes(269)),'ダブル統合探索：ちょうはつ評価範囲 '+JSON.stringify(doubleTaunt.map(x=>x.no)));
 const doubleStatus=DC.filter(x=>x.joint&&x.moves.some(id=>id===86||id===261));
 console.log('double status integrated coverage '+JSON.stringify(doubleStatus));
 ok(doubleStatus.every(x=>x.moves.filter(id=>id===86||id===261).every(id=>x.joint.statusReviewed.includes(id)&&!x.joint.statusUnreviewed.includes(id))),'ダブル統合探索：状態異常技の評価範囲 '+JSON.stringify(doubleStatus.map(x=>x.no)));
