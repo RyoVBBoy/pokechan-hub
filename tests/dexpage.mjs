@@ -24,6 +24,21 @@ const FA=await pg.evaluate(()=>{
 });
 console.log('first action scope audit '+JSON.stringify(FA));
 ok(FA.total===110&&!FA.failures.length,'初回限定技10種：実データ照合と未対応条件の拒否 '+JSON.stringify(FA.failures));
+const FB=await pg.evaluate(()=>{
+ const expected={136:[130,90,0,'かくとう'],682:[130,100,1,'ほのお'],690:[120,100,0,'ひこう'],892:[120,100,0,'でんき'],893:[160,100,0,'はがね'],916:[100,95,0,'でんき'],917:[75,100,1,'エスパー'],609:[20,100,0,'でんき']};
+ const failures=[];let total=0;
+ for(const [key,v] of Object.entries(expected)){
+  const id=Number(key);if(!MV[id]){failures.push({id,reason:'missing'});continue;}
+  const m=mvObj(id),spec=gmFirstActionSpec(m);total++;
+  if(!spec||JSON.stringify(spec.slice(0,4))!==JSON.stringify(v))failures.push({id,reason:'metadata'});
+  for(const [k,b] of Object.entries({pow:1,acc:1,cls:2,t:'invalid',pri:1,tg:1,minH:2,maxH:2,drain:-50,e:{}})){total++;if(gmFirstActionSpec({...m,[k]:b}))failures.push({id,k});}
+  if([682,892].includes(id))for(const [a,want] of [[{t:[v[3]],ab:'pressure'},true],[{t:['ノーマル'],ab:'pressure'},false],[{t:[v[3]],ab:'protean'},false],[{t:[v[3]],ab:'libero'},false]]){total++;if(gmFirstActionCondition(m,a,{})!==want)failures.push({id,a});}
+ }
+ for(const id of [248,809]){total++;if(!MV[id]||gmFirstActionSpec(mvObj(id)))failures.push({id,reason:'unsafe damage inclusion'});}
+ return {total,failures};
+});
+console.log('conditional first action scope audit '+JSON.stringify(FB));
+ok(FB.total===98&&!FB.failures.length,'追加8技の条件と遅延・持ち物依存技の除外 '+JSON.stringify(FB.failures));
 const SAMPLE=[445,10058,10309,6,681,279,902,130];
 for(const no of SAMPLE){
   await open(no);
