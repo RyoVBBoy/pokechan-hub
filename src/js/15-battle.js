@@ -802,7 +802,7 @@ const REVIEWED_SELF_STAGES={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2}
 // Isolated self-inflicted stage changes: these abilities do not alter
 // the reviewed move deltas (except the explicit multipliers and Sheer Force). External stage drops and end-turn effects
 // are not part of this predicate.
-const REVIEWED_POST_STAGE_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','contrary','simple','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','sheer-force','keen-eye','scrappy','clear-body','sharpness','unnerve','battle-armor','magic-bounce','lightning-rod','strong-jaw','tough-claws','regenerator','solar-power','fire-mane','gluttony','speed-boost','drought']);
+const REVIEWED_POST_STAGE_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','contrary','simple','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','sheer-force','keen-eye','scrappy','clear-body','sharpness','unnerve','battle-armor','magic-bounce','lightning-rod','strong-jaw','tough-claws','regenerator','solar-power','fire-mane','gluttony','speed-boost','drought','guts','chlorophyll','flash-fire','slush-rush','iron-fist','sap-sipper','torrent','heatproof','aerilate','skill-link','adaptability','swift-swim','infiltrator','bulletproof','no-guard']);
 // Drought is not activated here: these are already-established neutral-field states.
 // These two abilities do not alter immediate self-stage deltas. The isolated
 // benchmark excludes turn-end Speed Boost and quarter-HP-triggered berries.
