@@ -989,6 +989,15 @@ function reviewedStatusState(a,id,d){
   if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
   return {blocked:false,state:{...d,stg:{...d.stg},status:spec[1]}};
 }
+// Taunt evidence for a declared target move list, after successful application.
+// No turn-duration, forced Struggle, switching, or prediction of move choice.
+function reviewedTauntOptions(a,d,ids){
+  if(!a||!d||a.formErr||d.formErr||a.hp<=0||d.hp<=0||d.item||d.prot||!Array.isArray(d.p?.t)||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!MD[id]||!MVU[id]||![0,1,2].includes(MVU[id][1])))return null;
+  if(!['pressure','prankster','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard'].includes(a.ab))return null;
+  if((a.ab==='prankster'&&d.p.t.includes('あく'))||['oblivious','aroma-veil','magic-bounce','good-as-gold'].includes(d.ab))return {blocked:true,disabled:[],available:ids.slice()};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  return {blocked:false,disabled:ids.filter(id=>MVU[id][1]===2),available:ids.filter(id=>MVU[id][1]!==2)};
+}
 // Independent end-of-turn burn loss, with no other residual effects.
 // Reference formula already used by the legacy battle engine; device verification pending.
 function reviewedBurnEnd(d){
