@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {summarizeWeek} from './weekly-metrics.mjs';
+const dates=Array.from({length:7},(_,i)=>'2026-11-'+String(23+i));
+const days=Object.fromEntries(dates.map(d=>[d,{visit:10,view:20,req:50,ai:2,ai_ng:0}]));
+assert.deepEqual(summarizeWeek(days,dates).visit,{observedDays:7,total:70});
+assert.deepEqual(summarizeWeek(days,dates).ai_ng,{observedDays:7,total:0});
+delete days[dates[0]].ai;
+assert.deepEqual(summarizeWeek(days,dates).ai,{observedDays:6,total:null});
+days[dates[1]].view=-1;
+assert.deepEqual(summarizeWeek(days,dates).view,{observedDays:6,total:null});
+assert.throws(()=>summarizeWeek(days,dates.slice(1)),RangeError);
+assert.throws(()=>summarizeWeek(days,dates.map(()=>dates[0])),RangeError);
+console.log('Weekly aggregate checks passed');
