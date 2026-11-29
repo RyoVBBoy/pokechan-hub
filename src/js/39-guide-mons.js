@@ -662,7 +662,7 @@ function monGuide(p,o={}){
                   const active=id===115?n.cls===0:n.cls===1;
                   const v=rollSupport(op,c,n,{spread:!!n.tg,screen:active});if(!v)return null;
                   scores.push(Math.max(0,c.hp-v[1]));
-                  const order=reviewedDoubleOrder(c,{id,cls:2,pri:0},op,n);
+                  const order=reviewedScreenOrder(c,id,op,n);
                   const plain=rollSupport(op,c,n,{spread:!!n.tg,screen:false});if(!plain)return null;
                   scores.push(Math.max(0,c.hp-(order?.order===1?v[1]:order?.order===0?Math.max(v[1],plain[1]):plain[1])));
                 }
@@ -1156,7 +1156,7 @@ function monGuide(p,o={}){
             const v=bounds(op,a,m,active);if(!v)return reject('screen bounds',{id,move:m.id,opponent:op.p.no});
             wallHP.push(Math.max(0,a.hp-v.lossHi));
             // Independent neutral-field first action; unknown order is conservatively unshielded.
-            const order=reviewedDoubleOrder(a,{id,cls:2,pri:a.ab==='prankster'?1:0},op,m);
+            const order=reviewedScreenOrder(a,id,op,m);
             const plain=bounds(op,a,m,false);if(!plain)return reject('screen turn bounds',{id,move:m.id});
             wallTurnHP.push(Math.max(0,a.hp-(order?.order===1?v.lossHi:order?.order===0?Math.max(v.lossHi,plain.lossHi):plain.lossHi)));
           }
