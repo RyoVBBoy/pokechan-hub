@@ -286,8 +286,13 @@ const IC=await pg.evaluate(()=>{
         }
         return JSON.stringify(expected)!==JSON.stringify(row.encoreScores);
       }));
-      const bad=encoreBad||tauntBad||statusBad||screenBad||recoveryBad||megaBad||r.attempts>360||r.valid<1||r.valid>r.attempts||r.eligibleItems.some(x=>!r.attemptedItems.includes(x))||!h.includes('技・持ち物・能力ポイントの一体比較');
-      return {no:p.no,name:p.n,status:bad?'invalid report':'evaluated',ms,searchMs:Math.round(r.elapsedMs),candidates:r.best.length,attempts:r.attempts,recovery:r.recovery||null,screens:r.screens||[],statusIds:r.statusIds||[],taunt:!!r.taunt,encore:!!r.encore,leftovers:r.eligibleItems.includes('leftovers')};
+      const rockBad=[r.baseline,...r.best].some(v=>v.rows.some((row,i)=>{
+        const ref=r.baseline.rows[i],op=r.opponents[i];
+        if(!Array.isArray(row.rockScores)||row.rockScores.length!==(r.rock?1:0)||row.rockScores.some((n,j)=>!Number.isInteger(n)||n<0||n>op.hp||n<ref.rockScores[j]))return true;
+        return false;
+      }));
+      const bad=rockBad||encoreBad||tauntBad||statusBad||screenBad||recoveryBad||megaBad||r.attempts>360||r.valid<1||r.valid>r.attempts||r.eligibleItems.some(x=>!r.attemptedItems.includes(x))||!h.includes('技・持ち物・能力ポイントの一体比較');
+      return {no:p.no,name:p.n,status:bad?'invalid report':'evaluated',ms,searchMs:Math.round(r.elapsedMs),candidates:r.best.length,attempts:r.attempts,recovery:r.recovery||null,screens:r.screens||[],statusIds:r.statusIds||[],taunt:!!r.taunt,encore:!!r.encore,rock:!!r.rock,leftovers:r.eligibleItems.includes('leftovers')};
     }catch(e){return {no:p.no,name:p.n,status:'exception',error:String(e)}}
   });
 });
@@ -297,6 +302,7 @@ console.log('integrated screen coverage '+JSON.stringify(IC.filter(x=>x.status==
 console.log('integrated status coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.statusIds?.length)));
 console.log('integrated taunt coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.taunt)));
 console.log('integrated encore coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.encore)));
+console.log('integrated rock coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.rock)));
 console.log('integrated recovery coverage '+JSON.stringify({direct:IC.filter(x=>x.status==='evaluated'&&x.recovery),leftovers:IC.filter(x=>x.status==='evaluated'&&x.leftovers).length}));
 ok(IC.some(x=>x.status==='evaluated'&&x.leftovers),'統合探索：たべのこし候補を実際に評価');
 const megaNos=await pg.evaluate(()=>MEGAP.map(p=>p.no));
@@ -320,6 +326,9 @@ const DC=await pg.evaluate(()=>[...new Map([...P,...MEGAP].map(p=>[p.no,p])).val
 const DCS={total:DC.length,counts:DC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{}),rows:DC};
 console.log('double integrated coverage '+JSON.stringify(DCS));
 console.log('double joint actual coverage '+JSON.stringify({total:DC.length,evaluated:DC.filter(x=>x.joint).length,withCandidates:DC.filter(x=>x.joint?.best>0).length,attempts:DC.reduce((n,x)=>n+(x.joint?.attempts||0),0),reasons:DC.reduce((a,x)=>{const k=x.jointReason||x.status;a[k]=(a[k]||0)+1;return a},{})}));
+const doubleRock=DC.filter(x=>x.joint&&x.moves.includes(446));
+console.log('double rock integrated coverage '+JSON.stringify(doubleRock));
+ok(doubleRock.every(x=>x.joint.statusReviewed.includes(446)&&!x.joint.statusUnreviewed.includes(446)),'ダブル統合探索：ステルスロック評価範囲 '+JSON.stringify(doubleRock.map(x=>x.no)));
 const doubleEncore=DC.filter(x=>x.joint&&x.moves.includes(227));
 console.log('double encore integrated coverage '+JSON.stringify(doubleEncore));
 ok(doubleEncore.every(x=>x.joint.statusReviewed.includes(227)&&!x.joint.statusUnreviewed.includes(227)),'ダブル統合探索：アンコール評価範囲 '+JSON.stringify(doubleEncore.map(x=>x.no)));
@@ -1185,9 +1194,9 @@ const CANDIDATE_RANK_AUDIT=await pg.evaluate(()=>{
     total++;if(gmIntegratedBuildRank({rows:[a,a]},{rows:[a,b]})<=0)failures.push('build '+k);
     total++;if(gmIntegratedBuildRank({rows:[a,b]},{rows:[a,a]})>=0)failures.push('reverse '+k);
   }
-  for(const k of ['wallHP','wallTurnHP','statusScores','tauntScores','encoreScores']){
+  for(const k of ['wallHP','wallTurnHP','statusScores','tauntScores','encoreScores','rockScores']){
     for(let i=0;i<2;i++){
-      const base={...a,wallHP:[10,10],wallTurnHP:[10,10],statusScores:[10,10],tauntScores:[0,0],encoreScores:[0,0]},next={...base,hit:{id:2},[k]:base[k].map((v,j)=>v+(i===j?1:0))};
+      const base={...a,wallHP:[10,10],wallTurnHP:[10,10],statusScores:[10,10],tauntScores:[0,0],encoreScores:[0,0],rockScores:[0,0]},next={...base,hit:{id:2},[k]:base[k].map((v,j)=>v+(i===j?1:0))};
       total++;if(gmIntegratedBuildRank({rows:[base,base]},{rows:[base,next]})<=0)failures.push('support '+k+':'+i);
       total++;if(gmIntegratedBuildRank({rows:[base,next]},{rows:[base,base]})>=0)failures.push('support reverse '+k+':'+i);
     }
@@ -1195,7 +1204,7 @@ const CANDIDATE_RANK_AUDIT=await pg.evaluate(()=>{
   total++;if([{...a,hit:{id:2}},a].sort(gmIntegratedChoiceRank)[0]!==a)failures.push('tie');
   return {total,failures};
 });
-ok(CANDIDATE_RANK_AUDIT.total===48&&!CANDIDATE_RANK_AUDIT.failures.length,'統合探索順位：全評価指標・逆順・同値 '+JSON.stringify(CANDIDATE_RANK_AUDIT));
+ok(CANDIDATE_RANK_AUDIT.total===52&&!CANDIDATE_RANK_AUDIT.failures.length,'統合探索順位：全評価指標・逆順・同値 '+JSON.stringify(CANDIDATE_RANK_AUDIT));
 const STEEL_BEAM_AUDIT=await pg.evaluate(()=>{
   const m=mvObj(796),failures=[];let total=0;
   for(const max of [1,2,199,200,201])for(const hp of [...new Set([0,1,Math.floor(max/2),Math.ceil(max/2),max])])for(const ab of ['pressure','magic-guard','rock-head','sheer-force'])for(const item of [null,'lifeorb'])for(const [executed,hit] of [[false,false],[true,false],[true,true]]){
