@@ -726,6 +726,26 @@ function monGuide(p,o={}){
       const lo=Math.min(...vals),hi=Math.max(...vals),ko=koInfo(r,d.hp);
       return {m,lo,hi,hp:d.max,ko,acc:accOf(a,m,d)};
     };
+    const statusEvidenceHTML=(a,d)=>{
+      const rows=s.moves.filter(id=>id===86||id===261).flatMap(id=>{
+        const v=reviewedStatusState(a,id,d);
+        if(!v)return [];
+        if(v.blocked)return ['<p>'+esc(mName(id))+'：この条件では相手への状態異常付与なし（タイプ・特性・優先度による無効または反射）。</p>'];
+        const target=v.state,sa=effSpd(a,d),before=effSpd(d,a),after=effSpd(target,a);
+        if(![sa,before,after].every(Number.isFinite))return [];
+        const lines=[];
+        for(const m of d.moves){
+          const x=result(d,a,m),y=result(target,a,m);
+          if(x&&y)lines.push('<p>被ダメージ '+esc(mName(m.id))+'：'+x.lo+'〜'+x.hi+' → '+y.lo+'〜'+y.hi+' HP</p>');
+        }
+        for(const m of a.moves){
+          const x=result(a,d,m),y=result(a,target,m);
+          if(x&&y)lines.push('<p>与ダメージ '+esc(mName(m.id))+'：'+x.lo+'〜'+x.hi+' → '+y.lo+'〜'+y.hi+' HP</p>');
+        }
+        return ['<p>'+esc(mName(id))+'：相手の素早さ '+before+' → '+after+'（自分 '+sa+'）</p>'+lines.join('')];
+      });
+      return rows.length?'<details class="gset-alt"><summary>状態異常成立後の比較</summary><p class="vcap">命中・成立後の独立条件。相手の持ち物なし、天候なし。状態異常技の命中率、使用中の被弾、行動不能、反射先、ターン終了処理は未評価。統合最適化の対象外です。</p>'+rows.join('')+'</details>':'';
+    };
     const firstActionHTML=(a,d)=>{
       if(a.formErr||d.formErr||[a,d].some(x=>CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)||x.ab==='parental-bond'))return '';
       const rows=a.moves.flatMap(m=>{
@@ -1209,8 +1229,8 @@ function monGuide(p,o={}){
         if(!op.formErr)opponents.push(op);
         const out=me.moves.map(m=>result(me,op,m)).filter(Boolean);
         const inc=op.moves.map(m=>result(op,me,m)).filter(Boolean);
-        const first=firstActionHTML(me,op);if(!out.length&&!inc.length&&!first)return '';
-        return '<details class="gset-alt"><summary>'+esc(q.n)+'との比較</summary><p class="vcap">相手：'+esc(ABN[x.ab]||x.ab)+'・持ち物なし・'+esc(natName(x.up,x.dn))+'・'+x.sp.map((v,i)=>v?SN[i]+v:'').filter(Boolean).join('・')+'</p><b>与えるダメージ</b>'+out.map(y=>'<p>'+line(y)+'</p>').join('')+'<b>受けるダメージ</b>'+inc.map(y=>'<p>'+line(y)+'</p>').join('')+thresholds(me,op,out,inc)+jointPlan(me,op,out,inc)+setupHTML(me,op)+berryPlan(me,op)+itemPlans(me,op)+first+'</details>';
+        const first=firstActionHTML(me,op),status=statusEvidenceHTML(me,op);if(!out.length&&!inc.length&&!first&&!status)return '';
+        return '<details class="gset-alt"><summary>'+esc(q.n)+'との比較</summary><p class="vcap">相手：'+esc(ABN[x.ab]||x.ab)+'・持ち物なし・'+esc(natName(x.up,x.dn))+'・'+x.sp.map((v,i)=>v?SN[i]+v:'').filter(Boolean).join('・')+'</p><b>与えるダメージ</b>'+out.map(y=>'<p>'+line(y)+'</p>').join('')+'<b>受けるダメージ</b>'+inc.map(y=>'<p>'+line(y)+'</p>').join('')+thresholds(me,op,out,inc)+jointPlan(me,op,out,inc)+setupHTML(me,op)+berryPlan(me,op)+itemPlans(me,op)+first+status+'</details>';
       }).join('');
       return sections?'<details class="gset-alt"><summary>火力・耐久の計算例</summary><p class="vcap">双方HP満タン・ランク0・天候なし。通常技の偶発的な急所は含みません。比較用の固定育成であり、環境使用率ではありません。確定数は命中を前提とした計算機の推定で、反動・交代・ターン終了時の回復などは別途確認してください。</p>'+sections+movePlans(me,opponents)+integratedPlans(me,opponents)+'</details>':'';
     }catch(e){return '<p class="vcap">火力・耐久の比較は計算できませんでした。</p>'}finally{B.weather=sw}
