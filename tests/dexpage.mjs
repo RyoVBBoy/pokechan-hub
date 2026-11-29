@@ -243,13 +243,13 @@ const IC=await pg.evaluate(()=>{
       }));
       const statusBad=[r.baseline,...r.best].some(v=>v.rows.some((row,i)=>{
         const ids=r.statusIds||[],op=r.opponents[i],x=v.x,ref=r.baseline.rows[i];
-        if(!Array.isArray(row.statusScores)||row.statusScores.length!==ids.length*4||row.statusScores.some((n,j)=>!Number.isFinite(n)||n<ref.statusScores[j]))return true;
+        if(!Array.isArray(row.statusScores)||row.statusScores.length!==ids.length*6||row.statusScores.some((n,j)=>!Number.isFinite(n)||n<ref.statusScores[j]))return true;
         if(!ids.length)return false;
         const a=mkMon(p,'me',{...x,moves:x.moves.filter(id=>MV[id]).map(mvObj)});
         for(let j=0;j<ids.length;j++){
-          const v=reviewedStatusState(a,ids[j],op),[quality,hp,order,acc]=row.statusScores.slice(4*j,4*j+4);
-          if(!v||acc!==reviewedStatusAccuracy(a,ids[j],op)||quality<0||quality>1||!Number.isInteger(hp)||hp<0||hp>a.max||![-1,0,1].includes(order))return true;
-          if(v.blocked){if(quality!==0||hp!==0||order!==0)return true;continue;}
+          const v=reviewedStatusState(a,ids[j],op),[quality,hp,order,acc,turnHP,chance]=row.statusScores.slice(6*j,6*j+6);
+          if(!v||acc!==reviewedStatusAccuracy(a,ids[j],op)||!Number.isInteger(turnHP)||turnHP<0||turnHP>a.max||chance<0||chance>acc||quality<0||quality>1||!Number.isInteger(hp)||hp<0||hp>a.max||![-1,0,1].includes(order))return true;
+          if(v.blocked){if(quality!==0||hp!==0||order!==0||turnHP!==0||chance!==0)return true;continue;}
           const target=v.state;
           if(order!==Math.sign(effSpd(a,target)-effSpd(target,a)))return true;
         }
@@ -644,6 +644,21 @@ const STA=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(STA.total===62&&!STA.failures.length,'状態異常命中率：命中回避ランク・無効条件・元データ保持 '+JSON.stringify(STA.failures));
+const STE=await pg.evaluate(()=>{
+  let total=0;const failures=[];
+  for(const hp of [1,50,100])for(const order of [null,-1,0,1])for(const acc of [0,85,90,100])for(const plain of [0,30,100])for(const modified of [0,15,150]){
+    const v=reviewedStatusExchange(hp,order,acc,plain,modified);
+    const firsts=order===1?[true]:order===-1?[false]:[true,false];
+    const expected=firsts.map(first=>{
+      const miss=Math.max(0,hp-plain),can=first||plain<hp,hit=first?Math.max(0,hp-modified):miss,chance=can?acc:0;
+      const possible=[];if(chance>0)possible.push(hit);if(chance<100)possible.push(miss);
+      return {first,missHP:miss,hitHP:hit,canAct:can,chance,worst:Math.min(...possible)};
+    });
+    total++;if(!v||JSON.stringify(v.rows)!==JSON.stringify(expected)||v.minHP!==Math.min(...expected.map(x=>x.worst))||v.minChance!==Math.min(...expected.map(x=>x.chance)))failures.push({hp,order,acc,plain,modified,v,expected});
+  }
+  return {total,failures};
+});
+ok(STE.total===432&&!STE.failures.length,'状態異常使用ターン：命中・失敗・先後・同速・ひんし '+JSON.stringify(STE.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
