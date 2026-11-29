@@ -22,6 +22,12 @@ function gmIntegratedBuildRank(a,b){
   }
   return 0;
 }
+// Separate first-use damage evidence; never enroll these moves in joint search.
+const GM_FIRST_ACTION={"37":[120,100,0,"ノーマル","連続行動・こんらん"],"80":[120,100,1,"くさ","連続行動・こんらん"],"200":[120,100,0,"ドラゴン","連続行動・こんらん"],"253":[90,100,1,"ノーマル","連続行動・眠り防止"],"369":[70,100,0,"むし","交代"],"521":[70,100,1,"でんき","交代"],"676":[90,100,1,"むし","味方への回復"],"812":[60,100,0,"みず","交代"],"833":[120,100,0,"ほのお","連続行動・こんらん"],"861":[80,100,0,"こおり","フィールド解除"]};
+function gmFirstActionSpec(m){
+  const v=m&&GM_FIRST_ACTION[m.id];
+  return v&&m.pow===v[0]&&m.acc===v[1]&&m.cls===v[2]&&m.t===v[3]&&m.pri===0&&m.tg===0&&m.minH===1&&m.maxH===1&&m.drain===0&&m.e?.o===1?v:null;
+}
 const GM_PSET=['swordsdance','dragondance','bulkup','bellydrum','shiftgear','coil','tidyup','curse','noretreat','victorydance','howl','honeclaws','filletaway'];
 const GM_SSET=['nastyplot','quiverdance','calmmind','tailglow','geomancy','takeheart'];
 const GM_BSET=['shellsmash','growth','workup'];
@@ -700,6 +706,17 @@ function monGuide(p,o={}){
       const lo=Math.min(...vals),hi=Math.max(...vals),ko=koInfo(r,d.hp);
       return {m,lo,hi,hp:d.max,ko,acc:accOf(a,m,d)};
     };
+    const firstActionHTML=(a,d)=>{
+      if(a.formErr||d.formErr||[a,d].some(x=>CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)||x.ab==='parental-bond'))return '';
+      const rows=a.moves.flatMap(m=>{
+        const spec=gmFirstActionSpec(m);if(!spec||!moveUsable(m,{a,d}).ok)return [];
+        const r=dmgRolls(a,m,d,{format:'single',spread:false,crit:false,protean:true,noNext:true});
+        if(!r.length||r.dist||r.fband||!r.every(Number.isFinite))return [];
+        const acc=accOf(a,m,d);if(!Number.isFinite(acc))return [];
+        return ['<p>'+esc(mName(m.id))+'：'+Math.min(...r)+'〜'+Math.max(...r)+' / '+d.max+' HP（命中 '+acc+'%）／未評価：'+esc(spec[4])+'</p>'];
+      });
+      return rows.length?'<details class="gset-alt"><summary>初回の攻撃ダメージ（特殊効果は別）</summary><p class="vcap">シングル・初回・命中時の通常ダメージのみ。交代、連続行動、混乱、回復、場の変化、攻撃後のHPや確定数は評価しません。統合最適化の対象外です。</p>'+rows.join('')+'</details>':'';
+    };
     // Exact one-axis search, with the other allocations held fixed.
     // Only show targets that the existing build achieves and can preserve with fewer AP.
     const minAP=(idx,goal)=>{
@@ -1156,8 +1173,8 @@ function monGuide(p,o={}){
         if(!op.formErr)opponents.push(op);
         const out=me.moves.map(m=>result(me,op,m)).filter(Boolean);
         const inc=op.moves.map(m=>result(op,me,m)).filter(Boolean);
-        if(!out.length&&!inc.length)return '';
-        return '<details class="gset-alt"><summary>'+esc(q.n)+'との比較</summary><p class="vcap">相手：'+esc(ABN[x.ab]||x.ab)+'・持ち物なし・'+esc(natName(x.up,x.dn))+'・'+x.sp.map((v,i)=>v?SN[i]+v:'').filter(Boolean).join('・')+'</p><b>与えるダメージ</b>'+out.map(y=>'<p>'+line(y)+'</p>').join('')+'<b>受けるダメージ</b>'+inc.map(y=>'<p>'+line(y)+'</p>').join('')+thresholds(me,op,out,inc)+jointPlan(me,op,out,inc)+setupHTML(me,op)+berryPlan(me,op)+itemPlans(me,op)+'</details>';
+        const first=firstActionHTML(me,op);if(!out.length&&!inc.length&&!first)return '';
+        return '<details class="gset-alt"><summary>'+esc(q.n)+'との比較</summary><p class="vcap">相手：'+esc(ABN[x.ab]||x.ab)+'・持ち物なし・'+esc(natName(x.up,x.dn))+'・'+x.sp.map((v,i)=>v?SN[i]+v:'').filter(Boolean).join('・')+'</p><b>与えるダメージ</b>'+out.map(y=>'<p>'+line(y)+'</p>').join('')+'<b>受けるダメージ</b>'+inc.map(y=>'<p>'+line(y)+'</p>').join('')+thresholds(me,op,out,inc)+jointPlan(me,op,out,inc)+setupHTML(me,op)+berryPlan(me,op)+itemPlans(me,op)+first+'</details>';
       }).join('');
       return sections?'<details class="gset-alt"><summary>火力・耐久の計算例</summary><p class="vcap">双方HP満タン・ランク0・天候なし。通常技の偶発的な急所は含みません。比較用の固定育成であり、環境使用率ではありません。確定数は命中を前提とした計算機の推定で、反動・交代・ターン終了時の回復などは別途確認してください。</p>'+sections+movePlans(me,opponents)+integratedPlans(me,opponents)+'</details>':'';
     }catch(e){return '<p class="vcap">火力・耐久の比較は計算できませんでした。</p>'}finally{B.weather=sw}
