@@ -1077,10 +1077,17 @@ const CANDIDATE_RANK_AUDIT=await pg.evaluate(()=>{
     total++;if(gmIntegratedBuildRank({rows:[a,a]},{rows:[a,b]})<=0)failures.push('build '+k);
     total++;if(gmIntegratedBuildRank({rows:[a,b]},{rows:[a,a]})>=0)failures.push('reverse '+k);
   }
+  for(const k of ['wallHP','wallTurnHP','statusScores','tauntScores']){
+    for(let i=0;i<2;i++){
+      const base={...a,wallHP:[10,10],wallTurnHP:[10,10],statusScores:[10,10],tauntScores:[0,0]},next={...base,hit:{id:2},[k]:base[k].map((v,j)=>v+(i===j?1:0))};
+      total++;if(gmIntegratedBuildRank({rows:[base,base]},{rows:[base,next]})<=0)failures.push('support '+k+':'+i);
+      total++;if(gmIntegratedBuildRank({rows:[base,next]},{rows:[base,base]})>=0)failures.push('support reverse '+k+':'+i);
+    }
+  }
   total++;if([{...a,hit:{id:2}},a].sort(gmIntegratedChoiceRank)[0]!==a)failures.push('tie');
   return {total,failures};
 });
-ok(CANDIDATE_RANK_AUDIT.total===28&&!CANDIDATE_RANK_AUDIT.failures.length,'統合探索順位：全評価指標・逆順・同値 '+JSON.stringify(CANDIDATE_RANK_AUDIT));
+ok(CANDIDATE_RANK_AUDIT.total===44&&!CANDIDATE_RANK_AUDIT.failures.length,'統合探索順位：全評価指標・逆順・同値 '+JSON.stringify(CANDIDATE_RANK_AUDIT));
 const STEEL_BEAM_AUDIT=await pg.evaluate(()=>{
   const m=mvObj(796),failures=[];let total=0;
   for(const max of [1,2,199,200,201])for(const hp of [...new Set([0,1,Math.floor(max/2),Math.ceil(max/2),max])])for(const ab of ['pressure','magic-guard','rock-head','sheer-force'])for(const item of [null,'lifeorb'])for(const [executed,hit] of [[false,false],[true,false],[true,true]]){
