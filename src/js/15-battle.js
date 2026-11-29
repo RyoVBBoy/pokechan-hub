@@ -1000,6 +1000,25 @@ function reviewedStatusAccuracy(a,id,d){
   const acc=accOf(a,m,d);
   return Number.isFinite(acc)&&acc>=0&&acc<=100?acc:null;
 }
+// Independent exchange: one incoming attack lands, no secondary effects or full paralysis.
+// Both hit and miss branches are retained; unknown order uses both possibilities.
+function reviewedStatusExchange(hp,order,acc,plain,modified){
+  if(!Number.isSafeInteger(hp)||hp<1||![null,-1,0,1].includes(order)||!Number.isFinite(acc)||acc<0||acc>100||![plain,modified].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
+  const orders=order===1?[true]:order===-1?[false]:[true,false];
+  const rows=orders.map(first=>{
+    const missHP=Math.max(0,hp-plain),canAct=first||missHP>0;
+    const hitHP=first?Math.max(0,hp-modified):missHP;
+    const chance=canAct?acc:0;
+    const worst=chance===100?hitHP:chance===0?missHP:Math.min(hitHP,missHP);
+    return {first,missHP,hitHP,canAct,chance,worst};
+  });
+  return {rows,minHP:Math.min(...rows.map(r=>r.worst)),minChance:Math.min(...rows.map(r=>r.chance))};
+}
+function reviewedStatusActionOrder(a,id,d,m){
+  if(![86,261].includes(id))return null;
+  // Same neutral-field priority mechanics as the reviewed self-side screen action.
+  return reviewedScreenOrder(a,113,d,m);
+}
 // Neutral-field screen order. Prankster boosts self-side status moves, not opposing attacks.
 // Unknown priority effects deliberately return null; callers use unshielded damage.
 function reviewedScreenOrder(a,id,d,m){
