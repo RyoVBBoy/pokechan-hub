@@ -897,7 +897,9 @@ function reviewedDrainAfterHit(a,mv,dealt,d){
    Keep the ability/item scope explicit; expand only after separate review. */
 const REVIEWED_SETUP={349:{atk:1,spe:1},14:{atk:2},417:{spa:2},483:{spa:1,spd:1,spe:1},504:{atk:2,spa:2,spe:2,def:-1,spd:-1},347:{spa:1,spd:1},339:{atk:1,def:1},97:{spe:2},334:{def:2},133:{spd:2},397:{spe:2},187:{atk:6}};
 // Magic Bounce and Sharpness do not modify the user's isolated self-boost action.
-const REVIEWED_SETUP_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary','magic-bounce','sharpness']);
+const REVIEWED_SETUP_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary','magic-bounce','sharpness','guts','chlorophyll','quick-feet','flash-fire','sheer-force','sand-rush','slush-rush','iron-fist','tough-claws','scrappy','liquid-voice','keen-eye','sap-sipper','torrent','heatproof','mega-launcher','aerilate','skill-link','solar-power','adaptability','swift-swim','sand-force','infiltrator','bulletproof','no-guard','aura-guard']);
+// Added abilities are evaluated only after a successful isolated self-boost;
+// weather, entry effects, contact reactions, and end-turn effects are not simulated.
 // A stone is inert in these isolated actions once the exact Mega form is resolved.
 function reviewedFixedMegaItem(a){
   if(!a||!a.p||!a.item||a.formErr||!MEGA[a.item])return false;
