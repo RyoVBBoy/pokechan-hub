@@ -269,8 +269,25 @@ const IC=await pg.evaluate(()=>{
         const disabled=options.disabled.length,prevented=!options.blocked&&(a.ab==='prankster'||effSpd(a,op)>effSpd(op,a))?disabled:0;
         return row.tauntScores[0]!==disabled||row.tauntScores[1]!==prevented;
       }));
-      const bad=tauntBad||statusBad||screenBad||recoveryBad||megaBad||r.attempts>360||r.valid<1||r.valid>r.attempts||r.eligibleItems.some(x=>!r.attemptedItems.includes(x))||!h.includes('技・持ち物・能力ポイントの一体比較');
-      return {no:p.no,name:p.n,status:bad?'invalid report':'evaluated',ms,searchMs:Math.round(r.elapsedMs),candidates:r.best.length,attempts:r.attempts,recovery:r.recovery||null,screens:r.screens||[],statusIds:r.statusIds||[],taunt:!!r.taunt,leftovers:r.eligibleItems.includes('leftovers')};
+      const encoreBad=[r.baseline,...r.best].some(v=>v.rows.some((row,i)=>{
+        const ref=r.baseline.rows[i],op=r.opponents[i];
+        if(!Array.isArray(row.encoreScores)||row.encoreScores.length!==ref.encoreScores.length||row.encoreScores.some((n,j)=>!Number.isInteger(n)||n<0||n>3||n<ref.encoreScores[j]))return true;
+        if(!r.encore)return row.encoreScores.length!==0;
+        const a=mkMon(p,'me',{...v.x,moves:v.x.moves.filter(id=>MV[id]).map(mvObj)});
+        const attacks=op.moves.map(m=>m.id),learn=LSD[op.p.no]?.[1]||[];
+        const extra=[349,187,14,105,355,113,115,446].filter(id=>learn.includes(id)&&MD[id]&&MVU[id]?.[1]===2).slice(0,Math.max(0,4-attacks.length));
+        if(!extra.length)return true;
+        const ids=[...attacks,...extra],expected=[];
+        const pa=a.ab==='prankster'?1:0,sa=effSpd(a,op),sd=effSpd(op,a);
+        for(const last of extra){
+          const v=reviewedEncoreOptions(a,op,ids,last,1);if(!v)return true;
+          const prevented=v.blocked?0:op.moves.filter(m=>v.disabled.includes(m.id)&&(pa>effPri(op,m)||pa===effPri(op,m)&&sa>sd)).length;
+          expected.push(v.disabled.length,prevented);
+        }
+        return JSON.stringify(expected)!==JSON.stringify(row.encoreScores);
+      }));
+      const bad=encoreBad||tauntBad||statusBad||screenBad||recoveryBad||megaBad||r.attempts>360||r.valid<1||r.valid>r.attempts||r.eligibleItems.some(x=>!r.attemptedItems.includes(x))||!h.includes('技・持ち物・能力ポイントの一体比較');
+      return {no:p.no,name:p.n,status:bad?'invalid report':'evaluated',ms,searchMs:Math.round(r.elapsedMs),candidates:r.best.length,attempts:r.attempts,recovery:r.recovery||null,screens:r.screens||[],statusIds:r.statusIds||[],taunt:!!r.taunt,encore:!!r.encore,leftovers:r.eligibleItems.includes('leftovers')};
     }catch(e){return {no:p.no,name:p.n,status:'exception',error:String(e)}}
   });
 });
@@ -279,6 +296,7 @@ console.log('integrated coverage '+JSON.stringify(ICS));
 console.log('integrated screen coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.screens?.length)));
 console.log('integrated status coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.statusIds?.length)));
 console.log('integrated taunt coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.taunt)));
+console.log('integrated encore coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.encore)));
 console.log('integrated recovery coverage '+JSON.stringify({direct:IC.filter(x=>x.status==='evaluated'&&x.recovery),leftovers:IC.filter(x=>x.status==='evaluated'&&x.leftovers).length}));
 ok(IC.some(x=>x.status==='evaluated'&&x.leftovers),'統合探索：たべのこし候補を実際に評価');
 const megaNos=await pg.evaluate(()=>MEGAP.map(p=>p.no));
@@ -302,6 +320,9 @@ const DC=await pg.evaluate(()=>[...new Map([...P,...MEGAP].map(p=>[p.no,p])).val
 const DCS={total:DC.length,counts:DC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{}),rows:DC};
 console.log('double integrated coverage '+JSON.stringify(DCS));
 console.log('double joint actual coverage '+JSON.stringify({total:DC.length,evaluated:DC.filter(x=>x.joint).length,withCandidates:DC.filter(x=>x.joint?.best>0).length,attempts:DC.reduce((n,x)=>n+(x.joint?.attempts||0),0),reasons:DC.reduce((a,x)=>{const k=x.jointReason||x.status;a[k]=(a[k]||0)+1;return a},{})}));
+const doubleEncore=DC.filter(x=>x.joint&&x.moves.includes(227));
+console.log('double encore integrated coverage '+JSON.stringify(doubleEncore));
+ok(doubleEncore.every(x=>x.joint.statusReviewed.includes(227)&&!x.joint.statusUnreviewed.includes(227)),'ダブル統合探索：アンコール評価範囲 '+JSON.stringify(doubleEncore.map(x=>x.no)));
 const doubleTaunt=DC.filter(x=>x.joint&&x.moves.includes(269));
 console.log('double taunt integrated coverage '+JSON.stringify(doubleTaunt));
 ok(doubleTaunt.every(x=>x.joint.statusReviewed.includes(269)&&!x.joint.statusUnreviewed.includes(269)),'ダブル統合探索：ちょうはつ評価範囲 '+JSON.stringify(doubleTaunt.map(x=>x.no)));
@@ -1097,9 +1118,9 @@ const CANDIDATE_RANK_AUDIT=await pg.evaluate(()=>{
     total++;if(gmIntegratedBuildRank({rows:[a,a]},{rows:[a,b]})<=0)failures.push('build '+k);
     total++;if(gmIntegratedBuildRank({rows:[a,b]},{rows:[a,a]})>=0)failures.push('reverse '+k);
   }
-  for(const k of ['wallHP','wallTurnHP','statusScores','tauntScores']){
+  for(const k of ['wallHP','wallTurnHP','statusScores','tauntScores','encoreScores']){
     for(let i=0;i<2;i++){
-      const base={...a,wallHP:[10,10],wallTurnHP:[10,10],statusScores:[10,10],tauntScores:[0,0]},next={...base,hit:{id:2},[k]:base[k].map((v,j)=>v+(i===j?1:0))};
+      const base={...a,wallHP:[10,10],wallTurnHP:[10,10],statusScores:[10,10],tauntScores:[0,0],encoreScores:[0,0]},next={...base,hit:{id:2},[k]:base[k].map((v,j)=>v+(i===j?1:0))};
       total++;if(gmIntegratedBuildRank({rows:[base,base]},{rows:[base,next]})<=0)failures.push('support '+k+':'+i);
       total++;if(gmIntegratedBuildRank({rows:[base,next]},{rows:[base,base]})>=0)failures.push('support reverse '+k+':'+i);
     }
@@ -1107,7 +1128,7 @@ const CANDIDATE_RANK_AUDIT=await pg.evaluate(()=>{
   total++;if([{...a,hit:{id:2}},a].sort(gmIntegratedChoiceRank)[0]!==a)failures.push('tie');
   return {total,failures};
 });
-ok(CANDIDATE_RANK_AUDIT.total===44&&!CANDIDATE_RANK_AUDIT.failures.length,'統合探索順位：全評価指標・逆順・同値 '+JSON.stringify(CANDIDATE_RANK_AUDIT));
+ok(CANDIDATE_RANK_AUDIT.total===48&&!CANDIDATE_RANK_AUDIT.failures.length,'統合探索順位：全評価指標・逆順・同値 '+JSON.stringify(CANDIDATE_RANK_AUDIT));
 const STEEL_BEAM_AUDIT=await pg.evaluate(()=>{
   const m=mvObj(796),failures=[];let total=0;
   for(const max of [1,2,199,200,201])for(const hp of [...new Set([0,1,Math.floor(max/2),Math.ceil(max/2),max])])for(const ab of ['pressure','magic-guard','rock-head','sheer-force'])for(const item of [null,'lifeorb'])for(const [executed,hit] of [[false,false],[true,false],[true,true]]){
