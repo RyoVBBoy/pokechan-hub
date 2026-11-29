@@ -462,6 +462,15 @@ function monGuide(p,o={}){
       }
       return {ids,rows,scores:rows.flatMap(v=>[v.disabled.length,v.prevented])};
     };
+    // Established hazard, one subsequent ordinary attack; no assumed switch or setup turn.
+    const rockEvidence=(a,d,m,format,spread=false)=>{
+      if(!m||m.maxH!==1||m.prot||!moveUsable(m,{a,d}).ok)return null;
+      if([a,d].some(x=>x.formErr||CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)||x.ab==='parental-bond'))return null;
+      return reviewedRockFollowup(d,state=>{
+        const v=hitRemainingDist(a,m,state,{format,spread,crit:false,protean:false,surv:true,hits:1,nHits:1});
+        return v.length&&v.every(x=>Number.isInteger(x[0]))?[Math.min(...v.map(x=>x[0])),Math.max(...v.map(x=>x[0]))]:null;
+      });
+    };
     const simple=new Set([89,337,245,453,583,127,401,710,7,8,9,53,57,58,85,94,188,247,242,399,404,406,418,430,442,585,98,421,444,157,411,667,441,56,412,414,224,126,408,438]);
     // Restricted double-format benchmark. No inferred partner or opponent team;
     // compare one selected target under one-target and multi-target conditions.
@@ -1320,8 +1329,10 @@ function monGuide(p,o={}){
         const inc=op.moves.map(m=>result(op,me,m)).filter(Boolean);
         const first=firstActionHTML(me,op),status=statusEvidenceHTML(me,op),tv=s.moves.includes(269)?tauntEvidence(me,op):null;
         const tauntHTML=tv?'<p class="vcap">ちょうはつ：習得可能な変化技を追加した独立比較（'+tv.ids.map(id=>esc(mName(id))).join('・')+'）。成立後に制限する技：'+(tv.disabled.map(id=>esc(mName(id))).join('・')||'なし')+'。先行時に制限できる通常優先度の変化技 '+tv.prevented+'件。相手の選択・命中・継続ターンは保証しません。</p>':'';const ev=s.moves.includes(227)?encoreEvidence(me,op):null;
-        const encoreHTML=ev?'<p class="vcap">アンコール：相手が直前に変化技を成功させ、残りPPがある独立条件。'+ev.rows.map(v=>esc(mName(v.last))+'：制限技 '+v.disabled.length+'件、優先度・素早さで先行して制限する攻撃技 '+v.prevented+'件').join('／')+'。実際の選択・継続・交代は未評価。</p>':'';if(!out.length&&!inc.length&&!first&&!status&&!tauntHTML&&!encoreHTML)return '';
-        return '<details class="gset-alt"><summary>'+esc(q.n)+'との比較</summary><p class="vcap">相手：'+esc(ABN[x.ab]||x.ab)+'・持ち物なし・'+esc(natName(x.up,x.dn))+'・'+x.sp.map((v,i)=>v?SN[i]+v:'').filter(Boolean).join('・')+'</p><b>与えるダメージ</b>'+out.map(y=>'<p>'+line(y)+'</p>').join('')+'<b>受けるダメージ</b>'+inc.map(y=>'<p>'+line(y)+'</p>').join('')+thresholds(me,op,out,inc)+jointPlan(me,op,out,inc)+setupHTML(me,op)+berryPlan(me,op)+itemPlans(me,op)+first+status+tauntHTML+encoreHTML+'</details>';
+        const rockRows=s.moves.includes(446)?me.moves.filter(m=>simple.has(m.id)).flatMap(m=>{const v=rockEvidence(me,op,m,'single');return v?[esc(mName(m.id))+'：交代時 '+v.loss+' HP減少／追加攻撃後の残りHP '+v.remaining.join('〜')]:[]}):[];
+        const rockHTML=rockRows.length?'<p class="vcap">ステルスロック成立済み・持ち物なしの相手が交代した独立条件（攻撃命中を仮定）：'+rockRows.join('／')+'。設置の成功や交代の発生は保証しません。</p>':'';
+        const encoreHTML=ev?'<p class="vcap">アンコール：相手が直前に変化技を成功させ、残りPPがある独立条件。'+ev.rows.map(v=>esc(mName(v.last))+'：制限技 '+v.disabled.length+'件、優先度・素早さで先行して制限する攻撃技 '+v.prevented+'件').join('／')+'。実際の選択・継続・交代は未評価。</p>':'';if(!out.length&&!inc.length&&!first&&!status&&!tauntHTML&&!encoreHTML&&!rockHTML)return '';
+        return '<details class="gset-alt"><summary>'+esc(q.n)+'との比較</summary><p class="vcap">相手：'+esc(ABN[x.ab]||x.ab)+'・持ち物なし・'+esc(natName(x.up,x.dn))+'・'+x.sp.map((v,i)=>v?SN[i]+v:'').filter(Boolean).join('・')+'</p><b>与えるダメージ</b>'+out.map(y=>'<p>'+line(y)+'</p>').join('')+'<b>受けるダメージ</b>'+inc.map(y=>'<p>'+line(y)+'</p>').join('')+thresholds(me,op,out,inc)+jointPlan(me,op,out,inc)+setupHTML(me,op)+berryPlan(me,op)+itemPlans(me,op)+first+status+tauntHTML+encoreHTML+rockHTML+'</details>';
       }).join('');
       return sections?'<details class="gset-alt"><summary>火力・耐久の計算例</summary><p class="vcap">双方HP満タン・ランク0・天候なし。通常技の偶発的な急所は含みません。比較用の固定育成であり、環境使用率ではありません。確定数は命中を前提とした計算機の推定で、反動・交代・ターン終了時の回復などは別途確認してください。</p>'+sections+movePlans(me,opponents)+integratedPlans(me,opponents)+'</details>':'';
     }catch(e){return '<p class="vcap">火力・耐久の比較は計算できませんでした。</p>'}finally{B.weather=sw}
