@@ -662,8 +662,10 @@ function monGuide(p,o={}){
                 const v=reviewedStatusState(c,id,op);if(!v)return null;
                 const statusAcc=reviewedStatusAccuracy(c,id,op);if(statusAcc===null)return null;
                 scores.push(statusAcc);
-                if(v.blocked){scores.push(0,0,0,0,0,0);continue;}
+                if(v.blocked){scores.push(0,0,0,0,0,0,0);continue;}
                 const target=v.state,one=[],many=[];
+                const burn=id===261?reviewedBurnEnd(target):null;if(id===261&&!burn)return null;
+                scores.push(burn?.loss??0);
                 for(const m of reviewedDoubleRepeatable(c.moves.filter(m=>!m.prot&&m.cls!==2))){
                   const a=rollSupport(c,target,m,{spread:false}),b=rollSupport(c,target,m,{spread:!!m.tg}),acc=accOf(c,m,target);
                   if(!a||!b||!Number.isFinite(acc))return null;
@@ -756,6 +758,8 @@ function monGuide(p,o={}){
         const target=v.state,sa=effSpd(a,d),before=effSpd(d,a),after=effSpd(target,a);
         if(![sa,before,after].every(Number.isFinite))return [];
         const lines=[];
+        const burn=id===261?reviewedBurnEnd(target):null;
+        if(burn)lines.push('<p>やけどのみのターン終了時HP減少：'+burn.loss+'（最大HP '+target.max+'、残り '+burn.hp+'）</p>');
         for(const m of d.moves){
           const x=result(d,a,m),y=result(target,a,m);
           if(x&&y)lines.push('<p>被ダメージ '+esc(mName(m.id))+'：'+x.lo+'〜'+x.hi+' → '+y.lo+'〜'+y.hi+' HP</p>');
@@ -766,7 +770,7 @@ function monGuide(p,o={}){
         }
         return ['<p>'+esc(mName(id))+'：命中率 '+statusAcc+'%／相手の素早さ '+before+' → '+after+'（自分 '+sa+'）</p>'+lines.join('')];
       });
-      return rows.length?'<details class="gset-alt"><summary>状態異常成立後の比較</summary><p class="vcap">命中・成立後の独立条件。相手の持ち物なし、天候なし。表示命中率は行動成功率ではありません。使用中の被弾、行動不能、反射先、ターン終了処理は未評価。一体比較は対応条件に限ります。</p>'+rows.join('')+'</details>':'';
+      return rows.length?'<details class="gset-alt"><summary>状態異常成立後の比較</summary><p class="vcap">命中・成立後の独立条件。相手の持ち物なし、天候なし。表示命中率は行動成功率ではありません。使用中の被弾、行動不能、反射先は未評価。やけど単独のターン終了時HP減少を表示し、他の継続効果との合算はしません。一体比較は対応条件に限ります。</p>'+rows.join('')+'</details>':'';
     };
     const firstActionHTML=(a,d)=>{
       if(a.formErr||d.formErr||[a,d].some(x=>CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)||x.ab==='parental-bond'))return '';
@@ -1209,8 +1213,9 @@ function monGuide(p,o={}){
             const v=reviewedStatusState(a,id,op);if(!v)return reject('status eligibility',{id,opponent:op.p.no});
             // Reflection and absorption may change other states, so do not simulate them as neutral turns.
             const statusAcc=reviewedStatusAccuracy(a,id,op);if(statusAcc===null)return reject('status accuracy',{id});
-            if(v.blocked){statusScores.push(0,0,0,0,0,0);continue;}
-            const target=v.state;
+            if(v.blocked){statusScores.push(0,0,0,0,0,0,0);continue;}
+            const target=v.state,burn=id===261?reviewedBurnEnd(target):null;
+            if(id===261&&!burn)return reject('burn residual',{id});
             const out=a.moves.map(m=>bounds(a,target,m)),inc=target.moves.map(m=>bounds(target,a,m));
             if(!out.length||!inc.length||out.some(x=>!x)||inc.some(x=>!x))return reject('status damage bounds',{id,opponent:op.p.no});
             const order=Math.sign(effSpd(a,target)-effSpd(target,a));
@@ -1220,7 +1225,7 @@ function monGuide(p,o={}){
               return reviewedStatusExchange(a.hp,reviewedStatusActionOrder(a,id,op,m)?.order??null,statusAcc,plain.lossHi,inc[i].lossHi);
             });
             if(exchanges.some(v=>!v))return reject('status exchange',{id});
-            statusScores.push(Math.max(...out.map(x=>Math.min(1,x.lossLo/target.hp)*x.acc/100)),Math.max(0,a.hp-Math.max(...inc.map(x=>x.lossHi))),order,statusAcc,Math.min(...exchanges.map(v=>v.minHP)),Math.min(...exchanges.map(v=>v.minChance)));
+            statusScores.push(Math.max(...out.map(x=>Math.min(1,x.lossLo/target.hp)*x.acc/100)),Math.max(0,a.hp-Math.max(...inc.map(x=>x.lossHi))),order,statusAcc,Math.min(...exchanges.map(v=>v.minHP)),Math.min(...exchanges.map(v=>v.minChance)),burn?.loss??0);
           }
           rows.push({no:op.p.no,name:op.p.n,...choice,recoveryHP,wallHP,wallTurnHP,statusScores,hp:op.hp,remaining:c.hp,max:c.max,speed,order:Math.sign(speed-oppSpeed),item:c.item});
         }
