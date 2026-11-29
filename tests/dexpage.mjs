@@ -220,6 +220,7 @@ const IC=await pg.evaluate(()=>{
       const screenBad=[r.baseline,...r.best].some(v=>v.rows.some((row,i)=>{
         const ids=r.screens||[],op=r.opponents[i],x=v.x;
         if(!Array.isArray(row.wallHP)||row.wallHP.length!==ids.length*op.moves.length)return true;
+        if(!Array.isArray(row.wallTurnHP)||row.wallTurnHP.length!==row.wallHP.length)return true;
         if(!ids.length)return false;
         const a=mkMon(p,'me',{...x,moves:x.moves.filter(id=>MV[id]).map(mvObj)});
         let j=0;
@@ -230,6 +231,12 @@ const IC=await pg.evaluate(()=>{
           const loss=Math.max(...rolls.map(n=>rolls.surv&&a.hp===rolls.surv.max?Math.min(n,a.hp-1):n+(rolls.loss||0)));
           const hp=Math.max(0,a.hp-loss);
           if(row.wallHP[j]!==hp||hp<r.baseline.rows[i].wallHP[j])return true;
+          const order=reviewedDoubleOrder(a,{id,cls:2,pri:a.ab==='prankster'?1:0},op,m);
+          const plain=dmgRolls(op,m,a,{format:'single',spread:false,crit:false,protean:true,noNext:true,screen:false});
+          if(!plain.length||plain.dist||plain.fband||!plain.every(Number.isFinite))return true;
+          const plainLoss=Math.max(...plain.map(n=>plain.surv&&a.hp===plain.surv.max?Math.min(n,a.hp-1):n+(plain.loss||0)));
+          const turnHP=Math.max(0,a.hp-(order?.order===1?loss:order?.order===0?Math.max(loss,plainLoss):plainLoss));
+          if(row.wallTurnHP[j]!==turnHP||turnHP<r.baseline.rows[i].wallTurnHP[j])return true;
           j++;
         }
         return false;
