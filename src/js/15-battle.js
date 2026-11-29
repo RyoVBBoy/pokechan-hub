@@ -976,6 +976,19 @@ function reviewedDoubleOrder(a,m,d,n,field={}){
   if(![sa,sd,pa,pd].every(Number.isFinite)||sa<1||sd<1)return null;
   return {sa,sd,pa,pd,order:Math.sign(pa-pd)||Math.sign(sa-sd)*(field.trickRoom===true?-1:1)};
 }
+// Isolated, already-landed status action on a neutral field; not a turn simulator.
+// Only reviewed source/target abilities and itemless targets are accepted.
+// Reference mechanics: Showdown data/moves.ts and data/abilities.ts; Champions device validation pending.
+function reviewedStatusState(a,id,d){
+  const spec={86:['thunderwave','par'],261:['willowisp','brn']}[id];
+  if(!spec||MD[id]?.[3]!==spec[0]||!a||!d||a.formErr||d.formErr||!Array.isArray(d.p?.t)||d.hp<=0||a.hp<=0||d.item||d.status||d.prot)return null;
+  if(!['pressure','prankster','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard'].includes(a.ab))return null;
+  const immune=id===86?['でんき','じめん']:['ほのお'];
+  if(d.p.t.some(t=>immune.includes(t)))return {blocked:true,reason:'type'};
+  if(['magic-bounce','good-as-gold','comatose','purifying-salt'].includes(d.ab)||(id===86&&['limber','volt-absorb','lightning-rod','motor-drive'].includes(d.ab))||(id===261&&['water-veil','water-bubble','thermal-exchange','flash-fire'].includes(d.ab))||(a.ab==='prankster'&&d.p.t.includes('あく')))return {blocked:true,reason:'ability or priority'};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  return {blocked:false,state:{...d,stg:{...d.stg},status:spec[1]}};
+}
 // Neutral-field screen order. Prankster boosts self-side status moves, not opposing attacks.
 // Unknown priority effects deliberately return null; callers use unshielded damage.
 function reviewedScreenOrder(a,id,d,m){
