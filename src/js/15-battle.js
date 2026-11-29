@@ -976,6 +976,16 @@ function reviewedDoubleOrder(a,m,d,n,field={}){
   if(![sa,sd,pa,pd].every(Number.isFinite)||sa<1||sd<1)return null;
   return {sa,sd,pa,pd,order:Math.sign(pa-pd)||Math.sign(sa-sd)*(field.trickRoom===true?-1:1)};
 }
+// Neutral-field screen order. Prankster boosts self-side status moves, not opposing attacks.
+// Unknown priority effects deliberately return null; callers use unshielded damage.
+function reviewedScreenOrder(a,id,d,m){
+  if(![113,115].includes(id)||!a||!d||!m||a.formErr||d.formErr||m.prot||m.cls===2)return null;
+  const unknown=['quick-draw','stall','mycelium-might'];
+  if([a,d].some(x=>unknown.includes(x.ab)||['quickclaw','custapberry','laggingtail','fullincense'].includes(x.item))||d.ab==='triage')return null;
+  const pa=a.ab==='prankster'?1:0,pd=effPri(d,m),sa=effSpd(a,d),sd=effSpd(d,a);
+  if(![pa,pd,sa,sd].every(Number.isFinite)||sa<1||sd<1)return null;
+  return {sa,sd,pa,pd,order:Math.sign(pa-pd)||Math.sign(sa-sd)};
+}
 // Exhaustive single-donor transfers for one declared field scenario.
 function reviewedSpeedTransfers(sp,evaluate){
   if(!Array.isArray(sp)||sp.length!==6||sp.some(n=>!Number.isInteger(n)||n<0||n>32)||sp.reduce((a,b)=>a+b,0)>66||typeof evaluate!=='function')return null;
