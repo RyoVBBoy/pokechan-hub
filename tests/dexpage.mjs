@@ -241,14 +241,29 @@ const IC=await pg.evaluate(()=>{
         }
         return false;
       }));
-      const bad=screenBad||recoveryBad||megaBad||r.attempts>360||r.valid<1||r.valid>r.attempts||r.eligibleItems.some(x=>!r.attemptedItems.includes(x))||!h.includes('技・持ち物・能力ポイントの一体比較');
-      return {no:p.no,name:p.n,status:bad?'invalid report':'evaluated',ms,searchMs:Math.round(r.elapsedMs),candidates:r.best.length,attempts:r.attempts,recovery:r.recovery||null,screens:r.screens||[],leftovers:r.eligibleItems.includes('leftovers')};
+      const statusBad=[r.baseline,...r.best].some(v=>v.rows.some((row,i)=>{
+        const ids=r.statusIds||[],op=r.opponents[i],x=v.x,ref=r.baseline.rows[i];
+        if(!Array.isArray(row.statusScores)||row.statusScores.length!==ids.length*3||row.statusScores.some((n,j)=>!Number.isFinite(n)||n<ref.statusScores[j]))return true;
+        if(!ids.length)return false;
+        const a=mkMon(p,'me',{...x,moves:x.moves.filter(id=>MV[id]).map(mvObj)});
+        for(let j=0;j<ids.length;j++){
+          const v=reviewedStatusState(a,ids[j],op),[quality,hp,order]=row.statusScores.slice(3*j,3*j+3);
+          if(!v||quality<0||quality>1||!Number.isInteger(hp)||hp<0||hp>a.max||![-1,0,1].includes(order))return true;
+          if(v.blocked){if(quality!==0||hp!==0||order!==0)return true;continue;}
+          const target=v.state;
+          if(order!==Math.sign(effSpd(a,target)-effSpd(target,a)))return true;
+        }
+        return false;
+      }));
+      const bad=statusBad||screenBad||recoveryBad||megaBad||r.attempts>360||r.valid<1||r.valid>r.attempts||r.eligibleItems.some(x=>!r.attemptedItems.includes(x))||!h.includes('技・持ち物・能力ポイントの一体比較');
+      return {no:p.no,name:p.n,status:bad?'invalid report':'evaluated',ms,searchMs:Math.round(r.elapsedMs),candidates:r.best.length,attempts:r.attempts,recovery:r.recovery||null,screens:r.screens||[],statusIds:r.statusIds||[],leftovers:r.eligibleItems.includes('leftovers')};
     }catch(e){return {no:p.no,name:p.n,status:'exception',error:String(e)}}
   });
 });
 const ICS={total:IC.length,counts:IC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{}),rows:IC};
 console.log('integrated coverage '+JSON.stringify(ICS));
 console.log('integrated screen coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.screens?.length)));
+console.log('integrated status coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.statusIds?.length)));
 console.log('integrated recovery coverage '+JSON.stringify({direct:IC.filter(x=>x.status==='evaluated'&&x.recovery),leftovers:IC.filter(x=>x.status==='evaluated'&&x.leftovers).length}));
 ok(IC.some(x=>x.status==='evaluated'&&x.leftovers),'統合探索：たべのこし候補を実際に評価');
 const megaNos=await pg.evaluate(()=>MEGAP.map(p=>p.no));
