@@ -648,13 +648,41 @@ function reviewedFriendlyHit(a,m,d){
   }
   return {targeted:true,min:Math.min(...loss),max:Math.max(...loss),protectedBy:null};
 }
+function reviewedFocusScores(result,expected){
+  if(!result||!Array.isArray(result.orders)||result.orders.length!==2||!Array.isArray(expected)||expected.length!==2||expected[0]===expected[1])return null;
+  const scores=[];
+  for(const id of expected){
+    const rows=result.orders.filter(v=>v.first===id);
+    if(rows.length!==1)return null;
+    const v=rows[0];
+    if(![v.min,v.max,v.ko,v.rolls].every(Number.isInteger)||v.min<0||v.max<v.min||v.rolls!==256||v.ko<0||v.ko>v.rolls||(v.ko===0)!==(v.min>0)||(v.ko===v.rolls)!==(v.max===0))return null;
+    scores.push(v.min,v.max,v.rolls-v.ko);
+  }
+  return scores;
+}
+// Conditional HP after a received hit; no end-of-turn effects.
+function reviewedDoubleBerry(d,st,attacker){
+  if(!d||!st||!Number.isInteger(st.hp)||!Number.isInteger(d.max)||d.max<1)return null;
+  if(st.hp<=0||st.item!=='sitrusberry'||st.hp*2>d.max||attacker?.ab==='unnerve'||d.healblock||d.volatiles?.healblock)return {...st};
+  return {...st,hp:Math.min(d.max,st.hp+Math.floor(d.max/4)),item:null};
+}
+function reviewedDoubleIncoming(a,m,d,extra={}){
+  if(!a||!m||!d||m.maxH>1||m.prot||a.ab==='parental-bond'||!moveUsable(m,{a,d}).ok)return null;
+  const hp=[];
+  for(let r=85;r<=100;r++){
+    const y=hitStep(a,m,d,0,r,false,{format:'double',spread:!!m.tg,surv:true,protean:false,...extra},hsInit(d,false));
+    const st=reviewedDoubleBerry(d,y.ns,a);if(!st||!Number.isFinite(st.hp))return null;
+    hp.push(Math.max(0,st.hp));
+  }
+  return [Math.min(...hp),Math.max(...hp)];
+}
 function reviewedDoubleFocus(a,m,b,n,d){
   if(!a||!b||!d||!m||!n||a===b||a.p.no===b.p.no||d.formErr||a.formErr||b.formErr)return null;
   if(!Number.isInteger(d.hp)||d.hp<1||d.hp>d.max)return null;
   const allowed=new Set(['pressure','multiscale','sturdy','disguise','stamina','weak-armor','rough-skin','huge-power','levitate','magic-guard','inner-focus','technician','shell-armor','battle-armor','thick-fat']);
-  if(!allowed.has(d.ab)||!(d.item==null||['focussash','airballoon','leftovers','lifeorb','expertbelt','muscleband','wiseglasses','choicescarf','choiceband','choicespecs'].includes(d.item)||reviewedFixedMegaItem(d)))return null;
+  if(!allowed.has(d.ab)||!(d.item==null||['focussash','airballoon','leftovers','lifeorb','sitrusberry','expertbelt','muscleband','wiseglasses','choicescarf','choiceband','choicespecs'].includes(d.item)||reviewedFixedMegaItem(d)))return null;
   if([a,b].some(x=>x.ab==='parental-bond'||x.item||CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]))return null;
-  if([m,n].some(x=>x.maxH>1||x.prot||fixedDmg(a,x,d)!=null||MCHG.has(mkey(x))||MRECH.has(mkey(x))))return null;
+  if([[a,m],[b,n]].some(([att,x])=>x.maxH>1||x.prot||fixedDmg(att,x,d)!=null||MCHG.has(mkey(x))||MRECH.has(mkey(x))))return null;
   const orders=[];
   for(const seq of [[[a,m],[b,n]],[[b,n],[a,m]]]){
     let min=d.hp,max=0,ko=0;
@@ -665,7 +693,7 @@ function reviewedDoubleFocus(a,m,b,n,d){
         if(!moveUsable(mv,{a:x,d:{...d,hp:st.hp,item:st.item,stg:st.stg}}).ok)return null;
         // An immunity stops this attack only, never the other attack.
         const y=hitStep(x,mv,d,0,i?t:r,false,{format:'double',spread:!!mv.tg,surv:true,protean:false},st);
-        st={...y.ns,stop:false};
+        st={...reviewedDoubleBerry(d,y.ns,[a,b].find(v=>v.ab==='unnerve')||x),stop:false};
       }
       const hp=Math.max(0,st.hp);min=Math.min(min,hp);max=Math.max(max,hp);if(!hp)ko++;
     }
@@ -770,7 +798,7 @@ function hitRemainingDist(a,mv,d,o={}){
 /* Conditional self-stage changes for the reviewed immediate attacks.
    No turn simulation: connected must be established by the caller. White Herb,
    other items and effects are deliberately not modeled here. */
-const REVIEWED_SELF_STAGES={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1}};
+const REVIEWED_SELF_STAGES={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1},359:{spe:-1},838:{def:-1,spd:-1},665:{spe:-1}};
 // Isolated self-inflicted stage changes: these abilities do not alter
 // the reviewed move deltas (except the explicit multipliers and Sheer Force). External stage drops and end-turn effects
 // are not part of this predicate.
@@ -829,6 +857,15 @@ function reviewedLifeOrbAfterHit(a,mv,damagingHit){
    sim/battle-actions.ts applyRecoilDamage rounds nearest, minimum one.
    Actual dealt damage must exclude overkill and Disguise HP loss.
    Does not simulate ability replacement, crash damage or fixed self-HP costs. */
+/* Steel Beam: fixed maximum-HP cost on execution, not damage-based recoil.
+   Champions reference: https://www.championsdex.app/moves (Steel Beam);
+   https://champions.pokewiki.net/ (攻撃技の効果). No battle outcome simulation. */
+function reviewedSteelBeamCost(a,mv,executed){
+  if(!a||mv?.id!==796||mv.pow!==140||typeof executed!=='boolean'||!Number.isSafeInteger(a.hp)||!Number.isSafeInteger(a.max)||a.max<1||a.hp<0||a.hp>a.max)return null;
+  const out={...a,stg:{...a.stg}};
+  if(executed&&a.hp>0&&a.ab!=='magic-guard')out.hp=Math.max(0,a.hp-Math.ceil(a.max/2));
+  return out;
+}
 const REVIEWED_RECOIL={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100]};
 function reviewedMoveRecoilAfterHit(a,mv,dealt){
   const ratio=REVIEWED_RECOIL[mv.id];
@@ -910,6 +947,164 @@ function reviewedLeftoversEnd(a){
 }
 // Self-targeted direct healing: Prankster adds one, Triage adds three.
  // No Quick Claw, Trick Room, action denial or other order-changing field effects.
+// Conditional order comparison for two damaging actions; fields are already active.
+// Restricted, already-successful protection; only reviewed ordinary damaging moves.
+const REVIEWED_GUARD_ATTACKS=new Set([89,57,58,85,53,94,157,585,337,583,453,245]);
+function reviewedDoubleGuard(a,m,d,field={}){
+  if(!a||!m||!d||a.formErr||d.formErr||!REVIEWED_GUARD_ATTACKS.has(m.id)||m.prot||m.maxH>1)return null;
+  if(!['none','protect','wideGuard'].includes(field.guard)||!Number.isInteger(d.hp)||d.hp<=0)return null;
+  if([a,d].some(x=>CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item))||a.ab==='parental-bond'||a.ab==='unseen-fist')return null;
+  if(!moveUsable(m,{a,d}).ok)return null;
+  const blocked=field.guard==='protect'||(field.guard==='wideGuard'&&!!m.tg);
+  if(blocked)return {blocked:true,min:0,max:0};
+  const r=dmgRolls(a,m,d,{format:'double',spread:field.multipleTargets===true,crit:false,protean:false,noNext:true});
+  if(!r.length||r.dist||r.fband||!r.every(Number.isFinite))return null;
+  return {blocked:false,min:Math.min(...r),max:Math.max(...r)};
+}
+function reviewedDoubleOrder(a,m,d,n,field={}){
+  if(!a||!d||!m||!n||a.formErr||d.formErr||m.prot||n.prot)return null;
+  const unknown=new Set(['quick-draw','stall','mycelium-might','prankster','triage']);
+  if([a,d].some(x=>unknown.has(x.ab)||['quickclaw','custapberry','laggingtail','fullincense'].includes(x.item)))return null;
+  const sa=effSpd(a,d)*(field.ownTailwind===true?2:1),sd=effSpd(d,a)*(field.oppTailwind===true?2:1);
+  const pa=effPri(a,m),pd=effPri(d,n);
+  if(![sa,sd,pa,pd].every(Number.isFinite)||sa<1||sd<1)return null;
+  return {sa,sd,pa,pd,order:Math.sign(pa-pd)||Math.sign(sa-sd)*(field.trickRoom===true?-1:1)};
+}
+// Exhaustive single-donor transfers for one declared field scenario.
+function reviewedSpeedTransfers(sp,evaluate){
+  if(!Array.isArray(sp)||sp.length!==6||sp.some(n=>!Number.isInteger(n)||n<0||n>32)||sp.reduce((a,b)=>a+b,0)>66||typeof evaluate!=='function')return null;
+  const valid=v=>Array.isArray(v)&&v.length>0&&v.every(n=>[-1,0,1].includes(n));
+  const baseline=evaluate(sp.slice());if(!valid(baseline))return null;
+  const best=[];let attempts=0;
+  for(let donor=0;donor<5;donor++)for(const direction of [-1,1]){
+    let winner=null;
+    for(let k=1;k<=32;k++){
+      const x=sp.slice();x[5]+=direction*k;x[donor]-=direction*k;
+      if(x[5]<0||x[5]>32||x[donor]<0||x[donor]>32)break;
+      attempts++;const v=evaluate(x);if(!valid(v)||v.length!==baseline.length||v.some((n,i)=>n<baseline[i]))continue;
+      const gains=v.filter((n,i)=>n>baseline[i]).length;
+      if(gains&&(!winner||gains>winner.gains))winner={sp:x,donor,delta:direction*k,gains,orders:v};
+    }
+    if(winner)best.push(winner);
+  }
+  best.sort((a,b)=>b.gains-a.gains||Math.abs(a.delta)-Math.abs(b.delta)||a.donor-b.donor||a.delta-b.delta);
+  return {baseline,attempts,best};
+}
+// Compare matching per-scenario bounds, never compensate one lost matchup with another.
+function reviewedDoubleTradeoff(base,next){
+  const valid=v=>Array.isArray(v)&&v.length>0&&v.every(Number.isFinite);
+  if(!base||!next||!['out','hp'].every(k=>valid(base[k])&&valid(next[k])&&base[k].length===next[k].length))return null;
+  const out=next.out.map((v,i)=>v-base.out[i]),hp=next.hp.map((v,i)=>v-base.hp[i]);
+  return {outMin:Math.min(...out),outMax:Math.max(...out),hpMin:Math.min(...hp),hpMax:Math.max(...hp),preserved:[...out,...hp].every(v=>v>=0)};
+}
+// Bounded independent scenario search; all objective coordinates are maximized.
+// Damage attainable by one move meeting the same order threshold.
+// Isolated post-hit state for a reviewed single-target attack. No turn simulation.
+// These moves are kept as registered first-turn options, never ordinary repeatable attacks.
+function reviewedDoubleFirstTurn(m){
+  return !!m&&[252,660].includes(m.id)&&m.maxH===1&&!m.tg&&m.pri>0;
+}
+function reviewedDoubleRepeatable(attacks){
+  return attacks.filter(m=>!reviewedDoubleFirstTurn(m));
+}
+function reviewedDoublePostAttack(a,m,d,maxDamage,connected){
+  if(!a||!m||!d||typeof connected!=='boolean'||!Number.isSafeInteger(maxDamage)||maxDamage<0)return null;
+  let post=a;
+  if(Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,m.id)){
+    if(m.tg||m.maxH!==1||!REVIEWED_POST_STAGE_AB.has(a.ab))return null;
+    post=reviewedSelfStageAfterHit(a,m,connected);if(!post)return null;
+  }
+  if(Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,m.id)){
+    if(m.tg||m.maxH!==1||d.disg||d.item)return null;
+    post=reviewedMoveRecoilAfterHit(post,m,connected?Math.min(d.hp,maxDamage):0);if(!post)return null;
+  }
+  return reviewedLifeOrbAfterHit(post,m,connected);
+}
+function reviewedDoubleActionScores(attacks){
+  if(!Array.isArray(attacks)||!attacks.length)return null;
+  const len=attacks[0].order?.length;
+  if(!len||attacks.some(v=>!Number.isFinite(v.one)||!Number.isFinite(v.many)||v.one<0||v.many<0||!Array.isArray(v.order)||v.order.length!==len||v.order.some(n=>![-1,0,1].includes(n))))return null;
+  const scores=[Math.max(...attacks.map(v=>v.one)),Math.max(...attacks.map(v=>v.many))];
+  for(let i=0;i<len;i++)for(const threshold of [0,1]){
+    const eligible=attacks.filter(v=>v.order[i]>=threshold);
+    scores.push(eligible.length?1:0,Math.max(0,...eligible.map(v=>v.one)),Math.max(0,...eligible.map(v=>v.many)));
+  }
+  return scores;
+}
+// Fixed move across benchmark conditions; flexible builds may choose per condition.
+function reviewedDoubleAllyScores(attacks,caps){
+  if(!Array.isArray(attacks)||!attacks.length||!Array.isArray(caps)||!caps.length||caps.some(v=>!Number.isFinite(v)||v<0)||attacks.some(v=>!Number.isFinite(v.allyLoss)||v.allyLoss<0))return null;
+  const template=reviewedDoubleActionScores(attacks);if(!template)return null;
+  const result=[];
+  for(const cap of caps){
+    const eligible=attacks.filter(v=>v.allyLoss<=cap);
+    const scores=eligible.length?reviewedDoubleActionScores(eligible):Array(template.length).fill(0);
+    if(!scores)return null;
+    result.push(eligible.length?1:0,...scores);
+  }
+  return result;
+}
+function reviewedDoubleChoiceProfiles(groups,choice,caps=null){
+  if(!Array.isArray(groups)||!groups.length||groups.some(g=>!Array.isArray(g)||!g.length||g.some(v=>!Number.isInteger(v.id))||new Set(g.map(v=>v.id)).size!==g.length))return null;
+  const profiles=[];
+  for(const id of choice?groups[0].map(v=>v.id):[null]){
+    const scores=[];
+    for(let i=0;i<groups.length;i++){
+      const group=groups[i],attacks=id===null?group:group.filter(v=>v.id===id);
+      const v=caps?reviewedDoubleAllyScores(attacks,caps[i]):reviewedDoubleActionScores(attacks);
+      if(!v)return null;
+      scores.push(...v);
+    }
+    profiles.push({id,scores});
+  }
+  return profiles;
+}
+function reviewedDoublePolicyDominance(base,next){
+  if(!Array.isArray(base)||!base.length||!Array.isArray(next)||!next.length)return false;
+  const len=base[0].scores?.length;
+  if(!len||[...base,...next].some(v=>!Array.isArray(v.scores)||v.scores.length!==len||!v.scores.every(Number.isFinite)))return false;
+  return base.every(a=>next.some(b=>b.scores.every((v,i)=>v>=a.scores[i])));
+}
+function reviewedDoublePolicySearch(original,candidates,legal,evaluate,limit=48){
+  if(!Number.isInteger(limit)||limit<1||limit>128||!legal(original))return null;
+  const baseline=evaluate(original);if(!reviewedDoublePolicyDominance(baseline,baseline))return null;
+  const key=x=>JSON.stringify([x.moves,x.item,x.sp]),seen=new Set([key(original)]),best=[];
+  let attempts=1,accepted=0;
+  for(const x of candidates){
+    if(attempts>=limit)break;
+    const k=key(x);if(seen.has(k)||!legal(x))continue;
+    seen.add(k);attempts++;
+    const profiles=evaluate(x);
+    if(!reviewedDoublePolicyDominance(profiles,profiles))continue;
+    accepted++;
+    if(!reviewedDoublePolicyDominance(baseline,profiles)||reviewedDoublePolicyDominance(profiles,baseline))continue;
+    if(best.some(v=>reviewedDoublePolicyDominance(profiles,v.profiles)))continue;
+    for(let i=best.length-1;i>=0;i--)if(reviewedDoublePolicyDominance(best[i].profiles,profiles))best.splice(i,1);
+    best.push({x,profiles});
+  }
+  return {baseline,attempts,accepted,best:best.slice(0,3)};
+}
+function reviewedDoubleSearch(original,candidates,legal,evaluate,limit=64){
+  if(!Number.isInteger(limit)||limit<1||limit>128||!legal(original))return null;
+  const valid=x=>Array.isArray(x)&&x.length>0&&x.every(Number.isFinite);
+  const baseline=evaluate(original);if(!valid(baseline))return null;
+  const key=x=>JSON.stringify([x.moves,x.item,x.sp]),seen=new Set([key(original)]),best=[];
+  let attempts=1,accepted=0;
+  for(const x of candidates){
+    if(attempts>=limit)break;
+    const k=key(x);if(seen.has(k)||!legal(x))continue;
+    seen.add(k);attempts++;
+    const scores=evaluate(x);
+    if(!valid(scores)||scores.length!==baseline.length)continue;
+    accepted++;
+    if(scores.some((v,i)=>v<baseline[i])||!scores.some((v,i)=>v>baseline[i]))continue;
+    if(best.some(v=>v.scores.every((n,i)=>n>=scores[i])))continue;
+    for(let i=best.length-1;i>=0;i--)if(scores.every((n,j)=>n>=best[i].scores[j]))best.splice(i,1);
+    best.push({x,scores,gains:scores.filter((v,i)=>v>baseline[i]).length});
+  }
+  best.sort((a,b)=>b.gains-a.gains);
+  return {baseline,attempts,accepted,best:best.slice(0,3)};
+}
 function reviewedRecoveryOrder(a,id,d,m){
   if(!REVIEWED_DIRECT_HEAL.has(id)||!a||!d||!m)return null;
   const selfPriority=a.ab==='triage'?3:a.ab==='prankster'?1:0;

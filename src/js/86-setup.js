@@ -79,6 +79,12 @@ function bpSet(side,from){
   if(S.bp&&S.bp.side!==side)bpSet(S.bp.side,null);
   S.bp={side,from,prev};setupReset(side);return null;
 }
+/* 欄の中に、いまの計算の答えを1行（2026/11/29 依頼主：押しても上の結果が画面の外で、変わったのが分からなかった）。計算は R のまま */
+function suResHTML(R){
+  if(!R)return '';const lo=R.r.hitCounts&&R.r.dist?R.r.dist[0][0]:Math.min(...R.r),hi=R.r.hitCounts&&R.r.dist?R.r.dist[R.r.dist.length-1][0]:Math.max(...R.r);
+  const p=v=>(v/R.d.max*100).toFixed(1);
+  return `<div class="su-res" aria-live="polite" data-notr><span class="su-res-m">${esc(suMvN(R.mv.id))}</span><b class="num">${R.eff===0?L('こうかなし','No effect'):`${p(lo)}〜${p(hi)}%`}</b>${R.eff===0||typeof koBadge!=='function'?'':koBadge(R.ko)}</div>`;
+}
 function setupHTML(R){
   if(!R)return '';
   const S=setupState(),side=S.side,X=CS[side],bp=S.bp&&S.bp.side===side?S.bp:null;
@@ -90,6 +96,7 @@ function setupHTML(R){
   const passers=bpPassers(X.no);
   return `<details class="su-box" id="su-box"${S.open?' open':''}><summary><b>${L('積み技・ランク','Setup moves & stat stages')}</b><span class="su-sum" data-notr>${sideN('a')}${L('：',': ')}${sum('a')}${S.bp&&S.bp.side==='a'?bpAny:''}${L('／',' / ')}${sideN('d')}${L('：',': ')}${sum('d')}${S.bp&&S.bp.side==='d'?bpAny:''}</span></summary>
     <div class="su-in">
+      ${suResHTML(R)}
       <div class="pills su-side" role="group" aria-label="${L('ランクを変えるポケモン','Pokémon whose stages to change')}">${['a','d'].map(s=>`<button class="pill" data-su-side="${s}" aria-pressed="${s===side}" data-notr>${sideN(s)}${L('：',': ')}${nm(s)}</button>`).join('')}</div>
       ${bp?`<p class="su-bp-note" data-notr>${L(`<b>${esc(byNo[bp.from].n)}</b>（バトンタッチを使う側）が積んだランクを、<b>${nm(side)}</b>（受け取る側）が引きつぎます。${nm(side)}はこの積み技を覚えていなくてかまいません。`,
         `<b>${nm(side)}</b> (receiver) inherits the stat stages set up by <b>${esc(byNo[bp.from].n)}</b> (Baton Pass user). ${nm(side)} does not need to learn these setup moves.`)}</p>`:''}
@@ -106,13 +113,15 @@ function setupHTML(R){
 function setupBind(root,redraw){
   const S=setupState(),box=root.querySelector('#su-box');if(!box)return;
   box.addEventListener('toggle',()=>{S.open=box.open});
+  /* redraw の2つ目＝押したボタンの印。描き直したあと、そのボタンが押す前と同じ画面の位置に来るようにスクロールを合わせる（2026/11/29 依頼主
+     「積み技などのボタンを押すと動きがおかしい」：上の結果の文が1行↔2行に変わるたびにこの欄が上下にずれ、続けて押すと別のボタンに当たっていた） */
   /* redraw に操作の前の指紋（calcSig）を渡し、計算の条件が変わったときだけ操作の回数に数える（21-calc.js の calcEv） */
   const sg=()=>typeof calcSig==='function'?calcSig():undefined;
-  box.querySelectorAll('[data-su-side]').forEach(b=>b.onclick=()=>{const s0=sg();S.side=b.dataset.suSide;redraw(s0)});
-  box.querySelectorAll('[data-su-mv]').forEach(b=>b.onclick=()=>{const s0=sg();const e=setupUse(S.side,+b.dataset.suMv);if(e)toast(e);redraw(s0)});
-  const r=box.querySelector('[data-su-reset]');if(r)r.onclick=()=>{const s0=sg();setupReset(S.side);redraw(s0)};
-  box.querySelectorAll('[data-su-st]').forEach(b=>b.onclick=()=>{const s0=sg();const e=setupStep(S.side,b.dataset.suSt,+b.dataset.suD);if(e)toast(e);redraw(s0);
+  box.querySelectorAll('[data-su-side]').forEach(b=>b.onclick=()=>{const s0=sg();S.side=b.dataset.suSide;redraw(s0,`[data-su-side="${b.dataset.suSide}"]`)});
+  box.querySelectorAll('[data-su-mv]').forEach(b=>b.onclick=()=>{const s0=sg();const e=setupUse(S.side,+b.dataset.suMv);if(e)toast(e);redraw(s0,`[data-su-mv="${b.dataset.suMv}"]`)});
+  const r=box.querySelector('[data-su-reset]');if(r)r.onclick=()=>{const s0=sg();setupReset(S.side);redraw(s0,'[data-su-reset]')};
+  box.querySelectorAll('[data-su-st]').forEach(b=>b.onclick=()=>{const s0=sg();const e=setupStep(S.side,b.dataset.suSt,+b.dataset.suD);if(e)toast(e);redraw(s0,`[data-su-st="${b.dataset.suSt}"][data-su-d="${b.dataset.suD}"]`);
     /* 描き直したあとも、押したボタンに焦点を戻す（続けて押せるように。止まったボタンなら同じ能力のもう一方へ） */
     const q=document.querySelector(`#su-box [data-su-st="${b.dataset.suSt}"][data-su-d="${b.dataset.suD}"]`);const f=q&&!q.disabled?q:document.querySelector(`#su-box [data-su-st="${b.dataset.suSt}"]:not([disabled])`);if(f)f.focus({preventScroll:true})});
-  const sel=box.querySelector('[data-su-bp]');if(sel)sel.onchange=()=>{const s0=sg();const e=bpSet(S.side,+sel.value||0);if(e)toast(e);redraw(s0)};
+  const sel=box.querySelector('[data-su-bp]');if(sel)sel.onchange=()=>{const s0=sg();const e=bpSet(S.side,+sel.value||0);if(e)toast(e);redraw(s0,'[data-su-bp]')};
 }

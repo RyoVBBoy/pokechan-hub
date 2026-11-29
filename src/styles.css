@@ -3791,3 +3791,8 @@ body.gkcm-on{overflow:hidden}
 .ai-party-mark-fill{fill:var(--bg)}
 
 .ai-party-dialog .ai-comp[hidden]{display:none}
+/* 積み技・ランクの欄の中の、いまの計算の答え（2026/11/29） */
+.su-res{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 8px 6px;padding:8px 10px;border-radius:10px;background:rgba(var(--acc-rgb),.10);font-size:13px}
+.su-res-m{color:var(--dim);font-weight:700}
+.su-res>b{font-size:15px}
+.su-chip,.su-side .pill,.su-reset{touch-action:manipulation}

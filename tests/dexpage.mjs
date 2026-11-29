@@ -100,6 +100,11 @@ const FSW=await pg.evaluate(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms
   document.querySelector('#seg [data-i="3"]').click();await w(300);const a=document.querySelector('.fam-pills a[href="#/p/10058"]');a.click();await w(500);out.push(tab());return out});
 ok(FSW.slice(0,5).every(t=>t==="0")&&FSW[5]==="3","姿を切りかえても開いていたタブのまま "+FSW.join(','));
 /* 2026/11/17 依頼主：対策の番号は別々の崩し方なので「崩す手順」ではなく「崩す方法」。全部の姿で「手順」と書かない */
+const CJ=await pg.evaluate(()=>{
+ const a={r:3,myN:2,opW:3,first:1,swIn:'survive',me:{acc:100,fmin:55},op:{fmax:40}};
+ return {same:!brJointDominates(a,a),better:brJointDominates(a,{...a,myN:1,me:{acc:100,fmin:100}}),loss:!brJointDominates(a,{...a,myN:1,op:{fmax:41}}),accuracy:!brJointDominates(a,{...a,myN:1,me:{acc:90,fmin:100}})};
+});
+ok(CJ.same&&CJ.better&&CJ.loss&&CJ.accuracy,'対策用育成の採用条件 '+JSON.stringify(CJ));
 const BRW=await pg.evaluate(()=>{const bad=[],noH=[];[...P,...MEGAP].forEach(p=>{let h='';try{h=breakHTML(p)}catch(e){return}
   if(/手順/.test(h))bad.push(p.n);if(!/<h3>崩す方法<\/h3>/.test(h)&&/<ol class="gtips">/.test(h))noH.push(p.n)});return{bad,noH}});
 ok(!BRW.bad.length&&!BRW.noH.length,'対策は「崩す方法」と書く（「手順」なし） '+JSON.stringify(BRW));
@@ -207,12 +212,16 @@ const DC=await pg.evaluate(()=>[...new Map([...P,...MEGAP].map(p=>[p.no,p])).val
     const focus=reports[0]?.focus||[],focusInvalid=focus.some(f=>f.orders.length!==2||f.orders.some(x=>x.rolls!==256||x.ko<0||x.ko>256||x.min<0||x.max<x.min)||f.min!==Math.min(...f.orders.map(x=>x.min))||f.max!==Math.max(...f.orders.map(x=>x.max)));
     const friendly=reports[0]?.friendly||[],friendlyInvalid=friendly.some(f=>!f.targeted||f.min<0||f.max<f.min||f.max>f.hp||mvObj(f.id).tg!==2);
     const support=reports[0]?.support||[],supportInvalid=support.some(f=>!['helpingHand','friendGuard'].includes(f.kind)||!f.source||f.normal.length!==2||f.modified.length!==2||f.normal.some((v,i)=>!Number.isFinite(v)||!Number.isFinite(f.modified[i])||(f.kind==='helpingHand'?f.modified[i]<v:f.modified[i]>v)));
-    const rows=reports[0]?.rows||[],invalid=focusInvalid||friendlyInvalid||supportInvalid||rows.some(r=>r.one.length!==2||r.many.length!==2||r.one.some((v,i)=>!Number.isFinite(v)||!Number.isFinite(r.many[i])||(r.tg?r.many[i]>v:r.many[i]!==v)));
-    return {no:p.no,name:p.n,status:!h.includes('ダブル：攻撃対象別の計算例')||!h.includes('ダブルの統合最適化は未対応')||invalid?'invalid double benchmark':rows.length?'double damage benchmark':'no supported double attacks',rows:rows.length,focus:focus.length,spread:rows.filter(r=>r.tg&&r.many.some((v,i)=>v<r.one[i])).length,moves:s.moves,ab:s.ab,item:s.item};
+    const joint=reports[0]?.doubleJoint, jointInvalid=joint!=null&&(!Number.isInteger(joint.attempts)||joint.attempts<1||joint.attempts>48||!Array.isArray(joint.best)||joint.best.length>3||joint.best.some(v=>!reviewedDoublePolicyDominance(joint.baseline,v.profiles)||reviewedDoublePolicyDominance(v.profiles,joint.baseline))),rows=reports[0]?.rows||[],invalid=jointInvalid||focusInvalid||friendlyInvalid||supportInvalid||rows.some(r=>r.one.length!==2||r.many.length!==2||r.one.some((v,i)=>!Number.isFinite(v)||!Number.isFinite(r.many[i])||(r.tg?r.many[i]>v:r.many[i]!==v)));
+    return {no:p.no,name:p.n,status:!h.includes('ダブル：攻撃対象別の計算例')||!h.includes('ダブルの統合比較は限定条件のみ対応します')||reports.length!==1||invalid?'invalid double benchmark':rows.length?'double damage benchmark':'no supported double attacks',rows:rows.length,focus:focus.length,joint:joint?{attempts:joint.attempts,accepted:joint.accepted,best:joint.best.length}:null,jointReason:reports[0]?.jointReason,unsupportedAttacks:reports[0]?.unsupportedAttacks||[],spread:rows.filter(r=>r.tg&&r.many.some((v,i)=>v<r.one[i])).length,moves:s.moves,ab:s.ab,item:s.item};
   }catch(e){return {no:p.no,name:p.n,status:'exception',error:String(e)}}
 }));
 const DCS={total:DC.length,counts:DC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{}),rows:DC};
 console.log('double integrated coverage '+JSON.stringify(DCS));
+console.log('double joint actual coverage '+JSON.stringify({total:DC.length,evaluated:DC.filter(x=>x.joint).length,withCandidates:DC.filter(x=>x.joint?.best>0).length,attempts:DC.reduce((n,x)=>n+(x.joint?.attempts||0),0),reasons:DC.reduce((a,x)=>{const k=x.jointReason||x.status;a[k]=(a[k]||0)+1;return a},{})}));
+const doubleMissing=DC.flatMap(x=>x.unsupportedAttacks||[]).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
+console.log('double excluded attack frequency '+JSON.stringify(Object.entries(doubleMissing).sort((a,b)=>b[1]-a[1])));
+ok(DC.filter(x=>x.jointReason?.includes('unsupported attack')).every(x=>x.unsupportedAttacks.length>0),'ダブルの未対応攻撃技を具体的に記録');
 ok(DC.length===selectable.length&&DC.every(x=>['double damage benchmark','no supported double attacks','no local double build'].includes(x.status))&&DC.some(x=>x.spread>0),'ダブル：対象数補正・単体技不変・未対応範囲 '+JSON.stringify(DCS.counts));
 // An evaluated report and a deliberately skipped build are different outcomes.
 const reasonCounts=IC.filter(x=>x.status!=='evaluated').reduce((a,x)=>{
@@ -250,7 +259,7 @@ const IA=await pg.evaluate(()=>{
           const incoming=op.moves.map(m=>{const z=dmgRolls(op,m,a,opt),v=z.dist?z.dist.map(x=>x[0]):z;return Math.max(...v.map(n=>z.surv&&a.hp===z.surv.max?Math.min(n,a.hp-1):n+(z.loss||0)))});
           if(row.hit.lo!==Math.min(...raw)||row.hit.hi!==Math.max(...raw)||row.hit.acc!==accOf(a,mv,op)||row.margin!==a.hp-Math.max(...incoming)||row.remaining!==a.hp||row.speed!==effSpd(a,op)||row.order!==Math.sign(effSpd(a,op)-effSpd(op,a)))errors.push('calculator mismatch');
           const ref=r.baseline.rows[j];
-          const deltas={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1}}[mv.id];
+          const deltas={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1},359:{spe:-1},838:{def:-1,spd:-1},665:{spe:-1}}[mv.id];
           const post={...a,stg:{...a.stg}};
           if(deltas&&Math.max(...raw)>0&&row.hit.acc>0)for(const [k,n] of Object.entries(deltas))post.stg[k]=Math.max(-6,Math.min(6,post.stg[k]+n));
           const recoil={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100]}[mv.id];
@@ -258,6 +267,7 @@ const IA=await pg.evaluate(()=>{
             const dealt=Math.min(op.hp,Math.max(...raw));
             post.hp=Math.max(0,post.hp-Math.max(1,Math.floor((2*dealt*recoil[0]+recoil[1])/(2*recoil[1]))));
           }
+          if(mv.id===796&&post.ab!=='magic-guard')post.hp=Math.max(0,post.hp-Math.ceil(post.max/2));
           const drain={409:[1,2],202:[1,2],141:[1,2],532:[1,2],577:[3,4],71:[1,2],72:[1,2],613:[3,4]}[mv.id];
           if(drain&&Math.max(...raw)>0&&row.hit.acc>0&&post.hp>0)post.hp=Math.min(post.max,post.hp+Math.floor((2*Math.min(op.hp,Math.max(0,Math.min(...raw)))*drain[0]+drain[1])/(2*drain[1])));
           if(post.item==='lifeorb'&&post.ab!=='magic-guard'&&Math.max(...raw)>0&&row.hit.acc>0)post.hp=Math.max(0,post.hp-Math.max(1,Math.floor(post.max/10)));
@@ -354,6 +364,31 @@ const VP=await pg.evaluate(()=>{
 });
 console.log('variable power audit '+JSON.stringify(VP));
 ok(VP.total>0&&!VP.failed.length,'威力変動技：素早さ・HP・能力ランク・体重 '+JSON.stringify(VP));
+// Independent damage comparisons for newly admitted attacks, with no assumed previous failure.
+const CONDITIONAL_ATTACK_AUDIT=await pg.evaluate(()=>{
+  const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const a={...mk(445),p:{...byNo[445],t:['ノーマル']}},d={...mk(65),p:{...byNo[65],t:['エスパー']}},rows=[];
+  const check=(label,pass)=>rows.push({label,pass});
+  const weather=B.weather; B.weather=null;
+  try{
+    const opt={format:'single',spread:false,crit:false,protean:false,noNext:true,r:100};
+    const hex=mvObj(506),facade=mvObj(263),tantrum=mvObj(707),lariat=mvObj(663);
+    for(const [m,pow,cls,t] of [[hex,65,1,'ゴースト'],[facade,70,0,'ノーマル'],[tantrum,75,0,'じめん'],[lariat,85,0,'あく']])check(m.id+' metadata',m.pow===pow&&m.acc===100&&m.cls===cls&&m.t===t&&m.maxH===1);
+    for(const status of [null,'brn','psn','tox','par','slp','frz']){
+      check('hex '+status,varPow(a,hex,{...d,status},{})===(status?130:65));
+      const damage=bcalc({...a,status},facade,d,opt).dmg,base=bcalc(a,facade,d,opt).dmg;
+      check('facade '+status,['brn','psn','tox','par'].includes(status)?damage>base:damage===base);
+    }
+    check('tantrum ordinary',varPow(a,tantrum,d,{})===75);
+    check('tantrum conditional',varPow(a,tantrum,d,{cond:true})===150);
+    const base=bcalc(a,lariat,d,opt).dmg;
+    check('lariat positive',base>0);
+    for(const def of [-6,-3,-1,0,1,3,6])check('lariat defense '+def,bcalc(a,lariat,{...d,stg:{...d.stg,def}},opt).dmg===base);
+  }finally{B.weather=weather;}
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('conditional attack audit '+JSON.stringify(CONDITIONAL_ATTACK_AUDIT));
+ok(CONDITIONAL_ATTACK_AUDIT.total===28&&!CONDITIONAL_ATTACK_AUDIT.failed.length,'条件付き攻撃技4種 '+JSON.stringify(CONDITIONAL_ATTACK_AUDIT));
 const CR=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(65),p:{...byNo[65],t:['ノーマル']}},rows=[];
@@ -378,6 +413,121 @@ const CR=await pg.evaluate(()=>{
 });
 console.log('critical hit audit '+JSON.stringify(CR));
 ok(CR.rows.length>1&&!CR.failed.length,'確定急所・急所防止・能力ランク・壁・スナイパー '+JSON.stringify(CR.failed));
+const DGARD=await pg.evaluate(()=>{
+  const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const a=mk(445),d={...mk(184),p:{...byNo[184],t:['ノーマル']}},rows=[];
+  for(const id of REVIEWED_GUARD_ATTACKS)if(MV[id]){
+    const m=mvObj(id);
+    for(const multipleTargets of [false,true]){
+      const before=JSON.stringify([a,d]),normal=reviewedDoubleGuard(a,m,d,{guard:'none',multipleTargets}),protect=reviewedDoubleGuard(a,m,d,{guard:'protect',multipleTargets}),wide=reviewedDoubleGuard(a,m,d,{guard:'wideGuard',multipleTargets});
+      const rolls=dmgRolls(a,m,d,{format:'double',spread:multipleTargets,crit:false,protean:false,noNext:true});
+      rows.push({id,multipleTargets,error:!normal||!protect||!wide||normal.blocked||normal.min!==Math.min(...rolls)||normal.max!==Math.max(...rolls)||!protect.blocked||protect.min!==0||protect.max!==0||wide.blocked!==!!m.tg||wide.min!==(m.tg?0:normal.min)||wide.max!==(m.tg?0:normal.max)||before!==JSON.stringify([a,d])});
+    }
+  }
+  const guard=reviewedDoubleGuard({...a,ab:'unseen-fist'},mvObj(89),d,{guard:'protect',multipleTargets:true})===null;
+  return {total:rows.length,failed:rows.filter(x=>x.error),guard};
+});
+console.log('double guard audit '+JSON.stringify(DGARD));
+ok(DGARD.total>0&&DGARD.failed.length===0&&DGARD.guard,'ダブル防御技：対象範囲・乱数・状態保持・例外 '+JSON.stringify(DGARD));
+const JLIMIT=await pg.evaluate(()=>{
+  const s={moves:[1,2,3,4],item:'a',sp:[0,0,0,0,0,0]};
+  const candidates=Array.from({length:20},(_,i)=>({...s,item:'i'+i}));
+  const reports=Array.from({length:6},()=>reviewedDoublePolicySearch(s,candidates,()=>true,x=>[{id:null,scores:[x.item==='a'?0:1]}],12));
+  return {members:reports.length,total:reports.reduce((a,b)=>a+b.attempts,0),all:reports.every(r=>r.attempts===12)};
+});
+ok(JLIMIT.members===6&&JLIMIT.total===72&&JLIMIT.all,'統合育成の探索予算 '+JSON.stringify(JLIMIT));
+const JBR=await pg.evaluate(()=>{
+ const p=byNo[445],learn=(lsOf(p)||[]).filter(id=>MV[id]||MD[id]).slice(0,4);
+ const ab=(ABD[445]||[])[0]?.[0],base={ab:{k:ab},it:{k:'expertbelt'},mv:learn.map(id=>({id,n:mName(id)})),sp:[2,32,0,0,0,32],up:1,dn:3};
+ const x={ab,item:'expertbelt',moves:learn,sp:[2,28,4,0,0,32],up:1,dn:3};
+ const before=JSON.stringify([base,x]),v=impJointSaved(p.no,base,x,new Set());
+ return {valid:!!v,duplicate:impJointSaved(p.no,base,x,new Set(['expertbelt']))===null,illegal:impJointSaved(p.no,base,{...x,sp:[2,33,0,0,0,31]},new Set())===null,unchanged:before===JSON.stringify([base,x])};
+});
+ok(JBR.valid&&JBR.duplicate&&JBR.illegal&&JBR.unchanged,'統合育成の保存変換 '+JSON.stringify(JBR));
+const DST=await pg.evaluate(()=>{
+  const d={hp:100,max:200,stg:{atk:0,def:0,spa:0,spd:0,spe:0},ab:'pressure',item:null};
+  const b=JSON.stringify(d),heal=reviewedDirectHeal(d,105,true),setup=reviewedSetupState(d,14,{ab:'pressure'});
+  const recovery=reviewedRecoveryExchange(d,105,0,()=>80);
+  return {heal:heal?.hp,atk:setup?.stg.atk,min:recovery?.minHP,max:recovery?.maxHP,unchanged:JSON.stringify(d)===b};
+});
+ok(DST.heal===200&&DST.atk===2&&DST.min===120&&DST.max===120&&DST.unchanged,'ダブル変化技：既存処理の条件別検査 '+JSON.stringify(DST));
+const DFIRST=await pg.evaluate(()=>{
+ const a={id:252,maxH:1,tg:0,pri:3},b={id:660,maxH:1,tg:0,pri:2},c={id:89,maxH:1,tg:2,pri:0};
+ return reviewedDoubleFirstTurn(a)&&reviewedDoubleFirstTurn(b)&&!reviewedDoubleFirstTurn(c)&&!reviewedDoubleFirstTurn({...a,tg:1})&&reviewedDoubleRepeatable([a,b,c]).length===1&&reviewedDoubleRepeatable([a,b,c])[0]===c;
+});
+ok(DFIRST,'初回限定技を通常攻撃候補から分離');
+const DPOST=await pg.evaluate(()=>{
+ const a={hp:100,max:100,item:'lifeorb',ab:'pressure',stg:{atk:0,def:0,spa:0,spd:0,spe:0}},d={hp:60,max:60,item:null};
+ const m={id:370,tg:0,maxH:1,e:{s:[['def',-1,100],['spd',-1,100]]}};
+ const recoil={id:413,tg:0,maxH:1,drain:-33};
+ const x=reviewedDoublePostAttack(a,m,d,90,true),y=reviewedDoublePostAttack(a,recoil,d,90,true),z=reviewedDoublePostAttack(a,m,d,0,false);
+ return {stage:x?.stg,stageHP:x?.hp,recoil:y?.hp,immune:z?.hp,unchanged:a.stg.def===0&&a.hp===100,spread:reviewedDoublePostAttack(a,{...recoil,tg:1},d,90,true)===null};
+});
+ok(DPOST.stage?.def===-1&&DPOST.stage?.spd===-1&&DPOST.stageHP===90&&DPOST.recoil===70&&DPOST.immune===100&&DPOST.unchanged&&DPOST.spread,'ダブル単体技：能力下降・反動・いのちのたま・無効 '+JSON.stringify(DPOST));
+const DBERRY=await pg.evaluate(()=>{
+ const d={max:101},s={hp:50,item:'sitrusberry'},before=JSON.stringify(s);
+ return {at:reviewedDoubleBerry(d,s,{}),above:reviewedDoubleBerry(d,{...s,hp:51},{}),dead:reviewedDoubleBerry(d,{...s,hp:0},{}),blocked:reviewedDoubleBerry(d,s,{ab:'unnerve'}),consumed:reviewedDoubleBerry(d,{hp:20,item:null},{}),unchanged:JSON.stringify(s)===before};
+});
+ok(DBERRY.at?.hp===75&&DBERRY.at?.item===null&&DBERRY.above?.hp===51&&DBERRY.dead?.hp===0&&DBERRY.blocked?.hp===50&&DBERRY.consumed?.hp===20&&DBERRY.unchanged,'ダブル：オボンのみの発動境界・消費・阻害 '+JSON.stringify(DBERRY));
+const DALLY=await pg.evaluate(()=>{
+  const a=[{one:100,many:75,order:[1],allyLoss:50},{one:20,many:20,order:[1],allyLoss:0}];
+  const v=reviewedDoubleAllyScores(a,[0,50]);
+  const u=reviewedDoubleAllyScores([{...a[0],allyLoss:51},a[1]],[0,50]);
+  return {v,u,invalid:reviewedDoubleAllyScores(a,[-1])===null};
+});
+ok(DALLY.v?.[1]===20&&DALLY.v?.[10]===100&&DALLY.u?.[10]===20&&DALLY.invalid,'ダブル巻き込み制約と同一技の火力 '+JSON.stringify(DALLY));
+const DFS=await pg.evaluate(()=>{
+  const r={orders:[{first:2,min:0,max:80,ko:64,rolls:256},{first:1,min:10,max:90,ko:0,rolls:256}]};
+  const v=reviewedFocusScores(r,[1,2]);
+  const invalid=[{orders:[r.orders[0],r.orders[0]]},{orders:[{...r.orders[0],ko:0},r.orders[1]]},{orders:[{...r.orders[0],rolls:255},r.orders[1]]}].every(x=>reviewedFocusScores(x,[1,2])===null);
+  return {v,invalid};
+});
+ok(JSON.stringify(DFS.v)==='[10,90,256,0,80,192]'&&DFS.invalid,'ダブル集中攻撃：順序別HP・生存数・不正入力 '+JSON.stringify(DFS));
+const DCP=await pg.evaluate(()=>{
+  const groups=[[{id:1,one:100,many:75,order:[1]},{id:2,one:10,many:10,order:[0]}],[{id:1,one:10,many:10,order:[0]},{id:2,one:100,many:75,order:[1]}]];
+  const free=reviewedDoubleChoiceProfiles(groups,false),locked=reviewedDoubleChoiceProfiles(groups,true);
+  return {ids:locked?.map(v=>v.id),freeWins:reviewedDoublePolicyDominance(locked,free),lockedWins:reviewedDoublePolicyDominance(free,locked)};
+});
+ok(JSON.stringify(DCP.ids)==='[1,2]'&&DCP.freeWins&&!DCP.lockedWins,'ダブルこだわり固定技の比較 '+JSON.stringify(DCP));
+const DAS=await pg.evaluate(()=>{
+  const a=[{one:100,many:75,order:[-1,1]},{one:20,many:20,order:[1,0]}];
+  const b=[{one:100,many:75,order:[1,1]}];
+  const x=reviewedDoubleActionScores(a),y=reviewedDoubleActionScores(b);
+  return {x,y,invalid:reviewedDoubleActionScores([{one:1,many:1,order:[2]}])===null};
+});
+ok(JSON.stringify(DAS.x)===JSON.stringify([100,75,1,20,20,1,20,20,1,100,75,1,100,75])&&DAS.y[6]===100&&DAS.invalid,'ダブル同一技の火力と行動順 '+JSON.stringify(DAS));
+const DJ=await pg.evaluate(()=>{
+  const s={moves:[1,2,3,4],item:'a',sp:[0,0,0,0,0,0]};
+  const candidates=[{...s,item:'b'},{...s,item:'c'},{...s,item:'d'},{...s,item:'e'},{...s,item:'f'}];
+  const values={a:[5,5],b:[6,4],c:[5,6],d:[7,6],e:[6,7],f:[99,99]};
+  const r=reviewedDoubleSearch(s,candidates,x=>x.item!=='f',x=>values[x.item],5);
+  return {attempts:r?.attempts,best:r?.best.map(x=>x.x.item).sort().join(','),accepted:r?.accepted};
+});
+ok(DJ.attempts===5&&DJ.best==='d,e'&&DJ.accepted===4,'ダブル統合探索：上限・合法性・個別悪化・支配関係 '+JSON.stringify(DJ));
+const DTO=await pg.evaluate(()=>{
+  const base={out:[20,40,80],hp:[50,60]};
+  const rows=[];
+  for(const x of [-5,0,5])for(const y of [-5,0,5])for(const z of [-5,0,5]){
+    const next={out:[20+x,40+y,80],hp:[50+z,60]};
+    const before=JSON.stringify([base,next]),r=reviewedDoubleTradeoff(base,next);
+    rows.push(!r||r.outMin!==Math.min(x,y,0)||r.outMax!==Math.max(x,y,0)||r.hpMin!==Math.min(z,0)||r.hpMax!==Math.max(z,0)||r.preserved!==(x>=0&&y>=0&&z>=0)||before!==JSON.stringify([base,next]));
+  }
+  const invalid=[{out:[],hp:[50,60]},{out:[20,40],hp:[50,60]},{out:[20,40,NaN],hp:[50,60]}].every(x=>reviewedDoubleTradeoff(base,x)===null);
+  return {total:rows.length,failed:rows.filter(Boolean).length,invalid};
+});
+ok(DTO.total===27&&DTO.failed===0&&DTO.invalid,'ダブル再配分：個別火力・耐久差と悪化判定 '+JSON.stringify(DTO));
+const DO=await pg.evaluate(()=>{
+  const mk=(no,speed)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab:'pressure',status:null,item:null}};
+  const rows=[];
+  for(const x of [60,100,200])for(const y of [60,100,200])for(const ownTailwind of [false,true])for(const oppTailwind of [false,true])for(const trickRoom of [false,true])for(const pa of [0,1])for(const pd of [0,1]){
+    const a=mk(445,x),d=mk(184,y),m={...mvObj(89),pri:pa},n={...mvObj(583),pri:pd},before=JSON.stringify([a,d]);
+    const actual=reviewedDoubleOrder(a,m,d,n,{ownTailwind,oppTailwind,trickRoom});
+    const sa=x*(ownTailwind?2:1),sd=y*(oppTailwind?2:1),order=pa!==pd?Math.sign(pa-pd):Math.sign(sa-sd)*(trickRoom?-1:1);
+    rows.push(!actual||actual.sa!==sa||actual.sd!==sd||actual.order!==order||JSON.stringify([a,d])!==before);
+  }
+  return {total:rows.length,errors:rows.filter(Boolean).length};
+});
+ok(DO.total===288&&DO.errors===0,'ダブル行動順：おいかぜ・トリックルーム・優先度・同速 '+JSON.stringify(DO));
 const DS=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(184),p:{...byNo[184],t:['ノーマル']}},rows=[];
@@ -499,7 +649,7 @@ const HM=await pg.evaluate(()=>{
 console.log('variable hit audit '+JSON.stringify(HM));
 ok(HM.every(x=>!x.error),'連続技の攻撃回数分布・スキルリンク・追加命中判定 '+JSON.stringify(HM));
 const PS=await pg.evaluate(()=>{
-  const expected={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1}};
+  const expected={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1},359:{spe:-1},838:{def:-1,spd:-1},665:{spe:-1}};
   const rows=[];
   for(const [key,delta] of Object.entries(expected)){
     const id=Number(key),m=mvObj(id);
@@ -675,7 +825,7 @@ console.log('mega recovery and order audit '+JSON.stringify(MO));
 ok(MO.mega>0&&!MO.failed.length,'メガ固定石・回復技の優先度・同速 '+JSON.stringify(MO));
 const SA=await pg.evaluate(()=>{
   const rows=[];
-  const deltas={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1}};
+  const deltas={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1},359:{spe:-1},838:{def:-1,spd:-1},665:{spe:-1}};
   for(const [key,delta] of Object.entries(deltas))for(const ab of ['levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof'])for(const stage of [-6,-5,0,5,6])for(const connected of [false,true]){
     const id=Number(key);if(!MV[id])continue;const a={ab,item:null,stg:Object.fromEntries(['atk','def','spa','spd','spe'].map(k=>[k,stage]))},before=JSON.stringify(a);
     const x=reviewedSelfStageAfterHit(a,mvObj(id),connected),expected={...a.stg};
@@ -718,6 +868,144 @@ console.log('remaining HP audit '+JSON.stringify(HR));
 ok(HR.every(x=>x.error===false&&x.trials>0),'独立乱数の全列挙と残りHP分布が一致 '+JSON.stringify(HR));
 console.log('integrated audit '+JSON.stringify(IA));
 ok(IA.every(x=>!x.missing&&x.render&&x.errors.length===0&&x.valid>0&&x.attempts<=360),'統合探索：合法性・計算一致・探索上限 '+JSON.stringify(IA));
+const CANDIDATE_RANK_AUDIT=await pg.evaluate(()=>{
+  const a={hit:{id:1},quality:.4,repeatQuality:.4,margin:50,postMargin:40,postHP:80,endHP:40,recoveryHP:20,order:-1,postOrder:-1};
+  const failures=[];let total=0;
+  for(const k of ['quality','repeatQuality','margin','postMargin','postHP','endHP','recoveryHP','order','postOrder']){
+    const b={...a,hit:{id:2},[k]:a[k]+(['quality','repeatQuality'].includes(k)?.1:1)};
+    total++;if([a,b].sort(gmIntegratedChoiceRank)[0]!==b)failures.push('move '+k);
+    total++;if(gmIntegratedBuildRank({rows:[a,a]},{rows:[a,b]})<=0)failures.push('build '+k);
+    total++;if(gmIntegratedBuildRank({rows:[a,b]},{rows:[a,a]})>=0)failures.push('reverse '+k);
+  }
+  total++;if([{...a,hit:{id:2}},a].sort(gmIntegratedChoiceRank)[0]!==a)failures.push('tie');
+  return {total,failures};
+});
+ok(CANDIDATE_RANK_AUDIT.total===28&&!CANDIDATE_RANK_AUDIT.failures.length,'統合探索順位：全評価指標・逆順・同値 '+JSON.stringify(CANDIDATE_RANK_AUDIT));
+const STEEL_BEAM_AUDIT=await pg.evaluate(()=>{
+  const m=mvObj(796),failures=[];let total=0;
+  for(const max of [1,2,199,200,201])for(const hp of [...new Set([0,1,Math.floor(max/2),Math.ceil(max/2),max])])for(const ab of ['pressure','magic-guard','rock-head','sheer-force'])for(const item of [null,'lifeorb'])for(const [executed,hit] of [[false,false],[true,false],[true,true]]){
+    const a={hp,max,ab,item,stg:{atk:0,def:0,spa:0,spd:0,spe:0}},before=JSON.stringify(a);
+    const x=reviewedSteelBeamCost(a,m,executed);
+    const y=x?reviewedLifeOrbAfterHit(x,m,hit):null;
+    let expected=hp;
+    if(executed&&ab!=='magic-guard')expected=Math.max(0,expected-Math.ceil(max/2));
+    if(hit&&item==='lifeorb'&&ab!=='magic-guard'&&expected>0)expected=Math.max(0,expected-Math.max(1,Math.floor(max/10)));
+    total++;
+    if(!y||y.hp!==expected||JSON.stringify(a)!==before||y.stg===a.stg)failures.push({hp,max,ab,item,executed,hit,expected,actual:y?.hp});
+  }
+  const a={hp:100,max:100,ab:'pressure',stg:{}};
+  for(const [state,move,executed] of [[a,{...m,pow:139},true],[a,{...m,id:1},true],[{...a,hp:101},m,true],[a,m,null]]){
+    total++;if(reviewedSteelBeamCost(state,move,executed)!==null)failures.push('invalid input');
+  }
+  return {total,failures};
+});
+console.log('steel beam cost audit '+JSON.stringify(STEEL_BEAM_AUDIT));
+ok(STEEL_BEAM_AUDIT.total===460&&!STEEL_BEAM_AUDIT.failures.length,'てっていこうせん：HP消費・いのちのたま・特性・入力検査 '+JSON.stringify(STEEL_BEAM_AUDIT));
+const WEATHER_ATTACK_AUDIT=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  const check=(name,actual,expected)=>{total++;if(actual!==expected)failures.push({name,actual,expected});};
+  const weather=B.weather;
+  try{
+    for(const [id,power,accuracy,type] of [[542,110,70,'ひこう'],[815,70,100,'じめん']]){
+      const m=mvObj(id);
+      check(id+' power',m.pow,power);check(id+' accuracy',m.acc,accuracy);check(id+' type',m.t,type);
+      check(id+' category',m.cls,1);check(id+' hits',m.maxH,1);
+      for(const w of [null,'rain','sun','sand','snow'])for(const ab of ['pressure','sheer-force','no-guard','cloud-nine','air-lock']){
+        B.weather=w?{k:w}:null;
+        const a={ab,item:null,stg:{acc:0}},d={ab:'pressure',item:null,stg:{eva:0}};
+        const expected=ab==='no-guard'?100:id===542&&!['cloud-nine','air-lock'].includes(ab)?w==='rain'?100:w==='sun'?50:70:accuracy;
+        check(id+' '+w+' '+ab,accOf(a,m,d),expected);
+        check(id+' sheer force '+ab,sfOn(a,m),ab==='sheer-force');
+        check(id+' secondary suppression '+ab,sfSup(a,m),ab==='sheer-force');
+      }
+      B.weather={k:'rain'};
+      check(id+' defender weather suppression',accOf({ab:'pressure',stg:{}},m,{ab:'cloud-nine',stg:{}}),accuracy);
+      const a={ab:'sheer-force',item:'lifeorb',hp:200,max:200,stg:{}};
+      check(id+' life orb suppressed',reviewedLifeOrbAfterHit(a,m,true)?.hp,200);
+      check(id+' ordinary life orb',reviewedLifeOrbAfterHit({...a,ab:'pressure'},m,true)?.hp,180);
+    }
+  }finally{B.weather=weather;}
+  return {total,failures};
+});
+console.log('weather attack audit '+JSON.stringify(WEATHER_ATTACK_AUDIT));
+ok(WEATHER_ATTACK_AUDIT.total===166&&!WEATHER_ATTACK_AUDIT.failures.length,'ぼうふう・ねっさのだいち：データ・天候・命中・ちからずく '+JSON.stringify(WEATHER_ATTACK_AUDIT));
+const PSYCHIC_FANGS_AUDIT=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  const check=(name,condition)=>{total++;if(!condition)failures.push(name);};
+  const m=mvObj(706),control=mvObj(337);
+  check('metadata',m.pow===85&&m.acc===100&&m.cls===0&&m.t==='エスパー'&&m.maxH===1);
+  check('contact and bite',mfl(m,'c')&&mfl(m,'b'));
+  check('not sheer force',!sfOn({ab:'sheer-force'},m));
+  const make=(no,moves)=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[0,32,0,0,0,32],up:1,dn:3,moves:moves.map(mvObj)});
+  const a=make(149,[706,337]),target=make(184,[89]),d={...target,p:{...target.p,t:['ノーマル']}},weather=B.weather;
+  try{
+    B.weather=null;
+    for(const format of ['single','double'])for(let r=85;r<=100;r++){
+      const opt={format,r,crit:false,spread:false,noNext:true};
+      const raw=bcalc(a,m,d,opt).dmg,screen=bcalc(a,m,d,{...opt,screen:true}).dmg;
+      check(format+' '+r+' breaks screen',raw>0&&screen===raw);
+      const normal=bcalc(a,control,d,opt).dmg,shielded=bcalc(a,control,d,{...opt,screen:true}).dmg;
+      check(format+' '+r+' normal screen',normal>0&&shielded>0&&shielded<normal);
+      const jaw=bcalc({...a,ab:'strong-jaw'},m,d,opt).dmg;
+      check(format+' '+r+' strong jaw',jaw>raw);
+      check(format+' '+r+' strong jaw screen',bcalc({...a,ab:'strong-jaw'},m,d,{...opt,screen:true}).dmg===jaw);
+    }
+  }finally{B.weather=weather;}
+  return {total,failures};
+});
+console.log('psychic fangs audit '+JSON.stringify(PSYCHIC_FANGS_AUDIT));
+ok(PSYCHIC_FANGS_AUDIT.total===131&&!PSYCHIC_FANGS_AUDIT.failures.length,'サイコファング：壁補正・かみつき・乱数・シングルダブル '+JSON.stringify(PSYCHIC_FANGS_AUDIT));
+const THROAT_CHOP_AUDIT=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  const check=(name,condition)=>{total++;if(!condition)failures.push(name);};
+  const m=mvObj(675);
+  check('metadata',m.pow===80&&m.acc===100&&m.cls===0&&m.t==='あく'&&m.maxH===1);
+  check('contact, not sound',mfl(m,'c')&&!mfl(m,'o'));
+  const make=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const a=make(149),d=make(184),weather=B.weather;
+  try{
+    B.weather=null;
+    for(const format of ['single','double'])for(let r=85;r<=100;r++){
+      const opt={format,r,crit:false,spread:false,noNext:true};
+      const raw=bcalc(a,m,d,opt).dmg;
+      check(format+' '+r+' soundproof',raw>0&&bcalc(a,m,{...d,ab:'soundproof'},opt).dmg===raw);
+      check(format+' '+r+' sheer force',bcalc({...a,ab:'sheer-force'},m,d,opt).dmg>raw);
+    }
+    for(const ab of ['pressure','sheer-force','magic-guard'])for(const connected of [false,true]){
+      const x={...a,ab,item:'lifeorb',hp:200,max:200};
+      check(ab+' '+connected+' secondary',sfSup(x,m)===(ab==='sheer-force'));
+      check(ab+' '+connected+' life orb',reviewedLifeOrbAfterHit(x,m,connected)?.hp===(connected&&ab==='pressure'?180:200));
+    }
+  }finally{B.weather=weather;}
+  return {total,failures};
+});
+console.log('throat chop audit '+JSON.stringify(THROAT_CHOP_AUDIT));
+ok(THROAT_CHOP_AUDIT.total===78&&!THROAT_CHOP_AUDIT.failures.length,'じごくづき：データ・防音・ちからずく・いのちのたま '+JSON.stringify(THROAT_CHOP_AUDIT));
+const DIRECT_ATTACK_BATCH_AUDIT=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  const check=(name,condition)=>{total++;if(!condition)failures.push(name);};
+  const cases=[[44,60,100,0,"あく",true],[34,85,100,0,"ノーマル",true],[309,90,90,0,"はがね",true],[330,90,85,1,"みず",true],[503,80,100,1,"みず",true],[539,90,95,1,"あく",true],[836,120,85,0,"こおり",true],[428,80,90,0,"エスパー",true],[304,90,100,1,"ノーマル",false],[605,80,100,1,"フェアリー",false],[914,80,100,1,"フェアリー",true],[59,110,70,1,"こおり",true],[161,80,100,1,"ノーマル",true],[211,70,90,0,"はがね",true],[257,95,90,1,"ほのお",true],[326,80,100,1,"エスパー",true],[405,90,100,1,"むし",true],[25,120,75,0,'ノーマル',false],[402,80,100,0,'くさ',false],[398,80,100,0,'どく',true],[403,75,95,1,'ひこう',true],[231,100,75,0,'はがね',true],[348,90,100,0,'くさ',false],[529,80,95,0,'じめん',false],[280,75,100,0,'かくとう',false]];
+  const make=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const a=make(149),rawTarget=make(184),d={...rawTarget,p:{...rawTarget.p,t:['ノーマル']}},weather=B.weather;
+  try{
+    B.weather=null;
+    for(const [id,pow,acc,cls,type,sheer] of cases){
+      const m=mvObj(id);
+      check(id+' metadata',m.pow===pow&&m.acc===acc&&m.cls===cls&&m.t===type&&m.maxH===1);
+      check(id+' accuracy',accOf(a,m,d)===acc);
+      check(id+' sheer force',sfOn({...a,ab:'sheer-force'},m)===sheer);
+      for(let r=85;r<=100;r++){
+        const opt={format:'single',r,crit:false,spread:false,noNext:true};
+        const hit=bcalc(a,m,d,opt).dmg,boost=bcalc({...a,ab:'sheer-force'},m,d,opt).dmg;
+        check(id+' '+r+' damage',hit>0&&(sheer?boost>hit:boost===hit));
+        if(id===280)check(id+' '+r+' screen',bcalc(a,m,d,{...opt,screen:true}).dmg===hit);
+      }
+    }
+  }finally{B.weather=weather;}
+  return {total,failures};
+});
+console.log('direct attack batch audit '+JSON.stringify(DIRECT_ATTACK_BATCH_AUDIT));
+ok(DIRECT_ATTACK_BATCH_AUDIT.total===491&&!DIRECT_ATTACK_BATCH_AUDIT.failures.length,'攻撃技25種：基本データ・命中・特性・乱数・壁 '+JSON.stringify(DIRECT_ATTACK_BATCH_AUDIT));
 ok(!errs.length,'エラーなし '+errs.join(' / '));
 await b.close();
 if(fail){console.log(`dexpage: ${fail}/${n} NG`);process.exit(1)}console.log(`dexpage: OK（${n}項目）`);
