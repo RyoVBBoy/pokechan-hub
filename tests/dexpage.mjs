@@ -262,7 +262,7 @@ const IA=await pg.evaluate(()=>{
           const deltas={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2},437:{spa:-2},434:{spa:-2},488:{spe:1},885:{spe:1},872:{spe:1},871:{spa:1},359:{spe:-1},838:{def:-1,spd:-1},665:{spe:-1}}[mv.id];
           const post={...a,stg:{...a.stg}};
           if(deltas&&Math.max(...raw)>0&&row.hit.acc>0)for(const [k,n] of Object.entries(deltas))post.stg[k]=Math.max(-6,Math.min(6,post.stg[k]+n));
-          const recoil={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100]}[mv.id];
+          const recoil={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100],617:[1,2]}[mv.id];
           if(recoil&&Math.max(...raw)>0&&row.hit.acc>0&&!['rock-head','magic-guard'].includes(post.ab)){
             const dealt=Math.min(op.hp,Math.max(...raw));
             post.hp=Math.max(0,post.hp-Math.max(1,Math.floor((2*dealt*recoil[0]+recoil[1])/(2*recoil[1]))));
@@ -679,7 +679,7 @@ const LH=await pg.evaluate(()=>{
 console.log('Life Orb HP audit '+JSON.stringify({total:LH.length,failed:LH.filter(x=>x.error)}));
 ok(LH.every(x=>!x.error),'いのちのたまのHP消費・特性による無効・元データ保持 '+JSON.stringify(LH.filter(x=>x.error)));
 const RC=await pg.evaluate(()=>{
-  const fractions={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100]};
+  const fractions={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100],617:[1,2]};
   const rows=[],missing=[];
   for(const [key,[num,den]] of Object.entries(fractions)){
     const id=Number(key);
@@ -699,7 +699,7 @@ const RC=await pg.evaluate(()=>{
   return {rows,missing,guard};
 });
 console.log('move recoil audit '+JSON.stringify({total:RC.rows.length,failed:RC.rows.filter(x=>x.error),localDataGaps:RC.missing,guard:RC.guard}));
-ok(RC.rows.every(x=>!x.error)&&RC.guard,'技の反動：割合・端数・特性・ひんし・入力検証 '+JSON.stringify(RC.rows.filter(x=>x.error)));
+ok(RC.rows.every(x=>!x.error)&&RC.guard&&!RC.missing.some(x=>x.id===617),'技の反動：割合・端数・特性・ひんし・入力検証 '+JSON.stringify(RC.rows.filter(x=>x.error)));
 const DH=await pg.evaluate(()=>{
   const rows=[],gaps=[];
   const fractions={409:[1,2],202:[1,2],141:[1,2],532:[1,2],577:[3,4],71:[1,2],72:[1,2],613:[3,4]};
