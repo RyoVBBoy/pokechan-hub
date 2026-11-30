@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {scenario,requiredMembers,aiCostCeiling} from './pricing-model.mjs';
+import {scenario,requiredMembers,aiCostCeiling,annualTrajectory} from './pricing-model.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
 const v=scenario({price:480,members:2500,aiPerMember:60,freeAiCost:50000,fixed:100000});
 near(v.gross,1200000); near(v.net,1200000/1.1);
@@ -31,3 +31,11 @@ for(const price of [300,390,480,500]){
 assert.equal(aiCostCeiling({members:0}),null);
 assert.equal(aiCostCeiling({members:1,fixed:100000}),null);
 assert.throws(()=>aiCostCeiling({},-1),RangeError);
+
+const trajectory=annualTrajectory(Array.from({length:12},(_,i)=>({price:480,members:(i+1)*100,aiPerMember:60,fixed:10000})));
+near(trajectory.cumulativeProfit,7800*(480/1.1-24-60)-120000);
+near(trajectory.exitAnnualizedProfit,scenario({price:480,members:1200,aiPerMember:60,fixed:10000}).annualizedProfit);
+assert.ok(trajectory.cumulativeProfit<trajectory.exitAnnualizedProfit);
+assert.throws(()=>annualTrajectory([]),RangeError);
+assert.throws(()=>annualTrajectory(Array(12).fill(null)),RangeError);
+assert.throws(()=>annualTrajectory(Array(12).fill({price:501})),RangeError);
