@@ -34,3 +34,15 @@ export function aiCostCeiling(options={},annualTarget=0){
   const ceiling=(base.monthlyProfit-annualTarget/12)/members;
   return ceiling<0?null:Math.floor(ceiling);
 }
+
+
+// Actual cumulative scenario, not the final month's annualized run rate.
+// Each month has its own average paid membership, revenue and costs.
+export function annualTrajectory(months){
+  if(!Array.isArray(months)||months.length!==12||months.some(m=>!m||typeof m!=='object'||Array.isArray(m)))throw new RangeError('Expected twelve monthly scenarios');
+  const results=months.map(m=>scenario(m));
+  const cumulativeProfit=results.reduce((sum,m)=>sum+m.monthlyProfit,0);
+  const exitAnnualizedProfit=results[11].annualizedProfit;
+  if(!Number.isFinite(cumulativeProfit)||!Number.isFinite(exitAnnualizedProfit))throw new RangeError('Invalid totals');
+  return {months:results,cumulativeProfit,exitAnnualizedProfit};
+}
