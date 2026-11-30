@@ -871,6 +871,23 @@ const TOXIC_SPIKES=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(TOXIC_SPIKES.total===434&&!TOXIC_SPIKES.failures.length,'どくびし：接地・吸収・状態異常・状態保持 '+JSON.stringify(TOXIC_SPIKES.failures.slice(0,5)));
+const POISON_END=await pg.evaluate(()=>{
+  let total=0;const failures=[];
+  for(const status of ['psn','tox'])for(const ab of ['pressure','magic-guard','guts','multiscale'])for(const max of [1,7,8,15,16,99,100,201])for(const hp of [...new Set([0,1,Math.floor(max/2),max])])for(const toxN of [0,1,5,14,15]){
+    const d={status,ab,max,hp,toxN,item:null},before=JSON.stringify(d);
+    const next=status==='tox'?Math.min(15,toxN+1):0;
+    const loss=hp===0||ab==='magic-guard'?0:Math.min(hp,Math.max(1,Math.floor(status==='tox'?max*next/16:max/8)));
+    const expected={loss,hp:hp-loss,fainted:hp===loss,toxN:hp===0?toxN:next};
+    const v=reviewedPoisonEnd(d);total++;
+    if(JSON.stringify(v)!==JSON.stringify(expected)||JSON.stringify(d)!==before)failures.push({d,v,expected});
+  }
+  const d={status:'tox',ab:'pressure',max:100,hp:100,toxN:0,item:null};
+  for(const patch of [{toxN:-1},{toxN:16},{toxN:1.5},{toxN:null},{hp:101},{hp:-1},{max:0},{status:'brn'},{item:'leftovers'},{ab:'poison-heal'}]){
+    total++;if(reviewedPoisonEnd({...d,...patch})!==null)failures.push({patch});
+  }
+  return {total,failures};
+});
+ok(POISON_END.total===1250&&!POISON_END.failures.length,'どく・もうどく：残留ダメージ境界と状態保持 '+JSON.stringify(POISON_END.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
