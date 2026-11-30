@@ -1027,7 +1027,13 @@ function reviewedStealthRockEntry(d){
 // Independent established-hazard state followed by a caller-supplied attack
 // evaluation. No simulated switching order, ability activation or other hazards.
 function reviewedRockFollowup(d,evaluate){
-  const entry=reviewedStealthRockEntry(d);
+  return reviewedEntryFollowup(d,reviewedStealthRockEntry(d),evaluate);
+}
+function reviewedSpikesFollowup(d,layers,evaluate){
+  return reviewedEntryFollowup(d,reviewedSpikesEntry(d,layers),evaluate);
+}
+// Shared post-entry evaluation for independently established hazards.
+function reviewedEntryFollowup(d,entry,evaluate){
   if(!entry||typeof evaluate!=='function'||!d.stg)return null;
   if(entry.fainted)return {...entry,remaining:[0,0],attackEvaluated:false};
   const state={...d,stg:{...d.stg},hp:entry.hp,fainted:false};
