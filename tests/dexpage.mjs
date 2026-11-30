@@ -910,6 +910,29 @@ const TOXIC_ENTRY_RESIDUAL=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(TOXIC_ENTRY_RESIDUAL.total===288&&!TOXIC_ENTRY_RESIDUAL.failures.length,'どくびし：侵入から最初の残留ダメージまで '+JSON.stringify(TOXIC_ENTRY_RESIDUAL.failures.slice(0,5)));
+const HYPER_VOICE_AUDIT=await pg.evaluate(()=>{
+  const failures=[];let total=0;
+  const check=(name,condition)=>{total++;if(!condition)failures.push(name);};
+  const m=mvObj(304);
+  check('metadata',m.pow===90&&m.acc===100&&m.cls===1&&m.t==='ノーマル'&&m.tg===1&&m.maxH===1&&mfl(m,'o'));
+  const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,0,0,32,0,32],up:3,dn:1,moves:[]});
+  const a=mk(149),d={...mk(184),p:{...byNo[184],t:['ノーマル']}},weather=B.weather;
+  try{
+    B.weather=null;
+    for(const [ab,type] of [['pressure','ノーマル'],['pixilate','フェアリー'],['refrigerate','こおり'],['aerilate','ひこう'],['galvanize','でんき'],['liquid-voice','みず']]){
+      const att={...a,ab};
+      check(ab+' type',hitType(att,m,d)===type);
+      for(let r=85;r<=100;r++){
+        const opt={format:'double',r,crit:false,protean:false,noNext:true};
+        const one=bcalc(att,m,d,{...opt,spread:false}).dmg,many=bcalc(att,m,d,{...opt,spread:true}).dmg;
+        check(ab+' spread '+r,one>0&&many>0&&many<=one);
+        for(const spread of [false,true])check(ab+' soundproof '+r+' '+spread,bcalc(att,m,{...d,ab:'soundproof'},{...opt,spread}).dmg===0);
+      }
+    }
+  }finally{B.weather=weather;}
+  return {total,failures};
+});
+ok(HYPER_VOICE_AUDIT.total===295&&!HYPER_VOICE_AUDIT.failures.length,'ハイパーボイス：音技無効・タイプ変更・対象数 '+JSON.stringify(HYPER_VOICE_AUDIT));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
