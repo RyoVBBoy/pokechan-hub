@@ -58,3 +58,7 @@ assert.equal(dashboard.recordedRejectionRatio,null);
 assert.equal(dashboard.actualBilledAiJPY,null);
 assert.equal(weeklyDashboard(allDays,previousDates,dates).rows[0].delta,null);
 console.log('Private dashboard view model checks passed');
+
+for(const asOfJstDate of ['2026-11-29','2026-11-28','2026-02-30','invalid'])assert.throws(()=>weeklyDashboard(allDays,previousDates,dates,{sameScope:true,asOfJstDate}),RangeError);
+assert.deepEqual(weeklyDashboard(allDays,previousDates,dates,{sameScope:true,asOfJstDate:'2026-11-30'}),weeklyDashboard(allDays,previousDates,dates,{sameScope:true}));
+console.log('Dashboard completed-day cutoff checks passed');
