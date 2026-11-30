@@ -634,6 +634,16 @@ const DPOST=await pg.evaluate(()=>{
  return {stage:x?.stg,stageHP:x?.hp,recoil:y?.hp,immune:z?.hp,unchanged:a.stg.def===0&&a.hp===100,spread:reviewedDoublePostAttack(a,{...recoil,tg:1},d,90,true)===null};
 });
 ok(DPOST.stage?.def===-1&&DPOST.stage?.spd===-1&&DPOST.stageHP===90&&DPOST.recoil===70&&DPOST.immune===100&&DPOST.unchanged&&DPOST.spread,'ダブル単体技：能力下降・反動・いのちのたま・無効 '+JSON.stringify(DPOST));
+const DSTEEL=await pg.evaluate(()=>{
+ const m=mvObj(796),d={hp:60,max:60,item:null},failures=[];let total=0;
+ for(const max of [99,100,101])for(const hp of [1,Math.ceil(max/2),max])for(const ab of ['pressure','magic-guard','rock-head'])for(const item of [null,'lifeorb','sitrusberry'])for(const connected of [false,true]){
+  const a={max,hp,ab,item,stg:{atk:0,def:0,spa:0,spd:0,spe:0}},before=JSON.stringify(a),x=reviewedDoublePostAttack(a,m,d,60,connected);let expected=ab==='magic-guard'?hp:Math.max(0,hp-Math.ceil(max/2));
+  if(connected&&item==='lifeorb'&&ab!=='magic-guard'&&expected>0)expected=Math.max(0,expected-Math.max(1,Math.floor(max/10)));
+  total++;if((item==='sitrusberry'?x!==null:x?.hp!==expected)||JSON.stringify(a)!==before)failures.push({max,hp,ab,item,connected});
+ }
+ return {total,failures};
+});
+ok(DSTEEL.total===162&&!DSTEEL.failures.length,'ダブル：てっていこうせん固定HP消費 '+JSON.stringify(DSTEEL));
 const DBERRY=await pg.evaluate(()=>{
  const d={max:101},s={hp:50,item:'sitrusberry'},before=JSON.stringify(s);
  return {at:reviewedDoubleBerry(d,s,{}),above:reviewedDoubleBerry(d,{...s,hp:51},{}),dead:reviewedDoubleBerry(d,{...s,hp:0},{}),blocked:reviewedDoubleBerry(d,s,{ab:'unnerve'}),consumed:reviewedDoubleBerry(d,{hp:20,item:null},{}),unchanged:JSON.stringify(s)===before};
