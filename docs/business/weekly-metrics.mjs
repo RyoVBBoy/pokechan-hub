@@ -44,3 +44,10 @@ export function compareWeeks(days,previousDates,currentDates,{sameScope=false}={
   }
   return metrics;
 }
+
+// Local dashboard view model. No network, persistence, or invented observations.
+export function weeklyDashboard(days,previousDates,currentDates,{sameScope=false}={}){
+  const current=summarizeWeek(days,currentDates),comparison=compareWeeks(days,previousDates,currentDates,{sameScope});
+  const labels={visit:'訪問回数（ユニーク人数ではない）',view:'閲覧回数',req:'推定リクエスト数',ai:'AI記録（429/503以外）',ai_ng:'AI拒否記録（429/503）'};
+  return {period:{from:currentDates[0],to:currentDates[6],timezone:'Asia/Tokyo'},rows:Object.keys(labels).map(key=>({key,label:labels[key],observedDays:current[key].observedDays,...comparison[key]})),recordedRejectionRatio:recordedRejectionRatio(current),actualBilledAiJPY:null};
+}
