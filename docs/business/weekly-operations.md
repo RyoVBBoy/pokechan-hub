@@ -42,3 +42,9 @@ Next operational record: obtain authorized aggregate admin response and provider
 
 ## Verified product audit baseline (2026-11-30)
 PR #24 ab1ab83, CI 46337500642: 123/346 single forms evaluated, 223 excluded; doubles 91/346, 37 with candidates, 4051 attempts. Spikes single: Glalie 360 attempts, 3 candidates, 156 ms; Orthworm 360 attempts, 3 candidates, 583 ms. Doubles Spikes coverage empty. These are CI fixture results, not production latency or device verification. Other release checks not yet confirmed. Runtime visits, billing and retention remain unknown.
+
+## Verified product and brand baseline — 2026-11-30 12:43 JST
+- PR #24 2234e19, CI 46347854243: single 127/346 evaluated; double 101/346 evaluated, 39 with candidates, 4503 attempts. Not production or device verification.
+- PR #25 58d1e3d, CI 46348037403: dedicated business audit passed, including consecutive calendar dates and safe aggregate totals. Earlier cd14060, CI 46347177890: all ten Chromium brand preview configurations passed. No public brand rollout authorized by these tests.
+- Public homepage was retrievable, but deployed asset identity remains unverified. Do not report PR CI as production deployment evidence.
+- For the next operating record, use seven completed JST calendar days; exclude today's partial data. Preserve counter definitions and invoice scope. Actual billing, demand and retention remain unknown.
