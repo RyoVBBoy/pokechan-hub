@@ -476,8 +476,8 @@ function monGuide(p,o={}){
     // Restricted double-format benchmark. No inferred partner or opponent team;
     // compare one selected target under one-target and multi-target conditions.
     if(s.fmt==='double'){
-      // Dazzling Gleam: opposing targets only, ordinary repeatable damage. Guard metadata drift.
-      const doubleSpreadReviewed=[605].filter(id=>{const m=MV[id]&&mvObj(id);return m&&m.pow===80&&m.acc===100&&m.cls===1&&m.t==='フェアリー'&&m.tg===1&&m.minH===1&&m.maxH===1&&!m.pri;});
+      // Dazzling Gleam / Hyper Voice: opposing targets only, ordinary repeatable damage. Guard metadata drift.
+      const doubleSpreadReviewed=[[605,80,'フェアリー'],[304,90,'ノーマル']].filter(([id,pow,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===100&&m.cls===1&&m.t===type&&m.tg===1&&m.minH===1&&m.maxH===1&&!m.pri;}).map(([id])=>id);
       const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
       const weather=B.weather;B.weather=null;
       try{
