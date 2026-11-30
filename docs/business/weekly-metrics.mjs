@@ -15,14 +15,14 @@ export function summarizeWeek(days,dates){
 }
 
 
-// Rejected calls divided by recorded calls only when both complete counters
-// are available and the numerator is a valid subset. Not a user failure rate.
+// Worker hits.js aiTick records 429/503 in ai_ng and all other statuses in ai.
+// These are disjoint recorded outcomes, not a user or successful-call rate.
 export function recordedRejectionRatio(summary){
   const a=summary?.ai,b=summary?.ai_ng;
-  if(a?.observedDays!==7||b?.observedDays!==7||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(b.total)||a.total<=0||b.total<0||b.total>a.total)return null;
-  return b.total/a.total;
+  if(a?.observedDays!==7||b?.observedDays!==7||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(b.total)||a.total<0||b.total<0)return null;
+  const total=a.total+b.total;
+  return Number.isSafeInteger(total)&&total>0?b.total/total:null;
 }
-
 
 // Actual billed AI spend for a matching reporting period, supplied manually.
 // Never infer invoices from request counts. A missing invoice remains unknown.
