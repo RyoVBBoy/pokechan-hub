@@ -1176,7 +1176,7 @@ function reviewedDoubleFirstTurn(m){
 function reviewedDoubleRepeatable(attacks){
   return attacks.filter(m=>!reviewedDoubleFirstTurn(m));
 }
-function reviewedDoublePostAttack(a,m,d,maxDamage,connected){
+function reviewedDoublePostAttack(a,m,d,maxDamage,connected,minDamage=null){
   if(!a||!m||!d||typeof connected!=='boolean'||!Number.isSafeInteger(maxDamage)||maxDamage<0)return null;
   let post=a;
   // Independent executed Steel Beam: fixed HP cost even on a miss.
@@ -1192,6 +1192,12 @@ function reviewedDoublePostAttack(a,m,d,maxDamage,connected){
   if(Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,m.id)){
     if(m.tg||m.maxH!==1||d.disg||d.item)return null;
     post=reviewedMoveRecoilAfterHit(post,m,connected?Math.min(d.hp,maxDamage):0);if(!post)return null;
+  }
+  // Drain uses a conservative lower bound, not the recoil upper bound.
+  // Do not credit healing on an uncertain connection or unsupported target state.
+  if(Object.prototype.hasOwnProperty.call(REVIEWED_DRAIN,m.id)){
+    if(m.tg||m.maxH!==1||d.disg||d.item||!Number.isSafeInteger(minDamage)||minDamage<0||minDamage>maxDamage)return null;
+    post=reviewedDrainAfterHit(post,m,connected?Math.min(d.hp,minDamage):0,d);if(!post)return null;
   }
   return reviewedLifeOrbAfterHit(post,m,connected);
 }
