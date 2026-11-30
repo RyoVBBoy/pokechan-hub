@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {summarizeWeek,recordedRejectionRatio,observedAiUnitCost} from './weekly-metrics.mjs';
+import {summarizeWeek,recordedRejectionRatio,observedAiUnitCost,compareWeeks} from './weekly-metrics.mjs';
 const dates=Array.from({length:7},(_,i)=>'2026-11-'+String(23+i));
 const days=Object.fromEntries(dates.map(d=>[d,{visit:10,view:20,req:50,ai:2,ai_ng:0}]));
 assert.deepEqual(summarizeWeek(days,dates).visit,{observedDays:7,total:70});
@@ -35,3 +35,15 @@ assert.equal(recordedRejectionRatio(counts(80,20)),.2);
 assert.equal(recordedRejectionRatio(counts(0,20)),1);
 assert.equal(recordedRejectionRatio(counts(-1,20)),null);
 assert.equal(recordedRejectionRatio(counts(Number.MAX_SAFE_INTEGER,1)),null);
+
+const previousDates=Array.from({length:7},(_,i)=>'2026-11-'+String(16+i));
+const allDays={...Object.fromEntries(previousDates.map(d=>[d,{visit:5,view:10,req:20,ai:0,ai_ng:0}])),...days};
+const changes=compareWeeks(allDays,previousDates,dates,{sameScope:true});
+assert.deepEqual(changes.visit,{previous:35,current:70,delta:35,relativeChange:1});
+assert.deepEqual(changes.ai_ng,{previous:0,current:0,delta:0,relativeChange:null});
+assert.equal(changes.ai.delta,null);
+assert.equal(changes.view.relativeChange,null);
+assert.equal(compareWeeks(allDays,previousDates,dates).visit.delta,null);
+assert.throws(()=>compareWeeks(allDays,dates,previousDates,{sameScope:true}),RangeError);
+assert.throws(()=>compareWeeks(allDays,previousDates,crossMonth,{sameScope:true}),RangeError);
+console.log('Adjacent week comparison checks passed');
