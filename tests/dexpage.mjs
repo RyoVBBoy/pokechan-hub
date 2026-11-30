@@ -1193,7 +1193,7 @@ ok(setupGuards,'はらだいこ：未検証のたんじゅん・あまのじゃ�
 ok(!SU.failed.length,'共通積み技：ランク加算・上限・持ち物・HP条件 '+JSON.stringify(SU.failed));
 const curseAudit=await pg.evaluate(()=>{
   const failed=[];let total=0;
-  for(const types of [['ノーマル'],['いわ','じめん'],['ゴースト'],['ゴースト','どく'],[],['invalid']])for(const ab of ['pressure','simple','contrary'])for(const stage of [-6,-5,0,5,6])for(const item of ['lifeorb','leftovers']){
+  for(const types of [['ノーマル'],['いわ','じめん'],['ゴースト'],['ゴースト','どく'],[],['invalid']])for(const ab of ['pressure','simple','contrary','sturdy','solid-rock','strong-jaw','guard-dog','filter'])for(const stage of [-6,-5,0,5,6])for(const item of ['lifeorb','leftovers']){
     const a={p:{t:types},hp:167,max:167,ab,item,stg:{atk:stage,def:stage,spa:stage,spd:stage,spe:stage}},before=JSON.stringify(a);
     const x=reviewedSetupState(a,174,{ab:'pressure'}),f=ab==='simple'?2:ab==='contrary'?-1:1,clamp=n=>Math.min(6,Math.max(-6,n));
     const e={...a.stg,atk:clamp(stage+f),def:clamp(stage+f),spe:clamp(stage-f)};
@@ -1207,7 +1207,7 @@ const curseAudit=await pg.evaluate(()=>{
   return {total,failed};
 });
 console.log('non-Ghost Curse audit '+JSON.stringify(curseAudit));
-ok(curseAudit.total===184&&!curseAudit.failed.length,'のろい：非ゴースト・特性補正・上限・型不明の除外');
+ok(curseAudit.total===484&&!curseAudit.failed.length,'のろい：非ゴースト・特性補正・上限・型不明の除外');
 const RH=await pg.evaluate(()=>{
   const rows=[],availability=[];
   for(const id of [105,303,135,208,456]){
