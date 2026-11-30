@@ -1179,6 +1179,12 @@ function reviewedDoubleRepeatable(attacks){
 function reviewedDoublePostAttack(a,m,d,maxDamage,connected){
   if(!a||!m||!d||typeof connected!=='boolean'||!Number.isSafeInteger(maxDamage)||maxDamage<0)return null;
   let post=a;
+  // Independent executed Steel Beam: fixed HP cost even on a miss.
+  // Do not approximate the immediate berry trigger.
+  if(m.id===796){
+    if(m.tg||m.maxH!==1||a.item==='sitrusberry')return null;
+    post=reviewedSteelBeamCost(a,m,true);if(!post)return null;
+  }
   if(Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,m.id)){
     if(m.tg||m.maxH!==1||!REVIEWED_POST_STAGE_AB.has(a.ab))return null;
     post=reviewedSelfStageAfterHit(a,m,connected);if(!post)return null;
