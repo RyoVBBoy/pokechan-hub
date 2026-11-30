@@ -358,6 +358,10 @@ ok(doubleStatus.every(x=>x.moves.filter(id=>id===86||id===261).every(id=>x.joint
 const doubleDirectCoverage=DC.filter(x=>x.moves?.some(id=>id===398||id===348));
 console.log('double direct expansion coverage '+JSON.stringify(doubleDirectCoverage));
 ok(doubleDirectCoverage.length>0&&doubleDirectCoverage.every(x=>!(x.unsupportedAttacks||[]).some(id=>id===398||id===348)),'ダブル：どくづき・リーフブレードの限定評価対象化');
+const doublePhysicalAdded=[529,44,34,211,231];
+const doublePhysicalCoverage=DC.filter(x=>x.moves?.some(id=>doublePhysicalAdded.includes(id)));
+console.log('double physical expansion coverage '+JSON.stringify(doublePhysicalCoverage));
+ok(doublePhysicalCoverage.length>0&&doublePhysicalCoverage.every(x=>!(x.unsupportedAttacks||[]).some(id=>doublePhysicalAdded.includes(id))),'ダブル：追加物理技5種の限定評価対象化');
 const doubleMissing=DC.flatMap(x=>x.unsupportedAttacks||[]).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
 console.log('double excluded attack frequency '+JSON.stringify(Object.entries(doubleMissing).sort((a,b)=>b[1]-a[1])));
 ok(DC.filter(x=>x.jointReason?.includes('unsupported attack')).every(x=>x.unsupportedAttacks.length>0),'ダブルの未対応攻撃技を具体的に記録');
