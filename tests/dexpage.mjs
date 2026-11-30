@@ -853,6 +853,24 @@ const SPIKES=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(SPIKES.total===1633&&!SPIKES.failures.length,'まきびし：設置回数・接地・HP境界・状態保持 '+JSON.stringify(SPIKES.failures.slice(0,5)));
+const TOXIC_SPIKES=await pg.evaluate(()=>{
+  let total=0;const failures=[];
+  for(const layers of [1,2])for(const types of [['ノーマル'],['どく'],['はがね'],['ひこう'],['どく','ひこう'],['どく','はがね']])for(const ab of ['pressure','levitate','magic-guard','guts','multiscale'])for(const status of [null,'brn','par','psn','tox','slp','frz']){
+    const d={p:{t:types},ab,status,hp:100,max:100,item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0},toxN:status==='tox'?3:0};
+    const before=JSON.stringify(d);
+    const reason=types.includes('ひこう')||ab==='levitate'?'airborne':types.includes('どく')?'absorb':types.includes('はがね')?'type':status?'existing status':'applied';
+    const expectedStatus=reason==='applied'?(layers===1?'psn':'tox'):status;
+    const v=reviewedToxicSpikesEntry(d,layers);total++;
+    if(!v||v.reason!==reason||v.absorbed!==(reason==='absorb')||v.state.status!==expectedStatus||v.state.hp!==d.hp||v.state.stg===d.stg||JSON.stringify(v.state.stg)!==JSON.stringify(d.stg)||v.state.toxN!==(reason==='applied'?0:d.toxN)||JSON.stringify(d)!==before)failures.push({layers,types,ab,status,v,reason,expectedStatus});
+  }
+  const d={p:{t:['ノーマル']},ab:'pressure',hp:100,max:100,item:null,stg:{}};
+  for(const layers of [0,3,-1,1.5,'1',null]){total++;if(reviewedToxicSpikesEntry(d,layers)!==null)failures.push({layers});}
+  for(const patch of [{item:'airballoon'},{gravity:true},{grounded:true},{volatiles:{magnetrise:true}},{hp:0},{ab:'immunity'},{status:'unknown'},{stg:null}]){
+    total++;if(reviewedToxicSpikesEntry({...d,...patch},1)!==null)failures.push({patch});
+  }
+  return {total,failures};
+});
+ok(TOXIC_SPIKES.total===434&&!TOXIC_SPIKES.failures.length,'どくびし：接地・吸収・状態異常・状態保持 '+JSON.stringify(TOXIC_SPIKES.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
