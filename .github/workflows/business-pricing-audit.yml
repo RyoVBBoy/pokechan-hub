@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'docs/business/**'
+      - 'src/index.html'
       - '.github/workflows/business-pricing-audit.yml'
   workflow_dispatch:
 permissions:
@@ -17,3 +18,5 @@ jobs:
         with:
           node-version: '22'
       - run: node docs/business/pricing-model.test.mjs
+      - run: node docs/business/weekly-metrics.test.mjs
+      - run: node docs/business/brand-meta.test.mjs
