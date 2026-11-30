@@ -10,3 +10,12 @@ export function summarizeWeek(days,dates){
   }
   return out;
 }
+
+
+// Rejected calls divided by recorded calls only when both complete counters
+// are available and the numerator is a valid subset. Not a user failure rate.
+export function recordedRejectionRatio(summary){
+  const a=summary?.ai,b=summary?.ai_ng;
+  if(a?.observedDays!==7||b?.observedDays!==7||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(b.total)||a.total<=0||b.total<0||b.total>a.total)return null;
+  return b.total/a.total;
+}
