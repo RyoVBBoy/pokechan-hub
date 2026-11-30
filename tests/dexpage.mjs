@@ -367,6 +367,10 @@ const reasonCounts=IC.filter(x=>x.status!=='evaluated').reduce((a,x)=>{
 console.log('integrated coverage exclusions '+JSON.stringify({total:IC.length,evaluated:ICS.counts.evaluated||0,excluded:IC.length-(ICS.counts.evaluated||0),reasonCounts}));
 const excludedMoves=IC.filter(x=>x.status!=='evaluated').flatMap(x=>(x.baselineFailure?.moves||[]).map(id=>({id,no:x.no,reason:x.status})));
 console.log('integrated excluded move frequency '+JSON.stringify(excludedMoves.reduce((a,x)=>{const k=x.reason+':'+x.id;a[k]=(a[k]||0)+1;return a},{})));
+// Report applicable coverage independently of a green regression result.
+const integratedCoverageCounts={total:IC.length,evaluated:IC.filter(x=>x.status==='evaluated').length,excluded:IC.filter(x=>x.status!=='evaluated').length};
+ok(integratedCoverageCounts.evaluated>0&&integratedCoverageCounts.evaluated===ICS.counts.evaluated&&Object.values(reasonCounts).reduce((a,b)=>a+b,0)===integratedCoverageCounts.excluded&&integratedCoverageCounts.evaluated+integratedCoverageCounts.excluded===integratedCoverageCounts.total,'統合評価の適用件数・除外理由の整合性 '+JSON.stringify(integratedCoverageCounts));
+console.log('integrated exclusion form IDs '+JSON.stringify(IC.filter(x=>x.status!=='evaluated').map(x=>({no:x.no,reason:x.baselineFailure?.reason||x.status,moves:x.baselineFailure?.moves||[]}))));
 ok(IC.filter(x=>['unsupported move','unsupported status move','multiple setup moves'].includes(x.status)).every(x=>Array.isArray(x.baselineFailure?.moves)&&x.baselineFailure.moves.length>0),'未対応の技を具体的に記録');
 ok(IC.length===selectable.length&&IC.every(x=>x.status!=='exception'&&x.status!=='invalid report'),'統合エンジン全姿の適用範囲・例外検査 '+JSON.stringify(ICS.counts));
 /* Audit actual generated integrated candidates, rather than only checking HTML. */
