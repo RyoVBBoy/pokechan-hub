@@ -44,3 +44,7 @@ assert.equal(plannedAiCalls({monthlyBudgetJPY:60,unitCostJPY:2,maxCalls:100}),15
 assert.equal(plannedAiCalls({monthlyBudgetJPY:60,unitCostJPY:2,maxCalls:10}),10);
 assert.equal(plannedAiCalls({monthlyBudgetJPY:0,unitCostJPY:2,maxCalls:100}),0);
 for(const patch of [{unitCostJPY:0},{unitCostJPY:null},{safetyMultiplier:.5},{maxCalls:1.5},{monthlyBudgetJPY:-1}])assert.equal(plannedAiCalls({monthlyBudgetJPY:60,unitCostJPY:2,maxCalls:100,...patch}),null);
+
+// Reject numeric overflow and imprecise membership input.
+for(const patch of [{members:Number.MAX_SAFE_INTEGER+1},{fixed:Number.MAX_VALUE},{otherRevenue:Number.MAX_VALUE},{members:2,aiPerMember:Number.MAX_VALUE}])assert.throws(()=>scenario(patch),RangeError);
+assert.equal(plannedAiCalls({monthlyBudgetJPY:60,unitCostJPY:Number.MAX_VALUE,safetyMultiplier:2,maxCalls:100}),null);
