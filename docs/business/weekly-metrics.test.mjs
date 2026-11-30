@@ -13,10 +13,10 @@ assert.throws(()=>summarizeWeek(days,dates.map(()=>dates[0])),RangeError);
 console.log('Weekly aggregate checks passed');
 
 const counts=(a,b)=>({ai:{observedDays:7,total:a},ai_ng:{observedDays:7,total:b}});
-assert.equal(recordedRejectionRatio(counts(100,5)),.05);
+assert.equal(recordedRejectionRatio(counts(100,5)),5/105);
 assert.equal(recordedRejectionRatio(counts(100,0)),0);
 assert.equal(recordedRejectionRatio(counts(0,0)),null);
-assert.equal(recordedRejectionRatio(counts(10,11)),null);
+assert.equal(recordedRejectionRatio(counts(10,11)),11/21);
 assert.equal(recordedRejectionRatio(summarizeWeek(days,dates)),null);
 
 assert.equal(observedAiUnitCost({billedJPY:1200,recordedCalls:600,samePeriod:true}),2);
@@ -30,3 +30,8 @@ const overflow=Object.fromEntries(dates.map(d=>[d,{visit:Number.MAX_SAFE_INTEGER
 assert.deepEqual(summarizeWeek(overflow,dates).visit,{observedDays:7,total:null});
 const crossMonth=['2026-11-28','2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
 assert.equal(summarizeWeek({},crossMonth).visit.total,null);
+
+assert.equal(recordedRejectionRatio(counts(80,20)),.2);
+assert.equal(recordedRejectionRatio(counts(0,20)),1);
+assert.equal(recordedRejectionRatio(counts(-1,20)),null);
+assert.equal(recordedRejectionRatio(counts(Number.MAX_SAFE_INTEGER,1)),null);
