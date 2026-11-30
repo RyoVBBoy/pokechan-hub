@@ -46,7 +46,11 @@ export function compareWeeks(days,previousDates,currentDates,{sameScope=false}={
 }
 
 // Local dashboard view model. No network, persistence, or invented observations.
-export function weeklyDashboard(days,previousDates,currentDates,{sameScope=false}={}){
+export function weeklyDashboard(days,previousDates,currentDates,{sameScope=false,asOfJstDate=null}={}){
+  if(asOfJstDate!==null){
+    const t=typeof asOfJstDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(asOfJstDate)?Date.parse(asOfJstDate+'T00:00:00Z'):NaN;
+    if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==asOfJstDate||!Array.isArray(currentDates)||currentDates.length!==7||currentDates[6]>=asOfJstDate)throw new RangeError('Dashboard requires completed JST reporting days');
+  }
   const current=summarizeWeek(days,currentDates),comparison=compareWeeks(days,previousDates,currentDates,{sameScope});
   const labels={visit:'訪問回数（ユニーク人数ではない）',view:'閲覧回数',req:'推定リクエスト数',ai:'AI記録（429/503以外）',ai_ng:'AI拒否記録（429/503）'};
   return {period:{from:currentDates[0],to:currentDates[6],timezone:'Asia/Tokyo'},rows:Object.keys(labels).map(key=>({key,label:labels[key],observedDays:current[key].observedDays,...comparison[key]})),recordedRejectionRatio:recordedRejectionRatio(current),actualBilledAiJPY:null};
