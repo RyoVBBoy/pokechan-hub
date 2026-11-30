@@ -22,3 +22,11 @@ assert.equal(planFromObservations(valid,{...plan,maxCalls:10}),10);
 const invalidRecord={...valid,observations:{...valid.observations,visits:-1}};
 assert.equal(validateObservations(invalidRecord).costReady,false);
 assert.equal(validateObservations(invalidRecord).aiUnitCost,null);
+
+// Explicit reporting cutoff excludes today and future/invalid dates.
+for(const asOfJstDate of ['2026-11-29','2026-11-30','2026-02-30','invalid']){
+  assert.equal(validateObservations(valid,{asOfJstDate}).periodReady,false);
+  assert.equal(planFromObservations(valid,{...plan,asOfJstDate}),null);
+}
+assert.equal(validateObservations(valid,{asOfJstDate:'2026-12-01'}).aiUnitCost,2);
+assert.equal(planFromObservations(valid,{...plan,asOfJstDate:'2026-12-01'}),15);
