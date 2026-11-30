@@ -1079,6 +1079,15 @@ function reviewedPoisonEnd(d){
   const loss=d.hp===0||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.status==='tox'?d.max*next/16:d.max/8)));
   return {loss,hp:d.hp-loss,fainted:d.hp===loss,toxN:d.hp===0?d.toxN??0:next};
 }
+// Independent established Toxic Spikes and one residual tick on entry.
+// No incoming attack, healing, turn-order claim or hazard placement simulation.
+function reviewedToxicSpikesResidual(d,layers){
+  const entry=reviewedToxicSpikesEntry(d,layers);
+  if(!entry)return null;
+  if(entry.reason!=='applied')return {...entry,residual:null,loss:0};
+  const residual=reviewedPoisonEnd(entry.state);
+  return residual?{...entry,residual,loss:residual.loss}:null;
+}
 // Independent end-of-turn burn loss, with no other residual effects.
 // Reference formula already used by the legacy battle engine; device verification pending.
 function reviewedBurnEnd(d){
