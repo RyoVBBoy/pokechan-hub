@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {scenario,requiredMembers,aiCostCeiling,annualTrajectory} from './pricing-model.mjs';
+import {scenario,requiredMembers,aiCostCeiling,annualTrajectory,plannedAiCalls} from './pricing-model.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
 const v=scenario({price:480,members:2500,aiPerMember:60,freeAiCost:50000,fixed:100000});
 near(v.gross,1200000); near(v.net,1200000/1.1);
@@ -39,3 +39,8 @@ assert.ok(trajectory.cumulativeProfit<trajectory.exitAnnualizedProfit);
 assert.throws(()=>annualTrajectory([]),RangeError);
 assert.throws(()=>annualTrajectory(Array(12).fill(null)),RangeError);
 assert.throws(()=>annualTrajectory(Array(12).fill({price:501})),RangeError);
+
+assert.equal(plannedAiCalls({monthlyBudgetJPY:60,unitCostJPY:2,maxCalls:100}),15);
+assert.equal(plannedAiCalls({monthlyBudgetJPY:60,unitCostJPY:2,maxCalls:10}),10);
+assert.equal(plannedAiCalls({monthlyBudgetJPY:0,unitCostJPY:2,maxCalls:100}),0);
+for(const patch of [{unitCostJPY:0},{unitCostJPY:null},{safetyMultiplier:.5},{maxCalls:1.5},{monthlyBudgetJPY:-1}])assert.equal(plannedAiCalls({monthlyBudgetJPY:60,unitCostJPY:2,maxCalls:100,...patch}),null);
