@@ -2,11 +2,14 @@
 // Missing or invalid observations remain null; visits are not unique users.
 export function summarizeWeek(days,dates){
   if(!days||typeof days!=='object'||!Array.isArray(dates)||dates.length!==7||new Set(dates).size!==7||dates.some(d=>typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d)))throw new RangeError('Expected seven distinct date labels');
+  const times=dates.map(d=>Date.parse(d+'T00:00:00Z'));
+  if(times.some((t,i)=>!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==dates[i])||times.some((t,i)=>i>0&&t-times[i-1]!==86400000))throw new RangeError('Expected seven consecutive calendar dates in ascending order');
   const out={};
   for(const key of ['visit','view','req','ai','ai_ng']){
     const values=dates.map(d=>days[d]?.[key]);
     const valid=values.filter(v=>Number.isSafeInteger(v)&&v>=0);
-    out[key]={observedDays:valid.length,total:valid.length===7?valid.reduce((a,b)=>a+b,0):null};
+    const sum=valid.reduce((a,b)=>a+b,0);
+    out[key]={observedDays:valid.length,total:valid.length===7&&Number.isSafeInteger(sum)?sum:null};
   }
   return out;
 }
