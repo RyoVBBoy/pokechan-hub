@@ -17,3 +17,8 @@ Status: review draft; not approved for publication. Subtitle is undecided; all s
 
 ## Editorial rules
 No unverified superiority claims, invented statistics, official endorsement or unauthorized official artwork. Describe planned features as planned. Separate verified device behavior, reference-based arithmetic and test results. Keep game title and unofficial status visible.
+
+## Owner concept (subtitle remains undecided)
+Analyze games intelligently; enjoy playing with the curiosity and enthusiasm of a child. Analysis serves enjoyment, not the other way around.
+Candidates, not approved copy: 賢く攻略、無邪気に遊ぶ。 / 賢く考え、夢中で遊ぶ。 / Think Smart. Play Like a Kid.
+Keep public metadata slogan-free until the owner approves wording. Check existing uses and trademark risks before adoption.
