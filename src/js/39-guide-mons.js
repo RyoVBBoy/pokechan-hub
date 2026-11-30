@@ -476,8 +476,8 @@ function monGuide(p,o={}){
     // Restricted double-format benchmark. No inferred partner or opponent team;
     // compare one selected target under one-target and multi-target conditions.
     if(s.fmt==='double'){
-      // Dazzling Gleam / Hyper Voice: opposing targets only, ordinary repeatable damage. Guard metadata drift.
-      const doubleSpreadReviewed=[[605,80,'フェアリー'],[304,90,'ノーマル']].filter(([id,pow,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===100&&m.cls===1&&m.t===type&&m.tg===1&&m.minH===1&&m.maxH===1&&!m.pri;}).map(([id])=>id);
+      // Reviewed opposing-target spread attacks only; neutral-field noncritical damage, excluding secondary effects. Guard metadata drift.
+      const doubleSpreadReviewed=[[605,80,100,'フェアリー'],[304,90,100,'ノーマル'],[59,110,70,'こおり'],[257,95,90,'ほのお'],[330,90,85,'みず']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&m.tg===1&&m.minH===1&&m.maxH===1&&!m.pri;}).map(([id])=>id);
       // Psychic Fangs: neutral-field damage, screen-breaking damage already tested separately.
       const doubleFangsReviewed=[706].filter(id=>{const m=MV[id]&&mvObj(id);return m&&m.pow===85&&m.acc===100&&m.cls===0&&m.t==='エスパー'&&!m.tg&&m.minH===1&&m.maxH===1&&!m.pri&&mfl(m,'c')&&mfl(m,'b');});
       // Reviewed physical single-target attacks: secondary effects and critical-hit probability remain outside the noncritical benchmark.
