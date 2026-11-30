@@ -1069,6 +1069,16 @@ function reviewedToxicSpikesEntry(d,layers){
   state.toxN=0;
   return {reason:'applied',absorbed:false,state};
 }
+// One isolated poison residual tick; no healing, weather, switching or other effects.
+// Reference formula, not independent device verification. Only reviewed abilities.
+function reviewedPoisonEnd(d){
+  if(!d||!['psn','tox'].includes(d.status)||d.item!=null||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<0||d.hp>d.max)return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','sturdy','disguise','contrary','prankster'].includes(d.ab))return null;
+  if(d.status==='tox'&&(!Number.isInteger(d.toxN)||d.toxN<0||d.toxN>15))return null;
+  const next=d.status==='tox'?Math.min(15,d.toxN+1):0;
+  const loss=d.hp===0||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.status==='tox'?d.max*next/16:d.max/8)));
+  return {loss,hp:d.hp-loss,fainted:d.hp===loss,toxN:d.hp===0?d.toxN??0:next};
+}
 // Independent end-of-turn burn loss, with no other residual effects.
 // Reference formula already used by the legacy battle engine; device verification pending.
 function reviewedBurnEnd(d){
