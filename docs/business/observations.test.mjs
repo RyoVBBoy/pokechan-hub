@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {validateObservations} from './observations.mjs';
+const empty=JSON.parse(readFileSync(new URL('./observations.example.json',import.meta.url)));
+assert.equal(validateObservations(empty).missing.length,8);
+assert.equal(validateObservations(empty).aiUnitCost,null);
+const valid={period:{from:'2026-11-01',to:'2026-11-30',timezone:'Asia/Tokyo'},source:{billingScopeMatched:true,billingProvider:'fixture provider',adminAggregate:'fixture aggregate'},observations:{recordedAiCalls:600,billedAiJPY:1200}};
+assert.equal(validateObservations(valid).aiUnitCost,2);
+assert.equal(validateObservations({...valid,source:{...valid.source,billingScopeMatched:false}}).aiUnitCost,null);
+assert.equal(validateObservations({...valid,period:{...valid.period,from:'2026-02-30'}}).periodReady,false);
+assert.equal(validateObservations({...valid,observations:{recordedAiCalls:0,billedAiJPY:0}}).aiUnitCost,null);
+assert.deepEqual(validateObservations({...valid,observations:{recordedAiCalls:1.5,billedAiJPY:-1}}).invalid,['recordedAiCalls','billedAiJPY']);
+console.log('Observation validation checks passed');
