@@ -744,7 +744,7 @@ const TAE=await pg.evaluate(()=>{
   const mk=(ab,types=['ノーマル'])=>({ab,p:{t:types},hp:100,max:100,item:null});
   const groups=[[89,105],[89,105,113,115],[105,113],[89,58],[182,89],[197,89]];
   const statuses=new Set([105,113,115,182,197]);
-  for(const source of ['pressure','prankster','contrary'])for(const ab of ['pressure','oblivious','aroma-veil','magic-bounce','good-as-gold'])for(const types of [['ノーマル'],['あく']])for(const ids of groups){
+  for(const source of ['pressure','prankster','contrary','sturdy','intimidate','wandering-spirit'])for(const ab of ['pressure','oblivious','aroma-veil','magic-bounce','good-as-gold'])for(const types of [['ノーマル'],['あく']])for(const ids of groups){
     const a=mk(source),d=mk(ab,types),before=JSON.stringify([a,d,ids]);
     const blocked=ab!=='pressure'||(source==='prankster'&&types.includes('あく'));
     const expected={blocked,disabled:blocked?[]:ids.filter(id=>statuses.has(id)),available:blocked?ids.slice():ids.filter(id=>!statuses.has(id))};
@@ -759,7 +759,7 @@ const TAE=await pg.evaluate(()=>{
   }
   return {total,failures};
 });
-ok(TAE.total===187&&!TAE.failures.length,'ちょうはつ：技分類・無効条件・元データ保持 '+JSON.stringify(TAE.failures.slice(0,5)));
+ok(TAE.total===367&&!TAE.failures.length,'ちょうはつ：技分類・無効条件・元データ保持 '+JSON.stringify(TAE.failures.slice(0,5)));
 const ENCORE=await pg.evaluate(()=>{
   let total=0;const failures=[];
   const mk=(ab,t=['ノーマル'])=>({ab,p:{t},hp:100,max:100,item:null});
