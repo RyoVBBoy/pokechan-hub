@@ -2,11 +2,13 @@
 // All amounts are JPY; fees use gross receipts, revenue excludes assumed consumption tax.
 export function scenario({price=480,members=0,aiPerMember=0,freeAiCost=0,fixed=0,feeRate=.05,taxRate=.10,refundRate=0,otherRevenue=0}={}){
   const values=[price,members,aiPerMember,freeAiCost,fixed,feeRate,taxRate,refundRate,otherRevenue];
-  if(!values.every(Number.isFinite)||values.some(v=>v<0)||price>500||!Number.isInteger(members)||feeRate>1||refundRate>1)throw new RangeError('Invalid scenario');
+  if(!values.every(Number.isFinite)||values.some(v=>v<0)||price>500||!Number.isSafeInteger(members)||feeRate>1||refundRate>1)throw new RangeError('Invalid scenario');
   const gross=price*members,receipts=gross*(1-refundRate),net=receipts/(1+taxRate);
   const costs=gross*feeRate+members*aiPerMember+freeAiCost+fixed;
   const profit=net+otherRevenue-costs;
-  return {gross,net,costs,monthlyProfit:profit,annualizedProfit:profit*12};
+  const annualizedProfit=profit*12;
+  if(![gross,receipts,net,costs,profit,annualizedProfit].every(Number.isFinite))throw new RangeError('Scenario exceeds finite numeric range');
+  return {gross,net,costs,monthlyProfit:profit,annualizedProfit};
 }
 
 
@@ -52,5 +54,7 @@ export function annualTrajectory(months){
 // Explicit safety multiplier covers a chosen margin, not a measured tail distribution.
 export function plannedAiCalls({monthlyBudgetJPY,unitCostJPY,safetyMultiplier=2,maxCalls}={}){
   if(!Number.isFinite(monthlyBudgetJPY)||monthlyBudgetJPY<0||!Number.isFinite(unitCostJPY)||unitCostJPY<=0||!Number.isFinite(safetyMultiplier)||safetyMultiplier<1||!Number.isSafeInteger(maxCalls)||maxCalls<0)return null;
-  return Math.min(maxCalls,Math.floor(monthlyBudgetJPY/(unitCostJPY*safetyMultiplier)));
+  const bufferedCost=unitCostJPY*safetyMultiplier;
+  if(!Number.isFinite(bufferedCost)||bufferedCost<=0)return null;
+  return Math.min(maxCalls,Math.floor(monthlyBudgetJPY/bufferedCost));
 }
