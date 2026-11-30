@@ -39,3 +39,6 @@ Source: `src/js/25-admin.js`, `quotaHTML(j)`, fetched from this branch. UI consu
 - Seven-day table: daily requests, calls, rejected calls and visits.
 
 Next operational record: obtain authorized aggregate admin response and provider billing export for matching dates. Record absent data as unknown. Do not infer retention from visit counts or AI unit cost from call counts alone. No additional tracking or credentials committed.
+
+## Verified product audit baseline (2026-11-30)
+PR #24 ab1ab83, CI 46337500642: 123/346 single forms evaluated, 223 excluded; doubles 91/346, 37 with candidates, 4051 attempts. Spikes single: Glalie 360 attempts, 3 candidates, 156 ms; Orthworm 360 attempts, 3 candidates, 583 ms. Doubles Spikes coverage empty. These are CI fixture results, not production latency or device verification. Other release checks not yet confirmed. Runtime visits, billing and retention remain unknown.
