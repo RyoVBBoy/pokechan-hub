@@ -46,3 +46,11 @@ export function annualTrajectory(months){
   if(!Number.isFinite(cumulativeProfit)||!Number.isFinite(exitAnnualizedProfit))throw new RangeError('Invalid totals');
   return {months:results,cumulativeProfit,exitAnnualizedProfit};
 }
+
+
+// Planning estimate only: average recorded-call cost is not a hard spending cap.
+// Explicit safety multiplier covers a chosen margin, not a measured tail distribution.
+export function plannedAiCalls({monthlyBudgetJPY,unitCostJPY,safetyMultiplier=2,maxCalls}={}){
+  if(!Number.isFinite(monthlyBudgetJPY)||monthlyBudgetJPY<0||!Number.isFinite(unitCostJPY)||unitCostJPY<=0||!Number.isFinite(safetyMultiplier)||safetyMultiplier<1||!Number.isSafeInteger(maxCalls)||maxCalls<0)return null;
+  return Math.min(maxCalls,Math.floor(monthlyBudgetJPY/(unitCostJPY*safetyMultiplier)));
+}
