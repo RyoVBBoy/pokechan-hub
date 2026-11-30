@@ -30,3 +30,17 @@ export function observedAiUnitCost({billedJPY=null,recordedCalls=null,samePeriod
   if(samePeriod!==true||!Number.isFinite(billedJPY)||billedJPY<0||!Number.isSafeInteger(recordedCalls)||recordedCalls<=0)return null;
   return billedJPY/recordedCalls;
 }
+
+// Compare adjacent, complete calendar weeks from the same authorized aggregate.
+// A missing observation is never treated as zero; zero baselines have no growth rate.
+export function compareWeeks(days,previousDates,currentDates,{sameScope=false}={}){
+  const previous=summarizeWeek(days,previousDates),current=summarizeWeek(days,currentDates);
+  if(Date.parse(currentDates[0]+'T00:00:00Z')-Date.parse(previousDates[6]+'T00:00:00Z')!==86400000)throw new RangeError('Expected adjacent reporting weeks');
+  const metrics={};
+  for(const key of Object.keys(previous)){
+    const before=previous[key].total,after=current[key].total;
+    const comparable=sameScope===true&&before!==null&&after!==null;
+    metrics[key]={previous:before,current:after,delta:comparable?after-before:null,relativeChange:comparable&&before>0?(after-before)/before:null};
+  }
+  return metrics;
+}
