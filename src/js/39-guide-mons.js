@@ -484,7 +484,9 @@ function monGuide(p,o={}){
       const doubleDirectReviewed=[[398,80,100,'どく'],[348,90,100,'くさ'],[529,80,95,'じめん'],[44,60,100,'あく'],[34,85,100,'ノーマル'],[211,70,90,'はがね'],[231,100,75,'はがね']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===0&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0&&mfl(m,'c');}).map(([id])=>id);
       // Reviewed single-target special attacks. No secondary-effect or critical probability simulation.
       const doubleSpecialReviewed=[[542,110,70,'ひこう'],[815,70,100,'じめん'],[403,75,95,'ひこう'],[405,90,100,'むし'],[914,80,100,'フェアリー'],[539,90,95,'あく'],[326,80,100,'エスパー']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
-      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
+      // Discharge: all adjacent targets, restricted damage and ally HP loss only.
+      const doubleAdjacentReviewed=[435].filter(id=>{const m=MV[id]&&mvObj(id);return m&&m.pow===80&&m.acc===100&&m.cls===1&&m.t==='でんき'&&m.tg===2&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;});
+      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...doubleAdjacentReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
       const weather=B.weather;B.weather=null;
       try{
         const me=build(p,s,'me'),rows=[],foes=[],focus=[],friendly=[],support=[];
