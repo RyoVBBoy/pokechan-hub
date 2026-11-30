@@ -19,3 +19,11 @@ export function recordedRejectionRatio(summary){
   if(a?.observedDays!==7||b?.observedDays!==7||!Number.isSafeInteger(a.total)||!Number.isSafeInteger(b.total)||a.total<=0||b.total<0||b.total>a.total)return null;
   return b.total/a.total;
 }
+
+
+// Actual billed AI spend for a matching reporting period, supplied manually.
+// Never infer invoices from request counts. A missing invoice remains unknown.
+export function observedAiUnitCost({billedJPY=null,recordedCalls=null,samePeriod=false}={}){
+  if(samePeriod!==true||!Number.isFinite(billedJPY)||billedJPY<0||!Number.isSafeInteger(recordedCalls)||recordedCalls<=0)return null;
+  return billedJPY/recordedCalls;
+}
