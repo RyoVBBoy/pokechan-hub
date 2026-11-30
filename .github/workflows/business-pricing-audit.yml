@@ -24,3 +24,5 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: node docs/business/brand-preview.test.mjs
+
+      - run: node docs/business/dashboard-preview.test.mjs
