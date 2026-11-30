@@ -482,7 +482,9 @@ function monGuide(p,o={}){
       const doubleFangsReviewed=[706].filter(id=>{const m=MV[id]&&mvObj(id);return m&&m.pow===85&&m.acc===100&&m.cls===0&&m.t==='エスパー'&&!m.tg&&m.minH===1&&m.maxH===1&&!m.pri&&mfl(m,'c')&&mfl(m,'b');});
       // Reviewed physical single-target attacks: secondary effects and critical-hit probability remain outside the noncritical benchmark.
       const doubleDirectReviewed=[[398,80,100,'どく'],[348,90,100,'くさ'],[529,80,95,'じめん'],[44,60,100,'あく'],[34,85,100,'ノーマル'],[211,70,90,'はがね'],[231,100,75,'はがね']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===0&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0&&mfl(m,'c');}).map(([id])=>id);
-      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
+      // Reviewed single-target special attacks. No secondary-effect or critical probability simulation.
+      const doubleSpecialReviewed=[[542,110,70,'ひこう'],[815,70,100,'じめん'],[403,75,95,'ひこう'],[405,90,100,'むし'],[914,80,100,'フェアリー'],[539,90,95,'あく'],[326,80,100,'エスパー']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
+      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
       const weather=B.weather;B.weather=null;
       try{
         const me=build(p,s,'me'),rows=[],foes=[],focus=[],friendly=[],support=[];
