@@ -373,6 +373,10 @@ ok(doubleSpreadCoverage.length>0&&doubleSpreadCoverage.every(x=>!(x.unsupportedA
 const dischargeCoverage=DC.filter(x=>x.moves?.includes(435));
 console.log('double discharge expansion coverage '+JSON.stringify(dischargeCoverage));
 ok(dischargeCoverage.length>0&&dischargeCoverage.every(x=>!(x.unsupportedAttacks||[]).includes(435)),'ダブル：ほうでんの限定評価対象化');
+const doubleContactAdded=[675,428,280,402,309,25,836];
+const doubleContactCoverage=DC.filter(x=>x.moves?.some(id=>doubleContactAdded.includes(id)));
+console.log('double contact expansion coverage '+JSON.stringify(doubleContactCoverage));
+ok(doubleContactCoverage.length>0&&doubleContactCoverage.every(x=>!(x.unsupportedAttacks||[]).some(id=>doubleContactAdded.includes(id))),'ダブル：追加接触物理技7種の限定評価対象化');
 const doubleMissing=DC.flatMap(x=>x.unsupportedAttacks||[]).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
 console.log('double excluded attack frequency '+JSON.stringify(Object.entries(doubleMissing).sort((a,b)=>b[1]-a[1])));
 ok(DC.filter(x=>x.jointReason?.includes('unsupported attack')).every(x=>x.unsupportedAttacks.length>0),'ダブルの未対応攻撃技を具体的に記録');
