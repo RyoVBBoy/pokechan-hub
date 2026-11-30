@@ -355,6 +355,9 @@ ok(doubleTaunt.every(x=>x.joint.statusReviewed.includes(269)&&!x.joint.statusUnr
 const doubleStatus=DC.filter(x=>x.joint&&x.moves.some(id=>id===86||id===261));
 console.log('double status integrated coverage '+JSON.stringify(doubleStatus));
 ok(doubleStatus.every(x=>x.moves.filter(id=>id===86||id===261).every(id=>x.joint.statusReviewed.includes(id)&&!x.joint.statusUnreviewed.includes(id))),'ダブル統合探索：状態異常技の評価範囲 '+JSON.stringify(doubleStatus.map(x=>x.no)));
+const doubleDirectCoverage=DC.filter(x=>x.moves?.some(id=>id===398||id===348));
+console.log('double direct expansion coverage '+JSON.stringify(doubleDirectCoverage));
+ok(doubleDirectCoverage.length>0&&doubleDirectCoverage.every(x=>!(x.unsupportedAttacks||[]).some(id=>id===398||id===348)),'ダブル：どくづき・リーフブレードの限定評価対象化');
 const doubleMissing=DC.flatMap(x=>x.unsupportedAttacks||[]).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
 console.log('double excluded attack frequency '+JSON.stringify(Object.entries(doubleMissing).sort((a,b)=>b[1]-a[1])));
 ok(DC.filter(x=>x.jointReason?.includes('unsupported attack')).every(x=>x.unsupportedAttacks.length>0),'ダブルの未対応攻撃技を具体的に記録');
