@@ -480,7 +480,9 @@ function monGuide(p,o={}){
       const doubleSpreadReviewed=[[605,80,'フェアリー'],[304,90,'ノーマル']].filter(([id,pow,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===100&&m.cls===1&&m.t===type&&m.tg===1&&m.minH===1&&m.maxH===1&&!m.pri;}).map(([id])=>id);
       // Psychic Fangs: neutral-field damage, screen-breaking damage already tested separately.
       const doubleFangsReviewed=[706].filter(id=>{const m=MV[id]&&mvObj(id);return m&&m.pow===85&&m.acc===100&&m.cls===0&&m.t==='エスパー'&&!m.tg&&m.minH===1&&m.maxH===1&&!m.pri&&mfl(m,'c')&&mfl(m,'b');});
-      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
+      // Poison Jab and Leaf Blade: already reviewed single-use metadata; double target is one opponent. Secondary status and critical-hit probability remain outside the noncritical benchmark.
+      const doubleDirectReviewed=[[398,80,'どく'],[348,90,'くさ']].filter(([id,pow,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===100&&m.cls===0&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0&&mfl(m,'c');}).map(([id])=>id);
+      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
       const weather=B.weather;B.weather=null;
       try{
         const me=build(p,s,'me'),rows=[],foes=[],focus=[],friendly=[],support=[];
