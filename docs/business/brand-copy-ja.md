@@ -22,3 +22,8 @@ No unverified superiority claims, invented statistics, official endorsement or u
 Analyze games intelligently; enjoy playing with the curiosity and enthusiasm of a child. Analysis serves enjoyment, not the other way around.
 Candidates, not approved copy: 賢く攻略、無邪気に遊ぶ。 / 賢く考え、夢中で遊ぶ。 / Think Smart. Play Like a Kid.
 Keep public metadata slogan-free until the owner approves wording. Check existing uses and trademark risks before adoption.
+
+## Preferred subtitle — owner selection
+Think Smart. Play Like a Kid.
+Japanese meaning: 賢く考え、子供のように夢中で遊ぶ。
+Owner expressed preference for this English wording, conditional on natural Japanese meaning. Preliminary exact-phrase web search did not establish conflicting use; this is not trademark clearance. Keep public rollout pending rights review and release approval. The Japanese wording is explanatory copy, not a mandatory second tagline.
