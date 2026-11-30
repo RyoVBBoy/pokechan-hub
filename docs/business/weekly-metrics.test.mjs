@@ -22,3 +22,11 @@ assert.equal(recordedRejectionRatio(summarizeWeek(days,dates)),null);
 assert.equal(observedAiUnitCost({billedJPY:1200,recordedCalls:600,samePeriod:true}),2);
 assert.equal(observedAiUnitCost({billedJPY:0,recordedCalls:600,samePeriod:true}),0);
 for(const patch of [{billedJPY:null},{recordedCalls:0},{samePeriod:false},{recordedCalls:1.5},{billedJPY:-1}])assert.equal(observedAiUnitCost({billedJPY:1200,recordedCalls:600,samePeriod:true,...patch}),null);
+
+assert.throws(()=>summarizeWeek(days,[...dates.slice(0,6),'2026-12-01']),RangeError);
+assert.throws(()=>summarizeWeek(days,[...dates].reverse()),RangeError);
+assert.throws(()=>summarizeWeek(days,['2026-02-30',...dates.slice(1)]),RangeError);
+const overflow=Object.fromEntries(dates.map(d=>[d,{visit:Number.MAX_SAFE_INTEGER}]));
+assert.deepEqual(summarizeWeek(overflow,dates).visit,{observedDays:7,total:null});
+const crossMonth=['2026-11-28','2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'];
+assert.equal(summarizeWeek({},crossMonth).visit.total,null);
