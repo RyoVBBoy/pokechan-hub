@@ -13,7 +13,7 @@ export function validateObservations(record){
     if(v==null)missing.push(k);
     else if(!Number.isFinite(v)||v<0||(counts.includes(k)&&!Number.isSafeInteger(v)))invalid.push(k);
   }
-  const costReady=periodReady&&s.billingScopeMatched===true&&typeof s.billingProvider==='string'&&s.billingProvider.trim().length>0&&typeof s.adminAggregate==='string'&&s.adminAggregate.trim().length>0&&Number.isSafeInteger(o.recordedAiCalls)&&o.recordedAiCalls>0&&Number.isFinite(o.billedAiJPY)&&o.billedAiJPY>=0;
+  const costReady=invalid.length===0&&periodReady&&s.billingScopeMatched===true&&typeof s.billingProvider==='string'&&s.billingProvider.trim().length>0&&typeof s.adminAggregate==='string'&&s.adminAggregate.trim().length>0&&Number.isSafeInteger(o.recordedAiCalls)&&o.recordedAiCalls>0&&Number.isFinite(o.billedAiJPY)&&o.billedAiJPY>=0;
   return {periodReady,missing,invalid,costReady,aiUnitCost:costReady?o.billedAiJPY/o.recordedAiCalls:null};
 }
 
