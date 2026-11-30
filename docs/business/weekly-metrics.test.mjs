@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {summarizeWeek,recordedRejectionRatio,observedAiUnitCost,compareWeeks} from './weekly-metrics.mjs';
+import {summarizeWeek,recordedRejectionRatio,observedAiUnitCost,compareWeeks,weeklyDashboard} from './weekly-metrics.mjs';
 const dates=Array.from({length:7},(_,i)=>'2026-11-'+String(23+i));
 const days=Object.fromEntries(dates.map(d=>[d,{visit:10,view:20,req:50,ai:2,ai_ng:0}]));
 assert.deepEqual(summarizeWeek(days,dates).visit,{observedDays:7,total:70});
@@ -47,3 +47,14 @@ assert.equal(compareWeeks(allDays,previousDates,dates).visit.delta,null);
 assert.throws(()=>compareWeeks(allDays,dates,previousDates,{sameScope:true}),RangeError);
 assert.throws(()=>compareWeeks(allDays,previousDates,crossMonth,{sameScope:true}),RangeError);
 console.log('Adjacent week comparison checks passed');
+
+const dashboard=weeklyDashboard(allDays,previousDates,dates,{sameScope:true});
+assert.deepEqual(dashboard.period,{from:dates[0],to:dates[6],timezone:'Asia/Tokyo'});
+assert.equal(dashboard.rows.length,5);
+assert.equal(dashboard.rows.find(r=>r.key==='visit').relativeChange,1);
+assert.equal(dashboard.rows.find(r=>r.key==='ai').observedDays,6);
+assert.equal(dashboard.rows.find(r=>r.key==='ai').current,null);
+assert.equal(dashboard.recordedRejectionRatio,null);
+assert.equal(dashboard.actualBilledAiJPY,null);
+assert.equal(weeklyDashboard(allDays,previousDates,dates).rows[0].delta,null);
+console.log('Private dashboard view model checks passed');
