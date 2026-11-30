@@ -1191,6 +1191,23 @@ console.log('shared setup audit '+JSON.stringify(SU));
 const setupGuards=await pg.evaluate(()=>['simple','contrary'].every(ab=>reviewedSetupState({hp:168,max:168,ab,item:'leftovers',stg:{atk:0,def:0,spa:0,spd:0,spe:0}},187,{ab:'rough-skin'})===null));
 ok(setupGuards,'はらだいこ：未検証のたんじゅん・あまのじゃくとの組合せを除外');
 ok(!SU.failed.length,'共通積み技：ランク加算・上限・持ち物・HP条件 '+JSON.stringify(SU.failed));
+const curseAudit=await pg.evaluate(()=>{
+  const failed=[];let total=0;
+  for(const types of [['ノーマル'],['いわ','じめん'],['ゴースト'],['ゴースト','どく'],[],['invalid']])for(const ab of ['pressure','simple','contrary'])for(const stage of [-6,-5,0,5,6])for(const item of ['lifeorb','leftovers']){
+    const a={p:{t:types},hp:167,max:167,ab,item,stg:{atk:stage,def:stage,spa:stage,spd:stage,spe:stage}},before=JSON.stringify(a);
+    const x=reviewedSetupState(a,174,{ab:'pressure'}),f=ab==='simple'?2:ab==='contrary'?-1:1,clamp=n=>Math.min(6,Math.max(-6,n));
+    const e={...a.stg,atk:clamp(stage+f),def:clamp(stage+f),spe:clamp(stage-f)};
+    const allowed=types.length&&types.every(v=>T.includes(v))&&!types.includes('ゴースト');
+    total++;if(JSON.stringify(a)!==before||(allowed?(!x||JSON.stringify(x.stg)!==JSON.stringify(e)||x.hp!==a.hp||x.item!==a.item||x.stg===a.stg):x!==null))failed.push({types,ab,stage,item});
+  }
+  const a={hp:167,max:167,ab:'pressure',item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0}};
+  for(const patch of [{},{p:{t:['ノーマル']},formErr:true},{p:{t:['ノーマル']},ab:'protean'},{p:{t:['ノーマル']},volatiles:{typechange:true}}]){
+    total++;if(reviewedSetupState({...a,...patch},174,{ab:'pressure'})!==null)failed.push(patch);
+  }
+  return {total,failed};
+});
+console.log('non-Ghost Curse audit '+JSON.stringify(curseAudit));
+ok(curseAudit.total===184&&!curseAudit.failed.length,'のろい：非ゴースト・特性補正・上限・型不明の除外');
 const RH=await pg.evaluate(()=>{
   const rows=[],availability=[];
   for(const id of [105,303,135,208,456]){
