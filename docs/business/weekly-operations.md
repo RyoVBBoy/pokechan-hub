@@ -33,7 +33,7 @@ Release decision:
 Source: `src/js/25-admin.js`, `quotaHTML(j)`, fetched from this branch. UI consumes authenticated `/api/admin/quota`; runtime response has not been accessed.
 - `days[today].visit`, `view`: visit and view counters, NOT verified unique active users.
 - `days[today].req`: UI describes sampled server-request estimate (1 in 20); not exact billing usage.
-- `days[today].ai`, `ai_ng`: AI calls and rejected calls; not token counts, successful conversations or billed cost.
+- `days[today].ai`, `ai_ng`: disjoint recorded AI outcomes. `worker/src/hits.js` uses `aiTick(env,st)` to record 429/503 in `_ai_ng` and all other statuses in `_ai`. The recorded rejection share is `ai_ng / (ai + ai_ng)` for complete valid periods with positive total. Neither counter measures successful conversations, tokens or billed provider calls. The two rejection statuses cannot be separated from these aggregates.
 - `users`, `notes`, `opp_reads`, `replay_reads`: existing displayed counters; confirm server definitions and time windows before reporting.
 - `db_bytes`, `media`: existing storage indicators; not invoice amounts.
 - Seven-day table: daily requests, calls, rejected calls and visits.
