@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {summarizeWeek,recordedRejectionRatio} from './weekly-metrics.mjs';
+import {summarizeWeek,recordedRejectionRatio,observedAiUnitCost} from './weekly-metrics.mjs';
 const dates=Array.from({length:7},(_,i)=>'2026-11-'+String(23+i));
 const days=Object.fromEntries(dates.map(d=>[d,{visit:10,view:20,req:50,ai:2,ai_ng:0}]));
 assert.deepEqual(summarizeWeek(days,dates).visit,{observedDays:7,total:70});
@@ -18,3 +18,7 @@ assert.equal(recordedRejectionRatio(counts(100,0)),0);
 assert.equal(recordedRejectionRatio(counts(0,0)),null);
 assert.equal(recordedRejectionRatio(counts(10,11)),null);
 assert.equal(recordedRejectionRatio(summarizeWeek(days,dates)),null);
+
+assert.equal(observedAiUnitCost({billedJPY:1200,recordedCalls:600,samePeriod:true}),2);
+assert.equal(observedAiUnitCost({billedJPY:0,recordedCalls:600,samePeriod:true}),0);
+for(const patch of [{billedJPY:null},{recordedCalls:0},{samePeriod:false},{recordedCalls:1.5},{billedJPY:-1}])assert.equal(observedAiUnitCost({billedJPY:1200,recordedCalls:600,samePeriod:true,...patch}),null);
