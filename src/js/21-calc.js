@@ -82,12 +82,56 @@ const mvNm=m=>(m&&m.id>0&&mName(m.id))||(m&&m.n)||'';
 const koShort=k=>!k.n||k.n>8?'—':(koSure(k)?'確':'乱')+k.n;
 
 let CS=null;const CALC_OPEN={};
-function calcX(no,src){
-  const p=byNo[no];const mine=team.some(t=>t.no===no);
-  const c=(src!=='common'&&mine)?mySetFor(no):detSet(p),sv=setToSaved(p,c);
-  return{no,src:(src!=='common'&&mine)?'mine':'common',ab:c.ab||'',item:c.item||'',sp:[...sv.sp],up:sv.up,dn:sv.dn,
+/* ===== 計算するポケモンの出どころ（2026/11/30 依頼主：お気に入りのメガが元の姿になる／マイポケモン・推定の型を攻撃側・受ける側のどちらでも） =====
+   ・マイポケモン＝3つのパーティ（TEAMS）の、育成を登録した匹。ref={t:パーティ,i:枠,no} で指す。読むのは savedToCalc（パーティの画面・診断と同じ）。
+   ・推定の型＝formSet（図鑑と同じ、姿ごとの型。メガの姿ならそのメガストーンの型、元の姿ならメガストーンを持たない型）。
+   ・姿は resolveForm で決める：メガの番号が来たら、元の姿の番号＋そのメガストーン（計算は mkMon がメガシンカ後の姿で行う）。
+   ・計算の画面で変えたこと（特性・持ち物・能力ポイント…）は CS の中だけ。保存したパーティには書きもどさない（calcX は毎回コピーを作る） */
+const calcTeamOf=t=>t===TEAMS.cur?team:((TEAMS.list[t]||{}).team||[]);
+const calcMyGet=ref=>{if(!ref)return null;const x=calcTeamOf(ref.t)[ref.i];return x&&x.set&&x.no===ref.no&&byNo[x.no]?x:null};
+/* 育成を登録した匹の一覧（いま選んでいるパーティを先に） */
+function calcMyBuilds(){const out=[],ord=[TEAMS.cur,...TEAMS.list.map((_,t)=>t).filter(t=>t!==TEAMS.cur)];
+  ord.forEach(t=>calcTeamOf(t).forEach((x,i)=>{if(x&&x.set&&byNo[x.no])out.push({t,i,no:x.no,set:x.set})}));return out}
+/* 保存した育成の姿（メガストーンを持てばメガの姿） */
+const calcMyForm=b=>{const k=b.set&&b.set.it&&b.set.it.k;const R=resolveForm(b.no,k);return R.ok?R.form:byNo[b.no]};
+function calcX(no,src,o={}){
+  let p=byNo[no],want=null;
+  /* メガの番号（お気に入り・共有リンク）は元の姿＋そのメガストーンに直す */
+  if(p&&p.mega){const R=resolveForm(no);if(R.ok){want=R.form;no=R.base.no;p=R.base}}
+  else if(o.form&&byNo[o.form]&&byNo[o.form].mega&&byNo[o.form].base===no)want=byNo[o.form];
+  let ref=null,c=null;
+  if(src!=='common'){
+    if(o.ref){const x=calcMyGet({...o.ref,no});if(x){ref={t:o.ref.t,i:o.ref.i,no};c=savedToCalc(no,x.set)}}
+    /* 前と同じ：いまのパーティにいる匹は、その育成（姿を指定されたときは、同じ姿の育成だけ） */
+    if(!c&&!o.ref){const cand=calcMyBuilds().filter(b=>b.no===no&&(!want||calcMyForm(b)===want));
+      const i=team.findIndex(t=>t.no===no);
+      if(i>=0&&(!want||cand.some(b=>b.t===TEAMS.cur&&b.i===i))){ref={t:TEAMS.cur,i,no};c=mySetFor(no)}
+      else if(src==='mine'&&cand.length){const b=cand[0];ref={t:b.t,i:b.i,no};c=savedToCalc(no,b.set)}}
+  }
+  if(!c){const f=formSet(want||p);c=f.set||detSet(p)||chooseSet(p,true)}
+  const q=megaOf(no,c.item)||p,sv=setToSaved(q,c);
+  return{no,src:ref?'mine':'common',ref,form:q.mega?q.no:null,ab:c.ab||'',item:c.item||'',sp:[...sv.sp],up:sv.up,dn:sv.dn,
     moves:(c.moves||[]).filter(m=>!m.prot&&m.pow>0),stg:{atk:0,def:0,spa:0,spd:0,spe:0}};
 }
+/* 作り直す（形式の切りかえ・集計が届いたとき）：同じ出どころ・同じ姿のまま */
+const calcRe=X=>calcX(X.no,X.src,{ref:X.ref,form:X.form});
+/* 出どころの言い方（あなたの育成とどのパーティか／推定の型の種類） */
+function calcSrcLabel(X){
+  /* この画面で変えたら「この画面だけの変更」（保存した育成は変わらない） */
+  if(X.src==='mine'){const t=X.ref?X.ref.t:TEAMS.cur;return L(`あなたの育成（${teamName(t)}）${X.edited?'・この画面だけの変更':''}`,`Your set (${teamName(t)})${X.edited?' · edited here only':''}`)}
+  const f=byNo[X.form]||byNo[X.no];return f?formSet(f).kind.s:'推定の型';
+}
+/* マイポケモンの行（ポケモンを選ぶ画面の「マイポケモン」） */
+function calcMineRowsHTML(cur,{sec,empty}){
+  const l=calcMyBuilds();
+  if(!l.length)return empty('bag','保存した育成はまだありません','パーティの画面で育成（技・持ち物・能力ポイントなど）を登録すると、ここから攻撃側にも受ける側にも使えます。');
+  return sec('マイポケモン（パーティに保存した育成）')+l.map(b=>{const f=calcMyForm(b),s=b.set;
+    const mv=(s.mv||[]).filter(m=>m&&m.id).map(m=>mName(m.id)||m.n).slice(0,4).join('・');
+    const sub=[teamName(b.t),s.it&&s.it.k&&(ITEMN[s.it.k]||s.it.n),mv].filter(Boolean).map(esc).join('｜');
+    return `<button class="row mp-r mp-mine" data-no="${f.no}" data-ref="${b.t}:${b.i}:${b.no}"><span class="av">${stamp(f)}</span><div class="row-m"><div class="row-t">${nm(f)}</div><div class="mp-mine-s" data-notr>${sub}</div></div><span class="mp-mine-k">${L('あなたの育成','Your set')}</span></button>`}).join('');
+}
+I.bag=I.bag||'<path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/>';
+const CALC_MP_CATS=[['mine','マイポケモン','bag'],['fav','お気に入り','star'],['hist','履歴','clock'],['top','環境上位','trophy'],['all','すべて','list']];
 function calcInit(){
   const a=team[0]?team[0].no:445,d=(team[1]&&team[1].no!==a)?149:(a===149?445:149);
   CS={a:calcX(a),d:calcX(d,'common'),mv:null,crit:false,spread:false,burn:false,screen:false,weather:'',aHP:100,dHP:100,dSt:'',cond:false,cnt:0,hits:0,protean:true};
@@ -180,7 +224,7 @@ function calcSide(key,X,isAtk){
   const st=bf&&bf.no===q.no&&(bf.always||isAtk)?calcStats({...q,s:bf.s},X.sp,X.up,X.dn):calcStats(q,X.sp,X.up,X.dn);
   const ks=[...Object.keys(MEGA).filter(k=>itemFor(X.no,k)),...Object.keys(ITEMN).filter(k=>!isStone(k))];
   return `<div class="cside">
-  <div class="pills" style="padding:2px 16px 8px">${team.some(t=>t.no===X.no)?`<button class="pill" data-c="${key}.src" data-v="mine" aria-pressed="${X.src==='mine'}">あなたの育成</button>`:''}<button class="pill" data-c="${key}.src" data-v="common" aria-pressed="${X.src==='common'}">${byNo[X.no]?detSetKind(byNo[X.no]).s:'推定の型'}</button></div>
+  <div class="pills" style="padding:2px 16px 8px">${team.some(t=>t.no===X.no)||calcMyBuilds().some(b=>b.no===X.no)?`<button class="pill" data-c="${key}.src" data-v="mine" aria-pressed="${X.src==='mine'}">あなたの育成</button>`:''}<button class="pill" data-c="${key}.src" data-v="common" aria-pressed="${X.src==='common'}">${esc(X.src==='common'?calcSrcLabel(X):calcSrcLabel({...X,src:'common',form:null}))}</button></div>
   <div class="natr"><span style="width:62px">特性</span><select class="sel" data-c="${key}.ab">${abl.length?abl.map(([k,h])=>`<option value="${k}"${k===X.ab?' selected':''}>${ABN[k]||k}${h?'（隠れ）':''}</option>`).join(''):`<option value="">（なし）</option>`}</select></div>
   <div class="natr"><span style="width:62px">持ち物</span><select class="sel" data-c="${key}.item"><option value="">（なし）</option>${ks.map(k=>`<option value="${k}"${k===X.item?' selected':''}>${ITEMN[k]}</option>`).join('')}</select></div>
   ${megaOf(X.no,X.item)?`<p class="note" style="padding:0 16px 6px;color:var(--acc)">${megaOf(X.no,X.item).n}の姿（特性：${ABN[megaOf(X.no,X.item).ab]||megaOf(X.no,X.item).ab}）で計算します</p>`:''}
@@ -262,9 +306,9 @@ function calcView(){
     const hpCol=v=>v>50?'#00ba7c':v>20?'#ffb020':'#f4212e';
     V.innerHTML=`<div id="calc-root"><div class="fmtbar"><span>対戦の形式</span>${fmtSwitch()}</div>
     <div class="cv-vs">
-      <div class="cv-side"><span class="cv-lab">${L('攻撃する','Attacker')}</span>${monField(`data-c="a.no"`,CS.a.no)}<span class="cv-sum" data-notr>${CS.a.src==='mine'?L('あなたの育成','Your set'):(byNo[CS.a.no]?detSetKind(byNo[CS.a.no]).s:'推定の型')}: ${sum(CS.a)}</span></div>
+      <div class="cv-side"><span class="cv-lab">${L('攻撃する','Attacker')}</span>${monField(`data-c="a.no" data-calcpick data-show="${(megaOf(CS.a.no,CS.a.item)||{}).no||CS.a.no}"`,CS.a.no,(megaOf(CS.a.no,CS.a.item)||{}).no)}<span class="cv-sum${CS.a.src==='mine'?' cv-mine':''}" data-notr><b class="cv-src">${esc(calcSrcLabel(CS.a))}</b>: ${sum(CS.a)}</span></div>
       <button class="cv-swap" id="c-swap" aria-label="攻守を入れ替える" title="攻守を入れ替える"><span class="cv-swi" style="transform:rotate(${CALC_ROT}deg)">${SVG(I.cycle,22)}</span></button>
-      <div class="cv-side"><span class="cv-lab">${L('受ける','Defender')}</span>${monField(`data-c="d.no"`,CS.d.no)}<span class="cv-sum" data-notr>${CS.d.src==='mine'?L('あなたの育成','Your set'):(byNo[CS.d.no]?detSetKind(byNo[CS.d.no]).s:'推定の型')}: ${sum(CS.d)}</span></div>
+      <div class="cv-side"><span class="cv-lab">${L('受ける','Defender')}</span>${monField(`data-c="d.no" data-calcpick data-show="${(megaOf(CS.d.no,CS.d.item)||{}).no||CS.d.no}"`,CS.d.no,(megaOf(CS.d.no,CS.d.item)||{}).no)}<span class="cv-sum${CS.d.src==='mine'?' cv-mine':''}" data-notr><b class="cv-src">${esc(calcSrcLabel(CS.d))}</b>: ${sum(CS.d)}</span></div>
     </div>
     ${CALC_FE?formErrHTML(CALC_FE):''}${R?`<div class="cres cv-res">
       <div class="cres-h" data-notr>${L(`${nmA}の<b>${esc(mvNm(R.mv))}</b> → ${nmD}`,`${nmA}'s <b>${esc(mvNm(R.mv))}</b> → ${nmD}`)} ${effTag(R.eff)}${R.acc<100?`<span class="cv-e">命中${Math.round(R.acc)}</span>`:''}</div>
@@ -328,12 +372,12 @@ function calcView(){
         else if(k1==='cnt'){CS.cnt=+v}
         else{const X=CS[k1];
           if(k2==='no'){CS[k1]=calcX(+v,k1==='d'?'common':undefined);CS.mv=null;CS.hits=0;CS.disgOff=false;if(typeof setupSideChanged==='function')setupSideChanged(k1);calcEnsure(+v)}
-          else if(k2==='src'){CS[k1]=calcX(X.no,v);if(k1==='a')CS.mv=null;if(typeof setupSideChanged==='function')setupSideChanged(k1)}
-          else if(k2==='ab')X.ab=v;
-          else if(k2==='item')X.item=v;
-          else if(k2==='nat'){const n=NATS[+v];X.up=n[1];X.dn=n[2]}
+          else if(k2==='src'){CS[k1]=calcX(X.no,v,{form:X.form});if(k1==='a')CS.mv=null;if(typeof setupSideChanged==='function')setupSideChanged(k1)}
+          else if(k2==='ab'){X.ab=v;X.edited=true}
+          else if(k2==='item'){X.item=v;X.form=(megaOf(X.no,v)||{}).no||null;X.edited=true}
+          else if(k2==='nat'){const n=NATS[+v];X.up=n[1];X.dn=n[2];X.edited=true}
           else if(k2==='stg')X.stg[k3]=+v;
-          else if(k2.startsWith('sp')){const i=+k2.slice(2),others=X.sp.reduce((s,x,j)=>j===i?s:s+x,0);X.sp[i]=Math.max(0,Math.min(+v||0,SP_CAP,SP_TOTAL-others))}
+          else if(k2.startsWith('sp')){X.edited=true;const i=+k2.slice(2),others=X.sp.reduce((s,x,j)=>j===i?s:s+x,0);X.sp[i]=Math.max(0,Math.min(+v||0,SP_CAP,SP_TOTAL-others))}
         }
         const as=`[data-c="${el.dataset.c}"]${el.dataset.v!=null?`[data-v="${el.dataset.v}"]`:''}`;if(el.tagName==='INPUT')setTimeout(()=>{calcKeep(as,draw);calcEv(s0)},0);else{calcKeep(as,draw);calcEv(s0)}
       });
@@ -341,7 +385,13 @@ function calcView(){
     root.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const s0=calcSig();CS[b.dataset.t]=!CS[b.dataset.t];calcKeep(`[data-t="${b.dataset.t}"]`,draw);calcEv(s0)});
     /* 積み技・ランク（86-setup.js）：操作の前の指紋 s0 を受け取り、変わったときだけ数える */
     if(typeof setupBind==='function')setupBind(root,(s0,sel)=>{calcKeep(sel,draw);calcEv(s0)});
-    bindFmt(root,()=>{CS.a=calcX(CS.a.no,CS.a.src);CS.d=calcX(CS.d.no,CS.d.src);draw();calcEnsure(CS.a.no,CS.d.no).then(c=>{if(c&&keyOf(cur)==='calc'){CS.a=calcX(CS.a.no,CS.a.src);CS.d=calcX(CS.d.no,CS.d.src);draw()}})});
+    bindFmt(root,()=>{CS.a=calcRe(CS.a);CS.d=calcRe(CS.d);draw();calcEnsure(CS.a.no,CS.d.no).then(c=>{if(c&&keyOf(cur)==='calc'){CS.a=calcRe(CS.a);CS.d=calcRe(CS.d);draw()}})});
+    /* ポケモンを選ぶ画面から（姿・マイポケモン・推定の型をそのまま） */
+    root.querySelectorAll('select[data-calcpick]').forEach(sel=>sel.addEventListener('pcpick',e=>{const v=e.detail||{},k1=sel.dataset.c.split('.')[0];
+      const s0=calcSig();
+      CS[k1]=calcX(+v.no,v.src||(k1==='d'?'common':undefined),{ref:v.ref});CS.mv=null;CS.hits=0;CS.disgOff=false;
+      if(typeof setupSideChanged==='function')setupSideChanged(k1);calcEnsure(CS[k1].no);
+      calcKeep(`[data-c="${k1}.no"]`,draw);calcEv(s0)}));
     calcVerBind(R,draw);
     root.querySelectorAll('[data-mvpick]').forEach(b=>b.onclick=()=>{const s0=calcSig();CS.mv=+b.dataset.mvpick;CS.hits=0;const y=scrY();draw();scrTo(0,y);calcEv(s0)});
     root.querySelectorAll('details[data-more]').forEach(d=>d.addEventListener('toggle',()=>{CALC_OPEN[d.dataset.more]=d.open}));
@@ -350,7 +400,7 @@ function calcView(){
     if(typeof ssEnhance==='function')ssEnhance(root,'[data-c="a.ab"],[data-c="a.item"],[data-c="d.ab"],[data-c="d.item"],[data-c="mv"]');
   };
   draw();
-  calcEnsure(CS.a.no,CS.d.no).then(ch=>{if(ch&&keyOf(cur)==='calc'){CS.a=calcX(CS.a.no,CS.a.src);CS.d=calcX(CS.d.no,CS.d.src);draw()}});
+  calcEnsure(CS.a.no,CS.d.no).then(ch=>{if(ch&&keyOf(cur)==='calc'){CS.a=calcRe(CS.a);CS.d=calcRe(CS.d);draw()}});
 }
 /* 使用率の高い型のためにラダー集計を読み込む（読み込めたら true） */
 async function calcEnsure(...nos){

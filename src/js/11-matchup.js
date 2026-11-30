@@ -188,7 +188,7 @@ document.getElementById('fab').onclick=()=>{if(typeof fabIsPost==='function'&&fa
    長い一覧から探さなくていいように、ボタン → 名前を入れる欄＋候補の一覧（打つたびに絞り込む）。
    monField(属性, 番号)：見えない <select>（元の処理はそのまま動く）＋ボタン。選ぶと select の change が起きる。 */
 const monRecent=()=>lsJ('pcmonrecent',[]);
-const monField=(attrs,no)=>{const p=byNo[no];return `<span class="mpick-w"><select class="sel" ${attrs} hidden>${P.map(q=>`<option value="${q.no}"${q.no===no?' selected':''}>${q.n}</option>`).join('')}</select>
+const monField=(attrs,no,show)=>{const p=byNo[show]||byNo[no];return `<span class="mpick-w"><select class="sel" ${attrs} hidden>${P.map(q=>`<option value="${q.no}"${q.no===no?' selected':''}>${q.n}</option>`).join('')}</select>
   <button type="button" class="mpick" aria-label="ポケモンを選ぶ">${p?`<span class="av">${stamp(p)}</span><span class="mpick-n">${nm(p)}</span>`:'<b>ポケモンを選ぶ</b>'}<span class="mpick-s">${SVG(I.search,17)}</span></button></span>`};
 /* opt.add：パーティに追加するとき（パーティにいる匹は出さない）
    スマホは画面いっぱいに開き、キーボードが出ても見える高さ（visualViewport）に合わせる。iPhone でキーボードを出すと、下から出る形だと上がずれて空白ができるため */
@@ -204,11 +204,14 @@ const MP_TOP_N=30;
 function pickMon(cur,opt={}){
   return new Promise(res=>{
     const full=!matchMedia('(min-width:700px)').matches;
-    let cat=lsJ('pcmptab','all');if(!MP_CATS.some(c=>c[0]===cat))cat='all';
+    /* opt.calc（ダメージ計算、2026/11/30 依頼主）：お気に入りはメガの姿のまま出し、「マイポケモン」（3つのパーティの育成を登録した匹）を足す。
+       選ぶと {no, src, ref} を返す（no はメガの番号のこともある＝計算の画面が resolveForm で元の姿＋メガストーンに直す） */
+    const CATS=opt.calc&&typeof CALC_MP_CATS!=='undefined'?CALC_MP_CATS:MP_CATS;
+    let cat=lsJ(opt.calc?'pcmptabc':'pcmptab',opt.calc?'mine':'all');if(!CATS.some(c=>c[0]===cat))cat='all';
     const o=document.createElement('div');o.className='psheet mpsheet'+(full?' mpfull':'');
     o.innerHTML=`<div class="psheet-bg"></div><div class="psheet-p" role="dialog" aria-modal="true" aria-label="ポケモンを選ぶ">
       <div class="mp-top"><div class="srch">${SVG(I.search,18)}<input id="mp-q" placeholder="ポケモン名を入力（ひらがなOK）" autocomplete="off" enterkeyhint="done" aria-label="ポケモン名"></div>${full?`<button class="mp-x">${opt.multi?'完了':'やめる'}</button>`:''}</div>
-      <div class="mp-cats" role="tablist" aria-label="表示するポケモン">${MP_CATS.map(([k,t,ic])=>`<button class="mp-cat" role="tab" data-cat="${k}" aria-selected="${k===cat}"><span class="mp-ci">${SVG(I[ic]||I.list,22)}</span><span class="mp-ct">${t}</span></button>`).join('')}</div>
+      <div class="mp-cats" role="tablist" aria-label="表示するポケモン">${CATS.map(([k,t,ic])=>`<button class="mp-cat" role="tab" data-cat="${k}" aria-selected="${k===cat}"><span class="mp-ci">${SVG(I[ic]||I.list,22)}</span><span class="mp-ct">${t}</span></button>`).join('')}</div>
       ${opt.multi?'<div class="mp-pt" id="mp-pt"></div><div class="mp-st" id="mp-st" role="status" aria-live="polite"></div>':''}
       <div class="mp-list" id="mp-list" role="tabpanel"></div>${full?'':`<button class="psheet-x">${opt.multi?'完了':'やめる'}</button>`}</div>`;
     const vv=window.visualViewport,fit=()=>{if(!full||!vv)return;o.style.top=vv.offsetTop+'px';o.style.height=vv.height+'px'};
@@ -223,7 +226,7 @@ function pickMon(cur,opt={}){
       /* 2026/11/09 フィードバック（2匹目を選んだあと先に進めない）：iPhone はキーボードを出したまま欄を消すと、画面のずれが残って押した場所と反応する場所が食い違うことがある。先にキーボードを閉じ、ずれを戻す */
       try{q.blur();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
       if(full)setTimeout(()=>{try{window.scrollTo(0,0);document.documentElement.scrollTop=0}catch(e){}},60);
-      o.classList.remove('on');setTimeout(()=>o.remove(),180);if(v){lsW('pcmonrecent',[v,...monRecent().filter(x=>x!==v)].slice(0,typeof MON_RECENT_N!=='undefined'?MON_RECENT_N:8))}res(v)};
+      o.classList.remove('on');setTimeout(()=>o.remove(),180);const rn=v&&typeof v==='object'?v.no:v;if(rn){lsW('pcmonrecent',[rn,...monRecent().filter(x=>x!==rn)].slice(0,typeof MON_RECENT_N!=='undefined'?MON_RECENT_N:8))}res(v)};
     const inTeam=p=>team.some(x=>x.no===p.no),hide=p=>opt.add&&inTeam(p);
     const fav=no=>typeof favBtn==='function'?favBtn(no,{cls:'mp-fav'}):'';
     const row=p=>`<button class="row mp-r${p.no===cur?' on':''}" data-no="${p.no}"><span class="av">${stamp(p)}</span><div class="row-m"><div class="row-t">${nm(p)}</div><div class="chips">${p.t.map(chip).join('')}</div></div>${fav(p.no)}</button>`;
@@ -232,7 +235,7 @@ function pickMon(cur,opt={}){
     const empty=(ic,h,t,btn='')=>`<div class="mp-empty"><span class="mp-ei">${SVG(I[ic]||I.list,28)}</span><b>${h}</b><p>${t}</p>${btn}</div>`;
     const inP=new Set(P.map(p=>p.no));
     const base=p=>p&&(p.base?byNo[p.base]:p);
-    const uniq=a=>{const s=new Set();return a.filter(p=>p&&inP.has(p.no)&&!s.has(p.no)&&s.add(p.no))};
+    const uniq=a=>{const s=new Set();return a.filter(p=>p&&(inP.has(p.no)||(opt.calc&&p.mega))&&!s.has(p.no)&&s.add(p.no))};
     const draw=()=>{const t=q.value.trim();
       cats.classList.toggle('mp-dim',!!t);
       if(t){const hit=P.filter(p=>nmHit(p,t)&&!hide(p));
@@ -242,7 +245,7 @@ function pickMon(cur,opt={}){
         list.innerHTML=sec('すべてのポケモンから検索')+(hit.length?hit.slice(0,60).map(row).join(''):'<p class="empty" style="padding:28px 16px">見つかりません</p>');return}
       if(cat==='hist'){const l=uniq(monRecent().map(n=>base(byNo[n]))).filter(p=>!hide(p));
         list.innerHTML=l.length?sec('最近選んだ・見たポケモン')+l.map(row).join(''):empty('clock','履歴はまだありません','ポケモンを選んだり、図鑑のページを開いたりすると、ここに表示されます。')}
-      else if(cat==='fav'){const l=uniq((typeof favList==='function'?favList():[]).map(n=>base(byNo[n]))).filter(p=>!hide(p));
+      else if(cat==='fav'){const l=uniq((typeof favList==='function'?favList():[]).map(n=>opt.calc?byNo[n]:base(byNo[n]))).filter(p=>!hide(p));
         list.innerHTML=l.length?sec('お気に入り（新しく登録した順）')+l.map(row).join('')
           :empty('star','お気に入りはまだありません','図鑑の一覧や図鑑のページ、この画面にある☆を押すと、お気に入りに登録できます。')}
       else if(cat==='top'){const ready=typeof META!=='undefined'&&META.rank&&META.rank.length;
@@ -252,20 +255,23 @@ function pickMon(cur,opt={}){
         else{list.innerHTML=empty('trophy','ランキングを読み込んでいます','ランクバトルの使用率の集計を読み込んでいます。少しお待ちください。');
           if(typeof metaLoad==='function')metaLoad().catch(()=>{}).then(()=>{if(o.isConnected&&cat==='top'&&!q.value.trim())draw()})}
         const rb=list.querySelector('#mp-retry');if(rb)rb.onclick=()=>{META.st='idle';META.p=null;draw()}}
+      else if(cat==='mine'&&opt.calc&&typeof calcMineRowsHTML==='function'){list.innerHTML=calcMineRowsHTML(cur,{sec,empty})}
       else if(cat==='party'){const l=team.map(x=>byNo[x.no]).filter(Boolean);
         list.innerHTML=l.length?sec(opt.add?'いまのパーティ（入っている匹は選べません）':'いまのパーティ')+l.map(p=>opt.add?rowOff(p):row(p)).join('')
           :empty('grid','パーティにまだポケモンがいません','パーティの画面の「追加する」からポケモンを入れると、ここに表示されます。')}
       else list.innerHTML=sec('すべてのポケモン')+P.filter(p=>!hide(p)).map(row).join('');
     };
-    const setCat=k=>{cat=k;try{localStorage.setItem('pcmptab',JSON.stringify(k))}catch(e){}
+    const setCat=k=>{cat=k;try{localStorage.setItem(opt.calc?'pcmptabc':'pcmptab',JSON.stringify(k))}catch(e){}
       cats.querySelectorAll('.mp-cat').forEach(b=>b.setAttribute('aria-selected',b.dataset.cat===k));
       if(q.value){q.value=''}draw();list.scrollTop=0};
     cats.onclick=e=>{const b=e.target.closest('.mp-cat');if(b)setCat(b.dataset.cat)};
-    cats.onkeydown=e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const i=MP_CATS.findIndex(c=>c[0]===cat),n=MP_CATS[(i+(e.key==='ArrowRight'?1:MP_CATS.length-1))%MP_CATS.length][0];setCat(n);cats.querySelector(`[data-cat="${n}"]`).focus()};
+    cats.onkeydown=e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const i=CATS.findIndex(c=>c[0]===cat),n=CATS[(i+(e.key==='ArrowRight'?1:CATS.length-1))%CATS.length][0];setCat(n);cats.querySelector(`[data-cat="${n}"]`).focus()};
     /* 続けて選ぶ（opt.multi）：選んだら呼ぶ側に足してもらい、閉じずに一覧と上の並びを描き直す */
     const st=o.querySelector('#mp-st'),pt=o.querySelector('#mp-pt');let closing=false;
     const slotsDraw=()=>{if(!pt)return;const a=(opt.slots?opt.slots():[]).slice(0,opt.max||6),mx=opt.max||6;
       pt.innerHTML=`<span class="mp-pt-n">パーティ <b>${a.length}</b>/${mx}</span><span class="mp-pt-s">${Array.from({length:mx},(_,i)=>{const p=byNo[a[i]];return p?`<span class="mp-pt-i" title="${esc(p.n)}">${stamp(p)}</span>`:'<span class="mp-pt-i mp-pt-e"></span>'}).join('')}</span>`};
+    /* 計算の画面：マイポケモンの行は {src:'mine',ref}、ほかは {no}（出どころは計算の画面が決める） */
+    const pickEl=b=>{if(opt.calc){const r=b.dataset.ref;if(r){const [t,i,no]=r.split(':').map(Number);done({no,src:'mine',ref:{t,i,no}})}else done({no:+b.dataset.no});return}pick(+b.dataset.no)};
     const pick=no=>{if(closing)return;if(!opt.multi){done(no);return}
       const r=opt.multi(no)||{};const p=byNo[no];
       if(!r.ok){st.textContent=r.msg||'選べませんでした';st.dataset.k='ng';if(r.full){closing=true;setTimeout(()=>done(null),900)}return}
@@ -276,14 +282,17 @@ function pickMon(cur,opt={}){
       if(r.full){closing=true;setTimeout(()=>done(null),900)}};
     slotsDraw();
     q.oninput=draw;
-    q.onkeydown=e=>{if(e.key==='Enter'){const b=list.querySelector('[data-no]');if(b)pick(+b.dataset.no)}};
-    list.onclick=e=>{const b=e.target.closest('[data-no]');if(b)pick(+b.dataset.no)};
+    q.onkeydown=e=>{if(e.key==='Enter'){const b=list.querySelector('[data-no]');if(b)pickEl(b)}};
+    list.onclick=e=>{const b=e.target.closest('[data-no]');if(b)pickEl(b)};
     o.querySelector('.psheet-bg').onclick=()=>done(null);o.querySelector('.psheet-x,.mp-x').onclick=()=>done(null);
     draw();if(!(opt.multi&&full))q.focus();
   });
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('.mpick');if(!b)return;e.preventDefault();
-  const sel=b.parentNode.querySelector('select');const v=await pickMon(+sel.value);
+  const sel=b.parentNode.querySelector('select');
+  /* ダメージ計算の欄（data-calcpick）：選んだもの（姿・マイポケモン）をそのまま pcpick で渡す。select の値には入れない（メガの番号は select に無いため） */
+  if(sel.hasAttribute('data-calcpick')){const v=await pickMon(+sel.dataset.show||+sel.value,{calc:true});if(v)sel.dispatchEvent(new CustomEvent('pcpick',{detail:v}));return}
+  const v=await pickMon(+sel.value);
   if(v&&String(v)!==sel.value){sel.value=String(v);sel.dispatchEvent(new Event('change',{bubbles:true}))}
 });
