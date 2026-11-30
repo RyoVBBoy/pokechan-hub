@@ -114,14 +114,23 @@ for(const W of [390,1280]){
   await pg.goto(URL0+'#/tools');
   await star('calc').waitFor();
   ok(await checkPins(['assist','types','meta']),W+'：外したツールは開き直しで再表示されない');
-  for(const id of ['assist','types','meta'])await star(id).click();
+  const pinSnapshot=()=>pg.evaluate(()=>({stored:localStorage.getItem('pctools'),effective:tPins().slice(),game:curGame().id,pressed:[...document.querySelectorAll('#view [data-tpin][aria-pressed="true"]')].map(e=>e.dataset.tpin),tiles:[...document.querySelectorAll('#view .tquick .ttile')].map(e=>e.getAttribute('href'))}));
+  const expected=['assist','types','meta'];
+  for(const id of ['assist','types','meta']){
+    await star(id).click();
+    expected.shift();
+    const snap=await pinSnapshot();
+    ok(JSON.stringify(snap.effective)===JSON.stringify(expected)&&await checkPins(expected),W+'：解除直後の保存・表示 '+id,snap);
+  }
+  const beforeReload=await pinSnapshot();
+  ok(Array.isArray(JSON.parse(beforeReload.stored||'{}')[beforeReload.game])&&JSON.parse(beforeReload.stored)[beforeReload.game].length===0,W+'：再読み込み前の空の保存値',beforeReload);
   await pg.reload();
   await star('calc').waitFor();
   ok(await checkPins([])&&await pg.locator('#view .tquick').textContent().then(t=>t.includes('ここに追加')),
-    W+'：すべて外した状態も再読み込み後に保つ');
+    W+'：すべて外した状態も再読み込み後に保つ',await pinSnapshot());
   await star('cmp').click();
   await star('calc').click();
-  ok(await checkPins(['calc','cmp']),W+'：追加したツールだけが新しい順で並ぶ');
+  ok(await checkPins(['calc','cmp']),W+'：追加したツールだけが新しい順で並ぶ',await pinSnapshot());
   await pg.locator('#view .tquick .ttile[href="#/cmp"]').click();
   await pg.waitForFunction(()=>location.hash==='#/cmp');
   await pg.evaluate(()=>localStorage.setItem('pctools','{"pokechamp":["pip"]}'));
