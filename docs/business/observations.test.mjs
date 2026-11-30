@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {validateObservations} from './observations.mjs';
+import {validateObservations,planFromObservations} from './observations.mjs';
 const empty=JSON.parse(readFileSync(new URL('./observations.example.json',import.meta.url)));
 assert.equal(validateObservations(empty).missing.length,8);
 assert.equal(validateObservations(empty).aiUnitCost,null);
@@ -11,3 +11,10 @@ assert.equal(validateObservations({...valid,period:{...valid.period,from:'2026-0
 assert.equal(validateObservations({...valid,observations:{recordedAiCalls:0,billedAiJPY:0}}).aiUnitCost,null);
 assert.deepEqual(validateObservations({...valid,observations:{recordedAiCalls:1.5,billedAiJPY:-1}}).invalid,['recordedAiCalls','billedAiJPY']);
 console.log('Observation validation checks passed');
+
+const plan={monthlyBudgetJPY:60,maxCalls:100};
+assert.equal(planFromObservations(valid,plan),15);
+assert.equal(planFromObservations(empty,plan),null);
+assert.equal(planFromObservations({...valid,source:{...valid.source,billingScopeMatched:false}},plan),null);
+assert.equal(planFromObservations({...valid,observations:{...valid.observations,visits:-1}},plan),null);
+assert.equal(planFromObservations(valid,{...plan,maxCalls:10}),10);
