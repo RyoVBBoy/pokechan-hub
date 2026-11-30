@@ -16,13 +16,24 @@ export function scenario({price=480,members=0,aiPerMember=0,freeAiCost=0,fixed=0
 export function requiredMembers(options={},annualTarget=10000000){
   if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
   const zero=scenario({...options,members:0});
-  const one=scenario({...options,members:1});
-  const contribution=one.monthlyProfit-zero.monthlyProfit;
+  const price=options.price===undefined?480:options.price;
+  const refund=options.refundRate===undefined?0:options.refundRate;
+  const tax=options.taxRate===undefined?.10:options.taxRate;
+  const fee=options.feeRate===undefined?.05:options.feeRate;
+  const ai=options.aiPerMember===undefined?0:options.aiPerMember;
+  // Compute marginal contribution directly, avoiding subtraction of large fixed costs.
+  const contribution=price*(1-refund)/(1+tax)-price*fee-ai;
   if(zero.annualizedProfit>=annualTarget)return 0;
   if(contribution<=0)return null;
   const n=Math.ceil((annualTarget/12-zero.monthlyProfit)/contribution);
-  if(!Number.isSafeInteger(n))return null;
-  return n;
+  if(!Number.isSafeInteger(n)||n<1)return null;
+  // Verify the threshold with the same scenario arithmetic used for reporting.
+  // If numeric precision prevents verifying the minimum, return unknown.
+  for(const k of [n-1,n,n+1]){
+    if(!Number.isSafeInteger(k)||k<1)continue;
+    try{if(scenario({...options,members:k}).annualizedProfit>=annualTarget&&scenario({...options,members:k-1}).annualizedProfit<annualTarget)return k;}catch(e){if(!(e instanceof RangeError))throw e;}
+  }
+  return null;
 }
 
 
