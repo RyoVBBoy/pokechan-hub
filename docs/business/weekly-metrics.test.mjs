@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {summarizeWeek} from './weekly-metrics.mjs';
+import {summarizeWeek,recordedRejectionRatio} from './weekly-metrics.mjs';
 const dates=Array.from({length:7},(_,i)=>'2026-11-'+String(23+i));
 const days=Object.fromEntries(dates.map(d=>[d,{visit:10,view:20,req:50,ai:2,ai_ng:0}]));
 assert.deepEqual(summarizeWeek(days,dates).visit,{observedDays:7,total:70});
@@ -11,3 +11,10 @@ assert.deepEqual(summarizeWeek(days,dates).view,{observedDays:6,total:null});
 assert.throws(()=>summarizeWeek(days,dates.slice(1)),RangeError);
 assert.throws(()=>summarizeWeek(days,dates.map(()=>dates[0])),RangeError);
 console.log('Weekly aggregate checks passed');
+
+const counts=(a,b)=>({ai:{observedDays:7,total:a},ai_ng:{observedDays:7,total:b}});
+assert.equal(recordedRejectionRatio(counts(100,5)),.05);
+assert.equal(recordedRejectionRatio(counts(100,0)),0);
+assert.equal(recordedRejectionRatio(counts(0,0)),null);
+assert.equal(recordedRejectionRatio(counts(10,11)),null);
+assert.equal(recordedRejectionRatio(summarizeWeek(days,dates)),null);
