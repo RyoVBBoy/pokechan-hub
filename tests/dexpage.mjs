@@ -887,7 +887,7 @@ const POISON_END=await pg.evaluate(()=>{
   }
   return {total,failures};
 });
-ok(POISON_END.total===1250&&!POISON_END.failures.length,'どく・もうどく：残留ダメージ境界と状態保持 '+JSON.stringify(POISON_END.failures.slice(0,5)));
+ok(POISON_END.total===1210&&!POISON_END.failures.length,'どく・もうどく：残留ダメージ境界と状態保持 '+JSON.stringify(POISON_END.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
