@@ -25,5 +25,5 @@ Keep public metadata slogan-free until the owner approves wording. Check existin
 
 ## Preferred subtitle — owner selection
 Think Smart. Play Like a Kid.
-Japanese meaning: 賢く考え、子供のように夢中で遊ぶ。
-Owner expressed preference for this English wording, conditional on natural Japanese meaning. Preliminary exact-phrase web search did not establish conflicting use; this is not trademark clearance. Keep public rollout pending rights review and release approval. The Japanese wording is explanatory copy, not a mandatory second tagline.
+Display the English subtitle only; do not append a Japanese translation.
+Owner expressed preference for this English wording, conditional on natural Japanese meaning. Trademark and existing-use clearance remains unverified. Keep public rollout pending rights review and release approval. Japanese descriptive product copy may remain separate from the subtitle.
