@@ -1,9 +1,9 @@
 # Game Kid/s — Japanese draft copy
 
-Status: review draft; not approved for publication.
+Status: review draft; not approved for publication. Subtitle is undecided; all slogans below are candidates, not release requirements.
 
 ## Landing page
-ゲーム攻略を、科学する。
+候補（未決定）：ゲーム攻略を、科学する。
 
 ポケモンチャンピオンズの育成・構築・相性を、データと計算で考える。Game Kid/sは、プレイヤーの判断を支える非公式の攻略サービスです。
 
