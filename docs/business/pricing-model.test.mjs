@@ -48,3 +48,10 @@ for(const patch of [{unitCostJPY:0},{unitCostJPY:null},{safetyMultiplier:.5},{ma
 // Reject numeric overflow and imprecise membership input.
 for(const patch of [{members:Number.MAX_SAFE_INTEGER+1},{fixed:Number.MAX_VALUE},{otherRevenue:Number.MAX_VALUE},{members:2,aiPerMember:Number.MAX_VALUE}])assert.throws(()=>scenario(patch),RangeError);
 assert.equal(plannedAiCalls({monthlyBudgetJPY:60,unitCostJPY:Number.MAX_VALUE,safetyMultiplier:2,maxCalls:100}),null);
+
+// Exact threshold and adjacent membership must agree with the reported scenario.
+for(const price of [300,390,480,500])for(const refundRate of [0,.05,.2])for(const feeRate of [.03,.05,.15]){
+  const opts={price,refundRate,feeRate,aiPerMember:60,fixed:100000,freeAiCost:50000};
+  const target=scenario({...opts,members:2500}).annualizedProfit;
+  assert.equal(requiredMembers(opts,target),2500);
+}
