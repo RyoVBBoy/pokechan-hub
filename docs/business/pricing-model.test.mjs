@@ -55,3 +55,11 @@ for(const price of [300,390,480,500])for(const refundRate of [0,.05,.2])for(cons
   const target=scenario({...opts,members:2500}).annualizedProfit;
   assert.equal(requiredMembers(opts,target),2500);
 }
+
+// Verify exact integer AI cost ceilings under varied membership and fees.
+for(const price of [300,390,480,500])for(const members of [1000,2500,5000])for(const refundRate of [0,.05,.2]){
+  const opts={price,members,refundRate,fixed:10000,freeAiCost:5000};
+  const target=scenario({...opts,aiPerMember:60}).annualizedProfit;
+  assert.equal(aiCostCeiling(opts,target),60);
+}
+assert.equal(aiCostCeiling({price:0,members:1,otherRevenue:1e20}),null);
