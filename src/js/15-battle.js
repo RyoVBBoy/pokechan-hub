@@ -1053,6 +1053,22 @@ function reviewedSpikesEntry(d,layers){
   const hp=d.hp-loss;
   return {layers,airborne,loss,hp,fainted:hp===0,fullHP:hp===d.max};
 }
+// Isolated established Toxic Spikes: ordinary grounding, no held item,
+// field protection, reflection or other entry effects. Reference model only.
+function reviewedToxicSpikesEntry(d,layers){
+  if(![1,2].includes(layers)||!reviewedSpikesEntry(d,layers))return null;
+  if(![undefined,null,'','brn','par','psn','tox','slp','frz'].includes(d.status))return null;
+  const airborne=d.p.t.includes('ひこう')||d.ab==='levitate';
+  if(!d.stg)return null;
+  const state={...d,stg:{...d.stg}};
+  if(airborne)return {reason:'airborne',absorbed:false,state};
+  if(d.p.t.includes('どく'))return {reason:'absorb',absorbed:true,state};
+  if(d.p.t.includes('はがね'))return {reason:'type',absorbed:false,state};
+  if(d.status)return {reason:'existing status',absorbed:false,state};
+  state.status=layers===1?'psn':'tox';
+  state.toxN=0;
+  return {reason:'applied',absorbed:false,state};
+}
 // Independent end-of-turn burn loss, with no other residual effects.
 // Reference formula already used by the legacy battle engine; device verification pending.
 function reviewedBurnEnd(d){
