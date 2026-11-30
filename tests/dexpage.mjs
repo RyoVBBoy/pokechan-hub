@@ -888,6 +888,19 @@ const POISON_END=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(POISON_END.total===1210&&!POISON_END.failures.length,'どく・もうどく：残留ダメージ境界と状態保持 '+JSON.stringify(POISON_END.failures.slice(0,5)));
+const TOXIC_ENTRY_RESIDUAL=await pg.evaluate(()=>{
+  let total=0;const failures=[];
+  for(const layers of [1,2])for(const types of [['ノーマル'],['どく'],['はがね'],['ひこう']])for(const ab of ['pressure','levitate','magic-guard','guts'])for(const hp of [1,8,100])for(const status of [null,'brn','tox']){
+    const d={p:{t:types},ab,status,hp,max:100,item:null,stg:{},toxN:status==='tox'?3:0};
+    const before=JSON.stringify(d),v=reviewedToxicSpikesResidual(d,layers);
+    const reason=types.includes('ひこう')||ab==='levitate'?'airborne':types.includes('どく')?'absorb':types.includes('はがね')?'type':status?'existing status':'applied';
+    const loss=reason==='applied'&&ab!=='magic-guard'?Math.min(hp,layers===1?12:6):0;
+    total++;
+    if(!v||v.reason!==reason||v.loss!==loss||(reason==='applied'?(v.residual?.hp!==hp-loss||v.residual?.toxN!==(layers===2?1:0)):v.residual!==null)||JSON.stringify(d)!==before)failures.push({d,layers,v,reason,loss});
+  }
+  return {total,failures};
+});
+ok(TOXIC_ENTRY_RESIDUAL.total===288&&!TOXIC_ENTRY_RESIDUAL.failures.length,'どくびし：侵入から最初の残留ダメージまで '+JSON.stringify(TOXIC_ENTRY_RESIDUAL.failures.slice(0,5)));
 const SO=await pg.evaluate(()=>{
   const mk=(no,speed,ab,status=null,item=null)=>{const a=mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});return {...a,st:a.st.map((v,i)=>i===5?speed:v),ab,status,item}};
   let total=0;const failures=[];
