@@ -18,3 +18,7 @@ assert.equal(planFromObservations(empty,plan),null);
 assert.equal(planFromObservations({...valid,source:{...valid.source,billingScopeMatched:false}},plan),null);
 assert.equal(planFromObservations({...valid,observations:{...valid.observations,visits:-1}},plan),null);
 assert.equal(planFromObservations(valid,{...plan,maxCalls:10}),10);
+
+const invalidRecord={...valid,observations:{...valid.observations,visits:-1}};
+assert.equal(validateObservations(invalidRecord).costReady,false);
+assert.equal(validateObservations(invalidRecord).aiUnitCost,null);
