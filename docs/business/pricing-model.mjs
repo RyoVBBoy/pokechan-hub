@@ -45,7 +45,15 @@ export function aiCostCeiling(options={},annualTarget=0){
   const members=options.members??0;
   if(!members)return null;
   const ceiling=(base.monthlyProfit-annualTarget/12)/members;
-  return ceiling<0?null:Math.floor(ceiling);
+  if(base.annualizedProfit<annualTarget)return null;
+  const n=Math.max(0,Math.floor(ceiling));
+  if(!Number.isSafeInteger(n))return null;
+  // Verify the integer ceiling and its next higher value against reporting arithmetic.
+  for(const k of [n+1,n,n-1]){
+    if(!Number.isSafeInteger(k)||k<0||!Number.isSafeInteger(k+1))continue;
+    try{if(scenario({...options,aiPerMember:k}).annualizedProfit>=annualTarget&&scenario({...options,aiPerMember:k+1}).annualizedProfit<annualTarget)return k;}catch(e){if(!(e instanceof RangeError))throw e;}
+  }
+  return null;
 }
 
 
