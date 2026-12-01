@@ -116,6 +116,56 @@ const R=await pg.evaluate(()=>{
    const a=run(me,op,[89,89],[89],2),b2=run(me,op,[89,89],[89],2);
    o.deterministic=a.status==='estimated'&&JSON.stringify(a.value)===JSON.stringify(b2.value)&&a.evidence.assumptions.indexOf('all-actions-hit')>=0;
    o.weatherRestored=B.weather===null||B.weather===undefined||typeof B.weather==='object';}
+
+  // 14. Roost: heals round(max/2); for the rest of that turn the user is not Flying (independent
+  //     bcalc on a copy without Flying); the type is back on the next turn.
+  {const dra=N('カイリュー'),rock=[444,157,317].find(id=>MV[id]&&gmAttackReviewed(id));o.rockMove=!!rock;
+   const me=S(dra,[337],{sp:[2,32,0,0,0,32],hp:9999}),op=S(gar,[rock],{side:'op',sp:[2,32,0,0,0,0],hp:9999});me.hp=4000;
+   const r=run(me,op,[355,337],[355,337],2);
+   const grounded={...me,p:{...me.p,t:me.p.t.filter(x=>x!=='ひこう')}};
+   const w1=bc(op,rock,grounded,100),w0=bc(op,rock,me,100);
+   o.roost=r.ok&&r.value.worst.turns[0].order[0]==='me'&&ev(r,'worst',1).indexOf('me:roost:'+Math.round(9999/2)+':grounded')>=0
+     &&ev(r,'worst',1).indexOf('op:hit:'+rock+':'+w1)>=0&&w1<w0&&ev(r,'worst',2).indexOf('op:hit:'+rock+':'+w0)>=0;
+   const full=S(dra,[337],{sp:[2,32,0,0,0,32],hp:9999});
+   const rf=run(full,op,[355],[355,337],1);
+   o.roostFull=rf.ok&&ev(rf,'worst',1).indexOf('me:roost-fail')>=0&&ev(rf,'worst',1).indexOf('op:hit:'+rock+':'+w0)>=0;}
+
+  // 15. Crash moves: a type immunity or Protect makes the user lose floor(max/2).
+  {const gen=N('ゲンガー'),me=S(gar,[136],{hp:9999}),op=S(gen,[],{side:'op',hp:9999});
+   const r=run(me,op,[136],[136],1);
+   o.crashImmune=r.ok&&ev(r,'worst',1).indexOf('me:crash:4999')>=0&&r.value.worst.meHP===9999-4999&&r.value.worst.oppHP===9999;
+   const me2=S(gar,[89],{hp:9999}),op2=S(gar,[136],{side:'op',hp:9999});
+   const r2=run(me2,op2,[182,89],[182,89],1);
+   o.crashProtect=r2.ok&&ev(r2,'worst',1).indexOf('op:blocked')>=0&&ev(r2,'worst',1).indexOf('op:crash:4999')>=0;
+   const me3=S(gar,[136],{hp:9999}),op3=S(gar,[],{side:'op',hp:9999});
+   const r3=run(me3,op3,[136],[136],1);
+   o.crashHit=r3.ok&&ev(r3,'worst',1).indexOf('me:hit:136:'+bc(me3,136,op3,85))>=0&&!ev(r3,'worst',1).some(e=>e.indexOf('crash')>=0)&&r3.value.worst.hitProb===0.9;}
+
+  // 16. Burn Up: STAB hit, then the user loses Fire (neutral to the foe's Ground move) and the
+  //     next Burn Up fails.
+  {const arc=N('ウインディ'),me=S(arc,[682],{sp:[2,32,0,0,0,32],hp:9999}),op=S(gar,[89],{side:'op',sp:[2,32,0,0,0,0],hp:9999});
+   const r=run(me,op,[682,682],[682],2);
+   const lost={...me,p:{...me.p,t:me.p.t.map(x=>x==='ほのお'?'???':x)}};
+   const want=bc(op,89,lost,100);
+   o.burnUp=r.ok&&r.value.worst.turns[0].order[0]==='me'&&ev(r,'worst',1).indexOf('me:hit:682:'+bc(me,682,op,85))>=0
+     &&ev(r,'worst',1).indexOf('me:typeloss:ほのお')>=0&&ev(r,'worst',1).indexOf('op:hit:89:'+want)>=0&&want<bc(op,89,me,100)
+     &&ev(r,'worst',2).indexOf('me:typeloss-fail:682')>=0;
+   o.burnUpNoType=run(S(gar,[682],{hp:9999}),op,[682],[682],1).value.worst.turns[0].events.indexOf('me:typeloss-fail:682')>=0;}
+
+  // 17. Gigaton Hammer cannot be used twice in a row: such a line is invalid; the default line alternates.
+  {const me=S(gar,[893,89],{hp:9999}),op=S(gar,[337],{side:'op',hp:9999});
+   o.gigaInvalid=run(me,op,[893,893],[893,89],2).reason==='consecutive-lock'&&run(me,op,[893],[893,89],2).status==='invalid';
+   const r=run(me,op,[893,89],[893,89],3);
+   o.gigaOk=r.ok&&ev(r,'worst',1).indexOf('me:hit:893:'+bc(me,893,op,85))>=0;
+   o.gigaLines=JSON.stringify(scDefaultLines({moves:[893,89]}))===JSON.stringify([[893,89],[89]]);}
+
+  // 18. Party Check core connection: team-level tactical metric, kept separate from immediate.
+  {const g=monGuide(gar,{parts:true}).sets.find(x=>x.fmt==='single'&&!x.live&&!x.usage);
+   const t1=pcTactical([{no:gar.no,set:g}]),t2=pcTactical([{no:gar.no,set:g},{no:gar.no}]);
+   o.pcTactical=t1.ok&&t1.value.metric==='tactical'&&t1.value.total===1&&t1.evidence.engine==='pcTactical'
+     &&t2.status==='partial'&&t2.value.members[1].reason==='no-registered-set'&&t2.value.evaluated===1
+     &&pcTactical([]).status==='invalid'&&pcTactical([{no:-12345,set:g}]).status==='invalid'
+     &&PC_METRIC.IMMEDIATE==='immediate'&&JSON.stringify(pcTactical([{no:gar.no,set:g}]).value)===JSON.stringify(t1.value);}
   return o;
 });
 for(const [k,v] of Object.entries(R))ok(v===true,'scenario: '+k+' = '+JSON.stringify(v));
@@ -138,7 +188,7 @@ const T=await pg.evaluate(()=>{
 });
 console.log('tactical coverage '+JSON.stringify(T));
 // Tactical-scenario coverage floor (separate from the immediate-action floors 199/226 in dexpage.mjs).
-const TACTICAL_COVER_FLOOR=254;
+const TACTICAL_COVER_FLOOR=266;
 ok(T.total===346,'tactical audit covers all 346 forms');
 ok(T.evaluated>=TACTICAL_COVER_FLOOR,'tactical coverage floor '+T.evaluated+'/'+TACTICAL_COVER_FLOOR);
 ok(!T.inconsistent.length,'every evaluated scenario path is internally consistent '+JSON.stringify(T.inconsistent));

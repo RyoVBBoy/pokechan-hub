@@ -34,12 +34,21 @@ const SC_SLEEP_IMMUNE_AB=Object.freeze(new Set(['insomnia','vital-spirit','comat
 const SC_CONTACT_PUNISH_AB=Object.freeze(new Set(['rough-skin','iron-barbs']));
 const SC_HAZARD_MAX=Object.freeze({446:1,191:3,390:2});
 // Attacks admitted only by this engine, each with an explicit metadata guard.
+// Crash (136/916), type loss (682/892) and Gigaton Hammer (893) are guarded by the same metadata
+// table the immediate objective uses (GM_FIRST_ACTION: power, accuracy, category, type).
+const scFirstActionGuard=id=>m=>{const e=typeof GM_FIRST_ACTION!=='undefined'&&GM_FIRST_ACTION[id];
+  return !!e&&m.pow===e[0]&&m.acc===e[1]&&m.cls===e[2]&&m.t===e[3]&&m.maxH===1&&!m.pri;};
+const SC_CRASH=Object.freeze(new Set([136,916]));
+const SC_TYPE_LOSS=Object.freeze({682:'ほのお',892:'でんき'});
+const SC_NO_REPEAT=Object.freeze(new Set([893]));
 const SC_EXTRA_ATTACKS=Object.freeze({
+  136:scFirstActionGuard(136),916:scFirstActionGuard(916),682:scFirstActionGuard(682),
+  892:scFirstActionGuard(892),893:scFirstActionGuard(893),
   809:m=>m.pow===110&&m.acc===90&&m.cls===0&&m.t==='ゴースト'&&m.maxH===1&&!m.pri,
   248:m=>m.pow===120&&m.acc===100&&m.cls===1&&m.t==='エスパー'&&m.maxH===1&&!m.pri});
 const SC_STATUS_KIND=id=>
   SC_PROTECT.has(id)?'protect':id===366?'tailwind':id===433?'trickroom':id===273?'wish':id===281?'yawn':
-  id===115?'reflect':id===113?'lightscreen':SC_HAZARD_MAX[id]?'hazard':id===269?'taunt':id===227?'encore':
+  id===355?'roost':id===115?'reflect':id===113?'lightscreen':SC_HAZARD_MAX[id]?'hazard':id===269?'taunt':id===227?'encore':
   [86,261,92,137].indexOf(id)>=0?'inflict':
   (typeof REVIEWED_SETUP!=='undefined'&&Object.prototype.hasOwnProperty.call(REVIEWED_SETUP,id))?'setup':
   (typeof REVIEWED_DIRECT_HEAL!=='undefined'&&REVIEWED_DIRECT_HEAL.has(id))?'heal':null;
@@ -54,7 +63,7 @@ function scMoveModeled(id){
 
 function scSide(mon){
   return {...mon,stg:{...mon.stg},hp:mon.hp,status:mon.status||null,toxN:0,item:mon.item||null,
-    protChain:0,protecting:false,drowsy:0,sleepLeft:0,lastMove:null,moved:false,fainted:mon.hp<=0};
+    protChain:0,protecting:false,roostWas:null,prevMove:null,drowsy:0,sleepLeft:0,lastMove:null,moved:false,fainted:mon.hp<=0};
 }
 
 /* One damaging use (any hit count) on the current states: the target's remaining HP for the
@@ -80,7 +89,12 @@ function scOppChoice(op,me,field){
   if(field.enc.op.left>0&&field.enc.op.move!=null)return field.enc.op.move;
   let best=null;
   for(const m of op.moves||[]){
-    if(!m||!MV[m.id]||!gmAttackReviewed(m.id)||!gmAttackGuardOk(m,op,me))continue;
+    if(!m||!MV[m.id])continue;
+    // Direct-damage extras are eligible when their own guard and precondition hold (never Poltergeist
+    // or Future Sight, whose damage is conditional or delayed).
+    const extra=SC_CRASH.has(m.id)||SC_TYPE_LOSS[m.id]||SC_NO_REPEAT.has(m.id);
+    if(extra){if(!SC_EXTRA_ATTACKS[m.id](m)||(SC_TYPE_LOSS[m.id]&&op.p.t.indexOf(SC_TYPE_LOSS[m.id])<0)||(SC_NO_REPEAT.has(m.id)&&op.lastMove===m.id))continue;}
+    else if(!gmAttackReviewed(m.id)||!gmAttackGuardOk(m,op,me))continue;
     const r=scHitRemaining(op,m,me,'min',scScreenFor(field,'me',m));if(r==null)continue;
     if(!best||r<best.r||(r===best.r&&m.id<best.m.id))best={m,r};
   }
@@ -120,20 +134,26 @@ function scSimulate(me0,op0,line,bound,opt){
       if(field.enc[k].left>0&&field.enc[k].move!=null)id=field.enc[k].move;
       if(st.status==='slp'){if(st.sleepLeft>0){st.sleepLeft--;ev.push(k+':asleep');continue}st.status=null;ev.push(k+':woke')}
       if(st.status==='par'&&!isMe&&bound==='best'){ev.push(k+':full-para');st.moved=true;continue}
-      st.moved=true;st.lastMove=id;
+      st.prevMove=st.lastMove;st.moved=true;st.lastMove=id;
       if(!SC_PROTECT.has(id))st.protChain=0;
       if(MV[id]){
         const m=mvObj(id),extra=SC_EXTRA_ATTACKS[id];
         if(extra){if(!extra(m))return fail('metadata:'+id);}
         else if(!gmAttackReviewed(id)||!gmAttackGuardOk(m,st,tg))return fail('attack:'+id);
         if(id===809&&!tg.item){ev.push(k+':poltergeist-fail');continue}
+        // Burn Up / Double Shock fail outright unless the user still has the type (Showdown onTryMove).
+        if(SC_TYPE_LOSS[id]&&st.p.t.indexOf(SC_TYPE_LOSS[id])<0){ev.push(k+':typeloss-fail:'+id);continue}
+        if(SC_NO_REPEAT.has(id)&&st.prevMove===id)return fail('consecutive-lock:'+id);
+        // Crash moves: blocked by Protect or a type immunity -> the user loses floor(max/2) (min 1).
+        const crash=()=>{if(st.ab!=='magic-guard'){const c=Math.max(1,Math.floor(st.max/2));st.hp=Math.max(0,st.hp-c);ev.push(k+':crash:'+c)}};
+        if(SC_CRASH.has(id)&&!(tg.protecting&&!SC_PROTECT_BYPASS.has(id))&&mult(hitType(st,m,tg),tg.p.t)===0){ev.push(k+':immune');crash();faintCheck(ev);continue}
         if(id===248){
           if(field.futures.some(f=>f.to===o)){ev.push(k+':futuresight-fail');continue}
           const acc=accOf(st,m,tg);if(!Number.isFinite(acc))return fail('accuracy:'+id);
           hitProb*=Math.min(1,acc/100);field.futures.push({from:k,to:o,at:t+2,id});ev.push(k+':futuresight-set');continue;
         }
         if(tg.protecting&&st.ab==='unseen-fist'&&mfl(m,'c'))return fail('unseen-fist-protect');
-        if(tg.protecting&&!SC_PROTECT_BYPASS.has(id)){ev.push(k+':blocked');continue}
+        if(tg.protecting&&!SC_PROTECT_BYPASS.has(id)){ev.push(k+':blocked');if(SC_CRASH.has(id)){crash();faintCheck(ev)}continue}
         const acc=accOf(st,m,tg);if(!Number.isFinite(acc))return fail('accuracy:'+id);
         hitProb*=Math.min(1,acc/100);
         if(SC_SCREEN_BREAK.has(id)&&(field.scr[o].ref||field.scr[o].ls)){field.scr[o]={ref:0,ls:0};ev.push(k+':screens-broken')}
@@ -165,14 +185,19 @@ function scSimulate(me0,op0,line,bound,opt){
         }
         if(id===796){post=reviewedSteelBeamCost(post,m,true);if(!post)return fail('steelbeam');}
         if(post.item==='lifeorb'){post=reviewedLifeOrbAfterHit(post,m,connected);if(!post)return fail('lifeorb');}
-        S[k]={...st,...post,stg:{...post.stg},protChain:st.protChain,protecting:st.protecting,drowsy:st.drowsy,sleepLeft:st.sleepLeft,toxN:st.toxN,lastMove:st.lastMove,moved:true};
-        S[o]={...tg,...postT,stg:{...postT.stg},hp:postT.hp,protChain:tg.protChain,protecting:tg.protecting,drowsy:tg.drowsy,sleepLeft:tg.sleepLeft,toxN:tg.toxN,lastMove:tg.lastMove,moved:tg.moved};
+        S[k]={...st,...post,stg:{...post.stg},protChain:st.protChain,protecting:st.protecting,drowsy:st.drowsy,sleepLeft:st.sleepLeft,toxN:st.toxN,lastMove:st.lastMove,prevMove:st.prevMove,roostWas:st.roostWas,p:st.p,moved:true};
+        S[o]={...tg,...postT,stg:{...postT.stg},hp:postT.hp,protChain:tg.protChain,protecting:tg.protecting,drowsy:tg.drowsy,sleepLeft:tg.sleepLeft,toxN:tg.toxN,lastMove:tg.lastMove,prevMove:tg.prevMove,roostWas:tg.roostWas,p:tg.p,moved:tg.moved};
         if(punish){
           const div=SC_CONTACT_PUNISH_AB.has(tg.ab)?8:6,chip=Math.max(1,Math.floor(S[k].max/div));
           if(S[k].ab!=='magic-guard'){S[k].hp=Math.max(0,S[k].hp-chip);ev.push(k+':contact-chip:'+chip)}
         }
         scBerry(S[o],S[k]);scBerry(S[k],S[o]);
         ev.push(k+':hit:'+id+':'+dealt);
+        // Type loss after a connecting hit (Showdown self.onHit: the type becomes '???').
+        if(SC_TYPE_LOSS[id]&&connected){const lose=SC_TYPE_LOSS[id];
+          S[k].p={...S[k].p,t:S[k].p.t.map(x=>x===lose?'???':x)};
+          if(S[k].roostWas)S[k].roostWas=S[k].roostWas.map(x=>x===lose?'???':x);
+          ev.push(k+':typeloss:'+lose)}
       }else{
         const kind=SC_STATUS_KIND(id);
         if(!kind)return fail('status:'+id);
@@ -187,6 +212,14 @@ function scSimulate(me0,op0,line,bound,opt){
           if(field.tw[k]>0)ev.push(k+':tailwind-fail');else{field.tw[k]=4;ev.push(k+':tailwind')}
         }else if(kind==='trickroom'){
           field.tr=field.tr>0?0:5;ev.push(k+':trickroom-'+(field.tr?'on':'off'));
+        }else if(kind==='roost'){
+          // Roost: heals round(max/2) (as Recover); on success the user is not Flying-type for the rest
+          // of the turn (pure Flying becomes Normal, Gen 5+). Fails at full HP (no type change).
+          if(st.hp>=st.max){ev.push(k+':roost-fail');}
+          else{const nh=Math.min(st.max,st.hp+Math.round(st.max/2));
+            const was=st.p.t,t2=was.filter(x=>x!=='ひこう');
+            S[k]={...st,hp:nh,roostWas:t2.length!==was.length?was:null,p:t2.length!==was.length?{...st.p,t:t2.length?t2:['ノーマル']}:st.p};
+            ev.push(k+':roost:'+(nh-st.hp)+(S[k].roostWas?':grounded':''))}
         }else if(kind==='reflect'||kind==='lightscreen'){
           const f=kind==='reflect'?'ref':'ls';
           if(field.scr[k][f]>0)ev.push(k+':'+kind+'-fail');else{field.scr[k][f]=st.item==='lightclay'?8:5;ev.push(k+':'+kind)}
@@ -251,7 +284,7 @@ function scSimulate(me0,op0,line,bound,opt){
       if(field.enc[k].left>0){field.enc[k].left--;if(!field.enc[k].left)field.enc[k].move=null}
     }
     if(field.tr>0)field.tr--;
-    for(const k of ['me','op'])S[k].protecting=false;
+    for(const k of ['me','op']){S[k].protecting=false;if(S[k].roostWas){S[k].p={...S[k].p,t:S[k].roostWas};S[k].roostWas=null}}
     faintCheck(ev);
     turn.field={tw:{...field.tw},tr:field.tr,scr:{me:{...field.scr.me},op:{...field.scr.op}},taunt:{...field.taunt},enc:{me:field.enc.me.left,op:field.enc.op.left}};
     log.push(turn);
@@ -281,6 +314,8 @@ function scScenario(me,op,line,opt){
     if(/^choice/.test(me.item||'')&&new Set(lineIds).size>1)return pcResult(PC_STATUS.INVALID,null,{reason:'choice-lock'});
     const known=Array.isArray(opt.setMoves)?opt.setMoves:(me.moves||[]).map(m=>m&&m.id);
     if(lineIds.some(id=>known.indexOf(id)<0))return pcResult(PC_STATUS.INVALID,null,{reason:'move-not-in-set'});
+    const H=Math.max(1,Math.min(SC_MAX_TURNS,opt.turns|0||3)),full=Array.from({length:H},(_,i)=>lineIds[Math.min(i,lineIds.length-1)]);
+    if(full.some((id,i)=>i>0&&SC_NO_REPEAT.has(id)&&full[i-1]===id))return pcResult(PC_STATUS.INVALID,null,{reason:'consecutive-lock'});
     const unm=lineIds.filter(id=>!scMoveModeled(id));
     if(unm.length)return pcResult(PC_STATUS.UNSUPPORTED,null,{reason:'unmodelled-move',evidence:pcEvidence({engine:'scScenario',inputs:{moves:unm}})});
     const w0=B.weather;B.weather=null;
@@ -300,7 +335,8 @@ function scScenario(me,op,line,opt){
 function scDefaultLines(set){
   const ids=(set&&set.moves)||[];const firstAtk=ids.find(id=>MV[id]);
   const choice=/^choice/.test((set&&set.item)||'');
-  return ids.map(id=>choice||MV[id]||!firstAtk?[id]:[id,firstAtk]);
+  const other=id=>ids.find(x=>MV[x]&&x!==id&&!SC_NO_REPEAT.has(x));
+  return ids.map(id=>SC_NO_REPEAT.has(id)?(other(id)&&!choice?[id,other(id)]:[id]):choice||MV[id]||!firstAtk?[id]:[id,firstAtk]);
 }
 
 /* Tactical evaluation of one form's registered set against the reviewed benchmark opponents.
@@ -314,7 +350,10 @@ function scTacticalEval(p,set,opt){
     if(me.formErr)return pcResult(PC_STATUS.INVALID,null,{reason:'form-error'});
     const opps=(opt.opponents||GM_FIXTURES).map(f=>mkMon(byNo[f.no],'op',{...f,item:f.item||null,moves:f.moves.filter(id=>MV[id]).map(mvObj)}));
     const lines=scDefaultLines(set),rows=[];
-    for(const op of opps)for(const line of lines)rows.push(scScenario(me,op,line,{setMoves:set.moves,turns:opt.turns||3}));
+    // A default line forced to repeat a no-repeat move (Choice item or no other attack) would need
+    // Struggle/disable handling, which is not modelled: unsupported, not a user input error.
+    for(const op of opps)for(const line of lines){const r=scScenario(me,op,line,{setMoves:set.moves,turns:opt.turns||3});
+      rows.push(r.status===PC_STATUS.INVALID&&r.reason==='consecutive-lock'?pcResult(PC_STATUS.UNSUPPORTED,null,{reason:'forced-consecutive-lock'}):r);}
     const agg=pcCombine(rows,{engine:'scTacticalEval'});
     const reasons=rows.filter(r=>!r.ok).map(r=>r.reason);
     // Path ordering self-check (skipped where a threshold item can legitimately invert end HP).
@@ -338,4 +377,33 @@ function scPathConsistent(x,H){
   if(fm>1||fo>1||(fm===1)!==(x.meHP===0)||(fo===1)!==(x.oppHP===0))return false;
   const want=x.oppFaintTurn&&(!x.meFaintTurn||x.oppFaintTurn<x.meFaintTurn)?'win':x.meFaintTurn&&(!x.oppFaintTurn||x.meFaintTurn<x.oppFaintTurn)?'loss':x.meFaintTurn&&x.meFaintTurn===x.oppFaintTurn?'trade':'ongoing';
   return want===x.outcome;
+}
+
+/* ---- Party Check core connection -------------------------------------------
+   Two separate metrics, never mixed: 'immediate' (one action, pcVersus / integrated objective) and
+   'tactical' (bounded fixed-line scenarios here). pcTactical evaluates every member's registered set
+   with scTacticalEval and aggregates with pcCombine, so an unmodelled member downgrades the team to
+   partial instead of disappearing. A member without a registered set is unsupported (no invented
+   moves). Party Check UI does not read this yet. */
+const PC_METRIC=Object.freeze({IMMEDIATE:'immediate',TACTICAL:'tactical'});
+function pcTactical(entries,opt){
+  opt=opt||{};
+  return pcTry('pcTactical',()=>{
+    if(!Array.isArray(entries)||!entries.length)return pcResult(PC_STATUS.INVALID,null,{reason:'missing-team'});
+    const rows=entries.map(e=>{
+      const p=e&&byNo[e.no];
+      if(!p)return pcResult(PC_STATUS.INVALID,null,{reason:'missing-mon'});
+      const set=e.set;
+      if(!set||!Array.isArray(set.moves)||!set.moves.length)return pcResult(PC_STATUS.UNSUPPORTED,null,{reason:'no-registered-set'});
+      return scTacticalEval(p,set,opt);
+    });
+    const members=rows.map((r,i)=>({no:entries[i]&&entries[i].no,status:r.status,reason:r.reason,
+      scenarios:r.value?r.value.rows:0,evaluated:r.value?r.value.ok:0,reasons:r.value?r.value.reasons:[r.reason].filter(Boolean)}));
+    const agg=pcCombine(rows,{engine:'pcTactical'});
+    return pcResult(agg.status,{metric:PC_METRIC.TACTICAL,members,
+      evaluated:members.filter(m=>PC_OK.has(m.status)).length,total:members.length,
+      consistent:rows.every(r=>!r.ok||r.value.consistent)},
+      {reason:rows.find(r=>!r.ok)?.reason||null,
+       evidence:pcEvidence({engine:'pcTactical',inputs:{members:entries.map(e=>e&&e.no),turns:opt.turns||3},assumptions:SC_ASSUMPTIONS.slice(),refs:['scTacticalEval']})});
+  });
 }
