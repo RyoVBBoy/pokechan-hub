@@ -668,7 +668,7 @@ console.log('setup add audit '+JSON.stringify(SETUP_ADD_AUDIT));
 ok(SETUP_ADD_AUDIT.total===20&&!SETUP_ADD_AUDIT.failed.length,'積み技（せいちょう・とぐろをまく・ギアチェンジ・とおぼえ・かたづける）のランク変化 '+JSON.stringify(SETUP_ADD_AUDIT));
 // Immediate-damage attacks whose only extra behaviour is out of this one-use objective.
 const MISC_IMMEDIATE_AUDIT=await pg.evaluate(()=>{
-  const spec=[[253,90,1,'ノーマル'],[676,90,1,'むし'],[861,80,0,'こおり'],[917,75,1,'エスパー'],[609,20,0,'でんき']];
+  const spec=[[253,90,1,'ノーマル'],[676,90,1,'むし'],[861,80,0,'こおり'],[917,75,1,'エスパー'],[609,20,0,'でんき'],[679,80,0,'むし'],[595,75,1,'ほのお']];
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const rows=[],opt={format:'single',spread:false,crit:false,protean:false,noNext:true};
   const neutral={...mk(143),p:{...byNo[143],t:['はがね']}};
@@ -684,7 +684,7 @@ const MISC_IMMEDIATE_AUDIT=await pg.evaluate(()=>{
   return {total:rows.length,failed:rows.filter(x=>!x.pass)};
 });
 console.log('misc immediate audit '+JSON.stringify(MISC_IMMEDIATE_AUDIT));
-ok(MISC_IMMEDIATE_AUDIT.total===10&&!MISC_IMMEDIATE_AUDIT.failed.length,'即時ダメージ技（さわぐ・かふんだんご・アイススピナー・サイコノイズ・ほっぺすりすり）'+JSON.stringify(MISC_IMMEDIATE_AUDIT));
+ok(MISC_IMMEDIATE_AUDIT.total===14&&!MISC_IMMEDIATE_AUDIT.failed.length,'即時ダメージ技（さわぐ・かふんだんご・アイススピナー・サイコノイズ・ほっぺすりすり・とびかかる・マジカルフレイム）'+JSON.stringify(MISC_IMMEDIATE_AUDIT));
 // Audit requirement: rampage moves are single-target (so a random choice yields one damage value)
 // and resolve as one action (the multi-turn lock is not simulated), including in doubles.
 const RAMPAGE_TARGET_AUDIT=await pg.evaluate(()=>{
