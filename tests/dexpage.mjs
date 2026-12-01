@@ -648,6 +648,24 @@ const HEAL_HALF_AUDIT=await pg.evaluate(()=>{
 });
 console.log('half heal audit '+JSON.stringify(HEAL_HALF_AUDIT));
 ok(HEAL_HALF_AUDIT.total===9&&!HEAL_HALF_AUDIT.failed.length,'回復技（あさのひざし・こうごうせい・つきのひかり）の1/2回復 '+JSON.stringify(HEAL_HALF_AUDIT));
+// Newly reviewed no-HP-cost stat-boost self-actions: exact stage deltas, HP unchanged,
+// contrary negates and simple doubles, with the expected published values.
+const SETUP_ADD_AUDIT=await pg.evaluate(()=>{
+  const expect={74:{atk:1,spa:1},489:{atk:1,def:1},508:{atk:1,spe:2},336:{atk:1},882:{atk:1,spe:1}};
+  const rows=[];
+  for(const id of Object.keys(expect).map(Number)){
+    rows.push({id,label:'map',pass:JSON.stringify(REVIEWED_SETUP[id])===JSON.stringify(expect[id])});
+    for(const [ab,f] of [['pressure',1],['simple',2],['contrary',-1]]){
+      const me={p:{t:['ノーマル'],no:143},hp:160,max:160,ab,item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0},formErr:false};
+      const out=reviewedSetupState(me,id,{ab:'pressure'});
+      const ok=!!out&&out.hp===me.hp&&['atk','def','spa','spd','spe'].every(k=>out.stg[k]===Math.max(-6,Math.min(6,(expect[id][k]||0)*f)));
+      rows.push({id,label:ab,pass:ok});
+    }
+  }
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('setup add audit '+JSON.stringify(SETUP_ADD_AUDIT));
+ok(SETUP_ADD_AUDIT.total===20&&!SETUP_ADD_AUDIT.failed.length,'積み技（せいちょう・とぐろをまく・ギアチェンジ・とおぼえ・かたづける）のランク変化 '+JSON.stringify(SETUP_ADD_AUDIT));
 const CR=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(65),p:{...byNo[65],t:['ノーマル']}},rows=[];

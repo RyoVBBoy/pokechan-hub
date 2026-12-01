@@ -896,7 +896,10 @@ function reviewedDrainAfterHit(a,mv,dealt,d){
    Reference: Showdown e7f50cd data/moves.ts. No entry effects or turn end.
    Caller validates learnset, selected move, format and action legality.
    Keep the ability/item scope explicit; expand only after separate review. */
-const REVIEWED_SETUP={349:{atk:1,spe:1},14:{atk:2},417:{spa:2},483:{spa:1,spd:1,spe:1},504:{atk:2,spa:2,spe:2,def:-1,spd:-1},347:{spa:1,spd:1},339:{atk:1,def:1},97:{spe:2},334:{def:2},133:{spd:2},397:{spe:2},187:{atk:6},174:{atk:1,def:1,spe:-1}};
+// Pure stat-boost self-actions with no HP cost. Growth is +1/+1 with no weather (×2 sun is
+// outside this weatherless benchmark). Coil's accuracy boost and Tidy Up's hazard/substitute
+// clearing are not stat stages, so they are not represented (conservative, never inflating).
+const REVIEWED_SETUP={349:{atk:1,spe:1},14:{atk:2},417:{spa:2},483:{spa:1,spd:1,spe:1},504:{atk:2,spa:2,spe:2,def:-1,spd:-1},347:{spa:1,spd:1},339:{atk:1,def:1},97:{spe:2},334:{def:2},133:{spd:2},397:{spe:2},187:{atk:6},174:{atk:1,def:1,spe:-1},74:{atk:1,spa:1},489:{atk:1,def:1},508:{atk:1,spe:2},336:{atk:1},882:{atk:1,spe:1}};
 // Magic Bounce and Sharpness do not modify the user's isolated self-boost action.
 const REVIEWED_SETUP_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary','magic-bounce','sharpness','guts','chlorophyll','quick-feet','flash-fire','sheer-force','sand-rush','slush-rush','iron-fist','tough-claws','scrappy','liquid-voice','keen-eye','sap-sipper','torrent','heatproof','mega-launcher','aerilate','skill-link','solar-power','adaptability','swift-swim','sand-force','infiltrator','bulletproof','no-guard','aura-guard','intimidate','sand-stream','speed-boost','dry-skin','ice-body','flame-body','oblivious','defiant','emergency-exit','prankster','poison-point','good-as-gold','shadow-tag','mold-breaker','snow-warning','stalwart','berserk','sturdy','solid-rock','strong-jaw','guard-dog','filter']);
 // Added abilities are evaluated only after a successful isolated self-boost;
