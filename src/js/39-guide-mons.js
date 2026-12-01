@@ -601,7 +601,7 @@ function monGuide(p,o={}){
         const firstIds=originalAttacks.filter(id=>reviewedDoubleFirstTurn(mvObj(id)));
         const supportedAttack=id=>doubleSimple.has(id)||firstIds.includes(id);
         const statusSlots=s.moves.filter(id=>!MV[id]);
-        const statusReviewed=statusSlots.filter(id=>Object.prototype.hasOwnProperty.call(REVIEWED_SETUP,id)||REVIEWED_DIRECT_HEAL.has(id)||id===182||id===197||id===469||id===113||id===115||id===86||id===261||id===269||id===227||id===446||id===191||id===390);
+        const statusReviewed=statusSlots.filter(id=>Object.prototype.hasOwnProperty.call(REVIEWED_SETUP,id)||REVIEWED_DIRECT_HEAL.has(id)||id===182||id===197||id===469||id===113||id===115||id===86||id===261||id===92||id===137||id===269||id===227||id===446||id===191||id===390);
         const locked=s.moves.filter(id=>!MV[id]||mvObj(id).pri);
         const stabTypes=[...new Set(originalAttacks.map(id=>mvObj(id).t).filter(t=>p.t.includes(t)))];
         const legal=x=>x.moves.length===4&&new Set(x.moves).size===4&&x.moves.every(id=>ls.includes(id)&&(MV[id]||MD[id]))&&locked.every(id=>x.moves.includes(id))&&stabTypes.every(t=>x.moves.some(id=>MV[id]&&mvObj(id).t===t))&&x.sp.length===6&&x.sp.every(n=>Number.isInteger(n)&&n>=0&&n<=32)&&x.sp.reduce((a,b)=>a+b,0)===budget&&budget<=66&&itemOK(x.item)&&(!/^choice/.test(x.item)||(!firstIds.length&&locked.every(id=>!!MV[id])));
@@ -732,14 +732,14 @@ function monGuide(p,o={}){
               }else if(id===269){
                 const v=tauntEvidence(c,op);if(!v)return null;
                 scores.push(v.disabled.length,v.prevented);
-              }else if(id===86||id===261){
+              }else if(id===86||id===261||id===92||id===137){
                 // Independent single-target status, not a simulated doubles turn.
                 const v=reviewedStatusState(c,id,op);if(!v)return null;
                 const statusAcc=reviewedStatusAccuracy(c,id,op);if(statusAcc===null)return null;
                 scores.push(statusAcc);
                 if(v.blocked){scores.push(0,0,0,0,0,0,0);continue;}
                 const target=v.state,one=[],many=[];
-                const burn=id===261?reviewedBurnEnd(target):null;if(id===261&&!burn)return null;
+                const burn=id===261?reviewedBurnEnd(target):id===92?reviewedPoisonEnd(target):null;if((id===261||id===92)&&!burn)return null;
                 scores.push(burn?.loss??0);
                 for(const m of reviewedDoubleRepeatable(c.moves.filter(m=>!m.prot&&m.cls!==2))){
                   const a=rollSupport(c,target,m,{spread:false}),b=rollSupport(c,target,m,{spread:!!m.tg}),acc=accOf(c,m,target);

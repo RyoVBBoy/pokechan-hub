@@ -359,9 +359,9 @@ ok(doubleEncore.every(x=>x.joint.statusReviewed.includes(227)&&!x.joint.statusUn
 const doubleTaunt=DC.filter(x=>x.joint&&x.moves.includes(269));
 console.log('double taunt integrated coverage '+JSON.stringify(doubleTaunt));
 ok(doubleTaunt.every(x=>x.joint.statusReviewed.includes(269)&&!x.joint.statusUnreviewed.includes(269)),'ダブル統合探索：ちょうはつ評価範囲 '+JSON.stringify(doubleTaunt.map(x=>x.no)));
-const doubleStatus=DC.filter(x=>x.joint&&x.moves.some(id=>id===86||id===261));
+const doubleStatus=DC.filter(x=>x.joint&&x.moves.some(id=>id===86||id===261||id===92||id===137));
 console.log('double status integrated coverage '+JSON.stringify(doubleStatus));
-ok(doubleStatus.every(x=>x.moves.filter(id=>id===86||id===261).every(id=>x.joint.statusReviewed.includes(id)&&!x.joint.statusUnreviewed.includes(id))),'ダブル統合探索：状態異常技の評価範囲 '+JSON.stringify(doubleStatus.map(x=>x.no)));
+ok(doubleStatus.every(x=>x.moves.filter(id=>id===86||id===261||id===92||id===137).every(id=>x.joint.statusReviewed.includes(id)&&!x.joint.statusUnreviewed.includes(id))),'ダブル統合探索：状態異常技（まひ・やけど・もうどく）の評価範囲 '+JSON.stringify(doubleStatus.map(x=>x.no)));
 const doubleDirectCoverage=DC.filter(x=>x.moves?.some(id=>id===398||id===348));
 console.log('double direct expansion coverage '+JSON.stringify(doubleDirectCoverage));
 ok(doubleDirectCoverage.length>0&&doubleDirectCoverage.every(x=>!(x.unsupportedAttacks||[]).some(id=>id===398||id===348)),'ダブル：どくづき・リーフブレードの限定評価対象化');
