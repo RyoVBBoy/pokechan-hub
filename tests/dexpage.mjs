@@ -607,6 +607,26 @@ const PIVOT_ATTACK_AUDIT=await pg.evaluate(()=>{
 });
 console.log('pivot attack audit '+JSON.stringify(PIVOT_ATTACK_AUDIT));
 ok(PIVOT_ATTACK_AUDIT.total>=9&&!PIVOT_ATTACK_AUDIT.failed.length,'ピボット攻撃技（とんぼがえり・ボルトチェンジ・クイックターン）の一撃ダメージ '+JSON.stringify(PIVOT_ATTACK_AUDIT));
+// Rampage attacks: the first use is an ordinary fixed-power single hit (the lock/confusion are multi-turn).
+// Same invariants as pivots: metadata pinned, nothing defers the hit, plain 16-roll distribution.
+const RAMPAGE_ATTACK_AUDIT=await pg.evaluate(()=>{
+  const spec=[[200,120,0,'ドラゴン'],[37,120,0,'ノーマル'],[80,120,1,'くさ'],[833,120,0,'ほのお']];
+  const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const rows=[],opt={format:'single',spread:false,crit:false,protean:false,noNext:true};
+  const neutral={...mk(143),p:{...byNo[143],t:['はがね']}};
+  const weather=B.weather;B.weather=null;
+  try{
+    for(const [id,pow,cls,t] of spec){
+      const m=mvObj(id),a={...mk(445),p:{...byNo[445],t:['ノーマル']}},k=MDK[id].split('|')[0];
+      rows.push({id,label:'metadata',pass:m.pow===pow&&m.acc===100&&m.cls===cls&&m.t===t&&m.minH===1&&m.maxH===1&&!m.pri&&!MCHG.has(k)&&!MRECH.has(k)});
+      const r=dmgRolls(a,m,neutral,opt);
+      rows.push({id,label:'plain rolls',pass:Array.isArray(r)&&r.length===16&&!r.dist&&!r.fband&&r.every(Number.isFinite)&&r.every(n=>n>0)});
+    }
+  }finally{B.weather=weather;}
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('rampage attack audit '+JSON.stringify(RAMPAGE_ATTACK_AUDIT));
+ok(RAMPAGE_ATTACK_AUDIT.total===8&&!RAMPAGE_ATTACK_AUDIT.failed.length,'暴れる系攻撃技（げきりん・あばれる・はなびらのまい・だいふんげき）の初回ダメージ '+JSON.stringify(RAMPAGE_ATTACK_AUDIT));
 const CR=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(65),p:{...byNo[65],t:['ノーマル']}},rows=[];
