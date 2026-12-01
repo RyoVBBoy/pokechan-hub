@@ -266,6 +266,16 @@ function twFeed(el,path,emptyMsg,o={}){
   return more(true);
 }
 /* 投稿する欄 */
+function twDraftAll(){try{return JSON.parse(localStorage.getItem('pctwdraft')||'{}')||{}}catch(e){return {}}}
+const twMe=()=>typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';
+function twDraft(){const d=twDraftAll()[twMe()];return d&&d.t&&Date.now()-d.at<7*864e5?d:null}
+function twDraftSet(t,cid){const me=twMe();if(!me)return;const a=twDraftAll();
+  if(t&&t.trim()){const o=a[me];a[me]={t:String(t).slice(0,400),at:Date.now(),...(cid?{cid}:o&&o.cid&&o.t===t?{cid:o.cid}:{})}}else delete a[me];
+  try{localStorage.setItem('pctwdraft',JSON.stringify(a))}catch(e){}}
+/* この文を送るときの番号：同じ文なら前に作った番号（返事が届かなかった送信の送り直しを1件にする） */
+function twDraftCid(t){const d=twDraft();if(d&&d.cid&&d.t===t)return d.cid;
+  const c=twRid();twDraftSet(t,c);return c}
+function twRid(){try{return [...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,12)}}
 function twComposer(prof,onDone){
   return{html:`<div class="twc">${twAv(prof)}<div class="twc-m">
       <textarea id="twc-t" rows="2" maxlength="${TW_MAX*2}" placeholder="いまどうしてる？（#タグ を付けると、みんなが探しやすくなります）"></textarea>
@@ -279,14 +289,17 @@ function twComposer(prof,onDone){
         pv.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{URL.revokeObjectURL(imgs[+x.dataset.rm].url);imgs.splice(+x.dataset.rm,1);drawPv();upd()})};
       fi.onchange=async()=>{const fs=[...fi.files].slice(0,4-imgs.length);fi.value='';if(!fs.length){toast('画像は4枚までです');return}
         for(const f of fs){try{const x=await twShrink(f);x.url=URL.createObjectURL(x.blob);imgs.push(x)}catch(err){toast(err.message)}}drawPv();upd()};
-      t.oninput=upd;
+      /* 書きかけ（2026/12/01 監査）：文は端末に残す（pctwdraft、ログインしている人ごと・7日。画像は残せない）。送り直しは同じ番号 cid */
+      const twd=twDraft();if(twd&&!t.value&&!(typeof TWC_PRE!=='undefined'&&TWC_PRE)){t.value=twd.t;upd()}
+      t.oninput=()=>{upd();twDraftSet(t.value)};
       /* ほかの画面から文と画像を入れて開く（78-strategy.js の「この戦い方を投稿する」） */
       if(typeof TWC_PRE!=='undefined'&&TWC_PRE){const pre=TWC_PRE;TWC_PRE=null;t.value=pre.text||'';upd();
         (async()=>{for(const bl of pre.blobs||[]){try{const x=await twShrink(new File([bl],'card.png',{type:bl.type||'image/png'}));x.url=URL.createObjectURL(x.blob);imgs.push(x)}catch(err){}}drawPv();upd()})()}
       b.onclick=async()=>{b.disabled=true;
         try{const media=[];for(let i=0;i<imgs.length;i++){b.textContent=`画像を送信中 ${i+1}/${imgs.length}`;media.push(await twUpload(imgs[i]))}
-          b.textContent='投稿する';await authFetch('/api/notes',{body:t.value,media,game:typeof curGame==='function'&&curGame()?curGame().id:'pokechamp'});
-          t.value='';imgs.forEach(x=>URL.revokeObjectURL(x.url));imgs=[];drawPv();upd();toast('投稿しました');onDone()}
+          b.textContent='投稿する';const cid=twDraftCid(t.value);
+          await authFetch('/api/notes',{body:t.value,media,cid,game:typeof curGame==='function'&&curGame()?curGame().id:'pokechamp'});
+          t.value='';twDraftSet('');imgs.forEach(x=>URL.revokeObjectURL(x.url));imgs=[];drawPv();upd();toast('投稿しました');onDone()}
         catch(err){b.textContent='投稿する';toast(err.message);upd()}};
     }};
 }
@@ -339,7 +352,9 @@ function twReplySheet(el,id,onDone){
   const close=()=>{o.classList.remove('on');setTimeout(()=>o.remove(),180)};
   o.querySelector('.psheet-bg').onclick=close;o.querySelector('.psheet-x').onclick=close;
   t.oninput=()=>{const left=TW_MAX-[...t.value].length;c.textContent=left<=20?left:'';c.classList.toggle('over',left<0);b.disabled=!t.value.trim()||left<0};
-  b.onclick=async()=>{b.disabled=true;try{await authFetch('/api/notes',{body:t.value,reply_to:id});toast('返信しました');close();onDone&&onDone()}catch(err){toast(err.message);b.disabled=false}};
+  let rcid=null,rv=null;
+  b.onclick=async()=>{b.disabled=true;if(rv!==t.value){rv=t.value;rcid=twRid()}
+    try{await authFetch('/api/notes',{body:t.value,reply_to:id,cid:rcid});toast('返信しました');close();onDone&&onDone()}catch(err){toast(err.message);b.disabled=false}};
   setTimeout(()=>t.focus(),60);
 }
 /* 1件の投稿：返信先（あれば）→ 投稿 → 返信を書く欄 → 返信の一覧 */

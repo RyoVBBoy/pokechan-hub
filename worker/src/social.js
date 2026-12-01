@@ -76,7 +76,10 @@ async function socialInit(db){
   try{await db.prepare(`ALTER TABLE users ADD COLUMN dm_receipts INTEGER DEFAULT 0`).run()}catch(e){}
   /* スマホの通知にメッセージの中身を出すか（2026/12/01）：はじめは 1（いままでどおり）。0 なら「メッセージが届きました」だけ */
   try{await db.prepare(`ALTER TABLE users ADD COLUMN push_preview INTEGER DEFAULT 1`).run()}catch(e){}
+  /* 投稿の二重防止（2026/12/01 監査）：サイトが1回の投稿ごとに作る番号。返事が届かずに送り直しても前の1件を返す */
+  try{await db.prepare(`ALTER TABLE notes ADD COLUMN cid TEXT`).run()}catch(e){}
   await db.batch([
+    db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS notes_cid ON notes(uid,cid) WHERE cid IS NOT NULL`),
     db.prepare(`CREATE INDEX IF NOT EXISTS notes_reply ON notes(reply_to,id)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS notes_repost ON notes(repost_of,uid) WHERE repost_of>0`)
   ]);
@@ -187,6 +190,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   if(path==='/api/notes'&&req.method==='POST'){
     const e=need();if(e)return e;
     const text=clean(body.body,NOTE_MAX*2+2);
+    const cid=/^[A-Za-z0-9_-]{8,40}$/.test(String(body.cid||''))?String(body.cid):null;
+    if(cid){const d=await db.prepare(`SELECT id FROM notes WHERE uid=? AND cid=?`).bind(meUid,cid).first();if(d)return J({ok:true,id:d.id,dup:true})}
     /* ゲーム：指定がなければポケモンチャンピオンズ（前と同じ）、一覧にないゲームは断る */
     const game=body.game===undefined?'pokechamp':body.game;
     if(!NOTE_GAMES.includes(game))return J({error:'ゲームの指定が正しくありません。'},400);
@@ -202,7 +207,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     if(to&&!pa)return J({error:'返信先の投稿が見つかりません（削除された可能性があります）。'},404);
     if(pa&&await relBlocked(db,meUid,pa.uid))return J({error:REL_BLOCKED,blocked:true},403);
     const paQuiet=pa&&await relQuiet(db,pa.uid,meUid);
-    const r=await db.prepare(`INSERT INTO notes(uid,body,created_at,ip,reply_to,media,game) VALUES(?,?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null,game).first();
+    const r=await db.prepare(`INSERT OR IGNORE INTO notes(uid,body,created_at,ip,reply_to,media,game,cid) VALUES(?,?,?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null,game,cid).first();
+    if(!r){const d=cid&&await db.prepare(`SELECT id FROM notes WHERE uid=? AND cid=?`).bind(meUid,cid).first();return d?J({ok:true,id:d.id,dup:true}):J({error:'投稿できませんでした。もう一度お試しください。'},500)}
     if(r&&med.length)await mediaAttach(db,meUid,med.map(x=>x.k),r.id);
     const tg=tagsOf(text);if(r&&tg.length)await db.batch(tg.map(t=>db.prepare(`INSERT OR IGNORE INTO note_tags(tag,note_id,created_at) VALUES(?,?,?)`).bind(t,r.id,now)));
     if(pa&&r){const q=[recount(db,to)];
