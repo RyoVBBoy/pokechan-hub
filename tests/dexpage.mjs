@@ -307,6 +307,10 @@ const IC=await pg.evaluate(()=>{
 });
 const ICS={total:IC.length,counts:IC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{}),rows:IC};
 console.log('integrated coverage '+JSON.stringify(ICS));
+// Coverage floor: lock in validated single-format integrated coverage so a later change cannot
+// silently reduce it. Raise this number only together with the mechanics that justify it.
+const SINGLE_COVER_FLOOR=181;
+ok((ICS.counts.evaluated||0)>=SINGLE_COVER_FLOOR,'統合評価の適用件数（シングル）が検証済みの下限を下回らない 実測'+(ICS.counts.evaluated||0)+'／下限'+SINGLE_COVER_FLOOR);
 console.log('integrated screen coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.screens?.length)));
 console.log('integrated status coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.statusIds?.length)));
 console.log('integrated taunt coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.taunt)));
@@ -337,6 +341,9 @@ const DC=await pg.evaluate(()=>[...new Map([...P,...MEGAP].map(p=>[p.no,p])).val
 const DCS={total:DC.length,counts:DC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)+1,a),{}),rows:DC};
 console.log('double integrated coverage '+JSON.stringify(DCS));
 console.log('double joint actual coverage '+JSON.stringify({total:DC.length,evaluated:DC.filter(x=>x.joint).length,withCandidates:DC.filter(x=>x.joint?.best>0).length,attempts:DC.reduce((n,x)=>n+(x.joint?.attempts||0),0),reasons:DC.reduce((a,x)=>{const k=x.jointReason||x.status;a[k]=(a[k]||0)+1;return a},{})}));
+// Coverage floor for the double joint objective; raise only with justifying mechanics.
+const DOUBLE_COVER_FLOOR=226;
+ok(DC.filter(x=>x.joint).length>=DOUBLE_COVER_FLOOR,'統合評価の適用件数（ダブル）が検証済みの下限を下回らない 実測'+DC.filter(x=>x.joint).length+'／下限'+DOUBLE_COVER_FLOOR);
 const doubleToxicSpikes=DC.filter(x=>x.joint&&x.moves.includes(390));
 console.log('double toxic spikes integrated coverage '+JSON.stringify(doubleToxicSpikes));
 ok(doubleToxicSpikes.every(x=>x.joint.statusReviewed.includes(390)&&!x.joint.statusUnreviewed.includes(390)),'ダブル統合探索：どくびし評価範囲 '+JSON.stringify(doubleToxicSpikes.map(x=>x.no)));
