@@ -95,7 +95,7 @@ ok(/g@example\.com/.test(await txt()),'ログイン中のメールアドレス�
     foot:getComputedStyle(document.querySelector('.foot')).display,dex:!!R.querySelector('a[href^="#/dex"],a[href^="#/calc"],a[href^="#/sources"]'),
     form:!!document.getElementById('ac-h')}});
   ok(a.card&&a.mail,'アカウントのカード（自分のページを見る・メール） '+JSON.stringify(a));
-  ok(a.rows==='プロフィールを編集/アカウントを非公開にする（鍵垢）/メッセージ設定/フォローのリクエスト/表示・テーマ/ログアウト/アカウントを削除','1行のリストの並び '+a.rows);
+  ok(a.rows==='プロフィールを編集/アカウントを非公開にする（鍵垢）/メッセージ設定/フォローのリクエスト/ミュートとブロック/表示・テーマ/ログアウト/アカウントを削除','1行のリストの並び '+a.rows);
   ok(a.sub==='許可したユーザーのみに投稿とメッセージを公開します'&&a.tg,'非公開の行に説明とトグル');
   ok(/1px solid rgba\((255, 255, 255|15, 20, 25), 0\.08\)/.test(a.line)&&a.out==='rgb(244, 33, 46)','線と赤いログアウト '+a.line+' '+a.out);
   ok(a.legal==='#/terms,#/privacy'&&a.foot==='none'&&!a.dex&&!a.form,'下に利用規約とプライバシーポリシーだけ・入力欄はない '+[a.legal,a.foot,a.dex,a.form]);
