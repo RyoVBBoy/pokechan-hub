@@ -1,17 +1,36 @@
 
 /* スクロールはページ全体ではなく body の中で行う（iPhone の Safari でアドレスバーが縮んで、下のメニューがずれないように）。
    window.scrollY / scrollTo の代わりに scrY() / scrTo() を使う */
-/* 2026/12/01：iOS のステータスバー（時計のあたり）をタップしたときの「一番上へ」は、ページそのもののスクロールにしか効かない。
-   ホーム画面から開いたとき（アドレスバーがないので、上の理由が当てはまらない）は、ページそのものでスクロールする（html.rs）。
-   localStorage pcrootscroll＝'1' で必ずページそのもの、'0' で必ず body の中（確かめる用・戻す用）。
+/* 2026/12/01：iOS のステータスバー（時計のあたり）をタップしたときの「一番上へ」は、ページそのもの（ルート）のスクロールにしか効かない。
+   iPhone・iPad（iOS の WebKit）では、ページそのものでスクロールする（html.rs）。Android・パソコンは今までどおり body の中。
+   ・ホーム画面から開いたとき：いつも（アドレスバーがないので、上の理由が当てはまらない）
+   ・Safari のタブ：RS_SAFARI_TAB が true のとき。アドレスバーが縮むと下のメニューの位置が変わるので、iPhone の実機で確かめてから true にする
+   切りかえ：アドレスに ?rootscroll=1 / ?rootscroll=0 を付けて開くと、その端末で必ずルート／必ず body（localStorage pcrootscroll に覚える。?rootscroll=auto で元に戻す）。
    スクロールの合図は SCROLL_EV で受ける（ページそのもののスクロールは html ではなく window に届くため） */
-const ROOT_SCROLL=(()=>{let f=null;try{f=localStorage.getItem('pcrootscroll')}catch(e){}
+const RS_SAFARI_TAB=false;
+const IOS_WK=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const ROOT_SCROLL=(()=>{let f=null;
+  try{const m=/[?&]rootscroll=(1|0|auto)\b/.exec(location.search);
+    if(m){if(m[1]==='auto')localStorage.removeItem('pcrootscroll');else localStorage.setItem('pcrootscroll',m[1]);
+      history.replaceState(history.state,'',location.pathname+location.search.replace(/([?&])rootscroll=(1|0|auto)\b&?/,'$1').replace(/[?&]$/,'')+location.hash)}}catch(e){}
+  try{f=localStorage.getItem('pcrootscroll')}catch(e){}
   if(f==='1')return true;if(f==='0')return false;
-  return navigator.standalone===true||!!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)})();
+  if(!IOS_WK)return false;
+  return RS_SAFARI_TAB||navigator.standalone===true||!!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)})();
 if(ROOT_SCROLL)document.documentElement.classList.add('rs');
 const SCROLLER=ROOT_SCROLL?(document.scrollingElement||document.documentElement):document.body;
 const SCROLL_EV=ROOT_SCROLL?window:document.body;
 const scrY=()=>SCROLLER.scrollTop;
+/* ルートのとき：
+   ・戻る・進むのスクロール位置はルーター（06-router.js の scrollMem）が決める。ブラウザが先に位置を戻すと、前の画面の位置を覚えまちがえるため
+   ・画面を止めている間（設定の画面など＝html が overflow:hidden）に、キーボードなどでページが動いても、外したら元の位置に戻す（同じ画面のままのときだけ） */
+if(ROOT_SCROLL){try{history.scrollRestoration='manual'}catch(e){}
+  let lockY=null,lockH='';
+  const rsLock=()=>{const on=getComputedStyle(document.documentElement).overflowY==='hidden';
+    if(on&&lockY===null){lockY=SCROLLER.scrollTop;lockH=location.hash}
+    else if(!on&&lockY!==null){const y=lockY;lockY=null;if(location.hash===lockH&&Math.abs(SCROLLER.scrollTop-y)>1)SCROLLER.scrollTo(0,y)}};
+  const rsObs=()=>new MutationObserver(rsLock).observe(document.body,{attributes:true,attributeFilter:['class','style']});
+  if(document.body)rsObs();else document.addEventListener('DOMContentLoaded',rsObs)}
 const scrTo=(a,b)=>typeof a==='object'?SCROLLER.scrollTo(a):SCROLLER.scrollTo(a||0,b||0);
 
 /* iPhone の Safari は「拡大しない」設定を無視するので、2本指でのズームとダブルタップのズームをここで止める（2026/11/03） */

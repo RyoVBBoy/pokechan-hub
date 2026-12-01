@@ -37,6 +37,8 @@ function ssOpen(sel,title,btn){
     <div class="mp-top"><div class="srch">${SVG(I.search,18)}<input class="ss-q" placeholder="${esc(title)}の名前で探す（ひらがなOK）" autocomplete="off" enterkeyhint="done" aria-label="${esc(title)}の名前で探す" role="combobox" aria-expanded="true" aria-controls="ss-list"></div>${full?'<button class="mp-x">やめる</button>':''}</div>
     <div class="ss-cur">いまの${esc(title)}：<b>${esc(ssText(sel.options[sel.selectedIndex])||'未選択')}</b></div>
     <div class="mp-list" id="ss-list" role="listbox" aria-label="${esc(title)}の一覧"></div>${full?'':'<button class="psheet-x">やめる</button>'}</div>`;
+  /* ページそのものでスクロールしているとき（ROOT_SCROLL）は、閉じたあと元の位置に戻す（キーボードでページが動くため） */
+  const ssY0=scrY(),ssH0=location.hash;
   const vv=window.visualViewport,fit=()=>{if(!full||!vv)return;o.style.top=vv.offsetTop+'px';o.style.height=vv.height+'px'};
   if(full&&vv){fit();vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
   document.body.appendChild(o);requestAnimationFrame(()=>o.classList.add('on'));
@@ -44,6 +46,7 @@ function ssOpen(sel,title,btn){
   const done=pickI=>{if(fin)return;fin=true;document.removeEventListener('keydown',onEsc,true);
     if(full&&vv){vv.removeEventListener('resize',fit);vv.removeEventListener('scroll',fit)}
     try{qi.blur()}catch(e){}
+    if(full&&ROOT_SCROLL)setTimeout(()=>{if(location.hash===ssH0&&Math.abs(scrY()-ssY0)>1)scrTo(0,ssY0)},60);
     o.classList.remove('on');setTimeout(()=>o.remove(),180);
     if(pickI!=null){const it=items[pickI];if(it&&it.o.value!==sel.value){sel.value=it.o.value;sel.dispatchEvent(new Event('change',{bubbles:true}))}
       if(btn.ssPaint)btn.ssPaint()}
