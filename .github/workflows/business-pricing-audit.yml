@@ -26,3 +26,4 @@ jobs:
       - run: node docs/business/brand-preview.test.mjs
 
       - run: node docs/business/dashboard-preview.test.mjs
+      - run: node docs/business/dashboard-pricing.test.mjs
