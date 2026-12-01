@@ -3,11 +3,16 @@
    ほかの人が登録した育成は、このサイトのデータ（技・特性・持ち物の表）から名前を引き直して表示・保存する（書かれた文字はそのまま使わない） */
 I.trophy='<path d="M7.5 4.5h9v4a4.5 4.5 0 0 1-9 0z"/><path d="M7.5 6H4.5v1.5A3 3 0 0 0 7.5 10.5M16.5 6h3v1.5a3 3 0 0 1-3 3M12 13v3.5M8.5 20h7M9.5 16.5h5V20h-5z"/>';
 /* 登録された育成を、このサイトの表から作り直す（知らない技・特性・持ち物は外す） */
-function cleanSet(s){
+/* no（2026/12/01 監査）：その匹の番号を渡すと、覚えない技・持てない特性も外す（ほかの人の登録をそのまま自分のパーティに写さないため）。
+   メガシンカの姿の特性も、そのメガストーンを持つときに使えるので通す。能力ポイントは整数に */
+function cleanSet(s,no){
   if(!s||typeof s!=='object')return undefined;
-  const ab=s.ab&&ABN[s.ab.k]?{n:ABN[s.ab.k],k:s.ab.k}:null,it=s.it&&ITEMN[s.it.k]?{n:ITEMN[s.it.k],k:s.it.k}:null;
-  const mv=(Array.isArray(s.mv)?s.mv:[]).map(x=>x&&+x.id).filter(id=>id===182||MD[id]||MV[id]).slice(0,4).map(id=>({n:id===182?'まもる':mName(id),id}));
-  const sp=Array.isArray(s.sp)&&s.sp.length===6?s.sp.map(v=>Math.max(0,Math.min(SP_CAP,+v||0))):null;
+  const q=no!=null?byNo[+no]:null,ls=q&&typeof lsOf==='function'?lsOf(q):[];
+  const abOk=k=>{if(!q||typeof ABD==='undefined'||!ABD[q.no])return true;if(ABD[q.no].some(([a])=>a===k))return true;
+    return typeof MEGAP!=='undefined'&&MEGAP.some(m=>m.base===q.no&&m.ab===k)};
+  const ab=s.ab&&ABN[s.ab.k]&&abOk(s.ab.k)?{n:ABN[s.ab.k],k:s.ab.k}:null,it=s.it&&ITEMN[s.it.k]?{n:ITEMN[s.it.k],k:s.it.k}:null;
+  const mv=(Array.isArray(s.mv)?s.mv:[]).map(x=>x&&+x.id).filter(id=>(id===182||MD[id]||MV[id])&&(!ls.length||ls.includes(id))).slice(0,4).map(id=>({n:id===182?'まもる':mName(id),id}));
+  const sp=Array.isArray(s.sp)&&s.sp.length===6?s.sp.map(v=>Math.max(0,Math.min(SP_CAP,Math.floor(+v||0)))):null;
   const nat=v=>Number.isInteger(v)&&v>=-1&&v<=5?v:-1;
   return{ab,it,mv,sp:sp&&sp.reduce((a,b)=>a+b,0)<=SP_TOTAL?sp:null,up:nat(s.up),dn:nat(s.dn)};
 }
@@ -19,7 +24,7 @@ async function useTeam(name,list){
   if(i!==TEAMS.cur)switchTeam(i);
   /* メガシンカの姿の番号（手で作った共有リンク #/share/10309 等）は、元の姿＋そのメガストーンに直して入れる（resolveForm、2026/11/20）。
      持ち物が別のときは直さない（姿を勝手に決めない。計算する画面が理由を出す） */
-  team=list.filter(x=>byNo[x.no]).slice(0,6).map((x,k)=>{const q=byNo[x.no],s=cleanSet(x.set);let no=x.no,stone=null;
+  team=list.filter(x=>byNo[x.no]).slice(0,6).map((x,k)=>{const q=byNo[x.no],s=cleanSet(x.set,x.no);let no=x.no,stone=null;
     if(q.mega){const R=resolveForm(x.no,s&&s.it&&s.it.k);if(R.ok){no=R.base.no;stone=R.stone}}
     const o={no,sel:k<PICK()};
     if(s&&(s.sp||s.mv.length))o.set={...s,src:'copy'};
@@ -33,7 +38,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 const pnm=p=>esc(formInfo(p).base)+(formInfo(p).tag?'（'+esc(formInfo(p).tag)+'）':'');
 /* 実際のパーティがどの型か（まとめ用。覚えられるかではなく、特性の組み合わせと登録された技で厳しめに見る） */
 function szKinds(t){
-  const ms=t.team.map(x=>({p:byNo[x.no],s:cleanSet(x.set)})).filter(x=>x.p);
+  const ms=t.team.map(x=>({p:byNo[x.no],s:cleanSet(x.set,x.no)})).filter(x=>x.p);
   const ab=x=>x.s&&x.s.ab?[x.s.ab.k]:(ABD[x.p.no]||[]).map(a=>a[0]);
   const has=k=>ms.some(x=>ab(x).includes(k)),mv=k=>ms.some(x=>x.s&&x.s.mv.some(m=>MD[m.id]&&MD[m.id][3]===k));
   const out=[];
@@ -130,7 +135,7 @@ async function seasonView(a){
   }catch(e){const b=document.getElementById('sz-body');if(b)b.innerHTML=`<div class="bnote" style="margin:16px">${esc(e.message)}</div>`}
 }
 function szCard(t){
-  const mons=t.team.map(x=>({p:byNo[x.no],s:cleanSet(x.set)})).filter(x=>x.p);
+  const mons=t.team.map(x=>({p:byNo[x.no],s:cleanSet(x.set,x.no)})).filter(x=>x.p);
   const who=t.player.handle?`<a href="#/u/${esc(t.player.handle)}" data-notr>${esc(t.player.name)}</a>`:`<span data-notr>${esc(t.player.name)}</span>`;
   return `<div class="sz-card">
     <div class="sz-h">${t.rank?`<b class="sz-rk">${t.rank}位</b>`:''}${t.rate?`<span class="sz-rt">レート ${t.rate}</span>`:''}<span class="sz-who">${who}</span>${(c=>`<span class="atag sz-src sz-src-${c}${c==='verified'?' on':''}" title="${esc(SZ_SRC[c][1])}">${SZ_SRC[c][0]}${c==='article'&&t.sources.length?`・出典${t.sources.length}件`:''}</span>`)(szSrc(t))}</div>
@@ -181,7 +186,7 @@ const resultBadges=rs=>(rs||[]).length?`<div class="sz-badges">${rs.map(r=>{cons
 function szVs(t){
   const my=team.map(x=>x.no).filter(n=>byNo[n]),op=t.team.map(x=>x.no).filter(n=>byNo[n]);
   if(!my.length)return `<div class="bnote" style="margin:8px 0">先に<a href="#/team" style="color:var(--acc)">パーティ</a>を作ってください（いま選んでいるパーティと比べます）。</div>`;
-  const opSet={};t.team.forEach(x=>{const c=cleanSet(x.set);if(c)opSet[x.no]=savedToCalc(x.no,c)});
+  const opSet={};t.team.forEach(x=>{const c=cleanSet(x.set,x.no);if(c)opSet[x.no]=savedToCalc(x.no,c)});
   const opSF=n=>opSet[n]||detSet(byNo[n]);
   let A,P;try{A=analyze(my,op,mySetFor,opSF);P=analyze(op,my,opSF,mySetFor)}catch(e){return `<div class="bnote" style="margin:8px 0">計算できませんでした。</div>`}
   const d=A.full[0].s-P.full[0].s;
