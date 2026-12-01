@@ -79,6 +79,95 @@ function gmLiveHTML(p,lk){
     <div class="gdoc" style="padding-top:0">${row('持ち物',d.it.slice(0,5),x=>{const k=itK(x[0]);return k?`<a href="${lk('#/item/'+k)}" style="color:var(--acc)">${esc(ITEMN[k])}</a>`:esc(x[0])})}${row('特性',d.ab.slice(0,3),x=>{const k=abK(x[0]);return esc(k?ABN[k]:x[0])})}${row('技',d.mv.slice(0,8),x=>{const id=mvK(x[0]);return id?`<a href="${lk('#/move/'+id)}" style="color:var(--acc)">${esc(mName(id))}</a>`:esc(x[0])})}</div>
     <p class="note" style="padding-top:0;color:var(--mute)">出典：<a href="https://championsbattledata.com" target="_blank" rel="noopener" style="color:var(--acc)">Pokémon Champions Battle Data</a>の集計（${FMTN()}）。形式は上のメニューや流行の画面で切りかえられます。</p>`;
 }
+/* Reviewed immediate-attack allowlist and metadata-drift guards, shared by the integrated one-use
+   objective (monGuide), the doubles joint objective and the bounded tactical-scenario engine
+   (89-battle-scenarios.js), so every evaluator applies the same decision rule (hoisted unchanged). */
+const GM_ATTACK_SETS=Object.freeze({
+  simple:new Set([89,337,245,453,583,127,401,710,7,8,9,53,57,58,85,94,188,247,242,399,404,406,418,430,442,585,98,421,444,157,411,667,441,56,412,414,224,126,408,438]),
+  extra:new Set([667,441,56,412,414,224,126,408,438,542,815,706,675,25,402,398,403,231,348,529,280,428,304,605,914,59,161,211,257,326,405,44,34,309,330,503,539,836,
+        // Pivot attacks: the one-use damage is an ordinary fixed-power single hit.
+        // The self-switch is positioning, already excluded from this one-use objective (see displayed limits).
+        369,521,812,
+        // Rampage attacks: the first use is an ordinary fixed-power single hit.
+        // The 2-3 turn lock and the self-confusion that follows are multi-turn, excluded here like the switch.
+        200,37,80,833,
+        // Immediate single-hit attacks whose only extra behaviour is out of this one-use objective:
+        // Uproar (253) 3-turn lock, Pollen Puff (676) heals only when aimed at an ally, Ice Spinner (861)
+        // clears terrain (this benchmark is fieldless), Psychic Noise (917) heal-block, Nuzzle (609)
+        // guaranteed paralysis, Lunge (679) / Mystical Fire (595) attack-or-special-attack drop.
+        // These secondary/field/multi-turn effects are not credited here.
+        253,676,861,917,609,679,595]),
+  fixed:new Set([69,101,162]),stat:new Set([776,492,473,573]),variable:new Set([284,323,360,484,486,500,535,681,506,263,707,663]),multi:new Set([24,458,751,814,31,42,198,292,331,333,350,541,594,813])});
+/* Reviewed benchmark opponents (itemless, fixed sets), shared with the tactical-scenario engine. */
+const GM_FIXTURES=Object.freeze([
+  {no:149,ab:'multiscale',moves:[245,337],sp:[2,32,0,0,0,32],up:1,dn:3},
+  {no:184,ab:'huge-power',moves:[453,583],sp:[32,32,0,0,2,0],up:1,dn:3},
+  {no:445,ab:'rough-skin',moves:[89,337],sp:[2,32,0,0,0,32],up:1,dn:3}]);
+function gmAttackReviewed(id){
+  const S=GM_ATTACK_SETS;
+  return !!MV[id]&&(S.simple.has(id)||(id===282||id===796)||S.extra.has(id)||S.fixed.has(id)||S.stat.has(id)||S.variable.has(id)||REVIEWED_ALWAYS_CRIT.has(id)||S.multi.has(id)||Object.prototype.hasOwnProperty.call(REVIEWED_TARGET_STAGES,id)||Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)||Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||Object.prototype.hasOwnProperty.call(REVIEWED_DRAIN,id));
+}
+function gmAttackGuardOk(m,a,d){
+  // Guard reviewed fixed-power moves against local metadata drift.
+  if(m.id===542&&(m.pow!==110||m.acc!==70||m.cls!==1||m.t!=='ひこう'||m.maxH!==1))return false;
+  if(m.id===815&&(m.pow!==70||m.acc!==100||m.cls!==1||m.t!=='じめん'||m.maxH!==1))return false;
+  if(m.id===706&&(m.pow!==85||m.acc!==100||m.cls!==0||m.t!=='エスパー'||m.maxH!==1))return false;
+  if(m.id===675&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='あく'||m.maxH!==1))return false;
+  if(m.id===25&&(m.pow!==120||m.acc!==75||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1))return false;
+  if(m.id===402&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='くさ'||m.maxH!==1))return false;
+  if(m.id===398&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='どく'||m.maxH!==1))return false;
+  if(m.id===403&&(m.pow!==75||m.acc!==95||m.cls!==1||m.t!=='ひこう'||m.maxH!==1))return false;
+  if(m.id===231&&(m.pow!==100||m.acc!==75||m.cls!==0||m.t!=='はがね'||m.maxH!==1))return false;
+  if(m.id===348&&(m.pow!==90||m.acc!==100||m.cls!==0||m.t!=='くさ'||m.maxH!==1))return false;
+  if(m.id===529&&(m.pow!==80||m.acc!==95||m.cls!==0||m.t!=='じめん'||m.maxH!==1))return false;
+  if(m.id===280&&(m.pow!==75||m.acc!==100||m.cls!==0||m.t!=='かくとう'||m.maxH!==1))return false;
+  if(m.id===428&&(m.pow!==80||m.acc!==90||m.cls!==0||m.t!=='エスパー'||m.maxH!==1))return false;
+  if(m.id===304&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='ノーマル'||m.maxH!==1))return false;
+  if(m.id===605&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='フェアリー'||m.maxH!==1))return false;
+  if(m.id===914&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='フェアリー'||m.maxH!==1))return false;
+  if(m.id===59&&(m.pow!==110||m.acc!==70||m.cls!==1||m.t!=='こおり'||m.maxH!==1))return false;
+  if(m.id===161&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='ノーマル'||m.maxH!==1))return false;
+  if(m.id===211&&(m.pow!==70||m.acc!==90||m.cls!==0||m.t!=='はがね'||m.maxH!==1))return false;
+  if(m.id===257&&(m.pow!==95||m.acc!==90||m.cls!==1||m.t!=='ほのお'||m.maxH!==1))return false;
+  if(m.id===326&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='エスパー'||m.maxH!==1))return false;
+  if(m.id===405&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='むし'||m.maxH!==1))return false;
+  if(m.id===44&&(m.pow!==60||m.acc!==100||m.cls!==0||m.t!=='あく'||m.maxH!==1))return false;
+  if(m.id===34&&(m.pow!==85||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1))return false;
+  if(m.id===309&&(m.pow!==90||m.acc!==90||m.cls!==0||m.t!=='はがね'||m.maxH!==1))return false;
+  if(m.id===330&&(m.pow!==90||m.acc!==85||m.cls!==1||m.t!=='みず'||m.maxH!==1))return false;
+  if(m.id===503&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='みず'||m.maxH!==1))return false;
+  if(m.id===539&&(m.pow!==90||m.acc!==95||m.cls!==1||m.t!=='あく'||m.maxH!==1))return false;
+  if(m.id===836&&(m.pow!==120||m.acc!==85||m.cls!==0||m.t!=='こおり'||m.maxH!==1))return false;
+  // Pivot attacks: plain immediate single hit; self-switch is outside this objective.
+  if(m.id===369&&(m.pow!==70||m.acc!==100||m.cls!==0||m.t!=='むし'||m.maxH!==1||m.pri))return false;
+  if(m.id===521&&(m.pow!==70||m.acc!==100||m.cls!==1||m.t!=='でんき'||m.maxH!==1||m.pri))return false;
+  if(m.id===812&&(m.pow!==60||m.acc!==100||m.cls!==0||m.t!=='みず'||m.maxH!==1||m.pri))return false;
+  // Rampage attacks: plain first-use single hit; the lock and confusion are multi-turn.
+  if(m.id===200&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ドラゴン'||m.maxH!==1||m.pri))return false;
+  if(m.id===37&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1||m.pri))return false;
+  if(m.id===80&&(m.pow!==120||m.acc!==100||m.cls!==1||m.t!=='くさ'||m.maxH!==1||m.pri))return false;
+  if(m.id===833&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ほのお'||m.maxH!==1||m.pri))return false;
+  // Immediate single-hit attacks with out-of-scope secondary/field/multi-turn effects.
+  if(m.id===253&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='ノーマル'||m.maxH!==1||m.pri))return false;
+  if(m.id===676&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='むし'||m.maxH!==1||m.pri))return false;
+  if(m.id===861&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='こおり'||m.maxH!==1||m.pri))return false;
+  if(m.id===917&&(m.pow!==75||m.acc!==100||m.cls!==1||m.t!=='エスパー'||m.maxH!==1||m.pri))return false;
+  if(m.id===609&&(m.pow!==20||m.acc!==100||m.cls!==0||m.t!=='でんき'||m.maxH!==1||m.pri))return false;
+  if(m.id===679&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='むし'||m.maxH!==1||m.pri))return false;
+  if(m.id===595&&(m.pow!==75||m.acc!==100||m.cls!==1||m.t!=='ほのお'||m.maxH!==1||m.pri))return false;
+  // Fresh independent attacks: Stomping Tantrum uses ordinary power,
+  // never assumes a failed preceding move. Hex/Facade use current status.
+  if(m.id===506&&(m.pow!==65||m.acc!==100||m.cls!==1||m.t!=='ゴースト'||m.maxH!==1))return false;
+  if(m.id===263&&(m.pow!==70||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1))return false;
+  if(m.id===707&&(m.pow!==75||m.acc!==100||m.cls!==0||m.t!=='じめん'||m.maxH!==1))return false;
+  if(m.id===663&&(m.pow!==85||m.acc!==100||m.cls!==0||m.t!=='あく'||m.maxH!==1))return false;
+  // Grav Apple is evaluated in fresh neutral field only; gravity is outside this benchmark.
+  if(m.id===788&&(m.pow!==90||m.acc!==100||m.cls!==0||m.t!=='くさ'||m.maxH!==1||m.tg))return false;
+  if((m.id===492&&!m.e?.fp)||(m.id===473&&!m.e?.ps))return false;
+  if([484,535].includes(m.id)&&[a,d].some(x=>!((WT[x.p.no]||WT[x.p.base])>0)))return false;
+  if([500,681].includes(m.id)&&m.pow!==20)return false;
+  return true;
+}
 function monGuide(p,o={}){
   const mon=o.mon||(no=>'#/p/'+no),lk=o.link||(h=>h);
   /* メガシンカの姿は、元のポケモンの覚える技と、メガシンカ後の特性1つで考える */
@@ -425,11 +514,7 @@ function monGuide(p,o={}){
      Use calculator rolls, not estHit's single representative roll. */
   const benchmarkHTML=s=>{
     if(!['single','double'].includes(s.fmt)||typeof dmgRolls!=='function'||typeof koInfo!=='function')return '';
-    const fixtures=[
-      {no:149,ab:'multiscale',moves:[245,337],sp:[2,32,0,0,0,32],up:1,dn:3},
-      {no:184,ab:'huge-power',moves:[453,583],sp:[32,32,0,0,2,0],up:1,dn:3},
-      {no:445,ab:'rough-skin',moves:[89,337],sp:[2,32,0,0,0,32],up:1,dn:3}
-    ];
+    const fixtures=GM_FIXTURES;
     const build=(q,x,side)=>mkMon(q,side,{...x,moves:x.moves.filter(id=>MV[id]).map(mvObj)});
     // Independent legal support-move scenario; do not alter damage fixtures.
     const tauntEvidence=(a,d)=>{
@@ -472,7 +557,7 @@ function monGuide(p,o={}){
       };
       return layers?reviewedSpikesFollowup(d,layers,follow):reviewedRockFollowup(d,follow);
     };
-    const simple=new Set([89,337,245,453,583,127,401,710,7,8,9,53,57,58,85,94,188,247,242,399,404,406,418,430,442,585,98,421,444,157,411,667,441,56,412,414,224,126,408,438]);
+    const simple=GM_ATTACK_SETS.simple;
     // Restricted double-format benchmark. No inferred partner or opponent team;
     // compare one selected target under one-target and multi-target conditions.
     if(s.fmt==='double'){
@@ -1087,27 +1172,15 @@ function monGuide(p,o={}){
       // Knock Off is evaluated here only against fixtures without held items.
       // Fixed-power immediate single-hit attacks. Additional effects after the
       // hit are not evaluated by this one-use objective (see displayed limits).
-      const extraSimple=new Set([667,441,56,412,414,224,126,408,438,542,815,706,675,25,402,398,403,231,348,529,280,428,304,605,914,59,161,211,257,326,405,44,34,309,330,503,539,836,
-        // Pivot attacks: the one-use damage is an ordinary fixed-power single hit.
-        // The self-switch is positioning, already excluded from this one-use objective (see displayed limits).
-        369,521,812,
-        // Rampage attacks: the first use is an ordinary fixed-power single hit.
-        // The 2-3 turn lock and the self-confusion that follows are multi-turn, excluded here like the switch.
-        200,37,80,833,
-        // Immediate single-hit attacks whose only extra behaviour is out of this one-use objective:
-        // Uproar (253) 3-turn lock, Pollen Puff (676) heals only when aimed at an ally, Ice Spinner (861)
-        // clears terrain (this benchmark is fieldless), Psychic Noise (917) heal-block, Nuzzle (609)
-        // guaranteed paralysis, Lunge (679) / Mystical Fire (595) attack-or-special-attack drop.
-        // These secondary/field/multi-turn effects are not credited here.
-        253,676,861,917,609,679,595]);
+      const extraSimple=GM_ATTACK_SETS.extra;
       // Reviewed fixed-damage attacks: reuse bcalc immunity and current HP handling.
-      const fixedSimple=new Set([69,101,162]);
-      const statSimple=new Set([776,492,473,573]);
-      const variableSimple=new Set([284,323,360,484,486,500,535,681,506,263,707,663]);
+      const fixedSimple=GM_ATTACK_SETS.fixed;
+      const statSimple=GM_ATTACK_SETS.stat;
+      const variableSimple=GM_ATTACK_SETS.variable;
       // Fixed and variable hit counts use the conditional-on-first-hit HP distribution.
       // Repeated accuracy checks after the first hit are included in that distribution.
-      const multiSimple=new Set([24,458,751,814,31,42,198,292,331,333,350,541,594,813]);
-      const supported=id=>!!MV[id]&&(simple.has(id)||(id===282||id===796)||extraSimple.has(id)||fixedSimple.has(id)||statSimple.has(id)||variableSimple.has(id)||REVIEWED_ALWAYS_CRIT.has(id)||multiSimple.has(id)||Object.prototype.hasOwnProperty.call(REVIEWED_TARGET_STAGES,id)||Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)||Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||Object.prototype.hasOwnProperty.call(REVIEWED_DRAIN,id));
+      const multiSimple=GM_ATTACK_SETS.multi;
+      const supported=gmAttackReviewed;
       if(!original.length)return skip('no attacks');
       if(original.some(id=>!supported(id)))return skip('unsupported move',{moves:original.filter(id=>!supported(id))});
       if(opponents.some(o=>o.item||o.disg||o.formErr))return skip('unsupported fixture');
@@ -1136,64 +1209,7 @@ function monGuide(p,o={}){
       const legal=x=>x.moves.length===4&&new Set(x.moves).size===4&&x.moves.every(id=>ls.includes(id)&&(MV[id]||MD[id]))&&locked.every(id=>x.moves.includes(id))&&stab.every(t=>x.moves.some(id=>MV[id]&&mvObj(id).t===t))&&x.sp.length===6&&x.sp.every(n=>Number.isInteger(n)&&n>=0&&n<=32)&&x.sp.reduce((a,b)=>a+b,0)===budget&&budget<=66&&legalItem(x.item);
       const bounds=(a,d,m,screen=false)=>{
         const calcOpt=screen?{...opt,screen:true}:opt;
-        // Guard reviewed fixed-power moves against local metadata drift.
-        if(m.id===542&&(m.pow!==110||m.acc!==70||m.cls!==1||m.t!=='ひこう'||m.maxH!==1))return null;
-        if(m.id===815&&(m.pow!==70||m.acc!==100||m.cls!==1||m.t!=='じめん'||m.maxH!==1))return null;
-        if(m.id===706&&(m.pow!==85||m.acc!==100||m.cls!==0||m.t!=='エスパー'||m.maxH!==1))return null;
-        if(m.id===675&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='あく'||m.maxH!==1))return null;
-        if(m.id===25&&(m.pow!==120||m.acc!==75||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1))return null;
-        if(m.id===402&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='くさ'||m.maxH!==1))return null;
-        if(m.id===398&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='どく'||m.maxH!==1))return null;
-        if(m.id===403&&(m.pow!==75||m.acc!==95||m.cls!==1||m.t!=='ひこう'||m.maxH!==1))return null;
-        if(m.id===231&&(m.pow!==100||m.acc!==75||m.cls!==0||m.t!=='はがね'||m.maxH!==1))return null;
-        if(m.id===348&&(m.pow!==90||m.acc!==100||m.cls!==0||m.t!=='くさ'||m.maxH!==1))return null;
-        if(m.id===529&&(m.pow!==80||m.acc!==95||m.cls!==0||m.t!=='じめん'||m.maxH!==1))return null;
-        if(m.id===280&&(m.pow!==75||m.acc!==100||m.cls!==0||m.t!=='かくとう'||m.maxH!==1))return null;
-        if(m.id===428&&(m.pow!==80||m.acc!==90||m.cls!==0||m.t!=='エスパー'||m.maxH!==1))return null;
-        if(m.id===304&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='ノーマル'||m.maxH!==1))return null;
-        if(m.id===605&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='フェアリー'||m.maxH!==1))return null;
-        if(m.id===914&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='フェアリー'||m.maxH!==1))return null;
-        if(m.id===59&&(m.pow!==110||m.acc!==70||m.cls!==1||m.t!=='こおり'||m.maxH!==1))return null;
-        if(m.id===161&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='ノーマル'||m.maxH!==1))return null;
-        if(m.id===211&&(m.pow!==70||m.acc!==90||m.cls!==0||m.t!=='はがね'||m.maxH!==1))return null;
-        if(m.id===257&&(m.pow!==95||m.acc!==90||m.cls!==1||m.t!=='ほのお'||m.maxH!==1))return null;
-        if(m.id===326&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='エスパー'||m.maxH!==1))return null;
-        if(m.id===405&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='むし'||m.maxH!==1))return null;
-        if(m.id===44&&(m.pow!==60||m.acc!==100||m.cls!==0||m.t!=='あく'||m.maxH!==1))return null;
-        if(m.id===34&&(m.pow!==85||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1))return null;
-        if(m.id===309&&(m.pow!==90||m.acc!==90||m.cls!==0||m.t!=='はがね'||m.maxH!==1))return null;
-        if(m.id===330&&(m.pow!==90||m.acc!==85||m.cls!==1||m.t!=='みず'||m.maxH!==1))return null;
-        if(m.id===503&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='みず'||m.maxH!==1))return null;
-        if(m.id===539&&(m.pow!==90||m.acc!==95||m.cls!==1||m.t!=='あく'||m.maxH!==1))return null;
-        if(m.id===836&&(m.pow!==120||m.acc!==85||m.cls!==0||m.t!=='こおり'||m.maxH!==1))return null;
-        // Pivot attacks: plain immediate single hit; self-switch is outside this objective.
-        if(m.id===369&&(m.pow!==70||m.acc!==100||m.cls!==0||m.t!=='むし'||m.maxH!==1||m.pri))return null;
-        if(m.id===521&&(m.pow!==70||m.acc!==100||m.cls!==1||m.t!=='でんき'||m.maxH!==1||m.pri))return null;
-        if(m.id===812&&(m.pow!==60||m.acc!==100||m.cls!==0||m.t!=='みず'||m.maxH!==1||m.pri))return null;
-        // Rampage attacks: plain first-use single hit; the lock and confusion are multi-turn.
-        if(m.id===200&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ドラゴン'||m.maxH!==1||m.pri))return null;
-        if(m.id===37&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1||m.pri))return null;
-        if(m.id===80&&(m.pow!==120||m.acc!==100||m.cls!==1||m.t!=='くさ'||m.maxH!==1||m.pri))return null;
-        if(m.id===833&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ほのお'||m.maxH!==1||m.pri))return null;
-        // Immediate single-hit attacks with out-of-scope secondary/field/multi-turn effects.
-        if(m.id===253&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='ノーマル'||m.maxH!==1||m.pri))return null;
-        if(m.id===676&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='むし'||m.maxH!==1||m.pri))return null;
-        if(m.id===861&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='こおり'||m.maxH!==1||m.pri))return null;
-        if(m.id===917&&(m.pow!==75||m.acc!==100||m.cls!==1||m.t!=='エスパー'||m.maxH!==1||m.pri))return null;
-        if(m.id===609&&(m.pow!==20||m.acc!==100||m.cls!==0||m.t!=='でんき'||m.maxH!==1||m.pri))return null;
-        if(m.id===679&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='むし'||m.maxH!==1||m.pri))return null;
-        if(m.id===595&&(m.pow!==75||m.acc!==100||m.cls!==1||m.t!=='ほのお'||m.maxH!==1||m.pri))return null;
-        // Fresh independent attacks: Stomping Tantrum uses ordinary power,
-        // never assumes a failed preceding move. Hex/Facade use current status.
-        if(m.id===506&&(m.pow!==65||m.acc!==100||m.cls!==1||m.t!=='ゴースト'||m.maxH!==1))return null;
-        if(m.id===263&&(m.pow!==70||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1))return null;
-        if(m.id===707&&(m.pow!==75||m.acc!==100||m.cls!==0||m.t!=='じめん'||m.maxH!==1))return null;
-        if(m.id===663&&(m.pow!==85||m.acc!==100||m.cls!==0||m.t!=='あく'||m.maxH!==1))return null;
-        // Grav Apple is evaluated in fresh neutral field only; gravity is outside this benchmark.
-        if(m.id===788&&(m.pow!==90||m.acc!==100||m.cls!==0||m.t!=='くさ'||m.maxH!==1||m.tg))return null;
-        if((m.id===492&&!m.e?.fp)||(m.id===473&&!m.e?.ps))return null;
-        if([484,535].includes(m.id)&&[a,d].some(x=>!((WT[x.p.no]||WT[x.p.base])>0)))return null;
-        if([500,681].includes(m.id)&&m.pow!==20)return null;
+        if(!gmAttackGuardOk(m,a,d))return null;
         if(!moveUsable(m,{a,d}).ok||(m.maxH>1&&!multiSimple.has(m.id))||m.prot||[a,d].some(x=>CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)))return null;
         if(m.pri>0&&typeof PRIO_BLOCK!=='undefined'&&PRIO_BLOCK.has(d.ab)&&a.ab!=='mold-breaker')return null;
         if(multiSimple.has(m.id)){
