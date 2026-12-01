@@ -389,6 +389,22 @@ const hpSpreadIds=[284,323];
 const hpSpreadCoverage=DC.filter(x=>x.moves?.some(id=>hpSpreadIds.includes(id)));
 console.log('double HP-dependent spread coverage '+JSON.stringify(hpSpreadCoverage));
 ok(hpSpreadCoverage.length>0&&hpSpreadCoverage.every(x=>!(x.unsupportedAttacks||[]).some(id=>hpSpreadIds.includes(id))),'ダブル：ふんか・しおふきの限定評価');
+// Doubles drain must never credit the maximum damage as guaranteed recovery.
+const doubleDrainAudit=await pg.evaluate(()=>{
+ const failures=[];let total=0;
+ for(const [id,ratio] of Object.entries(REVIEWED_DRAIN)){
+  const m={id:Number(id),drain:100*ratio[0]/ratio[1],tg:0,maxH:1};
+  for(const hp of [1,84,168])for(const low of [0,1,20,80])for(const connected of [false,true]){
+   const a={hp,max:168,item:null,ab:'pressure',stg:{}},d={hp:50,ab:'pressure',item:null};
+   const before=JSON.stringify(a),v=reviewedDoublePostAttack(a,m,d,100,connected,low);
+   const expected=Math.min(168,hp+Math.round((connected?Math.min(50,low):0)*ratio[0]/ratio[1]));
+   total++;if(!v||v.hp!==expected||JSON.stringify(a)!==before)failures.push({id,hp,low,connected,expected,actual:v?.hp});
+  }
+ }
+ return {total,failures};
+});
+console.log('double drain audit '+JSON.stringify(doubleDrainAudit));
+ok(doubleDrainAudit.total===192&&!doubleDrainAudit.failures.length,'ダブル吸収技：最小ダメージ・HP上限・入力不変');
 const doubleMissing=DC.flatMap(x=>x.unsupportedAttacks||[]).reduce((a,id)=>(a[id]=(a[id]||0)+1,a),{});
 console.log('double excluded attack frequency '+JSON.stringify(Object.entries(doubleMissing).sort((a,b)=>b[1]-a[1])));
 ok(DC.filter(x=>x.jointReason?.includes('unsupported attack')).every(x=>x.unsupportedAttacks.length>0),'ダブルの未対応攻撃技を具体的に記録');
