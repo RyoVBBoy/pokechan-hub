@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {priceSensitivity} from './pricing-model.mjs';
+import {priceSensitivity,aiCostCeiling} from './pricing-model.mjs';
 const allowed=new Set(['dashboard-preview.html','weekly-metrics.mjs','pricing-model.mjs']);
 const server=createServer(async(req,res)=>{
   const name=req.url?.slice(1);
@@ -26,6 +26,16 @@ try{
       const expected=priceSensitivity({price:480,members:2500,aiPerMember:60,fixed:150000}).map(r=>[fmt(r.price)+'円',fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers)]);
       assert.equal(await rows.count(),4);
       for(let i=0;i<4;i++)assert.deepEqual(await rows.nth(i).locator('td').allTextContents(),expected[i]);
+      const opts={price:480,members:2500,aiPerMember:60,fixed:150000};
+      const ceilingText=n=>n===null?'算出不可（会員数・収益条件を確認）':fmt(n)+'円/月';
+      const profit=await page.locator('#profit').textContent();
+      assert.ok(profit.includes('損益分岐の会員1人あたりAI原価上限：'+ceilingText(aiCostCeiling(opts,0))));
+      assert.ok(profit.includes('年間利益1000万円を維持するAI原価上限：'+ceilingText(aiCostCeiling(opts,10000000))));
+      await page.locator('#members').fill('0');
+      await page.click('#calc');
+      assert.equal((await page.locator('#profit').textContent()).split('算出不可（会員数・収益条件を確認）').length,3);
+      await page.locator('#members').fill('2500');
+      await page.click('#calc');
       const region=page.getByRole('region',{name:'料金比較表（横スクロール可能）'});
       await region.focus();
       assert.equal(await region.evaluate(el=>el===document.activeElement),true);
