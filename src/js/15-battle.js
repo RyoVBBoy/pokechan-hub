@@ -937,13 +937,14 @@ function reviewedSetupState(me,id,op){
 // 105 Recover / 303 Slack Off / 135 Soft-Boiled / 208 Milk Drink / 456 (reviewed 1/2 heals).
 // 234 Morning Sun / 235 Synthesis / 236 Moonlight heal exactly 1/2 with no weather; the
 // weather-dependent amount is outside this weatherless benchmark, and no typing change occurs.
-const REVIEWED_DIRECT_HEAL=new Set([105,303,135,208,456,234,235,236]);
+// 791 Life Dew heals a flat 1/4 (the ally heal in doubles is a separate target, not modeled here).
+const REVIEWED_DIRECT_HEAL=new Set([105,303,135,208,456,234,235,236,791]);
 function reviewedDirectHeal(a,id,canAct){
   if(!REVIEWED_DIRECT_HEAL.has(id)||typeof canAct!=='boolean'||!Number.isInteger(a.hp)||!Number.isInteger(a.max)||a.max<1||a.hp<0||a.hp>a.max)return null;
   if(a.healblock||a.volatiles?.healblock)return null;
   const out={...a,stg:{...a.stg}};
   if(!canAct||a.hp===0||a.hp===a.max)return out;
-  out.hp=Math.min(a.max,a.hp+Math.round(a.max/2));
+  out.hp=Math.min(a.max,a.hp+(id===791?Math.floor(a.max/4):Math.round(a.max/2)));
   return out;
 }
 /* Restricted one-action recovery scenario. The caller provides the actual

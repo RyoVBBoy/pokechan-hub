@@ -1372,11 +1372,11 @@ console.log('non-Ghost Curse audit '+JSON.stringify(curseAudit));
 ok(curseAudit.total===484&&!curseAudit.failed.length,'のろい：非ゴースト・特性補正・上限・型不明の除外');
 const RH=await pg.evaluate(()=>{
   const rows=[],availability=[];
-  for(const id of [105,303,135,208,456,234,235,236]){
+  for(const id of [105,303,135,208,456,234,235,236,791]){
     availability.push({id,present:!!MD[id]&&!MV[id]});
     for(const max of [1,2,9,10,159,160,167,168,201])for(const hp of [...new Set([0,1,Math.floor(max/2),Math.max(0,max-1),max])])for(const canAct of [false,true]){
       const a={hp,max,stg:{atk:1,def:0,spa:0,spd:0,spe:0}},before=JSON.stringify(a),out=reviewedDirectHeal(a,id,canAct);
-      const expected=canAct&&hp>0?Math.min(max,hp+Math.floor((max+1)/2)):hp;
+      const expected=canAct&&hp>0?Math.min(max,hp+(id===791?Math.floor(max/4):Math.floor((max+1)/2))):hp;
       rows.push({id,max,hp,canAct,error:!out||out.hp!==expected||JSON.stringify(a)!==before||out.stg===a.stg});
     }
   }
