@@ -31,6 +31,15 @@ try{
       await page.click('#sample');await page.locator('#data').fill('{}');await page.click('#run');
       assert.match(await page.locator('#rows tr').first().textContent(),/未確認/);
       assert.match(await page.locator('#source').textContent(),/手入力・出典未検証/);
+      for(const invalid of ['[]','[{}]','null','42','"text"','true','{']){
+        await page.click('#sample');await page.click('#run');
+        assert.equal(await page.locator('#rows tr').count(),5);
+        await page.locator('#data').fill(invalid);await page.click('#run');
+        assert.equal(await page.locator('#rows tr').count(),0);
+        assert.equal(await page.locator('#reject').textContent(),'');
+        assert.equal(await page.locator('#source').textContent(),'未集計');
+        assert.match(await page.locator('#error').textContent(),/集計できません/);
+      }
       await page.locator('#members').fill('2500');await page.locator('#ai').fill('60');await page.locator('#fixed').fill('150000');await page.click('#calc');
       assert.match(await page.locator('#profit').textContent(),/年間換算利益/);
       await page.locator('#price').fill('501');await page.click('#calc');
