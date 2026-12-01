@@ -579,6 +579,34 @@ const CONDITIONAL_ATTACK_AUDIT=await pg.evaluate(()=>{
 });
 console.log('conditional attack audit '+JSON.stringify(CONDITIONAL_ATTACK_AUDIT));
 ok(CONDITIONAL_ATTACK_AUDIT.total===28&&!CONDITIONAL_ATTACK_AUDIT.failed.length,'条件付き攻撃技4種 '+JSON.stringify(CONDITIONAL_ATTACK_AUDIT));
+// Pivot (self-switch) attacks: the one-use objective admits them only because the immediate
+// damage is an ordinary fixed-power single hit. The switch effect is positioning, excluded here.
+// Guard metadata, confirm nothing defers the hit (no priority/charge/recharge/multi), and verify
+// the shared calculator returns a plain 16-roll distribution that tracks type effectiveness.
+const PIVOT_ATTACK_AUDIT=await pg.evaluate(()=>{
+  const spec=[[369,70,0,'むし'],[521,70,1,'でんき'],[812,60,0,'みず']];
+  const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const rows=[],opt={format:'single',spread:false,crit:false,protean:false,noNext:true};
+  const neutral={...mk(143),p:{...byNo[143],t:['ノーマル']}};
+  const immuneDef={でんき:{...mk(143),p:{...byNo[143],t:['じめん']}}};
+  const weakDef={むし:{...mk(143),p:{...byNo[143],t:['エスパー']}},でんき:{...mk(143),p:{...byNo[143],t:['ひこう']}},みず:{...mk(143),p:{...byNo[143],t:['じめん']}}};
+  const weather=B.weather;B.weather=null;
+  try{
+    for(const [id,pow,cls,t] of spec){
+      const m=mvObj(id),a={...mk(445),p:{...byNo[445],t:['ノーマル']}},k=MDK[id].split('|')[0];
+      rows.push({id,label:'metadata',pass:m.pow===pow&&m.acc===100&&m.cls===cls&&m.t===t&&m.minH===1&&m.maxH===1&&!m.pri&&!MCHG.has(k)&&!MRECH.has(k)});
+      // Plain 16-roll single hit against a neutral target.
+      const r=dmgRolls(a,m,neutral,opt);
+      rows.push({id,label:'plain rolls',pass:Array.isArray(r)&&r.length===16&&!r.dist&&!r.fband&&r.every(Number.isFinite)&&r.every(n=>n>0)});
+      // Effectiveness tracks an ordinary typed attack: immune → 0, super-effective → larger.
+      if(immuneDef[t])rows.push({id,label:'immune',pass:dmgRolls(a,m,immuneDef[t],opt).every(n=>n===0)});
+      rows.push({id,label:'super effective',pass:dmgRolls(a,m,weakDef[t],opt)[0]>dmgRolls(a,m,neutral,opt)[0]});
+    }
+  }finally{B.weather=weather;}
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('pivot attack audit '+JSON.stringify(PIVOT_ATTACK_AUDIT));
+ok(PIVOT_ATTACK_AUDIT.total>=9&&!PIVOT_ATTACK_AUDIT.failed.length,'ピボット攻撃技（とんぼがえり・ボルトチェンジ・クイックターン）の一撃ダメージ '+JSON.stringify(PIVOT_ATTACK_AUDIT));
 const CR=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(65),p:{...byNo[65],t:['ノーマル']}},rows=[];
