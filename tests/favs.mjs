@@ -147,16 +147,24 @@ for(const W of [390,1280]){
   ok(pg.errs.length===0,W+'：エラーなし '+pg.errs.join('|'));
   await pg.ctx.close();
 }
-/* ⑤ ログイン中：端末Aで登録 → 端末Bに伝わる → Bで外す → Aに伝わる */
-{const A=await page('sakura');await A.goto(URL0+'#/dex');await A.waitForSelector('#dl .row [data-fav]');await A.waitForTimeout(1200);
-  await A.click('#dl .row [data-fav="3"]');await A.waitForTimeout(1800);
+/* ⑤ ログイン中：端末Aで登録 → 端末Bに伝わる → Bで外す → Aに伝わる
+   （2026/12/01 監査：決まった秒数の待ちをやめ、サーバー・画面がその状態になるまで待つ。CI の遅い機械で落ちないように） */
+const until=async(f,ms=15000)=>{const t=Date.now();while(Date.now()-t<ms){try{if(await f())return true}catch(e){}await new Promise(r=>setTimeout(r,150))}return false};
+const synced=pg=>pg.waitForFunction(()=>typeof SYNC!=='undefined'&&SYNC.state&&SYNC.state!=='busy'&&typeof AUTH!=='undefined'&&!!AUTH.user,null,{timeout:20000}).catch(()=>{});
+{const A=await page('sakura');await A.goto(URL0+'#/dex');await A.waitForSelector('#dl .row [data-fav]');await synced(A);
+  await A.click('#dl .row [data-fav="3"]');
+  await until(async()=>{const r=await call('/api/me/favs',TK.sakura);return r[1].favs&&r[1].favs['3']&&r[1].favs['3'].on===1});
   let r=await call('/api/me/favs',TK.sakura);ok(r[1].favs&&r[1].favs['3']&&r[1].favs['3'].on===1,'ログイン中はサーバーにも保存 '+JSON.stringify(r[1]));
-  const B=await page('sakura',{width:1280,height:900});await B.goto(URL0+'#/dex');await B.waitForSelector('#dl .row [data-fav]');await B.waitForTimeout(1500);
+  const B=await page('sakura',{width:1280,height:900});await B.goto(URL0+'#/dex');await B.waitForSelector('#dl .row [data-fav]');
+  await B.waitForFunction(()=>typeof favOn==='function'&&favOn(3),null,{timeout:15000}).catch(()=>{});
   ok(await B.evaluate(()=>favOn(3)),'別の端末に伝わる');
+  await B.waitForFunction(()=>document.querySelector('#dl .row [data-fav="3"]')?.getAttribute('aria-pressed')==='true',null,{timeout:5000}).catch(()=>{});
   ok((await pressed(B,'#dl .row [data-fav="3"]'))[0]==='true','別の端末の一覧も ★');
-  await B.click('#dl .row [data-fav="3"]');await B.waitForTimeout(1800);
+  await B.click('#dl .row [data-fav="3"]');
+  await until(async()=>{const r=await call('/api/me/favs',TK.sakura);return r[1].favs['3'].on===0});
   r=await call('/api/me/favs',TK.sakura);ok(r[1].favs['3'].on===0,'外したこともサーバーに');
-  await A.evaluate(()=>teamSync(true));await A.waitForTimeout(1200);
+  await A.evaluate(()=>teamSync(true));
+  await A.waitForFunction(()=>!favOn(3),null,{timeout:15000}).catch(()=>{});
   ok(!(await A.evaluate(()=>favOn(3))),'外したことが別の端末にも伝わる');
   /* ログアウトしても端末の分は残る（消さない）。ほかの人のサーバーの分とは混ざらない */
   r=await call('/api/me/favs',TK.ren);ok(!r[1].favs||!r[1].favs['3'],'ほかの人のサーバーの分と混ざらない');

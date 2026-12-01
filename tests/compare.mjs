@@ -35,5 +35,14 @@ for(const theme of ['dark','light']){
   ok(!errs.length,'エラーなし '+errs.join(' / '));
   await ctx.close();
 }
+/* 手で書いた匹数（ページの説明・データの出典）が、図鑑のデータの匹数とずれていないか */
+{const ctx=await b.newContext({locale:'ja-JP'});const pg=await ctx.newPage();
+  await pg.route('**/*',r=>new URL(r.request().url()).protocol==='file:'?r.continue():r.fulfill({status:404,body:''}));
+  await pg.goto(URL0+'#/');await pg.waitForFunction(()=>typeof P!=='undefined'&&P.length>100);
+  const r=await pg.evaluate(()=>({n:P.length,desc:document.querySelector('meta[name=description]').content,src:Object.values(SRC).map(x=>x.note||'').join(' ')}));
+  const nums=t=>[...t.matchAll(/収録ポケモン(\d+)匹/g)].map(m=>+m[1]);
+  ok(nums(r.desc).length&&nums(r.desc).every(x=>x===r.n),`ページの説明の匹数が図鑑と同じ（${nums(r.desc)}・${r.n}）`);
+  ok(nums(r.src).every(x=>x===r.n),`データの出典の匹数が図鑑と同じ（${nums(r.src)}・${r.n}）`);
+  await ctx.close()}
 await b.close();
 console.log(process.exitCode?'compare: NG':`compare: OK（${n}項目）`);

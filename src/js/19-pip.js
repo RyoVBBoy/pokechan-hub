@@ -239,14 +239,26 @@ async function pipBuild(){
 function pipStart(){
   const msg=t=>{const el=document.getElementById('pip-msg');if(el)el.textContent=t};
   if(PIP.state!=='ready'){pipBuild();return}
-  const v=PIP.vid;const p=v.play();if(p&&p.catch)p.catch(()=>{});
+  const v=PIP.vid;
+  /* 2026/12/01 監査：前は頼んだだけで「PiPで表示中です」と出していた（iPhone の webkitSetPresentationMode は失敗しても何も言わない）。
+     いまは端末の合図（enterpictureinpicture・webkitpresentationmodechanged）で開いた・閉じたを確かめてから書く。PIP.on＝いま開いているか */
+  const onMsg=()=>msg(L(`PiPで表示中です。再生中は${SEG_()}秒ごとに次のカード、一時停止でそのカードに止まります。ホームやゲームに切り替えても残ります。`,`Showing in PiP. While playing it moves to the next card every ${SEG_()}s; pause to hold a card. It stays when you switch to the game.`));
+  if(!v.__pipL){v.__pipL=1;
+    const set=on=>{if(PIP.on===on)return;PIP.on=on;if(on)onMsg();else msg(L('PiPを閉じました。もう一度「PiPで表示」を押すと開きます。','PiP closed. Press the button again to reopen it.'))};
+    v.addEventListener('enterpictureinpicture',()=>set(true));v.addEventListener('leavepictureinpicture',()=>set(false));
+    v.addEventListener('webkitpresentationmodechanged',()=>set(v.webkitPresentationMode==='picture-in-picture'))}
+  const p=v.play();if(p&&p.catch)p.catch(()=>{});
+  const failMsg=e=>msg(L('PiPを開けませんでした（','Could not open PiP (')+(e&&(e.name||e.message)||e||'')+L('）。下の動画の右上にある「PiP」アイコンを押して開いてください。','). Use the PiP icon on the video below.'));
+  /* 合図が来なければ、開いたと書かない */
+  const verify=()=>setTimeout(()=>{if(!PIP.on&&!(document.pictureInPictureElement===v)&&v.webkitPresentationMode!=='picture-in-picture')msg(L('PiPが開いたか確かめられませんでした。開いていなければ、下の動画の右上にある「PiP」アイコンを押してください。','Could not confirm that PiP opened. If it did not, use the PiP icon on the video below.'))},1500);
   try{
-    if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')&&!v.requestPictureInPicture){v.webkitSetPresentationMode('picture-in-picture');msg(L(`PiPで表示中です。再生中は${SEG_()}秒ごとに次のカード、一時停止でそのカードに止まります。`,`Showing in PiP. While playing it moves to the next card every ${SEG_()}s; pause to hold a card.`));return}
-    if(v.requestPictureInPicture){v.requestPictureInPicture().then(()=>msg(L(`PiPで表示中です。再生中は${SEG_()}秒ごとに次のカード、一時停止でそのカードに止まります。ホームやゲームに切り替えても残ります。`,`Showing in PiP. While playing it moves to the next card every ${SEG_()}s; pause to hold a card. It stays when you switch to the game.`))).catch(e=>{
-      if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){try{v.webkitSetPresentationMode('picture-in-picture');return}catch(_){}}
-      msg(L('PiPを開けませんでした（','Could not open PiP (')+(e.name||e.message||e)+L('）。下の動画の右上にある「PiP」アイコンを押して開いてください。','). Use the PiP icon on the video below.'))});return}
+    msg(L('PiPを開いています…','Opening PiP…'));
+    if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')&&!v.requestPictureInPicture){v.webkitSetPresentationMode('picture-in-picture');verify();return}
+    if(v.requestPictureInPicture){v.requestPictureInPicture().then(()=>{PIP.on=true;onMsg()}).catch(e=>{
+      if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){try{v.webkitSetPresentationMode('picture-in-picture');verify();return}catch(_){}}
+      failMsg(e)});return}
     msg(L('このブラウザはPiPに対応していません。下の動画を再生して使ってください。','This browser does not support PiP. Play the video below instead.'));
-  }catch(e){msg(L('PiPを開けませんでした（','Could not open PiP (')+(e.message||e)+L('）。下の動画の「PiP」アイコンからも開けます。','). You can also use the PiP icon on the video below.'))}
+  }catch(e){failMsg(e)}
 }
 
 
