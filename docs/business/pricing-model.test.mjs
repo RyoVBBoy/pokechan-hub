@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {scenario,requiredMembers,aiCostCeiling,annualTrajectory,plannedAiCalls} from './pricing-model.mjs';
+import {scenario,requiredMembers,aiCostCeiling,annualTrajectory,plannedAiCalls,priceSensitivity} from './pricing-model.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
 const v=scenario({price:480,members:2500,aiPerMember:60,freeAiCost:50000,fixed:100000});
 near(v.gross,1200000); near(v.net,1200000/1.1);
@@ -63,3 +63,20 @@ for(const price of [300,390,480,500])for(const members of [1000,2500,5000])for(c
   assert.equal(aiCostCeiling(opts,target),60);
 }
 assert.equal(aiCostCeiling({price:0,members:1,otherRevenue:1e20}),null);
+
+const gridOptions={members:2500,aiPerMember:60,fixed:150000};
+const grid=priceSensitivity(gridOptions);
+assert.deepEqual(grid.map(r=>r.price),[300,390,480,500]);
+for(const row of grid){
+  const opts={...gridOptions,price:row.price};
+  near(row.monthlyProfit,scenario(opts).monthlyProfit);
+  near(row.annualizedProfit,scenario(opts).annualizedProfit);
+  for(const [n,target] of [[row.breakEvenMembers,0],[row.targetMembers,10000000]]){
+    assert.ok(n>0);
+    assert.ok(scenario({...opts,members:n}).annualizedProfit>=target);
+    assert.ok(scenario({...opts,members:n-1}).annualizedProfit<target);
+  }
+}
+assert.equal(priceSensitivity({aiPerMember:500},[300])[0].targetMembers,null);
+for(const prices of [[],[300,300],[501],['300'],null])assert.throws(()=>priceSensitivity({},prices),RangeError);
+assert.throws(()=>priceSensitivity({},[300],-1),RangeError);
