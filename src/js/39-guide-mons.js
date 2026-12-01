@@ -481,9 +481,9 @@ function monGuide(p,o={}){
       // Psychic Fangs: neutral-field damage, screen-breaking damage already tested separately.
       const doubleFangsReviewed=[706].filter(id=>{const m=MV[id]&&mvObj(id);return m&&m.pow===85&&m.acc===100&&m.cls===0&&m.t==='エスパー'&&!m.tg&&m.minH===1&&m.maxH===1&&!m.pri&&mfl(m,'c')&&mfl(m,'b');});
       // Reviewed physical single-target attacks: secondary effects and critical-hit probability remain outside the noncritical benchmark.
-      const doubleDirectReviewed=[[398,80,100,'どく'],[348,90,100,'くさ'],[529,80,95,'じめん'],[44,60,100,'あく'],[34,85,100,'ノーマル'],[211,70,90,'はがね'],[231,100,75,'はがね'],[675,80,100,'あく'],[428,80,90,'エスパー'],[280,75,100,'かくとう'],[402,80,100,'くさ'],[309,90,90,'はがね'],[25,120,75,'ノーマル'],[836,120,85,'こおり'],[663,85,100,'あく'],[263,70,100,'ノーマル'],[707,75,100,'じめん'],[776,80,100,'かくとう'],[369,70,100,'むし'],[812,60,100,'みず'],[200,120,100,'ドラゴン'],[37,120,100,'ノーマル']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===0&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0&&mfl(m,'c')===![402,836].includes(id);}).map(([id])=>id);
+      const doubleDirectReviewed=[[398,80,100,'どく'],[348,90,100,'くさ'],[529,80,95,'じめん'],[44,60,100,'あく'],[34,85,100,'ノーマル'],[211,70,90,'はがね'],[231,100,75,'はがね'],[675,80,100,'あく'],[428,80,90,'エスパー'],[280,75,100,'かくとう'],[402,80,100,'くさ'],[309,90,90,'はがね'],[25,120,75,'ノーマル'],[836,120,85,'こおり'],[663,85,100,'あく'],[263,70,100,'ノーマル'],[707,75,100,'じめん'],[776,80,100,'かくとう'],[369,70,100,'むし'],[812,60,100,'みず'],[200,120,100,'ドラゴン'],[37,120,100,'ノーマル'],[861,80,100,'こおり'],[609,20,100,'でんき']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===0&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0&&mfl(m,'c')===![402,836].includes(id);}).map(([id])=>id);
       // Reviewed single-target special attacks. No secondary-effect or critical probability simulation.
-      const doubleSpecialReviewed=[[542,110,70,'ひこう'],[815,70,100,'じめん'],[403,75,95,'ひこう'],[405,90,100,'むし'],[914,80,100,'フェアリー'],[539,90,95,'あく'],[326,80,100,'エスパー'],[503,80,100,'みず'],[161,80,100,'ノーマル'],[796,140,95,'はがね'],[521,70,100,'でんき'],[80,120,100,'くさ']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
+      const doubleSpecialReviewed=[[542,110,70,'ひこう'],[815,70,100,'じめん'],[403,75,95,'ひこう'],[405,90,100,'むし'],[914,80,100,'フェアリー'],[539,90,95,'あく'],[326,80,100,'エスパー'],[503,80,100,'みず'],[161,80,100,'ノーマル'],[796,140,95,'はがね'],[521,70,100,'でんき'],[80,120,100,'くさ'],[253,90,100,'ノーマル'],[676,90,100,'むし'],[917,75,100,'エスパー']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
       // Discharge / Sludge Wave: all adjacent targets, restricted damage and ally HP loss only.
       const doubleAdjacentReviewed=[[435,80,'でんき'],[482,95,'どく']].filter(([id,pow,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===100&&m.cls===1&&m.t===type&&m.tg===2&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
       const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...doubleAdjacentReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number),...Object.keys(REVIEWED_DRAIN).map(Number).filter(id=>MV[id]&&!mvObj(id).tg&&mvObj(id).maxH===1&&mvObj(id).drain===100*REVIEWED_DRAIN[id][0]/REVIEWED_DRAIN[id][1])].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
@@ -1093,7 +1093,12 @@ function monGuide(p,o={}){
         369,521,812,
         // Rampage attacks: the first use is an ordinary fixed-power single hit.
         // The 2-3 turn lock and the self-confusion that follows are multi-turn, excluded here like the switch.
-        200,37,80,833]);
+        200,37,80,833,
+        // Immediate single-hit attacks whose only extra behaviour is out of this one-use objective:
+        // Uproar (253) 3-turn lock, Pollen Puff (676) heals only when aimed at an ally, Ice Spinner (861)
+        // clears terrain (this benchmark is fieldless), Psychic Noise (917) heal-block, Nuzzle (609)
+        // guaranteed paralysis. These secondary/field/multi-turn effects are not credited here.
+        253,676,861,917,609]);
       // Reviewed fixed-damage attacks: reuse bcalc immunity and current HP handling.
       const fixedSimple=new Set([69,101,162]);
       const statSimple=new Set([776,492,473,573]);
@@ -1169,6 +1174,12 @@ function monGuide(p,o={}){
         if(m.id===37&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1||m.pri))return null;
         if(m.id===80&&(m.pow!==120||m.acc!==100||m.cls!==1||m.t!=='くさ'||m.maxH!==1||m.pri))return null;
         if(m.id===833&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ほのお'||m.maxH!==1||m.pri))return null;
+        // Immediate single-hit attacks with out-of-scope secondary/field/multi-turn effects.
+        if(m.id===253&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='ノーマル'||m.maxH!==1||m.pri))return null;
+        if(m.id===676&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='むし'||m.maxH!==1||m.pri))return null;
+        if(m.id===861&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='こおり'||m.maxH!==1||m.pri))return null;
+        if(m.id===917&&(m.pow!==75||m.acc!==100||m.cls!==1||m.t!=='エスパー'||m.maxH!==1||m.pri))return null;
+        if(m.id===609&&(m.pow!==20||m.acc!==100||m.cls!==0||m.t!=='でんき'||m.maxH!==1||m.pri))return null;
         // Fresh independent attacks: Stomping Tantrum uses ordinary power,
         // never assumes a failed preceding move. Hex/Facade use current status.
         if(m.id===506&&(m.pow!==65||m.acc!==100||m.cls!==1||m.t!=='ゴースト'||m.maxH!==1))return null;

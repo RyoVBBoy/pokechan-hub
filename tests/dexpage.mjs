@@ -666,6 +666,47 @@ const SETUP_ADD_AUDIT=await pg.evaluate(()=>{
 });
 console.log('setup add audit '+JSON.stringify(SETUP_ADD_AUDIT));
 ok(SETUP_ADD_AUDIT.total===20&&!SETUP_ADD_AUDIT.failed.length,'積み技（せいちょう・とぐろをまく・ギアチェンジ・とおぼえ・かたづける）のランク変化 '+JSON.stringify(SETUP_ADD_AUDIT));
+// Immediate-damage attacks whose only extra behaviour is out of this one-use objective.
+const MISC_IMMEDIATE_AUDIT=await pg.evaluate(()=>{
+  const spec=[[253,90,1,'ノーマル'],[676,90,1,'むし'],[861,80,0,'こおり'],[917,75,1,'エスパー'],[609,20,0,'でんき']];
+  const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const rows=[],opt={format:'single',spread:false,crit:false,protean:false,noNext:true};
+  const neutral={...mk(143),p:{...byNo[143],t:['はがね']}};
+  const weather=B.weather;B.weather=null;
+  try{
+    for(const [id,pow,cls,t] of spec){
+      const m=mvObj(id),a={...mk(445),p:{...byNo[445],t:['ノーマル']}},k=MDK[id].split('|')[0];
+      rows.push({id,label:'metadata',pass:m.pow===pow&&m.acc===100&&m.cls===cls&&m.t===t&&m.minH===1&&m.maxH===1&&!m.pri&&!m.tg&&!MCHG.has(k)&&!MRECH.has(k)});
+      const r=dmgRolls(a,m,neutral,opt);
+      rows.push({id,label:'plain rolls',pass:Array.isArray(r)&&r.length===16&&!r.dist&&!r.fband&&r.every(Number.isFinite)&&r.every(n=>n>0)});
+    }
+  }finally{B.weather=weather;}
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('misc immediate audit '+JSON.stringify(MISC_IMMEDIATE_AUDIT));
+ok(MISC_IMMEDIATE_AUDIT.total===10&&!MISC_IMMEDIATE_AUDIT.failed.length,'即時ダメージ技（さわぐ・かふんだんご・アイススピナー・サイコノイズ・ほっぺすりすり）'+JSON.stringify(MISC_IMMEDIATE_AUDIT));
+// Audit requirement: rampage moves are single-target (so a random choice yields one damage value)
+// and resolve as one action (the multi-turn lock is not simulated), including in doubles.
+const RAMPAGE_TARGET_AUDIT=await pg.evaluate(()=>{
+  const rows=[];
+  for(const id of [200,37,80,833,253]){
+    const m=mvObj(id);
+    rows.push({id,pass:m.tg===0&&m.minH===1&&m.maxH===1});
+  }
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('rampage target audit '+JSON.stringify(RAMPAGE_TARGET_AUDIT));
+ok(RAMPAGE_TARGET_AUDIT.total===5&&!RAMPAGE_TARGET_AUDIT.failed.length,'暴れる系・さわぐは単体対象・一度の行動として扱う '+JSON.stringify(RAMPAGE_TARGET_AUDIT));
+// Audit requirement: Coil's accuracy boost is not a damage stat stage and is therefore not
+// represented; only Attack and Defense change, and the engine's stage object has no accuracy field.
+const COIL_ACC_AUDIT=await pg.evaluate(()=>{
+  const me={p:{t:['どく'],no:23},hp:150,max:150,ab:'pressure',item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0},formErr:false};
+  const out=reviewedSetupState(me,489,{ab:'pressure'});
+  const keys=out?Object.keys(out.stg).sort().join(','):'';
+  return {noAccField:keys==='atk,def,spa,spd,spe',onlyAtkDef:!!out&&out.stg.atk===1&&out.stg.def===1&&out.stg.spa===0&&out.stg.spd===0&&out.stg.spe===0};
+});
+console.log('coil accuracy audit '+JSON.stringify(COIL_ACC_AUDIT));
+ok(COIL_ACC_AUDIT.noAccField&&COIL_ACC_AUDIT.onlyAtkDef,'とぐろをまく：命中ランクは非対応・攻撃と防御のみ変化 '+JSON.stringify(COIL_ACC_AUDIT));
 const CR=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(65),p:{...byNo[65],t:['ノーマル']}},rows=[];
