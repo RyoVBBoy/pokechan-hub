@@ -1004,7 +1004,10 @@ function reviewedStatusState(a,id,d){
   // Will-O-Wisp cannot burn Fire-types; Toxic cannot poison Poison/Steel-types.
   const immuneType={86:['でんき','じめん'],137:['でんき'],261:['ほのお'],92:['どく','はがね']}[id];
   if(d.p.t.some(t=>immuneType.includes(t)))return {blocked:true,reason:'type'};
-  const immuneAb={86:['limber','volt-absorb','lightning-rod','motor-drive'],137:['limber'],261:['water-veil','water-bubble','thermal-exchange','flash-fire'],92:['immunity','poison-heal','pastel-veil']}[id];
+  // Poison Heal is NOT poison immunity: Toxic still lands, but the holder gains HP instead of taking
+  // residual damage. That recovery is not modelled here, so Poison-Heal targets fall through to the
+  // unsupported path below rather than being treated as blocked. Immunity / Pastel Veil truly prevent poison.
+  const immuneAb={86:['limber','volt-absorb','lightning-rod','motor-drive'],137:['limber'],261:['water-veil','water-bubble','thermal-exchange','flash-fire'],92:['immunity','pastel-veil']}[id];
   if(['magic-bounce','good-as-gold','comatose','purifying-salt'].includes(d.ab)||immuneAb.includes(d.ab)||(a.ab==='prankster'&&d.p.t.includes('あく')))return {blocked:true,reason:'ability or priority'};
   if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
   const state={...d,stg:{...d.stg},status:spec[1]};

@@ -933,6 +933,26 @@ const STA=await pg.evaluate(()=>{
   return {total,failures};
 });
 ok(STA.total===69&&!STA.failures.length,'状態異常命中率：命中回避ランク・無効条件・どくどく・へびにらみ・特性・元データ保持 '+JSON.stringify(STA.failures));
+// Status-user ability interaction matrix over every Champions ability: a user ability must leave the
+// status action untouched (applies to a neutral poisonable target) unless it is in the explicit
+// interacting set, which is conservatively unsupported. This documents and locks the classification.
+const STUA=await pg.evaluate(()=>{
+  const failures=[],abn=Object.keys(ABN);
+  const target={p:{t:['ノーマル']},hp:100,max:100,ab:'pressure',item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0}};
+  for(const ab of abn){
+    const user={p:{t:['ノーマル']},hp:100,max:100,ab,item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0},formErr:false};
+    const v=reviewedStatusState(user,92,target),interact=STATUS_USER_INTERACT.has(ab);
+    if(interact){if(v!==null)failures.push({ab,reason:'interact-should-be-null'});}
+    else if(!v||v.blocked||v.state.status!=='tox')failures.push({ab,reason:'inert-should-apply',v});
+  }
+  // Poison Heal target: Toxic is NOT blocked as immune; the recovery case is conservatively
+  // unsupported (null), never reported as immunity.
+  const ph=reviewedStatusState(target,92,{...target,ab:'poison-heal'});
+  const phBlocked=ph&&ph.blocked;
+  return {total:abn.length,failures,poisonHealNotImmune:ph===null&&!phBlocked};
+});
+console.log('status user ability matrix '+JSON.stringify({total:STUA.total,failures:STUA.failures,poisonHeal:STUA.poisonHealNotImmune}));
+ok(STUA.total>=200&&!STUA.failures.length&&STUA.poisonHealNotImmune,'状態異常の使用側特性分類：全特性の相互作用マトリクス・ポイズンヒール '+JSON.stringify(STUA.failures));
 const STE=await pg.evaluate(()=>{
   let total=0;const failures=[];
   for(const hp of [1,50,100])for(const order of [null,-1,0,1])for(const acc of [0,85,90,100])for(const plain of [0,30,100])for(const modified of [0,15,150]){
