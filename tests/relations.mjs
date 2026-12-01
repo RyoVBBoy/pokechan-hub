@@ -244,5 +244,22 @@ async function page(who,vp={width:390,height:844}){
   ok(true,'「表示する」で1件だけ読める');
   ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '));
   await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'none'})}
+/* 13. 返事が届かないまま読み直して送り直しても、同じ番号（サーバーに届いていれば二重にならない） */
+{const pg=await page('sakura');
+  await pg.goto(URL0+'#/messages/ren');await pg.waitForSelector('#dm-t',{timeout:8000});await pg.waitForTimeout(2100);
+  const sent=[];let drop=true;
+  await pg.route('**/api/dm/send',async r=>{sent.push(JSON.parse(r.request().postData()).cid);
+    if(drop){drop=false;/* サーバーには届くが、返事は届かない */
+      const q=r.request();await w.fetch(new Request('https://x.dev/api/dm/send',{method:'POST',headers:{...q.headers(),'cf-connecting-ip':'10.4.0.1'},body:q.postData()}),env,{waitUntil(){}});return r.abort()}
+    return r.fallback()});
+  await pg.fill('#dm-t','とどいたか分からない送信');await pg.click('#dm-send');
+  await pg.waitForFunction(()=>document.querySelector('#dm-warn').classList.contains('bad'),null,{timeout:8000});
+  await pg.reload();await pg.waitForSelector('#dm-t',{timeout:8000});
+  await pg.waitForFunction(()=>document.querySelector('#dm-t').value==='とどいたか分からない送信',null,{timeout:5000}).catch(()=>{});
+  await pg.waitForTimeout(2100);
+  await pg.click('#dm-send');await pg.waitForFunction(()=>!document.querySelector('#dm-t').value,null,{timeout:8000}).catch(()=>{});
+  ok(sent.length===2&&sent[0]===sent[1],'読み直したあとの送り直しも同じ番号 '+JSON.stringify(sent));
+  const l=(await call('/api/dm/with/sakura',TK.ren))[1].msgs.filter(m=>m.body==='とどいたか分からない送信');ok(l.length===1,'相手には1件だけ '+l.length);
+  ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '))}
 await b.close();
 console.log(process.exitCode?'relations: NG':`relations: OK（${n}項目）`);

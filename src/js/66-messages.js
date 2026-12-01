@@ -92,9 +92,11 @@ function dmHl(body,k){const t=esc(body);if(!k)return t;const e=esc(k);const i=t.
 /* 書きかけのメッセージ（2026/12/01）：会話ごとに端末に残す（localStorage pcdmdraft、ログインしている人ごと・30日）。送れたら消す。アカウントを変えると消す */
 const DMD_KEY='pcdmdraft';
 function dmDraftAll(){try{return JSON.parse(localStorage.getItem(DMD_KEY)||'{}')||{}}catch(e){return {}}}
-function dmDraftGet(k){const me=typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';const a=dmDraftAll()[me];const d=a&&a[k];return d&&Date.now()-d.at<30*864e5?d.t:''}
-function dmDraftSet(k,t){const me=typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';if(!me)return;const all=dmDraftAll();const a=all[me]=all[me]||{};
-  if(t)a[k]={t:String(t).slice(0,600),at:Date.now()};else delete a[k];try{localStorage.setItem(DMD_KEY,JSON.stringify(all))}catch(e){}}
+function dmDraftRaw(k){const me=typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';const a=dmDraftAll()[me];const d=a&&a[k];return d&&Date.now()-d.at<30*864e5?d:null}
+function dmDraftGet(k){const d=dmDraftRaw(k);return d?d.t:''}
+/* cid＝その文を送ろうとしたときの番号。返事が届かないまま読み直しても、同じ文なら同じ番号で送り直す（届いていれば二重にならない） */
+function dmDraftSet(k,t,cid){const me=typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';if(!me)return;const all=dmDraftAll();const a=all[me]=all[me]||{};
+  if(t){const old=a[k];a[k]={t:String(t).slice(0,600),at:Date.now(),...(cid?{cid}:old&&old.cid&&old.t===String(t).slice(0,600)?{cid:old.cid}:{})}}else delete a[k];try{localStorage.setItem(DMD_KEY,JSON.stringify(all))}catch(e){}}
 async function dmListView(){
   dmStop();setHeader('メッセージ');
   const kind=dmKind();
@@ -265,7 +267,8 @@ async function dmTalkView(o){
   let pend=null;
   const newCid=()=>{try{return [...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,12)}};
   sb.onclick=async()=>{const v=ta.value.trim();if(!v||sb.disabled)return;sb.disabled=true;
-    if(!pend||pend.v!==v)pend={v,cid:newCid()};
+    if(!pend||pend.v!==v){const d=dmDraftRaw(dk);pend={v,cid:d&&d.cid&&d.t.trim()===v?d.cid:newCid()}}
+    dmDraftSet(dk,ta.value,pend.cid);
     warn.textContent='送信中…';warn.classList.remove('bad');
     try{const r=await authFetch('/api/dm/send',convId?{conv:convId,body:v,cid:pend.cid}:{to:u.handle,body:v,cid:pend.cid});convId=r.conv;pend=null;
       /* 送っている間に書きかえた文は消さない */

@@ -31,8 +31,11 @@ let REL_MIG=false;
 async function relMigrate(){
   if(REL_MIG||!(typeof AUTH!=='undefined'&&AUTH.profile))return;REL_MIG=true;
   const s=muted();if(!s.size)return;
-  for(const h of [...s]){try{await authFetch('/api/me/relation',{handle:h,kind:'mute'});s.delete(h)}catch(e){if(e.status===404)s.delete(h)}}
-  lsW('pcmute',[...s]);
+  /* 移している途中で別の人に切りかわったら、残りを新しい人に送らない（切りかえで端末のミュートは userLocalReset が消す） */
+  const who=AUTH.user&&AUTH.user.uid;
+  for(const h of [...s]){if(!AUTH.user||AUTH.user.uid!==who||!AUTH.profile)return;
+    try{await authFetch('/api/me/relation',{handle:h,kind:'mute'});s.delete(h)}catch(e){if(e.status===404)s.delete(h)}}
+  if(AUTH.user&&AUTH.user.uid===who)lsW('pcmute',[...s]);
 }
 /* #/relations：ミュート・ブロックしているアカウントの一覧と解除 */
 async function relationsView(){
