@@ -4,10 +4,10 @@
 /* 2026/12/01：iOS のステータスバー（時計のあたり）をタップしたときの「一番上へ」は、ページそのもの（ルート）のスクロールにしか効かない。
    iPhone・iPad（iOS の WebKit）では、ページそのものでスクロールする（html.rs）。Android・パソコンは今までどおり body の中。
    ・ホーム画面から開いたとき：いつも（アドレスバーがないので、上の理由が当てはまらない）
-   ・Safari のタブ：RS_SAFARI_TAB が true のとき。アドレスバーが縮むと下のメニューの位置が変わるので、iPhone の実機で確かめてから true にする
+   ・Safari のタブ：RS_SAFARI_TAB が true のとき（いまは true。アドレスバーが縮むと下のメニューの位置が変わるので、iPhone の実機で確かめてから true にした）
    切りかえ：アドレスに ?rootscroll=1 / ?rootscroll=0 を付けて開くと、その端末で必ずルート／必ず body（localStorage pcrootscroll に覚える。?rootscroll=auto で元に戻す）。
    スクロールの合図は SCROLL_EV で受ける（ページそのもののスクロールは html ではなく window に届くため） */
-const RS_SAFARI_TAB=false;
+const RS_SAFARI_TAB=true;  /* 2026/12/01 依頼主が iPhone の Safari のタブで確かめて「問題なし」 */
 const IOS_WK=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const ROOT_SCROLL=(()=>{let f=null;
   try{const m=/[?&]rootscroll=(1|0|auto)\b/.exec(location.search);

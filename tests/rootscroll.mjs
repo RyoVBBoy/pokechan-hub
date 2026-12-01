@@ -1,6 +1,6 @@
 // ステータスバーをタップして一番上へ（2026/12/01）：iPhone・iPad（iOS の WebKit）では、スクロールを body の中からページそのもの（ルート）に移す。
 // iOS のステータスバーのタップは、ルートのスクロールにしか効かないため（ルートがスクロールの箱なら、OS がそのまま一番上へ戻す）。
-// ・ホーム画面から開いたとき：いつも ／ Safari のタブ：RS_SAFARI_TAB（00-start.js）が true のとき、または ?rootscroll=1 で開いた端末
+// ・ホーム画面から開いたとき・Safari のタブ（RS_SAFARI_TAB＝true）の両方。?rootscroll=0 で開いた端末は body の中のまま
 // ・Android・パソコンは今までどおり body の中
 // ここで確かめること（自動）：どの端末でどちらになるか・ルートがスクロールの箱か・まわりの動き（見出し・下のメニュー・画面の固定・
 //   キーボードでページが動いたときの戻し・選ぶ画面・戻る/進む・タブの記憶・入力・引っぱって更新）・Safari のアドレスバーが縮むときのまね
@@ -49,7 +49,9 @@ const Y=pg=>pg.evaluate(()=>scrY());
 
 /* ---- 1. どの端末でどちらになるか ---- */
 for(const [lab,opt,want] of [
-  ['iPhone の Safari のタブ（RS_SAFARI_TAB=false のあいだ）',{dev:'iphone'},'body'],
+  ['iPhone の Safari のタブ',{dev:'iphone'},'root'],
+  ['iPad の Safari のタブ',{dev:'ipad',w:820,h:1180},'root'],
+  ['iPhone の Safari のタブでも pcrootscroll=0 なら body',{dev:'iphone',force:'0'},'body'],
   ['iPhone のホーム画面（navigator.standalone）',{dev:'iphone',standalone:true},'root'],
   ['iPhone のホーム画面（display-mode）',{dev:'iphone',media:true},'root'],
   ['iPad（MacIntel＋タッチ）のホーム画面',{dev:'ipad',w:820,h:1180,media:true},'root'],
@@ -61,19 +63,19 @@ for(const [lab,opt,want] of [
 ]){const pg=await page(opt);const m=await mode(pg);ok(want==='root'?isRoot(m):isBody(m),`${lab} → ${want} `+JSON.stringify(m));
   ok(!pg.errs.length,lab+'：エラーなし '+pg.errs.join(' / '));await pg.ctx.close()}
 
-/* ?rootscroll=1 で Safari のタブでも使える（端末に覚え、アドレスからは消す）・?rootscroll=auto で元に戻す */
-{const pg=await page({dev:'iphone',q:'?rootscroll=1'});let m=await mode(pg);
+/* ?rootscroll=0 でその端末だけ止める（端末に覚え、アドレスからは消す）・?rootscroll=auto で元に戻す */
+{const pg=await page({dev:'iphone',q:'?rootscroll=0'});let m=await mode(pg);
   const u=await pg.evaluate(()=>({s:location.search,h:location.hash,f:localStorage.getItem('pcrootscroll')}));
-  ok(isRoot(m)&&u.s===''&&u.h==='#/tools'&&u.f==='1','?rootscroll=1：ルートになり、アドレスから消え、端末に覚える '+JSON.stringify([m,u]));
+  ok(isBody(m)&&u.s===''&&u.h==='#/tools'&&u.f==='0','?rootscroll=0：body の中になり、アドレスから消え、端末に覚える '+JSON.stringify([m,u]));
   /* 読み直したあとも同じになることは、ここでは確かめない：Chromium の file:// では読み直しの直後に、前のページで保存した値がまれに見えない
      （テストの道具の都合。サイトに何もしない空のページでは起きず、起動の前に localStorage に書くと起きた）。
-     「覚えた値（pcrootscroll=1）で開くとルートになる」ことは下の Safari のタブの確かめ（force:'1'）で確かめている */
+     「覚えた値（pcrootscroll=0）で開くと body になる」ことは上の force:'0' で確かめている */
   await pg.goto(URL0+'?rootscroll=auto#/dex');await pg.waitForTimeout(800);m=await mode(pg);
-  ok(isBody(m)&&await pg.evaluate(()=>localStorage.getItem('pcrootscroll')===null&&location.search===''),'?rootscroll=auto：元の決め方（Safari のタブは body）に戻る');
+  ok(isRoot(m)&&await pg.evaluate(()=>localStorage.getItem('pcrootscroll')===null&&location.search===''),'?rootscroll=auto：元の決め方（Safari のタブもルート）に戻る');
   await pg.ctx.close()}
 
-/* ---- 2. ルートでスクロールするときの動き（Safari のタブ＝?rootscroll=1 と、ホーム画面） ---- */
-for(const [lab,opt] of [['Safari のタブ',{dev:'iphone',force:'1',inset:0}],['ホーム画面',{dev:'iphone',standalone:true}]]){
+/* ---- 2. ルートでスクロールするときの動き（Safari のタブと、ホーム画面） ---- */
+for(const [lab,opt] of [['Safari のタブ',{dev:'iphone',inset:0}],['ホーム画面',{dev:'iphone',standalone:true}]]){
   const pg=await page(opt);ok(isRoot(await mode(pg)),lab+'：ルート');
   const tbGap=opt.inset===0?8:24;
   const bx=await pg.evaluate(()=>({x:getComputedStyle(document.body).overflowX,sw:document.scrollingElement.scrollWidth,iw:innerWidth,sr:history.scrollRestoration}));
@@ -180,7 +182,7 @@ for(const [lab,opt] of [['Safari のタブ',{dev:'iphone',force:'1',inset:0}],['
    iPhone の Safari のタブでは、ページを下へ動かすとアドレスバーが縮み、画面が縦に長くなり、下の余白（safe-area-inset-bottom）が 0→34px になる。
    ここではその2つを同時に起こして、下のメニューがいつも画面の中・ホームバーの上にあり、位置の変化がなめらか（0.25秒）か確かめる。本物の Safari の動きは実機で確かめる */
 if(!WK){
-  const pg=await page({dev:'iphone',force:'1',w:390,h:664,inset:0});
+  const pg=await page({dev:'iphone',w:390,h:664,inset:0});
   await go(pg,'#/dex');await wheel(pg,600);
   const bar=()=>pg.evaluate(()=>{const t=document.querySelector('.tabbar').getBoundingClientRect();
     return{H:innerHeight,gap:+(innerHeight-t.bottom).toFixed(1),top:Math.round(t.top),app:parseFloat(getComputedStyle(document.querySelector('.app')).paddingBottom)}});
@@ -199,7 +201,6 @@ if(!WK){
   await pg.ctx.close();
   /* 動きを減らす設定では、なめらかにせずすぐ切りかえる */
   const ctx=await b.newContext({viewport:{width:390,height:664},hasTouch:true,isMobile:true,userAgent:UA.iphone,locale:'ja-JP',reducedMotion:'reduce'});
-  await ctx.addInitScript(()=>{try{localStorage.setItem('pcrootscroll','1')}catch(e){}});
   const p2=await ctx.newPage();await p2.route(/^https?:/,r=>r.abort());await p2.goto(URL0+'#/dex');await p2.waitForTimeout(700);
   ok(await p2.evaluate(()=>getComputedStyle(document.querySelector('.tabbar')).transitionProperty)!=='bottom','動きを減らす設定：メニューの位置は動かさずに切りかえる');
   await ctx.close();
