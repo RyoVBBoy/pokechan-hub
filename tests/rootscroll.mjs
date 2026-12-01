@@ -42,7 +42,9 @@ const go=async(pg,h)=>{await pg.evaluate(h=>{location.hash=h},h);await pg.waitFo
 const mode=pg=>pg.evaluate(()=>({rs:document.documentElement.classList.contains('rs'),root:SCROLLER===document.scrollingElement,
   htmlY:getComputedStyle(document.documentElement).overflowY,bodyY:getComputedStyle(document.body).overflowY}));
 const isBody=m=>!m.rs&&!m.root&&m.bodyY==='auto'&&m.htmlY==='hidden',isRoot=m=>m.rs&&m.root&&m.htmlY==='auto'&&m.bodyY==='visible';
-const wheel=async(pg,dy)=>{await pg.mouse.move(pg.viewportSize().width/2,400);await pg.mouse.wheel(0,dy);await pg.waitForTimeout(450)};
+/* 下へ動かす：Chromium はホイールの操作（指の代わり）。WebKit（Linux 版・タッチあり）はホイールの操作でページが動かないので、
+   SCROLLER を直接動かす（スクロールの箱と合図は確かめられるが、指の操作そのものではない） */
+const wheel=async(pg,dy)=>{if(WK)await pg.evaluate(dy=>SCROLLER.scrollBy(0,dy),dy);else{await pg.mouse.move(pg.viewportSize().width/2,400);await pg.mouse.wheel(0,dy)}await pg.waitForTimeout(450)};
 const Y=pg=>pg.evaluate(()=>scrY());
 
 /* ---- 1. どの端末でどちらになるか ---- */
@@ -95,6 +97,7 @@ for(const [lab,opt] of [['Safari のタブ',{dev:'iphone',force:'1',inset:0}],['
   /* 画面の固定：設定の画面（body.sm-lock）を開いている間はルートが止まる。
      開いている間にページが動いても（iPhone はキーボードを出すとページを動かす）、閉じたら元の位置に戻る */
   await go(pg,'#/dex');await wheel(pg,800);const y0=await Y(pg);
+  ok(y0>300,lab+'：この先の「位置はそのまま」を確かめるため、ページが下に動いている '+y0);
   await pg.evaluate(()=>settingsOpen());await pg.waitForTimeout(500);
   r=await pg.evaluate(()=>({lock:document.body.classList.contains('sm-lock'),ov:getComputedStyle(document.documentElement).overflowY,y:scrY()}));
   ok(r.lock&&r.ov==='hidden'&&r.y===y0,lab+'：設定の画面の間はルートが止まる '+JSON.stringify(r)+' '+y0);
