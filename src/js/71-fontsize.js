@@ -29,7 +29,11 @@ SM_PAGES.fs={ic:I.textsize||(I.textsize='<path d="M3.5 18.5 8 6.5l4.5 12M5.2 14.
         <div class="fs-dots" aria-hidden="true">${FS_STEPS.map((_,i)=>`<i class="${i<=v?'on':''}"></i>`).join('')}</div></div>
       <span class="fs-a fs-a2" aria-hidden="true">Aa</span></div>
       <p class="fs-cur" id="fs-cur">${FS_STEPS[v][1]}</p></div>
-    <p class="dr-note">この端末だけに保存され、サイト全体の文字の大きさがすぐに変わります。</p>`}};
+    <p class="dr-note">この端末だけに保存され、サイト全体の文字の大きさがすぐに変わります。</p>
+    <label class="dr-row pv-row fs-zoom">${drRowIn(I.search,'ページを2本の指で拡大する（試験中）','ブラウザの拡大を使えるようにします。文字サイズの「とても大きい」より大きくしたいときに',`<input type="checkbox" class="pv-sw" id="fs-zoom"${document.documentElement.classList.contains('zoom-ok')?' checked':''} role="switch" aria-checked="${document.documentElement.classList.contains('zoom-ok')}" aria-label="ページを2本の指で拡大する">`)}</label>`}};
+document.addEventListener('change',e=>{const z=e.target;if(!z||z.id!=='fs-zoom')return;const on=z.checked;
+  try{localStorage.setItem('pczoom',on?'on':'off')}catch(err){}zoomApply(on);z.setAttribute('aria-checked',String(on));
+  toast(on?'2本の指でページを拡大できます（もとに戻すには、ここをオフに）':'ページの拡大をやめました')});
 /* スライダーを動かしたら、その場で全体に反映（読み直さない） */
 document.addEventListener('input',e=>{const r=e.target;if(!r||r.id!=='fs-r')return;
   const i=+r.value;fsSet(i);r.setAttribute('aria-valuetext',FS_STEPS[i][1]);

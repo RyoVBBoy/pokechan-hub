@@ -34,4 +34,18 @@ if(ROOT_SCROLL){try{history.scrollRestoration='manual'}catch(e){}
 const scrTo=(a,b)=>typeof a==='object'?SCROLLER.scrollTo(a):SCROLLER.scrollTo(a||0,b||0);
 
 /* iPhone の Safari は「拡大しない」設定を無視するので、2本指でのズームとダブルタップのズームをここで止める（2026/11/03） */
-['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+/* ページの拡大（2026/12/01 監査・依頼主の決定「元に戻せる形で用意、iPhone で確かめてから採用」）：
+   ZOOM_OK のときだけ、viewport の制限・2本指の止め・html/body の touch-action を外し、ブラウザの拡大を使えるようにする（WCAG 1.4.4・1.4.10）。
+   はじめはオフ（いままでどおり）。?zoom=1／0 を付けて開くか、設定の「文字サイズ」の切りかえで、この端末に覚える（localStorage pczoom）。
+   画像を大きく見る画面（twViewer）は自分の拡大のまま（画像は touch-action:none）。全員に使うときは ZOOM_DEFAULT を true に */
+const ZOOM_DEFAULT=false;
+const ZOOM_OK=(()=>{try{const q=new URLSearchParams(location.search).get('zoom');
+  if(q==='1'||q==='0'){localStorage.setItem('pczoom',q==='1'?'on':'off');const u=new URL(location.href);u.searchParams.delete('zoom');history.replaceState(null,'',u.pathname+u.search+u.hash)}
+  const v=localStorage.getItem('pczoom');return v==='on'?true:v==='off'?false:ZOOM_DEFAULT}catch(e){return ZOOM_DEFAULT}})();
+function zoomApply(on){
+  const m=document.querySelector('meta[name=viewport]');
+  if(m)m.setAttribute('content',on?'width=device-width, initial-scale=1.0, viewport-fit=cover':'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover');
+  document.documentElement.classList.toggle('zoom-ok',!!on);
+}
+if(ZOOM_OK)zoomApply(true);
+['gesturestart','gesturechange'].forEach(t=>document.addEventListener(t,e=>{if(!document.documentElement.classList.contains('zoom-ok'))e.preventDefault()},{passive:false}));

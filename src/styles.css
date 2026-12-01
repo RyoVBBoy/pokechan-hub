@@ -1911,7 +1911,7 @@ body::before{inset:0;background:
 .dx-cond{font-size:12.5px;color:var(--dim);line-height:1.5}
 .dx-src{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-radius:10px;background:var(--acc-t)}
 .dx-src-k{font-size:12px;font-weight:700;color:var(--dim)}
-.srcb-l{white-space:normal;text-align:left;min-height:32px;background:var(--bg)}
+.srcb-l{white-space:normal;max-width:100%;flex-wrap:wrap;text-align:left;min-height:32px;background:var(--bg)}
 .srcb-l b{font-weight:700}.srcb-l em{font-style:normal;color:var(--dim);margin-left:2px}
 /* 右下の雷のボタン：スマホでも名前（相性）を見せる。投稿のときは今までどおり */
 .fab:not([data-mode=post]){flex-direction:column;gap:0}
@@ -3837,3 +3837,6 @@ body.gkcm-on{overflow:hidden}
 #dm-res mark{background:var(--acc-t);color:inherit;border-radius:3px;padding:0 1px}
 .dm-m.dm-hit .dm-b{outline:2px solid var(--acc);outline-offset:2px}
 .dm-st{font-size:11px;color:var(--dim);text-align:right;margin-top:2px;width:100%}
+
+/* ページの拡大を使うとき（00-start.js の ZOOM_OK） */
+html.zoom-ok,html.zoom-ok body{touch-action:auto}
