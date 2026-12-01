@@ -1,0 +1,64 @@
+// どの呼び出しも、合言葉・ログイン・本人・会話のメンバーを確かめているか（2026/12/01 監査）。サーバーだけ（画面なし）
+import path from 'node:path';
+import {makeD1} from './d1mock.mjs';
+const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
+const URL0='file://'+path.join(ROOT,'dist/index.html');
+const PID='pokechan-test',SHOT=process.env.SHOT||'';
+const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+const kp=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+const jwk={...(await crypto.subtle.exportKey('jwk',kp.publicKey)),kid:'k1',use:'sig',alg:'RS256'};
+const T0=Math.floor(Date.now()/1000);
+const tok=async uid=>{const h=enc({alg:'RS256',kid:'k1',typ:'JWT'}),p=enc({iss:'https://securetoken.google.com/'+PID,aud:PID,sub:uid,iat:T0-10,exp:T0+3600,auth_time:T0-10,email:uid+'@example.com'});
+  return h+'.'+p+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',kp.privateKey,new TextEncoder().encode(h+'.'+p))).toString('base64url')};
+globalThis.caches={default:{match:async()=>null,put:async()=>{}}};
+const realFetch=globalThis.fetch;
+globalThis.fetch=async u=>String(u).includes('securetoken@system.gserviceaccount.com')?new Response(JSON.stringify({keys:[jwk]})):new Response('',{status:404});
+const w=(await import(path.join(ROOT,'worker/dist/worker.js'))).default;
+const env={DB:makeD1(),FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123'};
+let clock=Date.now()-6e4;const realNow=Date.now;Date.now=()=>clock;
+const call=async(p,t,body)=>{clock+=3e3;const h={'content-type':'application/json','cf-connecting-ip':'10.1.0.1',origin:'null'};if(t)h.authorization='Bearer '+t;
+  const r=await w.fetch(new Request('https://x.dev'+p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined}),env,{waitUntil(){}});return[r.status,await r.json().catch(()=>({}))]};
+let n=0;const fail=m=>{console.error('NG',m);process.exitCode=1};const ok=(c,m)=>{n++;if(!c)fail(m)};
+
+let ipN=0;
+/* 管理用の合言葉の総当たり止め（同じ接続元で8回）に当たらないよう、呼ぶたびに接続元を変える */
+const raw=async(p,{method='GET',body,auth,admin}={})=>{clock+=3e3;const h={'content-type':'application/json','cf-connecting-ip':'10.7.'+((++ipN>>8)&255)+'.'+(ipN&255),origin:'null'};
+  if(auth)h.authorization='Bearer '+auth;if(admin)h['x-admin-token']=admin;
+  const r=await w.fetch(new Request('https://x.dev'+p,{method,headers:h,body:body?JSON.stringify(body):undefined}),env,{waitUntil(){}});return[r.status,await r.json().catch(()=>({}))]};
+const TK={};
+for(const [id,h] of [['uA','alice'],['uB','bob'],['uC','carol']]){TK[h]=await tok(id);ok((await raw('/api/me',{method:'POST',auth:TK[h],body:{handle:h,name:h,bio:'',agree:true}}))[0]===200,'プロフィール '+h)}
+/* 1. 管理用：合言葉なし・違う合言葉・ふつうのログインでは、どれも 401（中身を返さない） */
+const ADMIN=[['GET','/api/admin/banned'],['GET','/api/admin/collect'],['GET','/api/admin/hits'],['GET','/api/admin/news'],['GET','/api/admin/quota'],['GET','/api/admin/recent'],['GET','/api/admin/reports'],['GET','/api/admin/season-teams'],['GET','/api/admin/tips'],['GET','/api/admin/contacts'],
+  ['POST','/api/admin/ban'],['POST','/api/admin/collect/decide'],['POST','/api/admin/collect/find'],['POST','/api/admin/collect/list'],['POST','/api/admin/collect/run'],['POST','/api/admin/collect/source'],['POST','/api/admin/delete'],['POST','/api/admin/dismiss'],
+  ['POST','/api/admin/news/post'],['POST','/api/admin/news/run'],['POST','/api/admin/news/src'],['POST','/api/admin/rankbot'],['POST','/api/admin/season-teams'],['POST','/api/admin/seasons'],['POST','/api/admin/tips/hide'],['POST','/api/admin/tips/post'],['POST','/api/admin/official']];
+for(const [m,p] of ADMIN){
+  for(const [lab,o] of [['合言葉なし',{}],['違う合言葉',{admin:'wrong-token-xxxx'}],['ふつうのログイン',{auth:TK.alice}]]){
+    const [s,j]=await raw(p,{method:m,body:m==='POST'?{}:undefined,...o});ok(s===401||s===403,`${m} ${p}：${lab}で断る（${s}）`);ok(!JSON.stringify(j).match(/"(reports|notes|users|hits|contacts|banned)":\[/),`${p}：${lab}で中身を返さない`)}}
+/* 2. ログインが要るもの：ログインなしでは 401 */
+const NEED=[['GET','/api/me'],['POST','/api/me'],['POST','/api/me/avatar'],['GET','/api/me/bookmarks'],['POST','/api/me/card'],['POST','/api/me/delete'],['POST','/api/me/dmfrom'],['POST','/api/me/dmreceipts'],['GET','/api/me/favs'],['GET','/api/me/memo'],['POST','/api/me/private'],
+  ['POST','/api/me/relation'],['GET','/api/me/relations'],['GET','/api/me/teams'],['POST','/api/me/teams'],['GET','/api/dm'],['POST','/api/dm/group'],['GET','/api/dm/search?q=a'],['POST','/api/dm/send'],['GET','/api/dm/unread'],['GET','/api/dm/1'],['GET','/api/dm/with/bob'],
+  ['POST','/api/dm/1/read'],['POST','/api/dm/1/leave'],['GET','/api/dm/1/msg/1'],['POST','/api/dm/1/msg/1/report'],['POST','/api/follow'],['POST','/api/follow/answer'],['GET','/api/follow/requests'],['GET','/api/notifs'],['POST','/api/notifs/seen'],
+  ['POST','/api/notes'],['POST','/api/notes/1/like'],['POST','/api/notes/1/repost'],['POST','/api/notes/1/bookmark'],['POST','/api/notes/1/delete'],['POST','/api/notes/1/report'],['GET','/api/battles'],['POST','/api/battles'],['POST','/api/battles/1/delete'],['POST','/api/media']];
+for(const [m,p] of NEED){const [s]=await raw(p,{method:m,body:m==='POST'?{}:undefined});ok(s===401||(p==='/api/media'&&s>=400),`${m} ${p}：ログインなしは断る（${s}）`)}
+/* 3. ほかの人のもの（オブジェクトごとの確かめ） */
+const an=(await raw('/api/notes',{method:'POST',auth:TK.alice,body:{body:'アリスの投稿'}}))[1].id;
+ok((await raw(`/api/notes/${an}/delete`,{method:'POST',auth:TK.bob}))[0]===404,'ほかの人の投稿は消せない');
+ok((await raw(`/api/notes/${an}`,{}))[0]===200,'（消えていない）');
+const dm=(await raw('/api/dm/send',{method:'POST',auth:TK.alice,body:{to:'bob',body:'ボブへのひみつ'}}))[1];ok(dm.conv>0,'1対1の会話');
+for(const [m,p] of [['GET',`/api/dm/${dm.conv}`],['GET',`/api/dm/${dm.conv}/msg/${dm.msg.id}`],['POST',`/api/dm/${dm.conv}/msg/${dm.msg.id}/report`],['POST',`/api/dm/${dm.conv}/leave`]]){
+  const [s,j]=await raw(p,{method:m,auth:TK.carol,body:m==='POST'?{}:undefined});ok(s===404&&!JSON.stringify(j).includes('ひみつ'),`${m} ${p}：会話に入っていない人は 404（${s}）`)}
+ok((await raw('/api/dm/send',{method:'POST',auth:TK.carol,body:{conv:dm.conv,body:'わりこみ'}}))[0]===404,'入っていない会話には送れない');
+await raw(`/api/dm/${dm.conv}/read`,{method:'POST',auth:TK.carol});
+ok(!(await env.DB.prepare(`SELECT COUNT(*) AS c FROM dm_members WHERE conv_id=? AND uid='uC'`).bind(dm.conv).first()).c,'既読の呼び出しでメンバーにならない');
+ok((await raw('/api/dm/search?q='+encodeURIComponent('ひみつ'),{auth:TK.carol}))[1].results.length===0,'ほかの人の会話は検索に出ない');
+const bt=await raw('/api/battles',{method:'POST',auth:TK.alice,body:{fmt:'single',result:'win',mine:[3,6,9],opp:[25,26,94],picked:[3,6,9],opp_picked:[25,26,94]}});
+if(bt[0]===200){const id=bt[1].id||bt[1].battle&&bt[1].battle.id;
+  ok((await raw('/api/battles',{auth:TK.bob}))[1].battles?.every(b=>b.id!==id)!==false,'ほかの人の対戦の記録は一覧に出ない');
+  if(id)ok((await raw(`/api/battles/${id}/delete`,{method:'POST',auth:TK.bob}))[0]===404,'ほかの人の対戦の記録は消せない')}
+ok((await raw('/api/me/relation',{method:'POST',auth:TK.bob,body:{handle:'alice',kind:'block'}}))[0]===200,'ブロック');
+ok((await raw('/api/me/relations',{auth:TK.alice}))[1].block.length===0,'ブロックされたことは、された側の一覧に出ない');
+/* 4. 停止中のアカウントは書けない */
+await env.DB.prepare(`UPDATE users SET banned=1 WHERE uid='uC'`).run();
+for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{to:'alice',body:'x'}],['POST','/api/me/relation',{handle:'alice',kind:'mute'}],['POST','/api/follow',{handle:'alice'}]]){
+  const [s]=await raw(p,{method:m,auth:TK.carol,body:b});ok(s===403,`停止中は ${p} を断る（${s}）`)}
+console.log(process.exitCode?'authz: NG':`authz: OK（${n}項目）`);
