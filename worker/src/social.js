@@ -199,6 +199,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     const med=await mediaAttach(db,meUid,body.media,0);
     if(Array.isArray(body.media)&&body.media.length&&!med.length)return J({error:'画像を送り直してください（時間がたって消えた可能性があります）。'},400);
     if(text.length<1&&!med.length)return J({error:'本文を入れてください。'},400);
+    /* 画像の説明（alt、2026/12/01）：画像の鍵ごとに200字まで。本文と同じNGワードの確かめ */
+    if(body.alts&&typeof body.alts==='object')for(const x of med){const a=body.alts[x.k];if(typeof a==='string'&&a.trim()){const c=clean(a,200);const ng=ngCheck(c);if(ng)return J({error:'画像の説明：'+ng},400);x.a=c}}
     if([...text].length>NOTE_MAX)return J({error:`投稿は${NOTE_MAX}文字までです。`},400);
     const ng=(text&&ngCheck(text))||await socialRate(db,meUid,now);if(ng)return J({error:ng},400);
     /* 返信なら、返信先が見られる投稿か確かめる（リポストの行には返信できない） */

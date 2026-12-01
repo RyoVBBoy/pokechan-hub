@@ -143,6 +143,16 @@ await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'mute'}); /* 5. の
   clock+=16e3;const c=await call('/api/notes',TK.ren,{body:'二重投稿の確認',cid:'noteCID00001'});ok(c[0]===200&&!c[1].dup&&c[1].id!==a[1].id,'番号は人ごと');
   ok((await env.DB.prepare(`SELECT COUNT(*) AS c FROM notes WHERE body='二重投稿の確認'`).first()).c===2,'2人で2件');clock+=16e3}
 
+/* 16. 画像の説明（alt）：保存して返す・NGワードは断る */
+{const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+  const up=async()=>{clock+=3e3;const r=await w.fetch(new Request('https://x.dev/api/media?w=1&h=1',{method:'POST',headers:{'content-type':'image/png',authorization:'Bearer '+TK.mio,'cf-connecting-ip':'10.6.0.1'},body:png}),env,{waitUntil(){}});return (await r.json()).key};
+  const k=await up();ok(/^[0-9a-f]{32}$/.test(k||''),'画像を送れる');
+  clock+=16e3;const r=await call('/api/notes',TK.mio,{body:'説明つきの画像',media:[k],alts:{[k]:'ガブリアスの能力の画面'}});ok(r[0]===200,'説明つきで投稿 '+JSON.stringify(r[1]));
+  const n=(await call('/api/notes/'+r[1].id,TK.sakura))[1].note;ok(n.media[0].a==='ガブリアスの能力の画面','説明が返る '+JSON.stringify(n.media));
+  const k2=await up();clock+=16e3;const bad=await call('/api/notes',TK.mio,{body:'x',media:[k2],alts:{[k2]:'死ね'}});ok(bad[0]===400&&String(bad[1].error).includes('画像の説明'),'説明もNGワードを確かめる '+JSON.stringify(bad));
+  const k3=await up();clock+=16e3;const long=await call('/api/notes',TK.mio,{body:'長い説明',media:[k3],alts:{[k3]:'あ'.repeat(500)}});
+  ok(long[0]===200&&(await call('/api/notes/'+long[1].id,TK.mio))[1].note.media[0].a.length<=200,'説明は200字まで')}
+
 const b=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{});
 const FB_APP=`export const initializeApp=c=>({c});`;
 const FB_AUTH=`const who=localStorage.getItem('fakeuser');let user=who?{uid:who,email:who+'@example.com',getIdToken:async()=>window.__TOKS[who]}:null;const cbs=[];
@@ -293,5 +303,10 @@ const reopen=async(pg,h)=>{await pg.evaluate(()=>{location.hash='#/tools'});awai
   ok((await env.DB.prepare(`SELECT COUNT(*) AS c FROM notes WHERE body='書きかけの投稿です'`).first()).c===1,'投稿は1件だけ');
   ok(await pg.evaluate(()=>!twDraft()),'投稿したら書きかけを消す');
   ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '))}
+/* 17. 画像の説明を画面の alt に出す */
+{const pg=await page('sakura');await pg.goto(URL0+'#/tl');await pg.waitForSelector('.tw',{timeout:10000});
+  const h=await pg.evaluate(()=>twMediaHTML({media:[{k:'0123456789abcdef0123456789abcdef',w:4,h:3,a:'ガブリアスの<能力>'}]}));
+  ok(h.includes('alt="ガブリアスの&lt;能力&gt;"')&&h.includes('大きく見る：ガブリアスの&lt;能力&gt;'),'説明は alt とボタンの名前に（文字は esc） '+h.slice(0,200));
+  const h0=await pg.evaluate(()=>twMediaHTML({media:[{k:'0123456789abcdef0123456789abcdef',w:4,h:3}]}));ok(h0.includes('alt=""'),'説明のない前の投稿は今までどおり')}
 await b.close();
 console.log(process.exitCode?'relations: NG':`relations: OK（${n}項目）`);

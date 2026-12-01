@@ -46,15 +46,16 @@ function twMediaHTML(n){
   const m=n.media||[];if(!m.length)return'';
   const ar=m.length===1?Math.max(.6,Math.min(1.9,(m[0].w||4)/(m[0].h||3))):0;
   /* 2枚以上も、スマホ・パソコンとも投稿の中に並べて表示し、押すと大きく見る画面を開く（2026/11/12 依頼主：1枚ずつスワイプする形をやめる） */
-  return `<div class="tw-md tw-md--${m.length}" data-mk="${m.map(x=>x.k).join(',')}"${ar?` style="aspect-ratio:${ar.toFixed(3)}"`:''}>${m.map((x,i)=>`<button class="tw-mi" data-mi="${i}" aria-label="画像${i+1}を大きく見る"><img src="${mediaUrl(x.k)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
+  return `<div class="tw-md tw-md--${m.length}" data-mk="${m.map(x=>x.k).join(',')}"${ar?` style="aspect-ratio:${ar.toFixed(3)}"`:''}>${m.map((x,i)=>`<button class="tw-mi" data-mi="${i}" aria-label="画像${i+1}を大きく見る${x.a?'：'+esc(x.a):''}"><img src="${mediaUrl(x.k)}" alt="${esc(x.a||'')}" loading="lazy" decoding="async"></button>`).join('')}</div>`;
 }
 /* 画像を画面いっぱいに見る：左右にスワイプ（スマホ）・矢印・キーで切りかえ、背景か ✕ で閉じる。
    画像は横に並べて、指の動きにそのまま付いてくるスクロール（scroll-snap）で切りかえる＝なめらか。
    2026/11/12 依頼主：上か下にスワイプしても閉じる（X と同じ）。指に付いて画像が動き、後ろがだんだん透け、
    少し（画面の高さの13%か速く動かす）で閉じ、足りなければ元の位置に戻る */
-function twViewer(keys,i){
+/* alts：画像ごとの説明（投稿の画像の alt。無ければ空） */
+function twViewer(keys,i,alts=[]){
   const o=document.createElement('div');o.className='tw-view';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
-  o.innerHTML=`<div class="tw-vt">${keys.map(k=>`<div class="tw-vs"><img alt="" src="${mediaUrl(k)}" decoding="async"></div>`).join('')}</div><button class="tw-vx" aria-label="閉じる">${SVG(I.x,22)}</button>${keys.length>1?`<button class="tw-vp" aria-label="前の画像"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button><button class="tw-vn" aria-label="次の画像"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button><span class="tw-vc"></span>`:''}`;
+  o.innerHTML=`<div class="tw-vt">${keys.map((k,j)=>`<div class="tw-vs"><img alt="${esc(alts[j]||'')}" src="${mediaUrl(k)}" decoding="async"></div>`).join('')}</div><button class="tw-vx" aria-label="閉じる">${SVG(I.x,22)}</button>${keys.length>1?`<button class="tw-vp" aria-label="前の画像"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button><button class="tw-vn" aria-label="次の画像"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button><span class="tw-vc"></span>`:''}`;
   const tr=o.querySelector('.tw-vt'),cnt=o.querySelector('.tw-vc');
   const cur_=()=>Math.round(tr.scrollLeft/(tr.clientWidth||1));
   const show=()=>{if(cnt)cnt.textContent=`${cur_()+1} / ${keys.length}`};
@@ -204,7 +205,7 @@ function twBind(root,reload){
       if(e.metaKey||e.ctrlKey){twOpenTab();return}
       nav('#/n/'+id)};
     el.onauxclick=e=>{if(e.button!==1||el.classList.contains('tw--big')||twSkip(e.target))return;e.preventDefault();twOpenTab()};
-    el.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>twViewer(b.closest('.tw-md').dataset.mk.split(','),+b.dataset.mi));
+    el.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>twViewer(b.closest('.tw-md').dataset.mk.split(','),+b.dataset.mi,[...b.closest('.tw-md').querySelectorAll('img')].map(x=>x.alt)));
     el.querySelector('[data-reply]').onclick=()=>{if(!AUTH.profile){toast(AUTH.user?'先にプロフィールを作ってください':'返信するにはログインしてください');nav('#/account');return}
       twReplySheet(el,id,()=>{const sp=el.querySelector('[data-reply] span');sp.textContent=(+sp.textContent||0)+1;if(keyOf(cur)==='n')noteView(cur.split('/')[2])})};
     el.querySelector('[data-rp]').onclick=async e=>{
@@ -285,8 +286,10 @@ function twComposer(prof,onDone){
       const t=document.getElementById('twc-t'),b=document.getElementById('twc-b'),c=document.getElementById('twc-n'),fi=document.getElementById('twc-f'),pv=document.getElementById('twc-pv');
       let imgs=[];
       const upd=()=>{const n=[...t.value.trim()].length,left=TW_MAX-[...t.value].length;c.textContent=left<=20?left:'';c.classList.toggle('over',left<0);b.disabled=(n<1&&!imgs.length)||left<0;t.style.height='auto';t.style.height=t.scrollHeight+'px'};
-      const drawPv=()=>{pv.innerHTML=imgs.map((x,i)=>`<span class="twc-th"><img src="${x.url}" alt=""><button data-rm="${i}" aria-label="この画像を外す">${SVG(I.x,14)}</button></span>`).join('');
-        pv.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{URL.revokeObjectURL(imgs[+x.dataset.rm].url);imgs.splice(+x.dataset.rm,1);drawPv();upd()})};
+      /* 画像の説明（alt、2026/12/01 監査）：画面を読み上げる人のために。押して書く（200字まで・投稿と同じNGワードの確かめ） */
+      const drawPv=()=>{pv.innerHTML=imgs.map((x,i)=>`<span class="twc-th"><img src="${x.url}" alt="${esc(x.alt||'')}"><button data-rm="${i}" aria-label="この画像を外す">${SVG(I.x,14)}</button><button class="twc-alt${x.alt?' on':''}" data-alt="${i}" aria-label="画像${i+1}の説明を${x.alt?'直す':'書く'}">${x.alt?'説明あり':'説明'}</button></span>`).join('');
+        pv.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{URL.revokeObjectURL(imgs[+x.dataset.rm].url);imgs.splice(+x.dataset.rm,1);drawPv();upd()});
+        pv.querySelectorAll('[data-alt]').forEach(x=>x.onclick=async()=>{const i=+x.dataset.alt;const v=await askText('画像の説明（読み上げ用）','どんな画像かを短く（200字まで）',{type:'text',value:imgs[i].alt||'',max:200});if(v===null)return;imgs[i].alt=v.slice(0,200);drawPv()})};
       fi.onchange=async()=>{const fs=[...fi.files].slice(0,4-imgs.length);fi.value='';if(!fs.length){toast('画像は4枚までです');return}
         for(const f of fs){try{const x=await twShrink(f);x.url=URL.createObjectURL(x.blob);imgs.push(x)}catch(err){toast(err.message)}}drawPv();upd()};
       /* 書きかけ（2026/12/01 監査）：文は端末に残す（pctwdraft、ログインしている人ごと・7日。画像は残せない）。送り直しは同じ番号 cid */
@@ -296,9 +299,10 @@ function twComposer(prof,onDone){
       if(typeof TWC_PRE!=='undefined'&&TWC_PRE){const pre=TWC_PRE;TWC_PRE=null;t.value=pre.text||'';upd();
         (async()=>{for(const bl of pre.blobs||[]){try{const x=await twShrink(new File([bl],'card.png',{type:bl.type||'image/png'}));x.url=URL.createObjectURL(x.blob);imgs.push(x)}catch(err){}}drawPv();upd()})()}
       b.onclick=async()=>{b.disabled=true;
-        try{const media=[];for(let i=0;i<imgs.length;i++){b.textContent=`画像を送信中 ${i+1}/${imgs.length}`;media.push(await twUpload(imgs[i]))}
+        try{const media=[];for(let i=0;i<imgs.length;i++){b.textContent=`画像を送信中 ${i+1}/${imgs.length}`;if(!imgs[i].key)imgs[i].key=await twUpload(imgs[i]);media.push(imgs[i].key)}
+          const alts={};imgs.forEach(x=>{if(x.alt&&x.key)alts[x.key]=x.alt});
           b.textContent='投稿する';const cid=twDraftCid(t.value);
-          await authFetch('/api/notes',{body:t.value,media,cid,game:typeof curGame==='function'&&curGame()?curGame().id:'pokechamp'});
+          await authFetch('/api/notes',{body:t.value,media,alts,cid,game:typeof curGame==='function'&&curGame()?curGame().id:'pokechamp'});
           t.value='';twDraftSet('');imgs.forEach(x=>URL.revokeObjectURL(x.url));imgs=[];drawPv();upd();toast('投稿しました');onDone()}
         catch(err){b.textContent='投稿する';toast(err.message);upd()}};
     }};

@@ -77,9 +77,10 @@ async function finishEmailLink(){
   history.replaceState(null,'',location.pathname+'#/account');
   return true;
 }
-function askText(title,label){
+/* o：{type,value,max}（はじめはメールの欄＝前と同じ） */
+function askText(title,label,o2={}){
   return new Promise(res=>{const o=document.createElement('div');o.className='psheet';
-    o.innerHTML=`<div class="psheet-bg"></div><div class="psheet-p" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="cform" style="padding:0"><label>${esc(label)}<input type="email" id="ask-v" autocomplete="email"></label></div><button class="psheet-o" id="ask-ok">決定</button><button class="psheet-x">やめる</button></div>`;
+    o.innerHTML=`<div class="psheet-bg"></div><div class="psheet-p" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="cform" style="padding:0"><label>${esc(label)}${o2.type==='text'?`<input type="text" id="ask-v" autocomplete="off" maxlength="${o2.max||200}" value="${esc(o2.value||'')}">`:'<input type="email" id="ask-v" autocomplete="email">'}</label></div><button class="psheet-o" id="ask-ok">決定</button><button class="psheet-x">やめる</button></div>`;
     document.body.appendChild(o);requestAnimationFrame(()=>o.classList.add('on'));
     const done=v=>{o.classList.remove('on');setTimeout(()=>o.remove(),180);res(v)};
     o.querySelector('.psheet-bg').onclick=()=>done(null);o.querySelector('.psheet-x').onclick=()=>done(null);

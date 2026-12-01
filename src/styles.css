@@ -3843,3 +3843,8 @@ html.zoom-ok,html.zoom-ok body{touch-action:auto}
 /* 文字を大きくしたとき、タイプのボタンの名前（フェアリー等）が横にはみ出さないよう折り返す（2026/12/01 監査） */
 .tkb--6 .tk{height:auto!important;min-height:56px;padding:4px 2px}
 .tkb--6 .tk small{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.1;text-align:center}
+
+/* 画像の説明（alt）のボタン（投稿欄のサムネイルの下） */
+.twc-th{position:relative}
+.twc-alt{position:absolute;left:4px;bottom:4px;font:600 11px var(--ff);padding:2px 7px;border-radius:9px;border:0;background:rgba(0,0,0,.72);color:#fff;min-height:22px}
+.twc-alt.on{background:var(--accf);color:var(--onacc)}
