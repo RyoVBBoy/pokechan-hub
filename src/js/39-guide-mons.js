@@ -486,7 +486,7 @@ function monGuide(p,o={}){
       const doubleSpecialReviewed=[[542,110,70,'ひこう'],[815,70,100,'じめん'],[403,75,95,'ひこう'],[405,90,100,'むし'],[914,80,100,'フェアリー'],[539,90,95,'あく'],[326,80,100,'エスパー'],[503,80,100,'みず'],[161,80,100,'ノーマル'],[796,140,95,'はがね']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
       // Discharge / Sludge Wave: all adjacent targets, restricted damage and ally HP loss only.
       const doubleAdjacentReviewed=[[435,80,'でんき'],[482,95,'どく']].filter(([id,pow,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===100&&m.cls===1&&m.t===type&&m.tg===2&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
-      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...doubleAdjacentReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
+      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...doubleAdjacentReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number),...Object.keys(REVIEWED_DRAIN).map(Number).filter(id=>MV[id]&&!mvObj(id).tg&&mvObj(id).maxH===1&&mvObj(id).drain===100*REVIEWED_DRAIN[id][0]/REVIEWED_DRAIN[id][1])].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
       const weather=B.weather;B.weather=null;
       try{
         const me=build(p,s,'me'),rows=[],foes=[],focus=[],friendly=[],support=[];
@@ -648,7 +648,7 @@ function monGuide(p,o={}){
               const allyLosses=[];
               for(const ally of foes){const v=memoJoint(JSON.stringify([stateKey,m.id,ally.p.no]),()=>reviewedFriendlyHit(c,m,ally));if(!v)return null;allyLosses.push(v.max);}
               const allyLoss=Math.max(0,...allyLosses);
-              const self=reviewedDoublePostAttack(c,m,op,Math.max(one[1],many[1]),Math.max(one[1],many[1])>0&&acc>0);if(!self)return null;
+              const self=reviewedDoublePostAttack(c,m,op,Math.max(one[1],many[1]),Math.max(one[1],many[1])>0&&acc>0,acc===100?Math.min(one[0],many[0]):0);if(!self)return null;
               const postKeys=['atk','def','spa','spd','spe'];
               const post=postKeys.map(k=>self.stg[k]);if(!post.every(Number.isInteger))return null;
               const attack={id:m.id,one:Math.min(op.hp,one[0])*acc/100,many:Math.min(op.hp,many[0])*acc/100,order,allyLoss,selfHP:self.hp,post};
@@ -657,7 +657,7 @@ function monGuide(p,o={}){
                 if(!h1||!h2)return null;
                 // Helping Hand and ally injury are separate conditional scenarios:
                 // do not imply the unboosted ally damage is the boosted damage.
-                const assistedSelf=reviewedDoublePostAttack(c,m,op,Math.max(h1[1],h2[1]),Math.max(h1[1],h2[1])>0&&acc>0);if(!assistedSelf)return null;
+                const assistedSelf=reviewedDoublePostAttack(c,m,op,Math.max(h1[1],h2[1]),Math.max(h1[1],h2[1])>0&&acc>0,acc===100?Math.min(h1[0],h2[0]):0);if(!assistedSelf)return null;
                 attack.help={...attack,one:Math.min(op.hp,h1[0])*acc/100,many:Math.min(op.hp,h2[0])*acc/100,selfHP:assistedSelf.hp,post:postKeys.map(k=>assistedSelf.stg[k])};
               }
               return attack;
@@ -677,7 +677,7 @@ function monGuide(p,o={}){
               const usable=moveUsable(m,{a:c,d:op,turn:'first'}).ok;
               const hit=usable?rollSupport(c,op,m,{spread:false}):[0,0],acc=accOf(c,m,op);
               if(!hit||!Number.isFinite(acc))return null;
-              const post=reviewedDoublePostAttack(c,m,op,hit[1],usable&&hit[1]>0&&acc>0);if(!post)return null;
+              const post=reviewedDoublePostAttack(c,m,op,hit[1],usable&&hit[1]>0&&acc>0,usable&&acc===100?hit[0]:0);if(!post)return null;
               scores.push(Math.min(op.hp,hit[0])*acc/100,post.hp);
               for(const [,field] of scenarios)for(const n of op.moves){
                 const order=reviewedDoubleOrder(c,m,op,n,field);if(!order)return null;
