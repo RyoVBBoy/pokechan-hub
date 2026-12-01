@@ -627,6 +627,27 @@ const RAMPAGE_ATTACK_AUDIT=await pg.evaluate(()=>{
 });
 console.log('rampage attack audit '+JSON.stringify(RAMPAGE_ATTACK_AUDIT));
 ok(RAMPAGE_ATTACK_AUDIT.total===8&&!RAMPAGE_ATTACK_AUDIT.failed.length,'暴れる系攻撃技（げきりん・あばれる・はなびらのまい・だいふんげき）の初回ダメージ '+JSON.stringify(RAMPAGE_ATTACK_AUDIT));
+// Weather-independent 1/2 heals: Morning Sun / Synthesis / Moonlight must heal exactly the same
+// amount as Recover in the weatherless benchmark, with no typing change.
+const HEAL_HALF_AUDIT=await pg.evaluate(()=>{
+  const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const rows=[];
+  const weather=B.weather;
+  for(const w of [null,{k:'sun'},{k:'sand'}]){
+    B.weather=w;
+    const base=mk(143),injured={...base,hp:Math.max(1,Math.floor(base.max/2))};
+    const recover=reviewedDirectHeal(injured,105,true).hp;
+    const expect=Math.min(injured.max,injured.hp+Math.round(injured.max/2));
+    for(const id of [234,235,236]){
+      const h=reviewedDirectHeal(injured,id,true);
+      rows.push({id,w:w?.k||'none',pass:!!h&&h.hp===recover&&h.hp===expect&&JSON.stringify(h.p?.t)===JSON.stringify(injured.p?.t)});
+    }
+  }
+  B.weather=weather;
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('half heal audit '+JSON.stringify(HEAL_HALF_AUDIT));
+ok(HEAL_HALF_AUDIT.total===9&&!HEAL_HALF_AUDIT.failed.length,'回復技（あさのひざし・こうごうせい・つきのひかり）の1/2回復 '+JSON.stringify(HEAL_HALF_AUDIT));
 const CR=await pg.evaluate(()=>{
   const mk=no=>mkMon(byNo[no],'me',{ab:'pressure',item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
   const a=mk(445),d={...mk(65),p:{...byNo[65],t:['ノーマル']}},rows=[];
@@ -1292,7 +1313,7 @@ console.log('non-Ghost Curse audit '+JSON.stringify(curseAudit));
 ok(curseAudit.total===484&&!curseAudit.failed.length,'のろい：非ゴースト・特性補正・上限・型不明の除外');
 const RH=await pg.evaluate(()=>{
   const rows=[],availability=[];
-  for(const id of [105,303,135,208,456]){
+  for(const id of [105,303,135,208,456,234,235,236]){
     availability.push({id,present:!!MD[id]&&!MV[id]});
     for(const max of [1,2,9,10,159,160,167,168,201])for(const hp of [...new Set([0,1,Math.floor(max/2),Math.max(0,max-1),max])])for(const canAct of [false,true]){
       const a={hp,max,stg:{atk:1,def:0,spa:0,spd:0,spe:0}},before=JSON.stringify(a),out=reviewedDirectHeal(a,id,canAct);
@@ -1301,7 +1322,7 @@ const RH=await pg.evaluate(()=>{
     }
   }
   const a={hp:50,max:101,stg:{}};
-  const guards=[355,659,235,236,234,156,273,89].every(id=>reviewedDirectHeal(a,id,true)===null)&&reviewedDirectHeal({...a,healblock:true},105,true)===null&&reviewedDirectHeal({...a,hp:102},105,true)===null&&reviewedDirectHeal(a,105,'yes')===null;
+  const guards=[355,659,156,273,89].every(id=>reviewedDirectHeal(a,id,true)===null)&&reviewedDirectHeal({...a,healblock:true},105,true)===null&&reviewedDirectHeal({...a,hp:102},105,true)===null&&reviewedDirectHeal(a,105,'yes')===null;
   return {rows,availability,guards};
 });
 console.log('direct heal audit '+JSON.stringify({total:RH.rows.length,failed:RH.rows.filter(x=>x.error),availability:RH.availability,guards:RH.guards}));

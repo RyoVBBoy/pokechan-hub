@@ -931,7 +931,10 @@ function reviewedSetupState(me,id,op){
    Plain immediate self-heal only. Roost, weather, sleep, delayed recovery,
    PP, action denial, Heal Block and post-action effects are separate.
    Caller must establish that the move may legally be used in this state. */
-const REVIEWED_DIRECT_HEAL=new Set([105,303,135,208,456]);
+// 105 Recover / 303 Slack Off / 135 Soft-Boiled / 208 Milk Drink / 456 (reviewed 1/2 heals).
+// 234 Morning Sun / 235 Synthesis / 236 Moonlight heal exactly 1/2 with no weather; the
+// weather-dependent amount is outside this weatherless benchmark, and no typing change occurs.
+const REVIEWED_DIRECT_HEAL=new Set([105,303,135,208,456,234,235,236]);
 function reviewedDirectHeal(a,id,canAct){
   if(!REVIEWED_DIRECT_HEAL.has(id)||typeof canAct!=='boolean'||!Number.isInteger(a.hp)||!Number.isInteger(a.max)||a.max<1||a.hp<0||a.hp>a.max)return null;
   if(a.healblock||a.volatiles?.healblock)return null;
