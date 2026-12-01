@@ -1115,7 +1115,7 @@ function monGuide(p,o={}){
       const setupIds=Object.keys(REVIEWED_SETUP).map(Number);
       const statusMoves=s.moves.filter(id=>!MV[id]);
       const screens=statusMoves.filter(id=>id===113||id===115);
-      const statusIds=statusMoves.filter(id=>id===86||id===261);
+      const statusIds=statusMoves.filter(id=>id===86||id===261||id===92||id===137);
       const taunt=statusMoves.includes(269),encore=statusMoves.includes(227),rock=statusMoves.includes(446),spikes=statusMoves.includes(191),toxicSpikes=statusMoves.includes(390);
       const nonScreens=statusMoves.filter(id=>!screens.includes(id)&&!statusIds.includes(id)&&id!==269&&id!==227&&id!==446&&id!==191&&id!==390);
       // Independently established walls; at most one setup or recovery action.
@@ -1319,8 +1319,8 @@ function monGuide(p,o={}){
             // Reflection and absorption may change other states, so do not simulate them as neutral turns.
             const statusAcc=reviewedStatusAccuracy(a,id,op);if(statusAcc===null)return reject('status accuracy',{id});
             if(v.blocked){statusScores.push(0,0,0,0,0,0,0);continue;}
-            const target=v.state,burn=id===261?reviewedBurnEnd(target):null;
-            if(id===261&&!burn)return reject('burn residual',{id});
+            const target=v.state,burn=id===261?reviewedBurnEnd(target):id===92?reviewedPoisonEnd(target):null;
+            if((id===261||id===92)&&!burn)return reject('burn residual',{id});
             const out=a.moves.map(m=>bounds(a,target,m)),inc=target.moves.map(m=>bounds(target,a,m));
             if(!out.length||!inc.length||out.some(x=>!x)||inc.some(x=>!x))return reject('status damage bounds',{id,opponent:op.p.no});
             const order=Math.sign(effSpd(a,target)-effSpd(target,a));

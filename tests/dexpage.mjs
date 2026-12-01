@@ -252,7 +252,7 @@ const IC=await pg.evaluate(()=>{
           if(v.blocked){if(quality!==0||hp!==0||order!==0||turnHP!==0||chance!==0||burnLoss!==0)return true;continue;}
           const target=v.state;
           if(order!==Math.sign(effSpd(a,target)-effSpd(target,a)))return true;
-          const expectedBurn=ids[j]===261&&target.ab!=='magic-guard'?Math.min(target.hp,Math.max(1,Math.floor(target.max/16))):0;
+          const expectedBurn=(ids[j]===261||ids[j]===92)&&target.ab!=='magic-guard'?Math.min(target.hp,Math.max(1,Math.floor(target.max/16))):0;
           if(burnLoss!==expectedBurn)return true;
         }
         return false;
@@ -309,7 +309,7 @@ const ICS={total:IC.length,counts:IC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)
 console.log('integrated coverage '+JSON.stringify(ICS));
 // Coverage floor: lock in validated single-format integrated coverage so a later change cannot
 // silently reduce it. Raise this number only together with the mechanics that justify it.
-const SINGLE_COVER_FLOOR=181;
+const SINGLE_COVER_FLOOR=199;
 ok((ICS.counts.evaluated||0)>=SINGLE_COVER_FLOOR,'統合評価の適用件数（シングル）が検証済みの下限を下回らない 実測'+(ICS.counts.evaluated||0)+'／下限'+SINGLE_COVER_FLOOR);
 console.log('integrated screen coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.screens?.length)));
 console.log('integrated status coverage '+JSON.stringify(IC.filter(x=>x.status==='evaluated'&&x.statusIds?.length)));
@@ -876,12 +876,28 @@ const ST=await pg.evaluate(()=>{
     [86,['ノーマル'],'magic-bounce',true],[261,['ノーマル'],'good-as-gold',true],
     [86,['ノーマル'],'pressure',false],[261,['ノーマル'],'pressure',false],
     [86,['ノーマル'],'quick-feet',false],[261,['ノーマル'],'guts',false],
-    [261,['ノーマル'],'marvel-scale',false]
+    [261,['ノーマル'],'marvel-scale',false],
+    // Toxic: badly-poisons a neutral target; Poison/Steel types and immunity abilities block it.
+    [92,['ノーマル'],'pressure',false],[92,['どく'],'pressure',true],
+    [92,['はがね'],'pressure',true],[92,['ノーマル'],'immunity',true],
+    // Glare: paralyses even Ground-types; only Electric-types (paralysis immunity) and Limber block it.
+    [137,['じめん'],'pressure',false],[137,['でんき'],'pressure',true],
+    [137,['ノーマル'],'limber',true]
   ];
   for(const [id,types,ab,blocked] of checks){
     const a=mk(['ノーマル'],'pressure'),d=mk(types,ab),before=JSON.stringify([a,d]);
     const v=reviewedStatusState(a,id,d);total++;
-    if(!v||v.blocked!==blocked||(!blocked&&(v.state.status!==(id===86?'par':'brn')||v.state===d||v.state.stg===d.stg))||before!==JSON.stringify([a,d]))failures.push({id,types,ab,v});
+    const want=id===261?'brn':id===92?'tox':'par';
+    if(!v||v.blocked!==blocked||(!blocked&&(v.state.status!==want||v.state===d||v.state.stg===d.stg||(id===92&&v.state.toxN!==0)))||before!==JSON.stringify([a,d]))failures.push({id,types,ab,v});
+  }
+  // Explicit user-ability interaction validation: interacting abilities are unsupported (null),
+  // every other user ability is inert for applying the status move.
+  for(const ab of ['corrosion','mold-breaker','teravolt','turboblaze','victory-star','neutralizing-gas']){
+    total++;if(reviewedStatusState({p:{t:['ノーマル']},hp:100,max:100,ab,item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0}},92,mk(['ノーマル'],'pressure'))!==null)failures.push({ab,reason:'interact-not-null'});
+  }
+  for(const ab of ['overgrow','regenerator','intimidate','natural-cure','sturdy']){
+    total++;const v=reviewedStatusState({p:{t:['ノーマル']},hp:100,max:100,ab,item:null,stg:{atk:0,def:0,spa:0,spd:0,spe:0}},261,mk(['ノーマル'],'pressure'));
+    if(!v||v.blocked||v.state.status!=='brn')failures.push({ab,reason:'inert-should-apply'});
   }
   for(const id of [86,261]){
     const a=mk(['ノーマル'],'prankster'),d=mk(['あく'],'pressure');
@@ -892,7 +908,7 @@ const ST=await pg.evaluate(()=>{
   }
   return {total,failures};
 });
-ok(ST.total===30&&!ST.failures.length,'状態異常技：タイプ・特性・優先度・対象条件・元データ保持 '+JSON.stringify(ST.failures));
+ok(ST.total===48&&!ST.failures.length,'状態異常技：タイプ・特性・優先度・対象条件・特性相互作用・元データ保持 '+JSON.stringify(ST.failures));
 const STA=await pg.evaluate(()=>{
   let total=0;const failures=[];
   const mk=(ab,item,types=['ノーマル'])=>({ab,item,p:{t:types},hp:100,max:100,stg:{atk:0,def:0,spa:0,spd:0,spe:0,acc:0,eva:0}});
@@ -905,9 +921,18 @@ const STA=await pg.evaluate(()=>{
   for(const id of [86,261]){
     total++;if(reviewedStatusAccuracy(mk('pressure',null),id,mk('pressure',null,[id===86?'でんき':'ほのお']))!==0)failures.push({id,reason:'immune'});
   }
+  // Glare: 100 base accuracy on a neutral target, 0 against paralysis-immune Electric-types.
+  total++;if(reviewedStatusAccuracy(mk('pressure',null),137,mk('pressure',null))!==100)failures.push({id:137,reason:'base'});
+  total++;if(reviewedStatusAccuracy(mk('pressure',null),137,mk('pressure',null,['でんき']))!==0)failures.push({id:137,reason:'immune'});
+  // Toxic: 90 base vs a neutral target, 0 against Poison/Steel, and always 100 from a Poison-type user.
+  total++;if(reviewedStatusAccuracy(mk('pressure',null),92,mk('pressure',null))!==90)failures.push({id:92,reason:'base'});
+  for(const t of ['どく','はがね']){total++;if(reviewedStatusAccuracy(mk('pressure',null),92,mk('pressure',null,[t]))!==0)failures.push({id:92,reason:'immune',t});}
+  total++;if(reviewedStatusAccuracy(mk('pressure',null,['どく']),92,mk('pressure',null))!==100)failures.push({id:92,reason:'poison-user'});
+  // Accuracy-affecting user abilities are modelled by accOf: No Guard forces 100 for Toxic.
+  total++;if(reviewedStatusAccuracy(mk('no-guard',null),92,mk('pressure',null))!==100)failures.push({id:92,reason:'no-guard'});
   return {total,failures};
 });
-ok(STA.total===62&&!STA.failures.length,'状態異常命中率：命中回避ランク・無効条件・元データ保持 '+JSON.stringify(STA.failures));
+ok(STA.total===69&&!STA.failures.length,'状態異常命中率：命中回避ランク・無効条件・どくどく・へびにらみ・特性・元データ保持 '+JSON.stringify(STA.failures));
 const STE=await pg.evaluate(()=>{
   let total=0;const failures=[];
   for(const hp of [1,50,100])for(const order of [null,-1,0,1])for(const acc of [0,85,90,100])for(const plain of [0,30,100])for(const modified of [0,15,150]){

@@ -988,15 +988,28 @@ function reviewedDoubleOrder(a,m,d,n,field={}){
 // Isolated, already-landed status action on a neutral field; not a turn simulator.
 // Only reviewed source/target abilities and itemless targets are accepted.
 // Reference mechanics: Showdown data/moves.ts and data/abilities.ts; Champions device validation pending.
+// User abilities that change a status action beyond what accOf already models: Corrosion
+// bypasses Poison/Steel immunity, the Mold-Breaker family and Neutralizing Gas suppress/ignore the
+// target's blocking ability, and Victory Star's accuracy boost is not in accOf. These are
+// conservatively unsupported here. Every other user ability is inert for applying a status move
+// (No Guard / Compound Eyes / Hustle / Unaware accuracy effects are already handled by accOf).
+// Prankster is handled explicitly (priority and the Dark-type immunity to it).
+const STATUS_USER_INTERACT=new Set(['corrosion','mold-breaker','teravolt','turboblaze','victory-star','neutralizing-gas']);
 function reviewedStatusState(a,id,d){
-  const spec={86:['thunderwave','par'],261:['willowisp','brn']}[id];
+  // 86 Thunder Wave / 137 Glare apply paralysis; 261 Will-O-Wisp burn; 92 Toxic badly-poisoned.
+  const spec={86:['thunderwave','par'],137:['glare','par'],261:['willowisp','brn'],92:['toxic','tox']}[id];
   if(!spec||MD[id]?.[3]!==spec[0]||!a||!d||a.formErr||d.formErr||!Array.isArray(d.p?.t)||d.hp<=0||a.hp<=0||d.item||d.status||d.prot)return null;
-  if(!['pressure','prankster','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard'].includes(a.ab))return null;
-  const immune=id===86?['でんき','じめん']:['ほのお'];
-  if(d.p.t.some(t=>immune.includes(t)))return {blocked:true,reason:'type'};
-  if(['magic-bounce','good-as-gold','comatose','purifying-salt'].includes(d.ab)||(id===86&&['limber','volt-absorb','lightning-rod','motor-drive'].includes(d.ab))||(id===261&&['water-veil','water-bubble','thermal-exchange','flash-fire'].includes(d.ab))||(a.ab==='prankster'&&d.p.t.includes('あく')))return {blocked:true,reason:'ability or priority'};
+  if(STATUS_USER_INTERACT.has(a.ab))return null;
+  // Thunder Wave is Electric (Ground immune); paralysis itself cannot land on Electric-types.
+  // Will-O-Wisp cannot burn Fire-types; Toxic cannot poison Poison/Steel-types.
+  const immuneType={86:['でんき','じめん'],137:['でんき'],261:['ほのお'],92:['どく','はがね']}[id];
+  if(d.p.t.some(t=>immuneType.includes(t)))return {blocked:true,reason:'type'};
+  const immuneAb={86:['limber','volt-absorb','lightning-rod','motor-drive'],137:['limber'],261:['water-veil','water-bubble','thermal-exchange','flash-fire'],92:['immunity','poison-heal','pastel-veil']}[id];
+  if(['magic-bounce','good-as-gold','comatose','purifying-salt'].includes(d.ab)||immuneAb.includes(d.ab)||(a.ab==='prankster'&&d.p.t.includes('あく')))return {blocked:true,reason:'ability or priority'};
   if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
-  return {blocked:false,state:{...d,stg:{...d.stg},status:spec[1]}};
+  const state={...d,stg:{...d.stg},status:spec[1]};
+  if(spec[1]==='tox')state.toxN=0;
+  return {blocked:false,state};
 }
 // Taunt evidence for a declared target move list, after successful application.
 // No turn-duration, forced Struggle, switching, or prediction of move choice.
@@ -1111,7 +1124,9 @@ function reviewedBurnEnd(d){
 function reviewedStatusAccuracy(a,id,d){
   const v=reviewedStatusState(a,id,d);if(!v)return null;
   if(v.blocked)return 0;
-  const spec={86:{t:'でんき',acc:90},261:{t:'ほのお',acc:85}}[id];
+  const spec={86:{t:'でんき',acc:90},137:{t:'ノーマル',acc:100},261:{t:'ほのお',acc:85},92:{t:'どく',acc:90}}[id];
+  // A Poison-type user's Toxic bypasses accuracy and evasion entirely.
+  if(id===92&&a.p?.t?.includes('どく'))return 100;
   const m={id,t:spec.t,acc:spec.acc,cls:2,pri:0};
   if(!a.stg||!d.stg)return null;
   const acc=accOf(a,m,d);
@@ -1132,7 +1147,7 @@ function reviewedStatusExchange(hp,order,acc,plain,modified){
   return {rows,minHP:Math.min(...rows.map(r=>r.worst)),minChance:Math.min(...rows.map(r=>r.chance))};
 }
 function reviewedStatusActionOrder(a,id,d,m){
-  if(![86,261].includes(id))return null;
+  if(![86,261,92,137].includes(id))return null;
   // Same neutral-field priority mechanics as the reviewed self-side screen action.
   return reviewedScreenOrder(a,113,d,m);
 }
