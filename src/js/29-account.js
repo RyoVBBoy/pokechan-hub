@@ -152,7 +152,8 @@ async function accountView(){
     <section class="sm-sec ac2-sec" aria-label="プライバシーと安全"><h3 class="sm-sh">プライバシーと安全</h3>
       <label class="dr-row pv-row ac2-pv">${drRowIn(I.lock,'アカウントを非公開にする（鍵垢）','許可したユーザーのみに投稿とメッセージを公開します',`<input type="checkbox" class="pv-sw" data-priv${prof.private?' checked':''} role="switch" aria-checked="${!!prof.private}" aria-label="アカウントを非公開にする">`)}</label>
       <button class="dr-row" data-ac2="dm">${drRowIn(I.mail,'メッセージ設定','',`<span class="dr-rv" id="ac2-dmv">${acDmTxt()}</span>${drChev()}`)}</button>
-      ${drLink('#/requests',I.user,'フォローのリクエスト')}</section>
+      ${drLink('#/requests',I.user,'フォローのリクエスト')}
+      ${drLink('#/relations',I.user,'ミュートとブロック')}</section>
     <section class="sm-sec ac2-sec" aria-label="表示"><h3 class="sm-sh">表示</h3>
       <button class="dr-row" data-ac2="disp">${drRowIn(I.palette,'表示・テーマ','',`<span class="dr-rv" id="ac2-dsv">${acDispTxt()}</span>${drChev()}`)}</button></section>
     <section class="sm-sec ac2-sec ac2-end" aria-label="ログアウト">

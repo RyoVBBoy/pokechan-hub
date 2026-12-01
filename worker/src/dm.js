@@ -20,8 +20,12 @@ async function dmInit(db){
     db.prepare(`CREATE INDEX IF NOT EXISTS dm_msgs_conv ON dm_msgs(conv_id,id)`),
     db.prepare(`CREATE INDEX IF NOT EXISTS dm_msgs_rate ON dm_msgs(uid,created_at)`)
   ]);
+  /* 送信の二重防止（2026/12/01 監査）：サイトが1回の送信ごとに作る番号 cid。返事が届かずにもう一度送っても、同じ番号なら前の1件を返す */
+  try{await db.prepare(`ALTER TABLE dm_msgs ADD COLUMN cid TEXT`).run()}catch(e){}
+  await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS dm_msgs_cid ON dm_msgs(uid,cid) WHERE cid IS NOT NULL`).run();
   DM_READY=true;
 }
+const DM_CID=/^[A-Za-z0-9_-]{8,40}$/;
 /* 外部のSNS・連絡先への誘導を見つける。見つけたら理由の文、なければ null。
    すき間・記号を入れてごまかした書き方（d i s c o r d、ら い ん）も、詰めた文字列で調べる */
 const DM_SNS=['discord','ディスコ','でぃすこ','twitter','ツイッター','ついったー','instagram','インスタ','いんすた','tiktok','ティックトック','てぃっくとっく',
@@ -43,6 +47,8 @@ async function dmBlock(db,fromUid,to){
   if(to.uid===fromUid)return '自分にはメッセージを送れません。';
   /* 運営・お知らせなどの bot のアカウント（2026/11/16）：だれも読まないので送れない */
   if(String(to.uid||'').startsWith('bot:'))return DM_BOT;
+  /* ブロック（どちら向きでも、social.js の user_rel） */
+  if(await relBlocked(db,fromUid,to.uid))return REL_BLOCKED;
   if(to.private){
     const r=await db.prepare(`SELECT 1 AS x FROM follows WHERE ((src=?1 AND dst=?2) OR (src=?2 AND dst=?1)) AND ok=1 LIMIT 1`).bind(fromUid,to.uid).first();
     if(!r)return DM_LOCKED}
@@ -135,10 +141,14 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     const text=clean(body.body,DM_MAX*2+2);
     if(!text)return J({error:'メッセージを入れてください。'},400);
     if([...text].length>DM_MAX)return J({error:`メッセージは${DM_MAX}文字までです。`},400);
+    const cid=DM_CID.test(String(body.cid||''))?String(body.cid):null;
+    const dupOf=async()=>{if(!cid)return null;const d=await db.prepare(`SELECT id,conv_id,body,created_at FROM dm_msgs WHERE uid=? AND cid=?`).bind(uid,cid).first();
+      return d?J({ok:true,dup:true,conv:d.conv_id,msg:{id:d.id,body:d.body,created_at:d.created_at,mine:true,user:{handle:meRow.handle,name:meRow.name,av:null}}}):null};
+    {const d=await dupOf();if(d)return d}
     let conv=0,others=[],url;
     if(body.to){
       const t=await db.prepare(`SELECT uid,handle,name,private,dm_from,banned FROM users WHERE handle=? COLLATE NOCASE`).bind(String(body.to)).first();
-      const why=await dmBlock(db,uid,t);if(why)return J({error:why,locked:why===DM_LOCKED,limited:why===DM_FOLLOWING},why===DM_LOCKED||why===DM_FOLLOWING||why===DM_BOT?403:t?400:404);
+      const why=await dmBlock(db,uid,t);if(why)return J({error:why,locked:why===DM_LOCKED,limited:why===DM_FOLLOWING},why===DM_LOCKED||why===DM_FOLLOWING||why===DM_BOT||why===REL_BLOCKED?403:t?400:404);
       others=[t.uid];url='#/messages/'+meRow.handle;
       const pair=[uid,t.uid].sort().join('|');
       const c=await db.prepare(`SELECT id FROM dm_convs WHERE pair=?`).bind(pair).first();
@@ -163,7 +173,9 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
       conv=(await db.prepare(`SELECT id FROM dm_convs WHERE pair=?`).bind(pair).first()).id;
       await db.batch([uid,others[0]].map(x=>db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at) VALUES(?,?,0,?)`).bind(conv,x,now)));
     }
-    const r=await db.prepare(`INSERT INTO dm_msgs(conv_id,uid,body,created_at) VALUES(?,?,?,?) RETURNING id`).bind(conv,uid,text,now).first();
+    const r=await db.prepare(`INSERT OR IGNORE INTO dm_msgs(conv_id,uid,body,created_at,cid) VALUES(?,?,?,?,?) RETURNING id`).bind(conv,uid,text,now,cid).first();
+    /* 同じ cid が同時に2回届いたとき：あとの方は前の1件を返す */
+    if(!r){const d=await dupOf();if(d)return d;return J({error:'送信できませんでした。もう一度お試しください。'},500)}
     await db.batch([db.prepare(`UPDATE dm_convs SET last_at=?,last_body=?,last_uid=? WHERE id=?`).bind(now,text.slice(0,80),uid,conv),
       db.prepare(`UPDATE dm_members SET last_read=? WHERE conv_id=? AND uid=?`).bind(r.id,conv,uid)]);
     /* 通知は同じ会話で10分に1回まで（中身は先頭だけ） */
@@ -182,7 +194,7 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     if(mk&&mk.c>=10)return J({error:'1日に作れるグループは10個までです。'},429);
     const mem=[];
     for(const h of hs){const t=await db.prepare(`SELECT uid,handle,name,private,dm_from,banned FROM users WHERE handle=? COLLATE NOCASE`).bind(h).first();
-      const why=await dmBlock(db,uid,t);if(why)return J({error:(t?`@${t.handle}：`:'')+why,locked:why===DM_LOCKED},why===DM_LOCKED||why===DM_BOT?403:400);mem.push(t.uid)}
+      const why=await dmBlock(db,uid,t);if(why)return J({error:(t?`@${t.handle}：`:'')+why,locked:why===DM_LOCKED},why===DM_LOCKED||why===DM_BOT||why===REL_BLOCKED?403:400);mem.push(t.uid)}
     const c=await db.prepare(`INSERT INTO dm_convs(kind,title,owner,created_at,last_at,last_body,last_uid) VALUES('group',?,?,?,?,?,?) RETURNING id`).bind(title,uid,now,now,'グループを作りました',uid).first();
     await db.batch([uid,...mem].map(x=>db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at) VALUES(?,?,0,?)`).bind(c.id,x,now)));
     for(const o of mem)await later(pushTo(db,o,{title:`${meRow.name}さんがグループ「${title}」に追加しました`,body:'',url:'#/messages/g/'+c.id,tag:'dm-'+c.id},'dmg:'+c.id));

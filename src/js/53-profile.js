@@ -176,8 +176,8 @@ function gkcAvatarView(u){
 function gkcHTML(u,isMuted){
   const g=gkcCardOf(u),pp=u.partner&&byNo[u.partner];
   const acts=u.me?`<button class="gkc-ic" id="pf-share" aria-label="プロフィールのリンクをコピー">${SVG(PF_I.link,18)}</button><button class="gkc-btn gkc-btn--s" id="pf-editp">プロフィールを編集</button>`
-    :`<button class="gkc-ic" id="pf-share" aria-label="プロフィールのリンクをコピー">${SVG(PF_I.link,18)}</button><a class="gkc-ic" id="pf-dm" href="#/messages/${esc(u.handle)}" aria-label="メッセージを送る" title="メッセージを送る">${SVG(I.mail,18)}</a>
-      <button class="gkc-btn ${u.followed||u.requested?'gkc-btn--s':'gkc-btn--p'}" id="twp-f">${pfFollowTxt(u)}</button>`;
+    :`<button class="gkc-ic" id="pf-share" aria-label="プロフィールのリンクをコピー">${SVG(PF_I.link,18)}</button><button class="gkc-ic" id="pf-rel" aria-label="ミュート・ブロック" title="ミュート・ブロック">${SVG('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',18)}</button>${u.blocking||u.blocked_by?'':`<a class="gkc-ic" id="pf-dm" href="#/messages/${esc(u.handle)}" aria-label="メッセージを送る" title="メッセージを送る">${SVG(I.mail,18)}</a>`}
+      ${u.blocking||u.blocked_by?'':`<button class="gkc-btn ${u.followed||u.requested?'gkc-btn--s':'gkc-btn--p'}" id="twp-f">${pfFollowTxt(u)}</button>`}`;
   const entry=g?`<button class="gkp-card" id="pf-card" aria-haspopup="dialog"><span class="gkc-sig gkc-sig--s">${GKC_EMBLEM.pokechamp()}</span><span class="gkp-card-t"><b>ゲームカード</b><small>${esc(pfGameName('pokechamp'))}${pp?`・相棒 <span data-notr>${esc(pp.n)}</span>`:''}</small></span>${SVG(I.chev,16)}</button>`
     :u.me&&!u.locked?`<button class="gkp-mk" id="pf-edit3">${SVG(PF_I.plus,15)}ゲームカードを作る</button>`:'';
   return `<div class="pf gkc-page gkp">
@@ -192,10 +192,12 @@ function gkcHTML(u,isMuted){
       <button class="gkc-st pf-st-b num" data-fl="followers" data-flh="${esc(u.handle)}" data-fln="${esc(u.name)}" aria-label="フォロワーの一覧を見る"><b id="twp-fc">${pfNum(u.followers)}</b><span>フォロワー</span></button>
       <button class="gkc-st pf-st-b num" data-fl="following" data-flh="${esc(u.handle)}" data-fln="${esc(u.name)}" aria-label="フォロー中の一覧を見る"><b>${pfNum(u.following)}</b><span>フォロー中</span></button></div>
     ${entry}
-    ${u.locked?`<div class="gkc-lock gkp-lock">${SVG(I.lock,20)}<span><b>このアカウントは非公開です</b>フォローが許可されると、投稿を見られます。</span></div>`:''}
+    ${u.locked&&!u.blocking&&!u.blocked_by?`<div class="gkc-lock gkp-lock">${SVG(I.lock,20)}<span><b>このアカウントは非公開です</b>フォローが許可されると、投稿を見られます。</span></div>`:''}
   </section>
   ${u.me&&(u.private||FREQ_N)?`<a class="pf-fq gkc-fq" href="#/requests">${SVG(I.user,18)}<span>フォローリクエスト</span><b id="pf-fq-n">${FREQ_N?FREQ_N+'件':''}</b>${SVG(I.chev,16)}</a>`:''}
-  ${isMuted?`<div class="bnote" style="margin:8px 12px 0">この人の投稿は、あなたの画面では表示しない設定です。<button class="bback" id="twp-um" style="padding:0">表示する</button></div>`:''}
+  ${u.blocking?`<div class="bnote" style="margin:8px 12px 0">このアカウントをブロックしています。お互いに投稿が見えず、フォロー・返信・メッセージができません。<button class="bback" id="twp-ub" style="padding:0">ブロックを解除</button></div>`
+    :u.blocked_by?`<div class="bnote" style="margin:8px 12px 0">このアカウントの投稿は表示できません。</div>`
+    :isMuted?`<div class="bnote" style="margin:8px 12px 0">このアカウントをミュートしています。投稿とお知らせは、あなたの画面に出ません。<button class="bback" id="twp-um" style="padding:0">ミュートを解除</button></div>`:''}
   ${u.locked?'':`<div class="pf-tabs gkc-tabs gkp-tabs" role="tablist"><button role="tab" aria-selected="true" data-pt="all">${SVG(PF_I.post,17)}投稿</button><button role="tab" aria-selected="false" data-pt="media">${SVG(PF_I.img,17)}画像</button></div>`}
   </div><div id="twp-list"></div>`;
 }
@@ -220,6 +222,8 @@ function pfBindHead(u){
     (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('プロフィールのリンクをコピーしました')).catch(()=>prompt('リンクをコピーしてください',url))};
   /* プロフィールを編集＝画面の上に開く（69-profile-edit.js、2026/11/11） */
   const pe=document.getElementById('pf-editp');if(pe)pe.onclick=()=>profEditOpen();
+  /* ミュート・ブロック（88-relations.js） */
+  const rl=document.getElementById('pf-rel');if(rl)rl.onclick=()=>relMenu(u.handle,{muted:!!u.muted||muted().has(u.handle.toLowerCase()),blocking:!!u.blocking},()=>userView(u.handle));
   /* ゲームカードを作る（ふつうのプロフィールから）：やめる＝何もしない、保存＝入口を出してカードを開く */
   const mk=document.getElementById('pf-edit3');if(mk)mk.onclick=()=>pfEdit(u,async()=>{let nu=u;try{nu=(await authFetch('/api/u/'+u.handle)).user}catch(e){}
     pfHeadRefresh(nu);const e2=document.getElementById('pf-card');if(gkcCardOf(nu))gkcOpen(nu,e2||document.getElementById('pf-av'))},{onCancel:()=>{const b=document.getElementById('pf-edit3');if(b)b.focus()}});
@@ -240,10 +244,11 @@ async function userView(h){
   await twAuth();if(keyOf(cur)!=='u')return;
   let u;try{u=(await authFetch('/api/u/'+h)).user}catch(e){V.innerHTML=`<div class="bnote" style="margin:16px">${esc(e.message)}</div>`;return}
   setHeader(esc(u.name),'#/tl');
-  const isMuted=muted().has(u.handle.toLowerCase());
+  const isMuted=!!u.muted||muted().has(u.handle.toLowerCase());
   V.innerHTML=gkcHTML(u,isMuted);
   pfBindHead(u);
-  const um=document.getElementById('twp-um');if(um)um.onclick=()=>{const s=muted();s.delete(u.handle.toLowerCase());lsW('pcmute',[...s]);userView(h)};
+  const um=document.getElementById('twp-um');if(um)um.onclick=async()=>{if(await relSet(u.handle,'none')){toast(`@${u.handle} のミュートを解除しました`);userView(h)}};
+  const ub=document.getElementById('twp-ub');if(ub)ub.onclick=async()=>{if(await relSet(u.handle,'none')){toast(`@${u.handle} のブロックを解除しました`);userView(h)}};
   /* 投稿／画像 */
   const list=document.getElementById('twp-list');
   const load=t=>{if(isMuted)return;list.innerHTML='';

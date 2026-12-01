@@ -45,6 +45,7 @@ async function teamSync(force,retry=0){
     if(!AUTH.user){SYNC.state='off';return}
     if(typeof memoPull==='function')memoPull();
     if(typeof favPull==='function')favPull();
+    if(typeof relMigrate==='function')relMigrate();
     const j=await authFetch('/api/me/teams');
     if(j.now>0)SYNC.skew=j.now-Date.now();
     const su=j.updated_at||0,lu=TEAMS.updated||0;
@@ -90,6 +91,8 @@ function userLocalReset(){
   TEAMS.list=Array.from({length:TEAM_N},()=>({name:'',team:[],at:0}));TEAMS.cur=0;TEAMS.updated=0;team=[];
   TEAM_SIG=TEAMS.list.map(slotSig);saveTeam(true);
   try{localStorage.removeItem('pcteams_backup')}catch(e){}
+  /* 端末だけのミュート（ログイン前に入れたもの）も前の人のものなので消す（2026/12/01 監査：別の人のログインで残っていた） */
+  try{localStorage.removeItem('pcmute')}catch(e){}if(typeof REL_MIG!=='undefined')REL_MIG=false;
   if(typeof FAV!=='undefined'){const nos=Object.keys(FAV);nos.forEach(k=>delete FAV[k]);favSave();nos.forEach(n=>favPaint(+n))}
   if(typeof MEMO!=='undefined'){MEMO.mon={};MEMO.type={};MEMO.party={};try{localStorage.setItem('pcmemo',JSON.stringify(MEMO))}catch(e){}}
   SYNC.at=0;SYNC.state='';

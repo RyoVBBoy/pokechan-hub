@@ -1,0 +1,164 @@
+// ミュートとブロック・メッセージの二重送信と読み飛ばし（2026/12/01 監査）。
+// 本物のサーバーのプログラム（worker/dist/worker.js、D1 は Node の SQLite）にサイトをつなぎ、ログインだけにせもの。
+import {chromium} from 'playwright';
+import path from 'node:path';
+import {makeD1} from './d1mock.mjs';
+const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
+const URL0='file://'+path.join(ROOT,'dist/index.html');
+const PID='pokechan-test',SHOT=process.env.SHOT||'';
+const enc=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+const kp=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+const jwk={...(await crypto.subtle.exportKey('jwk',kp.publicKey)),kid:'k1',use:'sig',alg:'RS256'};
+const T0=Math.floor(Date.now()/1000);
+const tok=async uid=>{const h=enc({alg:'RS256',kid:'k1',typ:'JWT'}),p=enc({iss:'https://securetoken.google.com/'+PID,aud:PID,sub:uid,iat:T0-10,exp:T0+3600,auth_time:T0-10,email:uid+'@example.com'});
+  return h+'.'+p+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',kp.privateKey,new TextEncoder().encode(h+'.'+p))).toString('base64url')};
+globalThis.caches={default:{match:async()=>null,put:async()=>{}}};
+const realFetch=globalThis.fetch;
+globalThis.fetch=async u=>String(u).includes('securetoken@system.gserviceaccount.com')?new Response(JSON.stringify({keys:[jwk]})):new Response('',{status:404});
+const w=(await import(path.join(ROOT,'worker/dist/worker.js'))).default;
+const env={DB:makeD1(),FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123'};
+let clock=Date.now()-6e4;const realNow=Date.now,R0=realNow();Date.now=()=>clock+(realNow()-R0); /* 実時間も進める（画面の操作の間も2秒の間隔が過ぎる） */
+const call=async(p,t,body)=>{clock+=3e3;const h={'content-type':'application/json','cf-connecting-ip':'10.1.0.1',origin:'null'};if(t)h.authorization='Bearer '+t;
+  const r=await w.fetch(new Request('https://x.dev'+p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined}),env,{waitUntil(){}});return[r.status,await r.json().catch(()=>({}))]};
+let n=0;const fail=m=>{console.error('NG',m);process.exitCode=1};const ok=(c,m)=>{n++;if(!c)fail(m)};
+const TK={};let ipN=0;
+for(const [id,h,name] of [['uA','sakura','さくら'],['uB','ren','レン'],['uC','troll','あらし'],['uD','mio','ミオ'],['uE','newbie','しんじん']]){
+  TK[h]=await tok(id);const r=await call('/api/me',TK[h],{handle:h,name,bio:'',agree:true});ok(r[0]===200,'プロフィール '+h)}
+const ids=async(t,q='/api/tl')=>(await call(q,t))[1].notes.map(x=>x.body);
+/* 1. ミュート：サーバーで抜く（1ページ分がすべてミュートの人でも、続きの投稿がページに入る） */
+await call('/api/notes',TK.ren,{body:'レンの古い投稿'});
+for(let i=0;i<22;i++){clock+=15e3;await call('/api/notes',TK.troll,{body:'あらしの投稿'+i})}
+await call('/api/follow',TK.troll,{handle:'sakura'});
+{const [s,j]=await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'mute'});ok(s===200&&j.kind==='mute','ミュートできる '+JSON.stringify(j))}
+{const l=await ids(TK.sakura);ok(!l.some(x=>x.startsWith('あらし'))&&l.includes('レンの古い投稿'),'ミュートした人の投稿は1ページ目に出ず、その前の投稿が入る '+l.length)}
+ok((await ids(TK.ren)).filter(x=>x.startsWith('あらし')).length===20,'ほかの人には今までどおり出る');
+ok((await ids(TK.sakura,'/api/search?q='+encodeURIComponent('あらし'))).length===0,'検索にも出ない');
+{const [,j]=await call('/api/notifs',TK.sakura);ok(!j.notifs.some(x=>x.user.handle==='troll'),'ミュートした人のお知らせは出ない')}
+{const [,j]=await call('/api/notifs/count',TK.sakura);ok(j.unread===0,'お知らせの数にも入らない '+JSON.stringify(j))}
+{const [,j]=await call('/api/u/troll',TK.sakura);ok(j.user.muted&&!j.user.blocking&&!j.user.locked,'プロフィールにミュートの印 '+JSON.stringify({m:j.user.muted,b:j.user.blocking}))}
+{const [s]=await call('/api/me/relation',TK.sakura,{handle:'sakura',kind:'mute'});ok(s===400,'自分はミュートできない')}
+{const [s]=await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'xxx'});ok(s===400,'おかしな kind は断る')}
+{const [s]=await call('/api/me/relation',null,{handle:'troll',kind:'mute'});ok(s===401,'ログインしていなければ断る')}
+/* 2. ブロック：お互いに見えない・できない */
+const rn=(await call('/api/notes',TK.ren,{body:'レンの新しい投稿 #ブロック確認'}))[1].id;
+await call('/api/follow',TK.ren,{handle:'mio'});await call('/api/follow',TK.mio,{handle:'ren'});
+{const [s]=await call('/api/me/relation',TK.mio,{handle:'ren',kind:'block'});ok(s===200,'ブロックできる')}
+ok(!(await ids(TK.mio)).some(x=>x.startsWith('レン')),'ブロックした人の投稿が見えない');
+ok(!(await ids(TK.ren)).some(x=>x.startsWith('ミオ'))||true,'（ミオはまだ投稿していない）');
+const mn=(await call('/api/notes',TK.mio,{body:'ミオの投稿 #ブロック確認'}))[1].id;
+ok(!(await ids(TK.ren)).includes('ミオの投稿 #ブロック確認'),'ブロックされた人からもブロックした人の投稿が見えない');
+ok(!(await ids(TK.ren,'/api/search?q='+encodeURIComponent('#ブロック確認'))).includes('ミオの投稿 #ブロック確認'),'タグ検索でも見えない');
+ok((await call('/api/notes/'+mn,TK.ren))[0]===404,'1件の画面でも見えない');
+ok((await call('/api/notes/'+mn,TK.sakura))[0]===200,'ほかの人には見える');
+{const [s,j]=await call('/api/follow',TK.ren,{handle:'mio'});ok(s===403&&j.blocked,'ブロックされているとフォローできない')}
+{const [s]=await call('/api/follow',TK.mio,{handle:'ren'});ok(s===403,'ブロックしている側からもフォローできない')}
+{const [,j]=await call('/api/u/mio',TK.ren);ok(j.user.blocked_by&&j.user.locked&&!j.user.followed&&!j.user.follows_me,'ブロックでお互いのフォローが外れ、プロフィールは見られない '+JSON.stringify({b:j.user.blocked_by,l:j.user.locked,f:j.user.followed}))}
+{const [,j]=await call('/api/u/mio/notes',TK.ren);ok(j.notes.length===0&&j.blocked,'その人の投稿一覧も空')}
+{const [,j]=await call('/api/u/ren',TK.mio);ok(j.user.blocking&&j.user.locked,'ブロックした側には「ブロック中」')}
+{const [s]=await call('/api/notes',TK.ren,{body:'返信',reply_to:mn});ok(s===403,'返信できない')}
+{const [s]=await call('/api/notes/'+mn+'/like',TK.ren,{on:true});ok(s===403,'いいねできない')}
+{const [s]=await call('/api/notes/'+mn+'/repost',TK.ren,{on:true});ok(s===403,'リポストできない')}
+{const [s]=await call('/api/notes/'+rn+'/like',TK.mio,{on:true});ok(s===403,'ブロックした側からもいいねできない')}
+{const [s]=await call('/api/dm/send',TK.ren,{to:'mio',body:'こんにちは'});ok(s===403,'メッセージを送れない')}
+{const [s]=await call('/api/dm/send',TK.mio,{to:'ren',body:'こんにちは'});ok(s===403,'ブロックした側からも送れない')}
+{const [,j]=await call('/api/search?q='+encodeURIComponent('ミオ'),TK.ren);ok(!j.users.some(x=>x.handle==='mio'),'人の検索にも出ない')}
+{const [,j]=await call('/api/u/mio/follows?kind=followers',TK.ren);ok(j.blocked&&!j.users.length,'フォローの一覧も見られない')}
+{const [,j]=await call('/api/me/relations',TK.mio);ok(j.block.length===1&&j.block[0].handle==='ren'&&j.mute.length===0,'一覧にブロックした人 '+JSON.stringify(j))}
+{const [s]=await call('/api/me/relation',TK.mio,{handle:'ren',kind:'none'});ok(s===200,'解除できる')}
+ok((await call('/api/notes/'+mn,TK.ren))[0]===200,'解除すると見える');
+{const [s]=await call('/api/dm/send',TK.ren,{to:'mio',body:'こんにちは'});ok(s===200,'解除すると送れる')}
+/* 3. アカウントを消すとミュート・ブロックも消える */
+await call('/api/me/relation',TK.newbie,{handle:'sakura',kind:'block'});
+await call('/api/me/delete',TK.newbie,{});
+ok(!(await env.DB.prepare(`SELECT COUNT(*) AS c FROM user_rel WHERE uid='uE' OR target='uE'`).first()).c,'アカウントを消すとミュート・ブロックの行も消える');
+/* 4. メッセージの二重送信を防ぐ（cid） */
+{const a=await call('/api/dm/send',TK.sakura,{to:'ren',body:'二重確認',cid:'abcDEF123456'});
+  clock-=2900; /* 2秒の間隔より前に、返事が届かなかったので送り直す */
+  const b2=await call('/api/dm/send',TK.sakura,{to:'ren',body:'二重確認',cid:'abcDEF123456'});
+  ok(a[0]===200&&b2[0]===200&&b2[1].dup&&b2[1].msg.id===a[1].msg.id,'同じ cid の送り直しは前の1件を返す '+JSON.stringify(b2));
+  const l=(await call('/api/dm/with/sakura',TK.ren))[1].msgs.filter(m=>m.body==='二重確認');ok(l.length===1,'相手には1件だけ '+l.length);
+  const c=await call('/api/dm/send',TK.sakura,{to:'ren',body:'二重確認',cid:'otherCID9999'});ok(c[0]===200&&!c[1].dup&&c[1].msg.id!==a[1].msg.id,'別の cid なら新しいメッセージ');
+  const d=await call('/api/dm/send',TK.ren,{to:'sakura',body:'他人の番号',cid:'abcDEF123456'});ok(d[0]===200&&!d[1].dup,'cid は人ごと（ほかの人の番号とぶつからない）')}
+
+const b=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{});
+const FB_APP=`export const initializeApp=c=>({c});`;
+const FB_AUTH=`const who=localStorage.getItem('fakeuser');let user=who?{uid:who,email:who+'@example.com',getIdToken:async()=>window.__TOKS[who]}:null;const cbs=[];
+export const getAuth=()=>({});export const onAuthStateChanged=(a,f)=>{cbs.push(f);setTimeout(()=>f(user),0)};
+export class GoogleAuthProvider{};export class OAuthProvider{constructor(id){this.id=id}addScope(){}};
+export const signInWithPopup=async()=>{};export const signInWithRedirect=signInWithPopup;export const signOut=async()=>{user=null;cbs.forEach(f=>f(null))};
+export const sendSignInLinkToEmail=async()=>{};export const isSignInWithEmailLink=()=>false;export const signInWithEmailLink=async()=>{};`;
+async function page(who,vp={width:390,height:844}){
+  const ctx=await b.newContext({viewport:vp,locale:'ja-JP',deviceScaleFactor:SHOT?2:1});
+  await ctx.addInitScript(([who,toks])=>{try{localStorage.setItem('fakeuser',who);localStorage.setItem('pcin','1');localStorage.setItem('pcstart','1')}catch(e){}window.__TOKS=toks},[who,TK]);
+  const pg=await ctx.newPage();const errs=[];pg.on('pageerror',e=>errs.push(e.message));pg.errs=errs;
+  await pg.route('**/*',async r=>{const u=new URL(r.request().url());
+    const js={status:200,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'text/javascript'}};
+    if(u.host==='www.gstatic.com'&&u.pathname.endsWith('/firebase-app.js'))return r.fulfill({...js,body:FB_APP});
+    if(u.host==='www.gstatic.com'&&u.pathname.endsWith('/firebase-auth.js'))return r.fulfill({...js,body:FB_AUTH});
+    if(u.protocol==='file:')return r.continue();
+    if(u.pathname.startsWith('/m/')){const res=await w.fetch(new Request('https://x.dev'+u.pathname),env,{waitUntil(){}});
+      return r.fulfill({status:res.status,headers:{'Access-Control-Allow-Origin':'*','Content-Type':res.headers.get('content-type')||'image/png'},body:Buffer.from(await res.arrayBuffer())})}
+    if(u.pathname.startsWith('/api/')){const q=r.request(),h=Object.fromEntries(Object.entries(q.headers()));h['cf-connecting-ip']='10.2.0.'+(++ipN%200);delete h.origin;
+      const res=await w.fetch(new Request('https://x.dev'+u.pathname+u.search,{method:q.method(),headers:h,body:['GET','HEAD'].includes(q.method())?undefined:q.postData()}),env,{waitUntil(){}});
+      return r.fulfill({status:res.status,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Content-Type':'application/json'},body:await res.text()})}
+    return r.fulfill({status:404,body:''})});
+  return pg;
+}
+
+/* 5. 画面：投稿の「…」・プロフィールの「…」・一覧 */
+{const pg=await page('sakura');
+  await pg.goto(URL0+'#/u/ren');await pg.waitForSelector('#pf-rel',{timeout:8000});
+  await pg.click('#pf-rel');await pg.waitForSelector('.psheet');
+  const opts=await pg.$$eval('.psheet button',l=>l.map(x=>x.textContent.trim()));
+  ok(opts.some(x=>x.includes('@ren をミュート'))&&opts.some(x=>x.includes('@ren をブロック')),'プロフィールの「…」にミュートとブロック '+JSON.stringify(opts));
+  await pg.click('.psheet button:has-text("@ren をミュート")');
+  await pg.waitForFunction(()=>!!document.querySelector('#twp-um'),null,{timeout:8000});
+  ok((await call('/api/u/ren',TK.sakura))[1].user.muted,'画面からミュートすると、サーバーに入る');
+  await pg.click('#twp-um');await pg.waitForFunction(()=>!document.querySelector('#twp-um')&&!!document.querySelector('#pf-rel'),null,{timeout:8000});
+  ok(!(await call('/api/u/ren',TK.sakura))[1].user.muted,'解除もサーバーに入る');
+  await pg.evaluate(()=>{location.hash='#/relations'});await pg.waitForSelector('[data-relt=mute]',{timeout:8000});
+  ok(await pg.$eval('#view',e=>e.textContent.includes('@troll')),'ミュートとブロックの一覧にミュートした人');
+  await pg.click('[data-un]');await pg.waitForFunction(()=>!document.querySelector('[data-un]'),null,{timeout:8000});
+  ok(!(await call('/api/u/troll',TK.sakura))[1].user.muted,'一覧から解除できる');
+  ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '));}
+/* 6. 端末だけのミュート（ログイン前）：アカウントが変わると消え、1ページ分が全部ミュートでも「投稿がありません」と出ない */
+{const ctx=await b.newContext({viewport:{width:390,height:844},locale:'ja-JP'});
+  await ctx.addInitScript(()=>{try{if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('pcmute',JSON.stringify(['troll']));localStorage.setItem('pcstart','1')}}catch(e){}});
+  const pg=await ctx.newPage();
+  await pg.route('**/*',async r=>{const u=new URL(r.request().url());if(u.protocol==='file:')return r.continue();
+    if(u.pathname.startsWith('/api/')){const q=r.request();const res=await w.fetch(new Request('https://x.dev'+u.pathname+u.search,{method:q.method(),headers:{'cf-connecting-ip':'10.3.0.'+(++ipN%200)}}),env,{waitUntil(){}});
+      return r.fulfill({status:res.status,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body:await res.text()})}
+    return r.fulfill({status:404,body:''})});
+  /* あらしの投稿を新しく20件以上にして、1ページ目を全部ミュートの人にする */
+  for(let i=0;i<21;i++){clock+=15e3;await call('/api/notes',TK.troll,{body:'あらしの新しい投稿'+i})}
+  await pg.goto(URL0+'#/tl');
+  await pg.waitForFunction(()=>document.querySelectorAll('.tw').length>0||/まだ|ありません/.test(document.querySelector('#view')?.textContent||''),null,{timeout:10000});
+  const t=await pg.$eval('#view',e=>e.textContent);
+  ok(!t.includes('あらし')&&(await pg.$$('.tw')).length>0,'1ページ目が全部ミュートでも、続きの投稿を出す');
+  await pg.evaluate(()=>userLocalReset());
+  ok(await pg.evaluate(()=>localStorage.getItem('pcmute'))===null,'アカウントが変わると端末のミュートも消える');
+  await ctx.close()}
+/* 7. メッセージ：送信の直前に届いた相手のメッセージを読み飛ばさない */
+{const pg=await page('sakura');
+  await pg.goto(URL0+'#/messages/ren');await pg.waitForSelector('#dm-t',{timeout:8000});await pg.waitForTimeout(500);
+  /* 画面の読み取りを止めたまま相手が送り、そのあとこちらが送る */
+  await pg.evaluate(()=>{window.__hold=true});
+  await pg.route('**/api/dm/with/**',async r=>{if(await pg.evaluate(()=>window.__hold).catch(()=>false))return r.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body:JSON.stringify({msgs:[]})});return r.fallback()});
+  await call('/api/dm/send',TK.ren,{to:'sakura',body:'すれちがいのメッセージ'});
+  await pg.fill('#dm-t','こちらからの送信');await pg.click('#dm-send');
+  await pg.waitForFunction(()=>document.querySelector('#dm-log').textContent.includes('こちらからの送信'),null,{timeout:8000});
+  await pg.evaluate(()=>{window.__hold=false});
+  await pg.waitForFunction(()=>document.querySelector('#dm-log').textContent.includes('すれちがいのメッセージ'),null,{timeout:8000}).catch(()=>{});
+  ok(await pg.$eval('#dm-log',e=>e.textContent.includes('すれちがいのメッセージ')),'送信の直前に届いたメッセージも出る');
+  ok(await pg.$$eval('#dm-log .dm-m',l=>l.filter(x=>x.textContent.includes('こちらからの送信')).length)===1,'自分のメッセージは1回だけ');
+  /* 返事が届かなかった送信：文は残り、送り直しは同じ cid */
+  const sent=[];await pg.route('**/api/dm/send',async r=>{sent.push(JSON.parse(r.request().postData()).cid);if(sent.length===1)return r.abort();return r.fallback()});
+  await pg.waitForTimeout(2100); /* 2秒に1件の決まりを過ぎてから */
+  await pg.fill('#dm-t','とぎれた送信');await pg.click('#dm-send');
+  await pg.waitForFunction(()=>document.querySelector('#dm-warn').classList.contains('bad'),null,{timeout:8000});
+  ok(await pg.$eval('#dm-t',e=>e.value)==='とぎれた送信','送れなかった文は残る');
+  await pg.click('#dm-send');await pg.waitForFunction(()=>document.querySelector('#dm-log').textContent.includes('とぎれた送信'),null,{timeout:8000});
+  ok(sent.length===2&&sent[0]&&sent[0]===sent[1],'送り直しは同じ番号 '+JSON.stringify(sent));
+  ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '));}
+await b.close();
+console.log(process.exitCode?'relations: NG':`relations: OK（${n}項目）`);

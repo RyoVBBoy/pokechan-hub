@@ -34,7 +34,12 @@ async function socialInit(db){
     /* ブックマーク（2026/11/11）：本人だけが見られる保存。相手には知らせない・数も出さない */
     db.prepare(`CREATE TABLE IF NOT EXISTS bookmarks(uid TEXT NOT NULL,note_id INTEGER NOT NULL,created_at INTEGER,PRIMARY KEY(uid,note_id))`),
     db.prepare(`CREATE INDEX IF NOT EXISTS bookmarks_uid ON bookmarks(uid,created_at)`),
-    db.prepare(`CREATE INDEX IF NOT EXISTS bookmarks_note ON bookmarks(note_id)`)
+    db.prepare(`CREATE INDEX IF NOT EXISTS bookmarks_note ON bookmarks(note_id)`),
+    /* ミュートとブロック（2026/12/01 監査）：前は端末だけ（localStorage pcmute）で、アカウントを変えても残り、ほかの端末に効かず、
+       ページの中身を端末で抜くので1ページ全部が消えると「投稿がありません」と出ていた。いまはサーバーで決める。
+       kind='mute'＝自分の画面に出さない（相手は気づかない）／'block'＝お互いに見えない・フォロー・返信・いいね・リポスト・メッセージができない */
+    db.prepare(`CREATE TABLE IF NOT EXISTS user_rel(uid TEXT NOT NULL,target TEXT NOT NULL,kind TEXT NOT NULL,created_at INTEGER,PRIMARY KEY(uid,target))`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS user_rel_target ON user_rel(target,uid)`)
   ]);
   /* あとから足した列（返信・リポスト）。すでにあるときのエラーは無視する */
   /* tool＝運営の Tips が紹介するツール（tips.js、2026/11/16） */
@@ -73,7 +78,21 @@ async function socialInit(db){
 const NOTE_JOIN=`JOIN users u ON u.uid=n.uid AND u.banned=0 LEFT JOIN notes o ON o.id=n.repost_of AND n.repost_of>0 LEFT JOIN users ou ON ou.uid=o.uid`;
 /* 非公開アカウントの投稿は、本人と許可されたフォロワーだけに見せる（?1＝見ている人の uid。ログインしていなければ空） */
 const VIS=a=>`(${a}.private IS NULL OR ${a}.private=0 OR ${a}.uid=?1 OR EXISTS(SELECT 1 FROM follows vf WHERE vf.src=?1 AND vf.dst=${a}.uid AND vf.ok=1))`;
-const NOTE_OK=`(n.repost_of=0 OR (o.hidden=0 AND ou.banned=0 AND ${VIS('ou')})) AND ${VIS('u')}`;
+/* ミュート・ブロック（?1＝見ている人）：見ている人がミュート／ブロックした人と、見ている人をブロックした人の投稿を出さない */
+const HIDE=a=>`NOT EXISTS(SELECT 1 FROM user_rel hr WHERE (hr.uid=?1 AND hr.target=${a}.uid) OR (hr.uid=${a}.uid AND hr.target=?1 AND hr.kind='block'))`;
+const NOTE_OK=`(n.repost_of=0 OR (o.hidden=0 AND ou.banned=0 AND ${VIS('ou')} AND ${HIDE('ou')})) AND ${VIS('u')} AND ${HIDE('u')}`;
+/* 2人のあいだにブロックがあるか（どちら向きでも） */
+async function relBlocked(db,a,b){
+  if(!a||!b)return false;
+  return !!await db.prepare(`SELECT 1 AS x FROM user_rel WHERE kind='block' AND ((uid=?1 AND target=?2) OR (uid=?2 AND target=?1)) LIMIT 1`).bind(a,b).first();
+}
+/* owner が actor をミュートかブロックしているか（通知・スマホの通知を出さない） */
+async function relQuiet(db,owner,actor){
+  if(!owner||!actor)return false;
+  return !!await db.prepare(`SELECT 1 AS x FROM user_rel WHERE uid=? AND target=?`).bind(owner,actor).first();
+}
+const REL_BLOCKED='このユーザーとはやりとりできません（ブロックしているか、ブロックされています）。';
+const REL_MAX=2000;
 /* その人のゲームカードを、見ている人（p＝見ている人の uid の引数）が見られるか（作った・アカウントとゲームの公開範囲）。
    アイコンの輪（アカウントの印とは別の「ゲームカードがある」印）にだけ使う。見られない人には 0（あることも出さない） */
 const CARDVIS=(a,p='?1')=>`EXISTS(SELECT 1 FROM game_profiles cg WHERE cg.uid=${a}.uid AND cg.game='pokechamp' AND cg.card=1 AND (cg.uid=${p} OR (COALESCE(cg.vis,'inherit')<>'only_me'
@@ -105,7 +124,7 @@ async function socialRate(db,uid,now){
 }
 async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   const later=p=>{if(ctx&&ctx.waitUntil)ctx.waitUntil(p);else return p};
-  if(!/^\/api\/(tl|notes|follow|notifs|u\/|search|tags|me\/bookmarks)/.test(path))return null;
+  if(!/^\/api\/(tl|notes|follow|notifs|u\/|search|tags|me\/(bookmarks|relations?)$)/.test(path))return null;
   await socialInit(db);
   let m;
   /* ログイン（見るだけなら不要）。書き込みにはプロフィールが必要 */
@@ -115,6 +134,31 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   const need=()=>!me?J({error:'ログインしてください。'},401):!meRow?J({error:'先にプロフィールを作ってください。'},403):meRow.banned?J({error:'このアカウントは利用を停止しています。'},403):null;
   const withMine=rows=>rows.map(r=>({...r,mine:meUid&&r.handle===meRow.handle}));
 
+  /* ミュート・ブロックの一覧（本人だけ） */
+  if(path==='/api/me/relations'&&req.method==='GET'){
+    const e=need();if(e)return e;
+    const r=(await db.prepare(`SELECT r.kind,r.created_at AS at,x.handle,x.name,x.avatar FROM user_rel r JOIN users x ON x.uid=r.target WHERE r.uid=? ORDER BY r.created_at DESC LIMIT ${REL_MAX}`).bind(meUid).all()).results;
+    const o=x=>({handle:x.handle,name:x.name,av:x.avatar||null,at:x.at});
+    return J({mute:r.filter(x=>x.kind==='mute').map(o),block:r.filter(x=>x.kind==='block').map(o)});
+  }
+  /* ミュート・ブロックを変える {handle, kind:'mute'|'block'|'none'}。ブロックするとお互いのフォローと、2人のあいだのお知らせを消す */
+  if(path==='/api/me/relation'&&req.method==='POST'){
+    const e=need();if(e)return e;
+    const kind=['mute','block','none'].includes(body.kind)?body.kind:null;
+    if(!kind)return J({error:'kind は mute・block・none のどれかです。'},400);
+    const t=await db.prepare(`SELECT uid,handle FROM users WHERE handle=? COLLATE NOCASE`).bind(String(body.handle||'')).first();
+    if(!t)return J({error:'ユーザーが見つかりません。'},404);
+    if(t.uid===meUid)return J({error:'自分はミュート・ブロックできません。'},400);
+    if(kind==='none'){await db.prepare(`DELETE FROM user_rel WHERE uid=? AND target=?`).bind(meUid,t.uid).run();return J({ok:true,kind:'none'})}
+    const c=await db.prepare(`SELECT COUNT(*) AS c FROM user_rel WHERE uid=?`).bind(meUid).first();
+    const had=await db.prepare(`SELECT kind FROM user_rel WHERE uid=? AND target=?`).bind(meUid,t.uid).first();
+    if(!had&&c&&c.c>=REL_MAX)return J({error:`ミュート・ブロックは合わせて${REL_MAX}人までです。`},400);
+    const q=[db.prepare(`INSERT INTO user_rel(uid,target,kind,created_at) VALUES(?,?,?,?) ON CONFLICT(uid,target) DO UPDATE SET kind=excluded.kind`).bind(meUid,t.uid,kind,now)];
+    if(kind==='block')q.push(db.prepare(`DELETE FROM follows WHERE (src=?1 AND dst=?2) OR (src=?2 AND dst=?1)`).bind(meUid,t.uid),
+      db.prepare(`DELETE FROM notifs WHERE (uid=?1 AND actor=?2) OR (uid=?2 AND actor=?1)`).bind(meUid,t.uid));
+    await db.batch(q);
+    return J({ok:true,kind});
+  }
   /* タイムライン：みんな／フォロー中 */
   if(path==='/api/tl'&&req.method==='GET'){
     const tab=u.searchParams.get('tab')==='following'?'following':'all',before=beforeOf(u);
@@ -142,13 +186,15 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     const to=parseInt(body.reply_to,10)>0?parseInt(body.reply_to,10):0;
     const pa=to?await db.prepare(`SELECT n.id,n.uid,n.body FROM notes n JOIN users u ON u.uid=n.uid AND u.banned=0 WHERE n.id=? AND n.hidden=0 AND n.repost_of=0`).bind(to).first():null;
     if(to&&!pa)return J({error:'返信先の投稿が見つかりません（削除された可能性があります）。'},404);
+    if(pa&&await relBlocked(db,meUid,pa.uid))return J({error:REL_BLOCKED,blocked:true},403);
+    const paQuiet=pa&&await relQuiet(db,pa.uid,meUid);
     const r=await db.prepare(`INSERT INTO notes(uid,body,created_at,ip,reply_to,media) VALUES(?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null).first();
     if(r&&med.length)await mediaAttach(db,meUid,med.map(x=>x.k),r.id);
     const tg=tagsOf(text);if(r&&tg.length)await db.batch(tg.map(t=>db.prepare(`INSERT OR IGNORE INTO note_tags(tag,note_id,created_at) VALUES(?,?,?)`).bind(t,r.id,now)));
     if(pa&&r){const q=[recount(db,to)];
-      if(pa.uid!==meUid)q.push(db.prepare(`INSERT OR IGNORE INTO notifs(uid,kind,actor,note_id,created_at) VALUES(?,'reply',?,?,?)`).bind(pa.uid,meUid,r.id,now));
+      if(pa.uid!==meUid&&!paQuiet)q.push(db.prepare(`INSERT OR IGNORE INTO notifs(uid,kind,actor,note_id,created_at) VALUES(?,'reply',?,?,?)`).bind(pa.uid,meUid,r.id,now));
       await db.batch(q);
-      if(pa.uid!==meUid)await later(pushTo(db,pa.uid,{title:`${meRow.name}さんがあなたの投稿に返信しました`,body:text.slice(0,80),url:'#/n/'+r.id,tag:'reply-'+r.id},'reply:'+r.id))}
+      if(pa.uid!==meUid&&!paQuiet)await later(pushTo(db,pa.uid,{title:`${meRow.name}さんがあなたの投稿に返信しました`,body:text.slice(0,80),url:'#/n/'+r.id,tag:'reply-'+r.id},'reply:'+r.id))}
     return J({ok:true,id:r&&r.id});
   }
   /* 1件を読む */
@@ -202,6 +248,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     const e=need();if(e)return e;const id=+m[1];
     const n=await db.prepare(`SELECT id,uid,body FROM notes WHERE id=? AND hidden=0 AND repost_of=0`).bind(id).first();
     if(!n)return J({error:'投稿が見つかりません。'},404);
+    if(body.on!==false&&await relBlocked(db,meUid,n.uid))return J({error:REL_BLOCKED,blocked:true},403);
+    const nQuiet=n.uid!==meUid&&await relQuiet(db,n.uid,meUid);
     if(body.on===false){
       await db.batch([db.prepare(`DELETE FROM likes WHERE uid=? AND note_id=?`).bind(meUid,id),
         db.prepare(`DELETE FROM notifs WHERE kind='like' AND actor=? AND note_id=?`).bind(meUid,id),
@@ -211,11 +259,11 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
       if(c&&c.c>=300)return J({error:'短い時間にいいねしすぎです。少し時間をおいてください。'},429);
       const q=[db.prepare(`INSERT OR IGNORE INTO likes(uid,note_id,created_at) VALUES(?,?,?)`).bind(meUid,id,now),
         db.prepare(`UPDATE notes SET likes=(SELECT COUNT(*) FROM likes WHERE note_id=?1) WHERE id=?1`).bind(id)];
-      if(n.uid!==meUid)q.push(db.prepare(`INSERT OR IGNORE INTO notifs(uid,kind,actor,note_id,created_at) VALUES(?,'like',?,?,?)`).bind(n.uid,meUid,id,now));
+      if(n.uid!==meUid&&!nQuiet)q.push(db.prepare(`INSERT OR IGNORE INTO notifs(uid,kind,actor,note_id,created_at) VALUES(?,'like',?,?,?)`).bind(n.uid,meUid,id,now));
       const had=await db.prepare(`SELECT 1 AS x FROM likes WHERE uid=? AND note_id=?`).bind(meUid,id).first();
       await db.batch(q);
       /* はじめてのいいねだけ、相手のスマホに通知 */
-      if(!had&&n.uid!==meUid)await later(pushTo(db,n.uid,{title:`${meRow.name}さんがあなたの投稿にいいねしました`,body:String(n.body||'').slice(0,80),url:'#/n/'+id,tag:'like-'+id},'like:'+meUid+':'+id));
+      if(!had&&n.uid!==meUid&&!nQuiet)await later(pushTo(db,n.uid,{title:`${meRow.name}さんがあなたの投稿にいいねしました`,body:String(n.body||'').slice(0,80),url:'#/n/'+id,tag:'like-'+id},'like:'+meUid+':'+id));
     }
     const r=await db.prepare(`SELECT likes FROM notes WHERE id=?`).bind(id).first();
     return J({ok:true,liked:body.on!==false,likes:r?r.likes:0});
@@ -225,6 +273,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     const e=need();if(e)return e;const id=+m[1];
     const n=await db.prepare(`SELECT n.id,n.uid,n.body FROM notes n JOIN users u ON u.uid=n.uid AND u.banned=0 WHERE n.id=? AND n.hidden=0 AND n.repost_of=0`).bind(id).first();
     if(!n)return J({error:'投稿が見つかりません。'},404);
+    if(body.on!==false&&await relBlocked(db,meUid,n.uid))return J({error:REL_BLOCKED,blocked:true},403);
+    const nQuiet=n.uid!==meUid&&await relQuiet(db,n.uid,meUid);
     if(body.on===false){
       await db.batch([db.prepare(`DELETE FROM notes WHERE uid=? AND repost_of=?`).bind(meUid,id),
         db.prepare(`DELETE FROM notifs WHERE kind='repost' AND actor=? AND note_id=?`).bind(meUid,id),recount(db,id)]);
@@ -233,9 +283,9 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
       if(c&&c.c>=100)return J({error:'短い時間にリポストしすぎです。少し時間をおいてください。'},429);
       const had=await db.prepare(`SELECT 1 AS x FROM notes WHERE uid=? AND repost_of=?`).bind(meUid,id).first();
       if(!had){const q=[db.prepare(`INSERT OR IGNORE INTO notes(uid,body,created_at,ip,repost_of) VALUES(?,'',?,?,?)`).bind(meUid,now,ip,id),recount(db,id)];
-        if(n.uid!==meUid)q.push(db.prepare(`INSERT OR IGNORE INTO notifs(uid,kind,actor,note_id,created_at) VALUES(?,'repost',?,?,?)`).bind(n.uid,meUid,id,now));
+        if(n.uid!==meUid&&!nQuiet)q.push(db.prepare(`INSERT OR IGNORE INTO notifs(uid,kind,actor,note_id,created_at) VALUES(?,'repost',?,?,?)`).bind(n.uid,meUid,id,now));
         await db.batch(q);
-        if(n.uid!==meUid)await later(pushTo(db,n.uid,{title:`${meRow.name}さんがあなたの投稿をリポストしました`,body:String(n.body||'').slice(0,80),url:'#/n/'+id,tag:'repost-'+id},'repost:'+meUid+':'+id))}
+        if(n.uid!==meUid&&!nQuiet)await later(pushTo(db,n.uid,{title:`${meRow.name}さんがあなたの投稿をリポストしました`,body:String(n.body||'').slice(0,80),url:'#/n/'+id,tag:'repost-'+id},'repost:'+meUid+':'+id))}
     }
     const r=await db.prepare(`SELECT reposts FROM notes WHERE id=?`).bind(id).first();
     return J({ok:true,reposted:body.on!==false,reposts:r?r.reposts:0});
@@ -264,12 +314,15 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
       (SELECT COUNT(*) FROM follows WHERE dst=users.uid AND ok=1) AS followers,(SELECT COUNT(*) FROM follows WHERE src=users.uid AND ok=1) AS following,
       (SELECT COUNT(*) FROM notes WHERE uid=users.uid AND hidden=0 AND repost_of=0) AS notes,
       EXISTS(SELECT 1 FROM follows WHERE src=?2 AND dst=users.uid AND ok=1) AS followed,EXISTS(SELECT 1 FROM follows WHERE src=users.uid AND dst=?2 AND ok=1) AS follows_me,
-      EXISTS(SELECT 1 FROM follows WHERE src=?2 AND dst=users.uid AND ok=0) AS requested
+      EXISTS(SELECT 1 FROM follows WHERE src=?2 AND dst=users.uid AND ok=0) AS requested,
+      (SELECT kind FROM user_rel WHERE uid=?2 AND target=users.uid) AS rel,EXISTS(SELECT 1 FROM user_rel WHERE uid=users.uid AND target=?2 AND kind='block') AS blocked_by
       FROM users WHERE handle=?1 COLLATE NOCASE AND banned=0`).bind(m[1],meUid).first();
     if(!p)return J({error:'ユーザーが見つかりません。'},404);
     /* 非公開アカウント（2026/11/18）：本人と許可されたフォロワー以外には、自己紹介・相棒・看板パーティ・実績・もらったいいねを返さない
        （画面で隠すだけでなく、サーバーから送らない）。名前・ID・アイコン・数（フォロー・フォロワー・投稿）は X と同じく見せる */
-    const locked=!!p.private&&p.uid!==meUid&&!p.followed;
+    /* ブロック（どちら向きでも）：非公開と同じく、自己紹介・カード・実績を送らない。投稿も返さない */
+    const blk=p.rel==='block'||!!p.blocked_by;
+    const locked=(!!p.private&&p.uid!==meUid&&!p.followed)||blk;
     /* ゲームごとのカード：game_profiles の行があればそれ、なければ前の users の列（ポケモンチャンピオンズの分） */
     const gp=p.g_has?p.g_partner:p.partner,gs=p.g_has?p.g_showcase:p.showcase;
     /* ゲームの公開範囲：アカウントの設定がいつも先（非公開なら public でもフォロワーのみ） */
@@ -283,11 +336,12 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     const created=!!p.g_card;
     const games=show?{pokechamp:{created,partner:gp||null,showcase:sc,results:results.filter(x=>x.game==='pokechamp'),...(me?{vis:gv,eff,capped:gv==='public'&&!!p.private}:{})}}:{};
     return J({user:{...base,...(p.off?{off:true}:{}),...(show&&created?{card:true}:{}),partner:show?gp||null:null,showcase:sc,games,followers:p.followers,following:p.following,notes:p.notes,followed:!!p.followed,follows_me:!!p.follows_me,requested:!!p.requested,private:!!p.private,
-      locked,me:p.uid===meUid,results}});
+      locked,me:p.uid===meUid,results,muted:p.rel==='mute',blocking:p.rel==='block',blocked_by:!!p.blocked_by}});
   }
   /* その人の投稿 */
   if((m=path.match(/^\/api\/u\/([A-Za-z0-9_]{3,15})\/notes$/))&&req.method==='GET'){
     const pu=await db.prepare(`SELECT uid,private FROM users WHERE handle=? COLLATE NOCASE AND banned=0`).bind(m[1]).first();
+    if(pu&&await relBlocked(db,meUid,pu.uid))return J({notes:[],next:null,locked:true,blocked:true});
     if(pu&&pu.private&&pu.uid!==meUid&&!await db.prepare(`SELECT 1 AS x FROM follows WHERE src=? AND dst=? AND ok=1`).bind(meUid,pu.uid).first())return J({notes:[],next:null,locked:true});
     const r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN}
       WHERE u.handle=?3 COLLATE NOCASE AND n.hidden=0 AND ${NOTE_OK} AND n.id<?2${u.searchParams.get('media')==='1'?" AND n.repost_of=0 AND n.media IS NOT NULL AND n.media<>'' AND n.media<>'[]'":''} ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,beforeOf(u),m[1]).all();
@@ -298,6 +352,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   if((m=path.match(/^\/api\/u\/([A-Za-z0-9_]{3,15})\/follows$/))&&req.method==='GET'){
     const pu=await db.prepare(`SELECT uid,private FROM users WHERE handle=? COLLATE NOCASE AND banned=0`).bind(m[1]).first();
     if(!pu)return J({error:'ユーザーが見つかりません。'},404);
+    if(await relBlocked(db,meUid,pu.uid))return J({users:[],next:null,locked:true,blocked:true});
     if(pu.private&&pu.uid!==meUid&&!await db.prepare(`SELECT 1 AS x FROM follows WHERE src=? AND dst=? AND ok=1`).bind(meUid,pu.uid).first())return J({users:[],next:null,locked:true});
     const fl=u.searchParams.get('kind')==='followers';
     const before=parseInt(u.searchParams.get('before')||'',10)||9e15;
@@ -305,7 +360,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
       EXISTS(SELECT 1 FROM follows a WHERE a.src=?2 AND a.dst=x.uid AND a.ok=1) AS followed,EXISTS(SELECT 1 FROM follows a WHERE a.src=?2 AND a.dst=x.uid AND a.ok=0) AS requested,
       EXISTS(SELECT 1 FROM follows a WHERE a.src=x.uid AND a.dst=?2 AND a.ok=1) AS follows_me,x.uid=?2 AS me,${CARDVIS('x','?2')} AS card,${OFFX('x')} AS off
       FROM follows f JOIN users x ON x.uid=${fl?'f.src':'f.dst'} AND x.banned=0
-      WHERE ${fl?'f.dst':'f.src'}=?1 AND f.ok=1 AND f.created_at<?3 ORDER BY f.created_at DESC LIMIT 50`).bind(pu.uid,meUid,before).all()).results;
+      WHERE ${fl?'f.dst':'f.src'}=?1 AND f.ok=1 AND f.created_at<?3 AND NOT EXISTS(SELECT 1 FROM user_rel br WHERE br.kind='block' AND ((br.uid=?2 AND br.target=x.uid) OR (br.uid=x.uid AND br.target=?2))) ORDER BY f.created_at DESC LIMIT 50`).bind(pu.uid,meUid,before).all()).results;
     /* 非公開アカウントの自己紹介は、本人と許可されたフォロワーにだけ */
     return J({users:r.map(x=>({handle:x.handle,name:x.name,bio:x.private&&!x.followed&&!x.me?'':x.bio||'',av:x.avatar||null,private:!!x.private,followed:!!x.followed,requested:!!x.requested,follows_me:!!x.follows_me,me:!!x.me,...(x.card?{card:true}:{}),...(x.off?{off:true}:{})})),
       next:r.length===50?r[49].at:null});
@@ -324,6 +379,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     const t=await db.prepare(`SELECT uid,private FROM users WHERE handle=? COLLATE NOCASE AND banned=0`).bind(String(body.handle||'')).first();
     if(!t)return J({error:'ユーザーが見つかりません。'},404);
     if(t.uid===meUid)return J({error:'自分はフォローできません。'},400);
+    if(body.on!==false&&await relBlocked(db,meUid,t.uid))return J({error:REL_BLOCKED,blocked:true},403);
+    const tQuiet=await relQuiet(db,t.uid,meUid);
     let requested=false;
     if(body.on===false){
       await db.batch([db.prepare(`DELETE FROM follows WHERE src=? AND dst=?`).bind(meUid,t.uid),db.prepare(`DELETE FROM notifs WHERE kind IN ('follow','freq') AND actor=? AND uid=?`).bind(meUid,t.uid)]);
@@ -335,11 +392,11 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
       const had=await db.prepare(`SELECT ok FROM follows WHERE src=? AND dst=?`).bind(meUid,t.uid).first();
       if(had)requested=!had.ok;
       else if(t.private){requested=true;
-        await later(pushTo(db,t.uid,{title:`${meRow.name}さんからフォローのリクエストが届きました`,body:'@'+meRow.handle,url:'#/notif',tag:'freq-'+meRow.handle},'freq:'+meUid));
+        if(!tQuiet)await later(pushTo(db,t.uid,{title:`${meRow.name}さんからフォローのリクエストが届きました`,body:'@'+meRow.handle,url:'#/notif',tag:'freq-'+meRow.handle},'freq:'+meUid));
         await db.batch([db.prepare(`INSERT OR IGNORE INTO follows(src,dst,created_at,ok) VALUES(?,?,?,0)`).bind(meUid,t.uid,now),
           db.prepare(`INSERT OR IGNORE INTO notifs(uid,kind,actor,note_id,created_at) VALUES(?,'freq',?,0,?)`).bind(t.uid,meUid,now)]);
       }else{
-        await later(pushTo(db,t.uid,{title:`${meRow.name}さんにフォローされました`,body:'@'+meRow.handle,url:'#/u/'+meRow.handle,tag:'follow-'+meRow.handle},'follow:'+meUid));
+        if(!tQuiet)await later(pushTo(db,t.uid,{title:`${meRow.name}さんにフォローされました`,body:'@'+meRow.handle,url:'#/u/'+meRow.handle,tag:'follow-'+meRow.handle},'follow:'+meUid));
         await db.batch([db.prepare(`INSERT OR IGNORE INTO follows(src,dst,created_at,ok) VALUES(?,?,?,1)`).bind(meUid,t.uid,now),
           db.prepare(`INSERT OR IGNORE INTO notifs(uid,kind,actor,note_id,created_at) VALUES(?,'follow',?,0,?)`).bind(t.uid,meUid,now)]);
       }
@@ -373,7 +430,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
       WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2 AND instr(lower(n.body),lower(?3))>0 ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before,q).all();
     let users=[];
     if(!tag&&before>=9e15){const like='%'+q.replace(/[%_\\]/g,c=>'\\'+c)+'%';
-      users=(await db.prepare(`SELECT handle,name,bio,avatar,private,uid=?2 AS me,EXISTS(SELECT 1 FROM follows f WHERE f.src=?2 AND f.dst=users.uid AND f.ok=1) AS followed,${CARDVIS('users','?2')} AS card,${OFFX('users')} AS off FROM users WHERE banned=0 AND (name LIKE ?1 ESCAPE '\\' OR handle LIKE ?1 ESCAPE '\\') LIMIT 5`).bind(like,meUid).all()).results
+      users=(await db.prepare(`SELECT handle,name,bio,avatar,private,uid=?2 AS me,EXISTS(SELECT 1 FROM follows f WHERE f.src=?2 AND f.dst=users.uid AND f.ok=1) AS followed,${CARDVIS('users','?2')} AS card,${OFFX('users')} AS off FROM users WHERE banned=0 AND NOT EXISTS(SELECT 1 FROM user_rel br WHERE br.kind='block' AND ((br.uid=?2 AND br.target=users.uid) OR (br.uid=users.uid AND br.target=?2))) AND (name LIKE ?1 ESCAPE '\\' OR handle LIKE ?1 ESCAPE '\\') LIMIT 5`).bind(like,meUid).all()).results
         .map(x=>({handle:x.handle,name:x.name,bio:x.private&&!x.followed&&!x.me?'':x.bio||'',av:x.avatar||null,private:!!x.private,...(x.card?{card:true}:{}),...(x.off?{off:true}:{})}))}
     return J({...pageOut(withMine(r.results)),users});
   }
@@ -385,7 +442,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   /* お知らせ */
   if(path==='/api/notifs/count'&&req.method==='GET'){
     if(!meUid)return J({unread:0});
-    const r=await db.prepare(`SELECT COUNT(*) AS c FROM notifs WHERE uid=?1 AND id>COALESCE((SELECT notif_seen FROM user_state WHERE uid=?1),0)`).bind(meUid).first();
+    const r=await db.prepare(`SELECT COUNT(*) AS c FROM notifs n WHERE n.uid=?1 AND n.id>COALESCE((SELECT notif_seen FROM user_state WHERE uid=?1),0) AND NOT EXISTS(SELECT 1 FROM user_rel q WHERE q.uid=?1 AND q.target=n.actor)`).bind(meUid).first();
     const rq=await db.prepare(`SELECT COUNT(*) AS c FROM follows WHERE dst=? AND ok=0`).bind(meUid).first();
     return J({unread:r?Math.min(r.c,99):0,requests:rq?Math.min(rq.c,99):0});
   }
@@ -393,7 +450,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     const e=need();if(e)return e;
     const r=await db.prepare(`SELECT n.id,n.kind,n.note_id,n.created_at,a.handle,a.name,a.avatar,substr(t.body,1,80) AS body,${CARDVIS('a')} AS card,${OFFX('a')} AS off
       FROM notifs n JOIN users a ON a.uid=n.actor AND a.banned=0 LEFT JOIN notes t ON t.id=n.note_id
-      WHERE n.uid=?1 AND n.id<?2 ORDER BY n.id DESC LIMIT 30`).bind(meUid,beforeOf(u)).all();
+      WHERE n.uid=?1 AND n.id<?2 AND NOT EXISTS(SELECT 1 FROM user_rel q WHERE q.uid=?1 AND q.target=n.actor) ORDER BY n.id DESC LIMIT 30`).bind(meUid,beforeOf(u)).all();
     const seen=await db.prepare(`SELECT notif_seen FROM user_state WHERE uid=?`).bind(meUid).first();
     return J({notifs:r.results.map(x=>({id:x.id,kind:x.kind,note_id:x.note_id||null,body:x.body,created_at:x.created_at,user:{handle:x.handle,name:x.name,av:x.avatar||null,...(x.card?{card:true}:{}),...(x.off?{off:true}:{})}})),
       seen:seen?seen.notif_seen:0,next:r.results.length===30?r.results[29].id:null});
@@ -423,10 +480,13 @@ async function socialDeleteUser(db,uid,env){
     db.prepare(`DELETE FROM likes WHERE note_id IN (SELECT id FROM notes WHERE uid=?)`).bind(uid),
     db.prepare(`DELETE FROM notifs WHERE note_id IN (SELECT id FROM notes WHERE uid=?)`).bind(uid),
     db.prepare(`DELETE FROM note_tags WHERE note_id IN (SELECT id FROM notes WHERE uid=?)`).bind(uid),
+    /* ほかの人がこの人の投稿に付けたブックマーク（前は投稿を消したあとに探していたので残っていた） */
+    db.prepare(`DELETE FROM bookmarks WHERE note_id IN (SELECT id FROM notes WHERE uid=?)`).bind(uid),
     db.prepare(`DELETE FROM notes WHERE uid=?`).bind(uid),
     db.prepare(`UPDATE notes SET likes=MAX(0,likes-1) WHERE id IN (SELECT note_id FROM likes WHERE uid=?)`).bind(uid),
     db.prepare(`DELETE FROM likes WHERE uid=?`).bind(uid),
-    db.prepare(`DELETE FROM bookmarks WHERE uid=? OR note_id IN (SELECT id FROM notes WHERE uid=?)`).bind(uid,uid),
+    db.prepare(`DELETE FROM bookmarks WHERE uid=?`).bind(uid),
+    db.prepare(`DELETE FROM user_rel WHERE uid=? OR target=?`).bind(uid,uid),
     db.prepare(`DELETE FROM follows WHERE src=? OR dst=?`).bind(uid,uid),
     db.prepare(`DELETE FROM notifs WHERE uid=? OR actor=?`).bind(uid,uid),
     db.prepare(`DELETE FROM user_state WHERE uid=?`).bind(uid)

@@ -194,13 +194,24 @@ async function dmTalkView(o){
     ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,140)+'px'};
   ta.oninput=check;
   ta.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();sb.click()}};
-  const add=msgs=>{if(!msgs.length)return;const f=log.querySelector('.dm-first');if(f)f.remove();
+  /* polled＝読み取りで見た最後の番号。送ったメッセージの番号では進めない（2026/12/01 監査：
+     相手のメッセージがこちらの送信の直前に届いていると、送信の番号まで進めてしまい、その1件を読み飛ばしていた） */
+  const add=(msgs,fromSend)=>{if(!msgs.length)return;const f=log.querySelector('.dm-first');if(f)f.remove();
     const near=SCROLLER.scrollHeight-scrY()-SCROLLER.clientHeight<160;
     log.insertAdjacentHTML('beforeend',dmBubbles(msgs.filter(m=>!log.querySelector(`[data-id="${m.id}"]`)),group,lastAt));
-    dmRuns(log);lastId=Math.max(lastId,...msgs.map(m=>m.id));lastAt=msgs[msgs.length-1].created_at;if(near)toBottom()};
+    dmRuns(log);if(!fromSend)lastId=Math.max(lastId,...msgs.map(m=>m.id));lastAt=msgs[msgs.length-1].created_at;if(near)toBottom()};
+  /* 送信の番号 cid：返事が届かずにもう一度押しても、同じ文なら同じ番号で送るので二重にならない（サーバーが前の1件を返す） */
+  let pend=null;
+  const newCid=()=>{try{return [...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,12)}};
   sb.onclick=async()=>{const v=ta.value.trim();if(!v||sb.disabled)return;sb.disabled=true;
-    try{const r=await authFetch('/api/dm/send',convId?{conv:convId,body:v}:{to:u.handle,body:v});convId=r.conv;ta.value='';check();add([r.msg]);toBottom();haptic()}
-    catch(e){if(e.status===403&&e.message===DM_LOCKED_T){dmTalkView(o);return}warn.textContent=e.message;warn.classList.add('bad');sb.disabled=false}};
+    if(!pend||pend.v!==v)pend={v,cid:newCid()};
+    warn.textContent='送信中…';warn.classList.remove('bad');
+    try{const r=await authFetch('/api/dm/send',convId?{conv:convId,body:v,cid:pend.cid}:{to:u.handle,body:v,cid:pend.cid});convId=r.conv;pend=null;
+      /* 送っている間に書きかえた文は消さない */
+      if(ta.value.trim()===v)ta.value='';check();add([r.msg],true);toBottom();haptic()}
+    catch(e){if(e.status===403&&e.message===DM_LOCKED_T){dmTalkView(o);return}
+      /* 書いた文は残す。もう一度押すと同じ番号で送り直す（届いていれば二重にならない） */
+      warn.textContent=e.message+(e.status&&e.status<500&&e.status!==429?'':'（もう一度押すと送り直します）');warn.classList.add('bad');sb.disabled=false}};
   const ol=document.getElementById('dm-older');
   if(ol)ol.onclick=async()=>{const first=log.querySelector('.dm-m');const b=first?+first.dataset.id:0;ol.disabled=true;
     try{const r=await authFetch((group?'/api/dm/'+conv:'/api/dm/with/'+u.handle)+'?before='+b);const h0=SCROLLER.scrollHeight,y0=scrY();

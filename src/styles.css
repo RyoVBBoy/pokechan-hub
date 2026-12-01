@@ -3815,3 +3815,11 @@ body.gkcm-on{overflow:hidden}
 .cv-mine .cv-src{color:var(--acc)}
 .mp-mine-s{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mp-mine-k{flex:none;margin-left:auto;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;color:var(--acc);background:var(--acc-t,rgba(var(--acc-rgb),.12))}
+
+/* ポケモン比較のレーダーと凡例（2026/12/01 監査：明るい表示でも見える色。Bは破線） */
+:root{--cmp-a:var(--fg);--cmp-b:#e8b33f}
+:root[data-theme=light]{--cmp-b:#a86b00}
+.cmp-pa{fill:var(--cmp-a);fill-opacity:.14;stroke:var(--cmp-a);stroke-width:2.2;stroke-linejoin:round}
+.cmp-pb{fill:var(--cmp-b);fill-opacity:.16;stroke:var(--cmp-b);stroke-width:2.2;stroke-linejoin:round;stroke-dasharray:5 3}
+.lg .cmp-la{background:var(--cmp-a)}.lg .cmp-lb{background:var(--cmp-b)}
+.cmp-sc{font-size:9px}

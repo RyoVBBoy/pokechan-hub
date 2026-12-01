@@ -224,7 +224,7 @@ function twBind(root,reload){
     el.querySelector('[data-share]').onclick=()=>twShare(el,id);
     el.querySelector('[data-more]').onclick=async()=>{
       const h=el.dataset.h,mine=el.dataset.mine==='1';
-      const opts=mine?['この投稿を削除する']:['この投稿を通報する',`@${h} の投稿を表示しない`];
+      const opts=mine?['この投稿を削除する']:['この投稿を通報する',`@${h} をミュート・ブロック`];
       const c=await pickSheet(mine?'あなたの投稿':`@${h} の投稿`,opts);if(!c)return;
       if(c===opts[0]&&mine){if(!await askConfirm({title:'ポストを削除しますか？',text:'この操作は取り消せません。プロフィール、あなたをフォローしているアカウントのタイムライン、検索結果からポストが削除されます。',ok:'削除'}))return;
         try{await authFetch(`/api/notes/${id}/delete`,{});toast('削除しました');el.remove()}catch(err){toast(err.message)}}
@@ -232,13 +232,13 @@ function twBind(root,reload){
         if(!AUTH.profile){toast('通報するにはログインしてください');return}
         const reason=await pickSheet('通報の理由を選んでください',REPORT_REASONS,'3人から通報されると自動的に非表示になり、運営者が確認します。');if(!reason)return;
         try{await authFetch(`/api/notes/${id}/report`,{reason});toast('通報しました。ご協力ありがとうございます')}catch(err){toast(err.message)}}
-      else{const s=muted();s.add(h.toLowerCase());lsW('pcmute',[...s].slice(-500));toast(`@${h} の投稿を、あなたの画面では表示しません`);reload&&reload()}
+      else relMenu(h,{},()=>reload&&reload());
     };
   });
 }
 /* 下までスクロールすると続きを読み込む一覧。path は ?before= を付けて呼ぶAPI */
 function twFeed(el,path,emptyMsg,o={}){
-  let next=null,busy=false,done=false,io=null;
+  let next=null,busy=false,done=false,io=null,skip=0;
   const mu=muted();
   const more=async first=>{
     if(busy||done)return;busy=true;
@@ -247,6 +247,8 @@ function twFeed(el,path,emptyMsg,o={}){
       const j=await authFetch(path+(path.includes('?')?'&':'?')+(next?'before='+next:''));
       if(!document.body.contains(el))return;
       const list=j.notes.filter(n=>!mu.has(n.user.handle.toLowerCase()));
+      /* 1ページ分がすべて端末のミュートで消えたとき、「まだ投稿がありません」と出さずに続きを読む（5ページまで。2026/12/01 監査） */
+      if(first&&!list.length&&j.next&&skip<5){skip++;next=j.next;busy=false;return await more(true)}
       if(first)el.innerHTML='';
       el.querySelector('.tw-sent')?.remove();
       el.insertAdjacentHTML('beforeend',list.map(n=>twHtml(n)).join(''));  /* map(twHtml) だと2つ目の引数（big）に番号が入り、2件目からが詳しい画面の大きさになっていた（2026/11/12） */
