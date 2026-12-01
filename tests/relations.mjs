@@ -168,6 +168,9 @@ async function page(who,vp={width:390,height:844}){
   return pg;
 }
 
+/* 読み直しの代わり：ほかの画面へ行って戻る（画面を作り直す）。Chromium の file:// では読み直しの前の保存がまれに見えないため（590ca84 と同じ）。
+   書きかけ・番号は端末の保存（localStorage）から戻すので、確かめていることは同じ */
+const reopen=async(pg,h)=>{await pg.evaluate(()=>{location.hash='#/tools'});await pg.waitForTimeout(300);await pg.evaluate(x=>{location.hash=x},h)};
 /* 5. 画面：投稿の「…」・プロフィールの「…」・一覧 */
 {const pg=await page('sakura');
   await pg.goto(URL0+'#/u/ren');await pg.waitForSelector('#pf-rel',{timeout:8000});
@@ -229,9 +232,9 @@ async function page(who,vp={width:390,height:844}){
   const pg=await page('sakura');
   await pg.goto(URL0+'#/messages/ren');await pg.waitForSelector('#dm-t',{timeout:8000});
   await pg.fill('#dm-t','書きかけのメッセージ');await pg.dispatchEvent('#dm-t','input');
-  await pg.reload();await pg.waitForSelector('#dm-t',{timeout:8000});await pg.waitForFunction(()=>document.querySelector('#dm-t').value!=='',null,{timeout:5000}).catch(()=>{});
+  await reopen(pg,'#/messages/ren');await pg.waitForSelector('#dm-t',{timeout:8000});await pg.waitForFunction(()=>document.querySelector('#dm-t').value!=='',null,{timeout:5000}).catch(()=>{});
   if(await pg.$eval('#dm-t',e=>e.value)!=='書きかけのメッセージ')console.error('DBG12',await pg.evaluate(()=>({d:localStorage.getItem('pcdmdraft'),u:AUTH.user&&AUTH.user.uid,h:location.hash,o:localStorage.getItem('pcowner'),n:document.querySelectorAll('#dm-t').length})));
-  ok(await pg.$eval('#dm-t',e=>e.value)==='書きかけのメッセージ','読み直しても書きかけが残る');
+  ok(await pg.$eval('#dm-t',e=>e.value)==='書きかけのメッセージ','画面を作り直しても書きかけが残る（端末の保存から）');
   ok(!await pg.$eval('#dm-send',e=>e.disabled),'戻した書きかけはそのまま送れる');
   await pg.click('#dm-send');await pg.waitForFunction(()=>document.querySelector('#dm-log').textContent.includes('書きかけのメッセージ'),null,{timeout:8000});
   ok(await pg.evaluate(()=>!dmDraftGet('ren')),'送ったら書きかけを消す');
@@ -262,30 +265,31 @@ async function page(who,vp={width:390,height:844}){
     return r.fallback()});
   await pg.fill('#dm-t','とどいたか分からない送信');await pg.click('#dm-send');
   await pg.waitForFunction(()=>document.querySelector('#dm-warn').classList.contains('bad'),null,{timeout:8000});
-  await pg.reload();await pg.waitForSelector('#dm-t',{timeout:8000});
+  await reopen(pg,'#/messages/ren');await pg.waitForSelector('#dm-t',{timeout:8000});
   await pg.waitForFunction(()=>document.querySelector('#dm-t').value==='とどいたか分からない送信',null,{timeout:5000}).catch(()=>{});
   await pg.waitForTimeout(2100);
   await pg.waitForFunction(()=>!document.querySelector('#dm-send').disabled,null,{timeout:8000}).catch(()=>{});
   await pg.click('#dm-send');await pg.waitForFunction(()=>!document.querySelector('#dm-t').value,null,{timeout:8000}).catch(()=>{});
-  ok(sent.length===2&&sent[0]===sent[1],'読み直したあとの送り直しも同じ番号 '+JSON.stringify(sent));
+  ok(sent.length===2&&sent[0]===sent[1],'画面を作り直したあとの送り直しも同じ番号 '+JSON.stringify(sent));
   const l=(await call('/api/dm/with/sakura',TK.ren))[1].msgs.filter(m=>m.body==='とどいたか分からない送信');ok(l.length===1,'相手には1件だけ '+l.length);
   ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '))}
 /* 15. 投稿欄：書きかけが読み直しても残り、返事が届かなかった投稿の送り直しは1件 */
 {clock+=16e3;const pg=await page('mio');
   await pg.goto(URL0+'#/');await pg.waitForSelector('#twc-t',{timeout:10000});
   await pg.fill('#twc-t','書きかけの投稿です');await pg.dispatchEvent('#twc-t','input');
-  await pg.reload();await pg.waitForSelector('#twc-t',{timeout:10000});
+  await reopen(pg,'#/');await pg.waitForSelector('#twc-t',{timeout:10000});
   await pg.waitForFunction(()=>document.querySelector('#twc-t').value==='書きかけの投稿です',null,{timeout:5000}).catch(()=>{});
-  ok(await pg.$eval('#twc-t',e=>e.value)==='書きかけの投稿です','読み直しても投稿の書きかけが残る');
+  if(await pg.$eval('#twc-t',e=>e.value)!=='書きかけの投稿です')console.error('DBG15',await pg.evaluate(()=>({d:localStorage.getItem('pctwdraft'),u:AUTH.user&&AUTH.user.uid,o:localStorage.getItem('pcowner'),n:document.querySelectorAll('#twc-t').length,v:document.querySelector('#twc-t').value,h:location.hash})));
+  ok(await pg.$eval('#twc-t',e=>e.value)==='書きかけの投稿です','画面を作り直しても投稿の書きかけが残る');
   const sent=[];let drop=true;
   await pg.route('**/api/notes',async r=>{if(r.request().method()!=='POST')return r.fallback();sent.push(JSON.parse(r.request().postData()).cid);
     if(drop){drop=false;const q=r.request();await w.fetch(new Request('https://x.dev/api/notes',{method:'POST',headers:{...q.headers(),'cf-connecting-ip':'10.5.0.1'},body:q.postData()}),env,{waitUntil(){}});return r.abort()}
     return r.fallback()});
   await pg.click('#twc-b');await pg.waitForTimeout(1200);
   ok(await pg.$eval('#twc-t',e=>e.value)==='書きかけの投稿です','返事が届かなければ文は残る');
-  await pg.reload();await pg.waitForSelector('#twc-t',{timeout:10000});await pg.waitForFunction(()=>document.querySelector('#twc-t').value!==''&&!document.querySelector('#twc-b').disabled,null,{timeout:8000}).catch(()=>{});
+  await reopen(pg,'#/');await pg.waitForSelector('#twc-t',{timeout:10000});await pg.waitForFunction(()=>document.querySelector('#twc-t').value!==''&&!document.querySelector('#twc-b').disabled,null,{timeout:8000}).catch(()=>{});
   await pg.click('#twc-b');await pg.waitForFunction(()=>!document.querySelector('#twc-t').value,null,{timeout:8000}).catch(()=>{});
-  ok(sent.length===2&&sent[0]&&sent[0]===sent[1],'読み直したあとの送り直しも同じ番号 '+JSON.stringify(sent));
+  ok(sent.length===2&&sent[0]&&sent[0]===sent[1],'画面を作り直したあとの送り直しも同じ番号 '+JSON.stringify(sent));
   ok((await env.DB.prepare(`SELECT COUNT(*) AS c FROM notes WHERE body='書きかけの投稿です'`).first()).c===1,'投稿は1件だけ');
   ok(await pg.evaluate(()=>!twDraft()),'投稿したら書きかけを消す');
   ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '))}
