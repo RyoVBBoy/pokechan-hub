@@ -61,4 +61,16 @@ ok((await raw('/api/me/relations',{auth:TK.alice}))[1].block.length===0,'ブロ�
 await env.DB.prepare(`UPDATE users SET banned=1 WHERE uid='uC'`).run();
 for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{to:'alice',body:'x'}],['POST','/api/me/relation',{handle:'alice',kind:'mute'}],['POST','/api/follow',{handle:'alice'}]]){
   const [s]=await raw(p,{method:m,auth:TK.carol,body:b});ok(s===403,`停止中は ${p} を断る（${s}）`)}
+/* 5. 多ゲームの準備：投稿のゲーム（指定なし＝ポケモンチャンピオンズ、一覧にないゲームは断る、?game= でしぼる） */
+{clock+=16e3;const p1=(await raw('/api/notes',{method:'POST',auth:TK.alice,body:{body:'ゲームなしの投稿'}}))[1].id;
+  clock+=16e3;const p2=(await raw('/api/notes',{method:'POST',auth:TK.alice,body:{body:'共通の投稿',game:''}}))[1].id;
+  ok((await raw('/api/notes',{method:'POST',auth:TK.alice,body:{body:'知らないゲーム',game:'efootball'}}))[0]===400,'一覧にないゲームの投稿は断る');
+  ok((await raw('/api/notes',{method:'POST',auth:TK.alice,body:{body:'へんな値',game:"x' OR 1=1--"}}))[0]===400,'おかしな値も断る');
+  const [,a]=await raw('/api/notes/'+p1,{});ok(a.note.game==='pokechamp','指定なしはポケモンチャンピオンズ '+a.note.game);
+  const tl=g=>raw('/api/tl'+(g===undefined?'':'?game='+encodeURIComponent(g)),{}).then(r=>r[1]);
+  let j=await tl();ok(j.notes.some(x=>x.id===p1)&&j.notes.some(x=>x.id===p2),'しぼらなければ全部');
+  j=await tl('pokechamp');ok(j.notes.some(x=>x.id===p1)&&!j.notes.some(x=>x.id===p2),'ゲームでしぼれる');
+  j=await tl('');ok(!j.notes.some(x=>x.id===p1)&&j.notes.some(x=>x.id===p2),'共通の投稿だけにもしぼれる');
+  ok((await raw('/api/tl?game=efootball',{}))[0]===400,'一覧にないゲームでしぼるのは断る');
+  ok((await raw('/api/search?q='+encodeURIComponent('投稿')+'&game=pokechamp',{}))[1].notes.every(x=>x.game==='pokechamp'),'検索もゲームでしぼれる')}
 console.log(process.exitCode?'authz: NG':`authz: OK（${n}項目）`);

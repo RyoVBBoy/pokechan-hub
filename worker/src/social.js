@@ -8,6 +8,10 @@
      利用者が大きく増えたら「書くときに配る」方式（各自の受け取り箱）に切り替える
    ・ページングは id の小さい方へ（?before=最後のid）。OFFSET は使わない（件数が増えても速さが変わらない） */
 const NOTE_MAX=140,PAGE=20;
+/* 投稿に付けられるゲーム（サーバーが決める一覧。ゲームを足すときはここと 27-games.js の GAMES に足す） */
+const NOTE_GAMES=['pokechamp',''];
+/* ?game= でしぼる（無ければしぼらない）。おかしな値は null */
+const gameOf=u=>{const g=u.searchParams.get('game');if(g===null)return undefined;return NOTE_GAMES.includes(g)?g:null};
 /* ハッシュタグの取り出し（#のあとの文字・数字・_・ー。30文字まで、1投稿10個まで。大文字小文字・全角半角はそろえる） */
 const tagsOf=t=>[...new Set([...String(t).matchAll(/[#＃]([\p{L}\p{N}_ー]{1,30})/gu)].map(m=>m[1].normalize('NFKC').toLowerCase()))].slice(0,10);
 let SOCIAL_READY=false;
@@ -43,7 +47,8 @@ async function socialInit(db){
   ]);
   /* あとから足した列（返信・リポスト）。すでにあるときのエラーは無視する */
   /* tool＝運営の Tips が紹介するツール（tips.js、2026/11/16） */
-  for(const c of ['reply_to INTEGER DEFAULT 0','repost_of INTEGER DEFAULT 0','replies INTEGER DEFAULT 0','reposts INTEGER DEFAULT 0','link TEXT','tool TEXT']){
+  /* game＝どのゲームの投稿か（2026/12/01 監査・多ゲームの準備）。前からの投稿はポケモンチャンピオンズ。'' はゲームによらない共通の投稿 */
+  for(const c of ['reply_to INTEGER DEFAULT 0','repost_of INTEGER DEFAULT 0','replies INTEGER DEFAULT 0','reposts INTEGER DEFAULT 0','link TEXT','tool TEXT',"game TEXT DEFAULT 'pokechamp'"]){
     try{await db.prepare(`ALTER TABLE notes ADD COLUMN ${c}`).run()}catch(e){}}
   /* プロフィールの写真（media の鍵。2026/11/03） */
   try{await db.prepare(`ALTER TABLE users ADD COLUMN avatar TEXT`).run()}catch(e){}
@@ -104,7 +109,7 @@ const CARDVIS=(a,p='?1')=>`EXISTS(SELECT 1 FROM game_profiles cg WHERE cg.uid=${
 /* 「運営」の札が付くアカウントか（サーバーだけが決める。名前・ID では決めない） */
 const OFFX=a=>`(${a}.uid='bot:tips' OR COALESCE(${a}.off,0)=1)`;
 const NOTE_COLS=`n.id AS rid,COALESCE(o.id,n.id) AS id,COALESCE(o.body,n.body) AS body,COALESCE(o.created_at,n.created_at) AS created_at,
-  COALESCE(o.media,n.media) AS media,COALESCE(o.link,n.link) AS link,COALESCE(o.tool,n.tool) AS tool,
+  COALESCE(o.media,n.media) AS media,COALESCE(o.link,n.link) AS link,COALESCE(o.tool,n.tool) AS tool,COALESCE(o.game,n.game,'pokechamp') AS game,
   CASE WHEN o.id IS NULL THEN ${OFFX('u')} ELSE ${OFFX('ou')} END AS off,COALESCE(o.media_hidden,n.media_hidden) AS media_hidden,COALESCE(o.likes,n.likes) AS likes,COALESCE(o.replies,n.replies) AS replies,COALESCE(o.reposts,n.reposts) AS reposts,COALESCE(o.reply_to,n.reply_to) AS reply_to,
   CASE WHEN o.id IS NULL THEN u.handle ELSE ou.handle END AS handle,CASE WHEN o.id IS NULL THEN u.name ELSE ou.name END AS name,CASE WHEN o.id IS NULL THEN u.avatar ELSE ou.avatar END AS av,
   CASE WHEN o.id IS NULL THEN NULL ELSE u.handle END AS rp_handle,CASE WHEN o.id IS NULL THEN NULL ELSE u.name END AS rp_name,
@@ -115,7 +120,7 @@ const NOTE_COLS=`n.id AS rid,COALESCE(o.id,n.id) AS id,COALESCE(o.body,n.body) A
   CASE WHEN o.id IS NULL THEN ${CARDVIS('u')} ELSE ${CARDVIS('ou')} END AS card`;
 const mediaOut=r=>{let m=[];try{m=r.media?JSON.parse(r.media):[]}catch(e){}return Array.isArray(m)?m:[]};
 const noteOut=r=>({id:r.id,body:r.body,link:r.link||null,media:r.media_hidden?[]:mediaOut(r),media_hidden:r.media_hidden?mediaOut(r).length:0,created_at:r.created_at,likes:r.likes||0,replies:r.replies||0,reposts:r.reposts||0,liked:!!r.liked,reposted:!!r.reposted,saved:!!r.saved,mine:!!r.mine,
-  user:{handle:r.handle,name:r.name,av:r.av||null,...(r.off?{off:true}:{}),...(r.card?{card:true}:{})},...(r.tool?{tool:r.tool}:{}),reply_to:r.reply_to||null,reply_handle:r.reply_to?(r.reply_handle||''):null,rp:r.rp_handle?{handle:r.rp_handle,name:r.rp_name}:null});
+  user:{handle:r.handle,name:r.name,av:r.av||null,...(r.off?{off:true}:{}),...(r.card?{card:true}:{})},...(r.tool?{tool:r.tool}:{}),game:r.game==null?'pokechamp':r.game,reply_to:r.reply_to||null,reply_handle:r.reply_to?(r.reply_handle||''):null,rp:r.rp_handle?{handle:r.rp_handle,name:r.rp_name}:null});
 const pageOut=rows=>({notes:rows.map(noteOut),next:rows.length===PAGE?rows[rows.length-1].rid:null});
 /* 返信・リポストの数を数え直す */
 const recount=(db,id)=>db.prepare(`UPDATE notes SET replies=(SELECT COUNT(*) FROM notes WHERE reply_to=?1 AND hidden=0),reposts=(SELECT COUNT(*) FROM notes WHERE repost_of=?1) WHERE id=?1`).bind(id);
@@ -166,20 +171,25 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   /* タイムライン：みんな／フォロー中 */
   if(path==='/api/tl'&&req.method==='GET'){
     const tab=u.searchParams.get('tab')==='following'?'following':'all',before=beforeOf(u);
+    const gm=gameOf(u);if(gm===null)return J({error:'ゲームの指定が正しくありません。'},400);
+    const GQ=gm===undefined?'':` AND COALESCE(n.game,'pokechamp')='${gm}'`; /* gm は NOTE_GAMES の値だけ */
     if(tab==='following'){
       const e=need();if(e)return e;
       const r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN}
-        WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2 AND (n.uid=?1 OR n.uid IN (SELECT dst FROM follows WHERE src=?1 AND ok=1)) ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before).all();
+        WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} AND (n.uid=?1 OR n.uid IN (SELECT dst FROM follows WHERE src=?1 AND ok=1)) ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before).all();
       return J(pageOut(withMine(r.results)));
     }
     const r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN}
-      WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2 ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before).all();
+      WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before).all();
     return J(pageOut(withMine(r.results)));
   }
   /* 投稿する */
   if(path==='/api/notes'&&req.method==='POST'){
     const e=need();if(e)return e;
     const text=clean(body.body,NOTE_MAX*2+2);
+    /* ゲーム：指定がなければポケモンチャンピオンズ（前と同じ）、一覧にないゲームは断る */
+    const game=body.game===undefined?'pokechamp':body.game;
+    if(!NOTE_GAMES.includes(game))return J({error:'ゲームの指定が正しくありません。'},400);
     /* 画像（先に /api/media で送ったもの）。画像だけの投稿もできる */
     const med=await mediaAttach(db,meUid,body.media,0);
     if(Array.isArray(body.media)&&body.media.length&&!med.length)return J({error:'画像を送り直してください（時間がたって消えた可能性があります）。'},400);
@@ -192,7 +202,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     if(to&&!pa)return J({error:'返信先の投稿が見つかりません（削除された可能性があります）。'},404);
     if(pa&&await relBlocked(db,meUid,pa.uid))return J({error:REL_BLOCKED,blocked:true},403);
     const paQuiet=pa&&await relQuiet(db,pa.uid,meUid);
-    const r=await db.prepare(`INSERT INTO notes(uid,body,created_at,ip,reply_to,media) VALUES(?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null).first();
+    const r=await db.prepare(`INSERT INTO notes(uid,body,created_at,ip,reply_to,media,game) VALUES(?,?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null,game).first();
     if(r&&med.length)await mediaAttach(db,meUid,med.map(x=>x.k),r.id);
     const tg=tagsOf(text);if(r&&tg.length)await db.batch(tg.map(t=>db.prepare(`INSERT OR IGNORE INTO note_tags(tag,note_id,created_at) VALUES(?,?,?)`).bind(t,r.id,now)));
     if(pa&&r){const q=[recount(db,to)];
@@ -426,12 +436,14 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   if(path==='/api/search'&&req.method==='GET'){
     const q=String(u.searchParams.get('q')||'').trim().slice(0,40),before=beforeOf(u);
     if(!q)return J({notes:[],users:[],next:null});
+    const gm=gameOf(u);if(gm===null)return J({error:'ゲームの指定が正しくありません。'},400);
+    const GQ=gm===undefined?'':` AND COALESCE(n.game,'pokechamp')='${gm}'`;
     const tag=q.match(/^[#＃]([\p{L}\p{N}_ー]{1,30})$/u);
     let r;
     if(tag)r=await db.prepare(`SELECT ${NOTE_COLS} FROM note_tags g JOIN notes n ON n.id=g.note_id ${NOTE_JOIN}
-      WHERE g.tag=?3 AND n.hidden=0 AND ${NOTE_OK} AND n.id<?2 ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before,tag[1].normalize('NFKC').toLowerCase()).all();
+      WHERE g.tag=?3 AND n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before,tag[1].normalize('NFKC').toLowerCase()).all();
     else r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN}
-      WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2 AND instr(lower(n.body),lower(?3))>0 ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before,q).all();
+      WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} AND instr(lower(n.body),lower(?3))>0 ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before,q).all();
     let users=[];
     if(!tag&&before>=9e15){const like='%'+q.replace(/[%_\\]/g,c=>'\\'+c)+'%';
       users=(await db.prepare(`SELECT handle,name,bio,avatar,private,uid=?2 AS me,EXISTS(SELECT 1 FROM follows f WHERE f.src=?2 AND f.dst=users.uid AND f.ok=1) AS followed,${CARDVIS('users','?2')} AS card,${OFFX('users')} AS off FROM users WHERE banned=0 AND NOT EXISTS(SELECT 1 FROM user_rel br WHERE br.kind='block' AND ((br.uid=?2 AND br.target=users.uid) OR (br.uid=users.uid AND br.target=?2))) AND (name LIKE ?1 ESCAPE '\\' OR handle LIKE ?1 ESCAPE '\\') LIMIT 5`).bind(like,meUid).all()).results

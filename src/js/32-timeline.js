@@ -285,7 +285,7 @@ function twComposer(prof,onDone){
         (async()=>{for(const bl of pre.blobs||[]){try{const x=await twShrink(new File([bl],'card.png',{type:bl.type||'image/png'}));x.url=URL.createObjectURL(x.blob);imgs.push(x)}catch(err){}}drawPv();upd()})()}
       b.onclick=async()=>{b.disabled=true;
         try{const media=[];for(let i=0;i<imgs.length;i++){b.textContent=`画像を送信中 ${i+1}/${imgs.length}`;media.push(await twUpload(imgs[i]))}
-          b.textContent='投稿する';await authFetch('/api/notes',{body:t.value,media});
+          b.textContent='投稿する';await authFetch('/api/notes',{body:t.value,media,game:typeof curGame==='function'&&curGame()?curGame().id:'pokechamp'});
           t.value='';imgs.forEach(x=>URL.revokeObjectURL(x.url));imgs=[];drawPv();upd();toast('投稿しました');onDone()}
         catch(err){b.textContent='投稿する';toast(err.message);upd()}};
     }};
