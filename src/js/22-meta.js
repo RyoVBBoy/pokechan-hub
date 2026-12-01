@@ -55,6 +55,8 @@ function metaSetLine(no){
   const mv=d.mv.filter(x=>nrm(x[0])!=='protect').slice(0,3).map(x=>mvNameEn(x[0])).join('・');
   return [it,mv].filter(Boolean).join('　');
 }
+/* もう一度読む（読めなかったとき・前の集計を出しているとき） */
+document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('[data-meta-retry]'))return;liveRetry();if(keyOf(cur)==='meta')metaView()});
 function metaView(){
   setHeader('流行のポケモンとパーティ','#/tools');
   usageGet(FMT,()=>{if(keyOf(cur)==='meta')metaView()});
@@ -65,12 +67,15 @@ function metaView(){
     else if(META.st==='fail'){
       const c=lsJ(sk,null);
       if(c&&Array.isArray(c.r)&&c.r.length){R=c.r.filter(([n])=>byNo[n]).map(([no,rank])=>({no,rank}));TM=(c.t||[]).filter(t=>t.every(n=>byNo[n]));
-        const d=new Date(c.at);fb=`集計の提供元に今つながらないため、${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}に読めた集計を表示しています。`}
+        const d=new Date(c.at),days=Math.floor((Date.now()-c.at)/864e5);
+        fb=`集計の提供元に今つながらないため、${d.getFullYear()!==new Date().getFullYear()?d.getFullYear()+'/':''}${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}に読めた集計（${days<1?'今日':days+'日前'}）を表示しています。`+(days>=7?'<b>古い集計なので、いまの流行とずれている可能性があります。</b>':'')+'<button class="bback" data-meta-retry>もう一度読む</button>'}
       else{gm=true;R=gmOpps().filter(q=>!q.mega).slice(0,30).map((q,i)=>({no:q.no,rank:i+1}));TM=[];
-        fb='集計の提供元に今つながらないため、使用率の代わりに<b>合計種族値の高いポケモン</b>を表示しています（使用率の順位ではありません）。'}}
+        fb='集計の提供元に今つながらないため、使用率の代わりに<b>合計種族値の高いポケモン</b>を表示しています（使用率の順位ではありません）。<button class="bback" data-meta-retry>もう一度読む</button>'}}
+    /* 読めたとき：どこから・いつ読んだか（提供元の集計の期間・対戦数はこのサイトでは確かめていない） */
+    if(META.st==='ready'&&META.at)fb=`集計：championsbattledata.com（${META.at.getMonth()+1}/${META.at.getDate()} ${META.at.getHours()}:${String(META.at.getMinutes()).padStart(2,'0')}に読み込み、${R.length}匹）。集計の期間・対戦数は提供元のページで確かめてください。`;
     if(META.st!=='ready'&&!fb){
       V.innerHTML=`<div class="fmtbar"><span>対戦の形式</span>${fmtSwitch()}</div><p class="note" style="padding-top:4px">${FMTN()}のランクバトルで、いま多く使われているポケモンと、その組み合わせから作った<b>流行パーティ</b>を表示します。</p>${usageMetaHTML()}
-      <div class="bnote" style="margin:12px 16px">${META.st==='fail'?'集計データを取得できませんでした。通信できる環境で、もう一度開いてください。':'集計データを読み込んでいます…'}<span id="meta-n"></span></div>`;bindFmt(V,()=>metaView());return}
+      <div class="bnote" style="margin:12px 16px">${META.st==='fail'?'集計データを取得できませんでした。<button class="bback" data-meta-retry>もう一度読む</button>':'集計データを読み込んでいます…'}<span id="meta-n"></span></div>`;bindFmt(V,()=>metaView());return}
     V.innerHTML=`<div class="fmtbar"><span>対戦の形式</span>${fmtSwitch()}</div><p class="note" style="padding-top:4px">${FMTN()}のランクバトルで、いま多く使われているポケモンです。流行パーティは、上位のポケモンから「一緒によく使われるポケモン」をたどって組んだ<b>代表的な組み合わせ</b>です（実在の特定のプレイヤーの構築ではありません）。</p>${usageMetaHTML()}
     ${fb?`<p class="fbk">${SVG(I.info||I.help,15)}<span>${fb}</span></p>`:''}${TM.length?`<div class="sec"><h2>流行パーティ</h2><span style="font-size:13px;color:var(--dim)">${TM.length}組</span></div>
     ${TM.map((t,k)=>`<div class="mteam">

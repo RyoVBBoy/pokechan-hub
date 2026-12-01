@@ -74,11 +74,15 @@ function bindFmt(root,redraw){(root||document).querySelectorAll('[data-fmtsw]').
 const lsGet=(k,ttl)=>{try{const o=JSON.parse(localStorage.getItem(k)||'null');if(o&&Date.now()-o.t<ttl)return o.v}catch(e){}return null};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify({t:Date.now(),v}))}catch(e){}};
 const SP2NO={};Object.entries(ENSP).forEach(([no,n])=>{(SP2NO[n]=SP2NO[n]||[]).push(+no)});
+/* 読めなかったあと、もう一度読む（2026/12/01 監査：前は一度失敗するとその画面では読み直せなかった） */
+function liveRetry(){if(LIVE.st==='fail'){LIVE.st='';LIVE.err=''}if(typeof META!=='undefined'&&META.st==='fail'){META.st='';META.p=null}}
 async function liveInit(){
   if(LIVE.st==='ready')return true;
   if(LIVE.st==='fail')return false;
   try{
-    let files=lsGet('pcidx',864e5);
+    /* 2026/12/01 監査：端末に覚えた一覧（24時間まで）を使ったときは、そのとき読んだ時刻を取得日にする（前はいつも「いま」と出していた） */
+    let files=lsGet('pcidx',864e5),at=null;
+    if(files){try{at=new Date(JSON.parse(localStorage.getItem('pcidx')).t)}catch(e){}}
     if(!files){
       const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
       const r=await fetch(CBD+'/data/pokemon-index.json',{signal:ctl.signal});clearTimeout(tm);
@@ -88,7 +92,7 @@ async function liveInit(){
       if(!Object.keys(files).length)throw new Error('no files');
       lsSet('pcidx',files);
     }
-    LIVE.files=files;LIVE.at=new Date();LIVE.st='ready';return true;
+    LIVE.files=files;LIVE.at=at||new Date();LIVE.st='ready';return true;
   }catch(e){LIVE.st='fail';LIVE.err=String(e&&e.message||e);return false}
 }
 function digest(txt){
