@@ -3840,3 +3840,6 @@ body.gkcm-on{overflow:hidden}
 
 /* ページの拡大を使うとき（00-start.js の ZOOM_OK） */
 html.zoom-ok,html.zoom-ok body{touch-action:auto}
+/* 文字を大きくしたとき、タイプのボタンの名前（フェアリー等）が横にはみ出さないよう折り返す（2026/12/01 監査） */
+.tkb--6 .tk{height:auto!important;min-height:56px;padding:4px 2px}
+.tkb--6 .tk small{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.1;text-align:center}
