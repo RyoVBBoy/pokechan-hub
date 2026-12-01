@@ -23,20 +23,22 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - name: Install browser (retries; must launch)
+        run: bash tools/ci-install-browser.sh
       - name: Build
+        id: build
         run: npm run build
         env:
           SITE_URL: https://pokechan-hub.pages.dev
       - name: Release UI and screenshots
         run: node tests/release-search-stars.mjs
       - name: Search and stars targeted regression
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           node tests/navlayout.mjs
           node tests/toolsguide.mjs
       - name: All regression tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: npm test
       - name: Preserve release screenshots
         if: always()

@@ -66,16 +66,44 @@ function scSide(mon){
     protChain:0,protecting:false,roostWas:null,prevMove:null,drowsy:0,sleepLeft:0,lastMove:null,moved:false,fainted:mon.hp<=0};
 }
 
-/* One damaging use (any hit count) on the current states: the target's remaining HP for the
-   requested bound, or null when the reviewed primitives cannot evaluate it honestly. */
-function scHitRemaining(att,m,def,pick,screen){
+/* One damaging use (any hit count) on the current states. Same enumeration as hitRemainingDist
+   (hit counts x per-hit rolls through hitStep), but the target's post-hit state is kept with its HP:
+   consumed Focus Sash / resist berry / Air Balloon, broken Disguise and on-hit stage changes
+   (Stamina, Weak Armor). Returns {hp,item,disg,stg} for the requested HP extreme, or null when the
+   reviewed primitives cannot evaluate it, or when paths with that same HP disagree on the post-hit
+   state (the scenario would otherwise continue from an impossible combination). */
+function scHitOutcome(att,m,def,pick,screen){
   if(m.prot||[att,def].some(x=>CALC_UNIMPL.indexOf(x.ab)>=0||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.indexOf(x.item)>=0))return null;
   if(!moveUsable(m,{a:att,d:def}).ok)return null;
-  const dist=hitRemainingDist(att,m,def,{format:'single',crit:false,protean:false,noNext:true,screen:!!screen});
-  if(!dist.length||dist.some(([h,w])=>!Number.isFinite(h)||!Number.isFinite(w)))return null;
-  const hps=dist.map(x=>x[0]);
-  return pick==='max'?Math.max(...hps):Math.min(...hps);
+  const o={format:'single',crit:false,protean:false,noNext:true,screen:!!screen,surv:true},k=mkey(m);
+  const ends=[];
+  for(const [n] of hitCountDist(att,m,def,o)){
+    const pb=att.ab==='parental-bond'&&n===1&&!MCHG.has(k)&&fixedDmg(att,m,def)==null;
+    // raw: the uncapped damage rolled so far, used only to break ties between equal-HP paths
+    // (e.g. Focus Sash at 1 HP after a KO roll vs a roll of exactly HP-1 that leaves the sash).
+    let states=[{st:hsInit(def,pb),raw:0}];
+    for(let i=0;i<(pb?2:n);i++){
+      const next=new Map();
+      for(const v of states){
+        if(v.st.dead||v.st.stop){next.set(JSON.stringify(v),v);continue}
+        for(let r=85;r<=100;r++){const {x,ns}=hitStep(att,m,def,i,r,false,o,v.st);const w={st:ns,raw:v.raw+(x.disg?0:(x.dmg||0))};next.set(JSON.stringify(w),w)}
+      }
+      states=[...next.values()];
+    }
+    ends.push(...states);
+  }
+  if(!ends.length)return null;
+  const hpOf=v=>Math.max(0,Math.min(def.max,v.st.hp));
+  if(ends.some(v=>!Number.isFinite(v.st.hp)||!Number.isFinite(v.raw)))return null;
+  const hps=ends.map(hpOf),hp=pick==='max'?Math.max(...hps):Math.min(...hps);
+  let at=ends.filter(v=>hpOf(v)===hp);
+  const raws=at.map(v=>v.raw),raw=pick==='max'?Math.min(...raws):Math.max(...raws);
+  at=at.filter(v=>v.raw===raw).map(v=>v.st);
+  const sig=st=>JSON.stringify([st.item||null,!!st.disg,st.stg||{}]);
+  if(new Set(at.map(sig)).size>1)return null;
+  return {hp,item:at[0].item||null,disg:!!at[0].disg,stg:{...(at[0].stg||{})}};
 }
+function scHitRemaining(att,m,def,pick,screen){const x=scHitOutcome(att,m,def,pick,screen);return x?x.hp:null}
 const scPick=(bound,attackerIsMe)=>(bound==='worst')===attackerIsMe?'max':'min';
 function scActionPri(st,id){
   if(MV[id])return effPri(st,mvObj(id));
@@ -160,10 +188,22 @@ function scSimulate(me0,op0,line,bound,opt){
         const contact=mfl(m,'c')&&st.ab!=='long-reach';
         const punish=contact&&(SC_CONTACT_PUNISH_AB.has(tg.ab)||tg.item==='rockyhelmet');
         if(punish&&m.maxH>1)return fail('contact-punish-multihit');
-        const before=tg.hp,rem=scHitRemaining(st,m,tg,scPick(bound,isMe),scScreenFor(field,o,m));
-        if(rem==null)return fail('damage:'+id);
-        const dealt=Math.max(0,before-rem),connected=dealt>0;
-        let post=st,postT={...tg,hp:rem};
+        if(m.maxH>1&&tg.item==='sitrusberry')return fail('multihit-sitrus');
+        const before=tg.hp,out=scHitOutcome(st,m,tg,scPick(bound,isMe),scScreenFor(field,o,m));
+        if(!out)return fail('damage:'+id);
+        const rem=out.hp,dealt=Math.max(0,before-rem),connected=dealt>0||out.disg!==!!tg.disg;
+        let post=st,postT={...tg,hp:rem,item:out.item,disg:out.disg,stg:{...out.stg}};
+        if(out.item!==(tg.item||null))ev.push(o+':item-consumed:'+tg.item);
+        // A Normal Gem is used up by the Normal-type move it boosts.
+        if(st.item==='normalgem'&&hitType(st,m,tg)==='ノーマル')post={...post,item:null};
+        // Showdown order within one use: damage (target berry), drain, stat changes, contact
+        // punishment (DamagingHit), then after the move recoil, Steel Beam's cost and Life Orb; a
+        // Sitrus Berry is checked after each HP change and nothing applies to a fainted attacker.
+        if(Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)&&(tg.item||tg.disg))return fail('recoil-fixture');
+        if(Object.prototype.hasOwnProperty.call(REVIEWED_DRAIN,id)){
+          if(tg.item||tg.disg)return fail('drain-fixture');
+          post=reviewedDrainAfterHit(post,m,dealt,tg);if(!post)return fail('drain:'+id);
+        }
         if(Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)){
           if(!REVIEWED_POST_STAGE_AB.has(st.ab))return fail('post-stage-ability');
           post=reviewedSelfStageAfterHit(post,m,connected);if(!post)return fail('self-stage:'+id);
@@ -171,27 +211,21 @@ function scSimulate(me0,op0,line,bound,opt){
         if(Object.prototype.hasOwnProperty.call(REVIEWED_TARGET_STAGES,id)){
           postT=reviewedTargetStageAfterHit(post,m,postT,connected);if(!postT)return fail('target-stage:'+id);
         }
-        if(Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)){
-          if(tg.item||tg.disg)return fail('recoil-fixture');
-          // Recoil is chosen pessimistically on its own: in the worst path we take the recoil of the
-          // largest possible hit even though our damage there is minimal (the opposite for the foe).
-          const rp=scPick(bound,isMe)==='max'?'min':'max',rr=scHitRemaining(st,m,tg,rp,scScreenFor(field,o,m));
-          if(rr==null)return fail('recoil-damage:'+id);
-          post=reviewedMoveRecoilAfterHit(post,m,Math.max(0,before-rr));if(!post)return fail('recoil:'+id);
-        }
-        if(Object.prototype.hasOwnProperty.call(REVIEWED_DRAIN,id)){
-          if(tg.item||tg.disg)return fail('drain-fixture');
-          post=reviewedDrainAfterHit(post,m,dealt,tg);if(!post)return fail('drain:'+id);
-        }
-        if(id===796){post=reviewedSteelBeamCost(post,m,true);if(!post)return fail('steelbeam');}
-        if(post.item==='lifeorb'){post=reviewedLifeOrbAfterHit(post,m,connected);if(!post)return fail('lifeorb');}
-        S[k]={...st,...post,stg:{...post.stg},protChain:st.protChain,protecting:st.protecting,drowsy:st.drowsy,sleepLeft:st.sleepLeft,toxN:st.toxN,lastMove:st.lastMove,prevMove:st.prevMove,roostWas:st.roostWas,p:st.p,moved:true};
-        S[o]={...tg,...postT,stg:{...postT.stg},hp:postT.hp,protChain:tg.protChain,protecting:tg.protecting,drowsy:tg.drowsy,sleepLeft:tg.sleepLeft,toxN:tg.toxN,lastMove:tg.lastMove,prevMove:tg.prevMove,roostWas:tg.roostWas,p:tg.p,moved:tg.moved};
+        const keep=x=>({protChain:x.protChain,protecting:x.protecting,drowsy:x.drowsy,sleepLeft:x.sleepLeft,toxN:x.toxN,lastMove:x.lastMove,prevMove:x.prevMove,roostWas:x.roostWas,p:x.p});
+        S[k]={...st,...post,stg:{...post.stg},...keep(st),moved:true};
+        S[o]={...tg,...postT,stg:{...postT.stg},hp:postT.hp,...keep(tg),moved:tg.moved};
+        scBerry(S[o],S[k]);
         if(punish){
           const div=SC_CONTACT_PUNISH_AB.has(tg.ab)?8:6,chip=Math.max(1,Math.floor(S[k].max/div));
           if(S[k].ab!=='magic-guard'){S[k].hp=Math.max(0,S[k].hp-chip);ev.push(k+':contact-chip:'+chip)}
         }
-        scBerry(S[o],S[k]);scBerry(S[k],S[o]);
+        scBerry(S[k],S[o]);
+        const after=(fn,code)=>{if(S[k].hp<=0)return true;const x=fn(S[k]);if(!x)return false;
+          S[k]={...S[k],...x,stg:{...x.stg},...keep(S[k]),moved:true};scBerry(S[k],S[o]);return true};
+        // Recoil comes from the damage actually dealt in this same path (never a different roll).
+        if(Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)&&!after(x=>reviewedMoveRecoilAfterHit(x,m,dealt)))return fail('recoil:'+id);
+        if(id===796&&!after(x=>reviewedSteelBeamCost(x,m,true)))return fail('steelbeam');
+        if(S[k].item==='lifeorb'&&!after(x=>reviewedLifeOrbAfterHit(x,m,connected)))return fail('lifeorb');
         ev.push(k+':hit:'+id+':'+dealt);
         // Type loss after a connecting hit (Showdown self.onHit: the type becomes '???').
         if(SC_TYPE_LOSS[id]&&connected){const lose=SC_TYPE_LOSS[id];
@@ -259,21 +293,27 @@ function scSimulate(me0,op0,line,bound,opt){
     // Residual phase, Showdown order: future move, Wish, Leftovers, burn/poison, Yawn, timed effects.
     for(const f of field.futures.filter(f=>f.at===t)){
       const src=S[f.from],dst=S[f.to];if(dst.fainted)continue;
-      const rem=scHitRemaining(src,mvObj(f.id),dst,scPick(bound,f.from==='me'),scScreenFor(field,f.to,mvObj(f.id)));
-      if(rem==null)return fail('futuresight-damage');
-      ev.push(f.from+':futuresight-hit:'+(dst.hp-rem));S[f.to]={...dst,hp:rem};
+      const fo=scHitOutcome(src,mvObj(f.id),dst,scPick(bound,f.from==='me'),scScreenFor(field,f.to,mvObj(f.id)));
+      if(!fo)return fail('futuresight-damage');
+      ev.push(f.from+':futuresight-hit:'+(dst.hp-fo.hp));S[f.to]={...dst,hp:fo.hp,item:fo.item,disg:fo.disg,stg:{...fo.stg}};
+      scBerry(S[f.to],S[f.from]);
     }
+    faintCheck(ev);
     field.futures=field.futures.filter(f=>f.at>t);
     for(const w of field.wishes.filter(w=>w.at===t)){
       const dst=S[w.to];if(dst.fainted||dst.hp>=dst.max)continue;
       const nh=Math.min(dst.max,dst.hp+w.hp);ev.push(w.to+':wish-heal:'+(nh-dst.hp));S[w.to]={...dst,hp:nh};
     }
+    faintCheck(ev);
     field.wishes=field.wishes.filter(w=>w.at>t);
     for(const k of ['me','op']){const s=S[k];if(s.fainted||s.item!=='leftovers')continue;
       const x=reviewedLeftoversEnd(s);if(!x)return fail('leftovers');if(x.hp!==s.hp)ev.push(k+':leftovers:'+(x.hp-s.hp));S[k]={...s,hp:x.hp}}
+    faintCheck(ev);
     for(const k of ['me','op']){const s=S[k];if(s.fainted||!s.status)continue;
-      if(s.status==='brn'){const x=reviewedBurnEnd(s);if(!x)return fail('burn-residual');S[k]={...s,hp:x.hp};ev.push(k+':burn:'+x.loss)}
-      else if(s.status==='psn'||s.status==='tox'){const x=reviewedPoisonEnd(s);if(!x)return fail('poison-residual');S[k]={...s,hp:x.hp,toxN:x.toxN};ev.push(k+':poison:'+x.loss)}}
+      if(s.status==='brn'){const x=reviewedBurnEnd(scNoItem(s));if(!x)return fail('burn-residual');S[k]={...s,hp:x.hp};ev.push(k+':burn:'+x.loss)}
+      else if(s.status==='psn'||s.status==='tox'){const x=reviewedPoisonEnd(scNoItem(s));if(!x)return fail('poison-residual');S[k]={...s,hp:x.hp,toxN:x.toxN};ev.push(k+':poison:'+x.loss)}
+      scBerry(S[k],S[k==='me'?'op':'me']);}
+    faintCheck(ev);
     for(const k of ['me','op']){const s=S[k];if(s.fainted||!s.drowsy)continue;
       s.drowsy--;
       if(s.drowsy===0&&!s.status){const ours=k==='op';s.status='slp';s.sleepLeft=(bound==='worst')===ours?1:3;ev.push(k+':fell-asleep:'+s.sleepLeft)}}
@@ -295,6 +335,10 @@ function scSimulate(me0,op0,line,bound,opt){
     meFaintTurn:meF>=0?meF+1:null,oppFaintTurn:opF>=0?opF+1:null,hitProb,turns:log};
 }
 
+/* Burn/poison residual loss does not depend on any selectable held item (CH_ITEMS has no Black
+   Sludge / Toxic Orb); the reviewed helpers refuse held items, so they are called on an item-free copy
+   and items are handled by the scenario itself (Leftovers before, Sitrus after). */
+const scNoItem=s=>({...s,item:null});
 /* Sitrus Berry after a hit (Gen 9: heals 1/4 at ≤1/2 HP, once; Unnerve blocks). Mutates the side copy. */
 function scBerry(s,foe){
   if(s.fainted||s.hp<=0||s.item!=='sitrusberry'||s.hp*2>s.max||(foe&&foe.ab==='unnerve'))return;

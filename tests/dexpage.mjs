@@ -1,5 +1,7 @@
 /* 図鑑のページの6つのタブ（2026/11/15 79-dexpage.js）：前の7つ（種族値・解説・実数値・弱点・対策・技・特性）の中身がどこかに残る・姿ごとのデータ・
    型の出典の札・シングル/ダブル・パーティに入れるときは置きかえを確かめる・390/320px ではみ出さない */
+import {assertBuilt} from './build-guard.mjs';
+assertBuilt();
 import {chromium} from 'playwright';
 import {fileURLToPath} from 'url';import path from 'path';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');

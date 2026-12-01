@@ -1,6 +1,8 @@
 // テストを順に実行。--keep-going を指定すると、失敗を記録して残りのテストも実行する。
 import {execFileSync} from 'node:child_process';
 import path from 'node:path';
+import {assertBuilt} from './build-guard.mjs';
+assertBuilt();
 const D=path.dirname(new URL(import.meta.url).pathname);
 const keepGoing=process.argv.includes('--keep-going');
 const failures=[];

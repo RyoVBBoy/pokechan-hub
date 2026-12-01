@@ -1,7 +1,7 @@
 name: Dex candidate ranking audit (no deployment)
 on:
   push:
-    branches: [audit/dex-candidate-ranking-20261129, 'feature/dex-coverage-**']
+    branches: [audit/dex-candidate-ranking-20261129, 'feature/dex-coverage-**', 'feature/party-integration-**', 'feature/party-scenarios-**']
   pull_request:
     branches: [feature/dex-double-order-20261129, main]
 permissions:
@@ -10,7 +10,8 @@ jobs:
   regression:
     # Run the dedicated all-form dex audit for any dex-coverage branch (push or PR to main),
     # so coverage/regression evidence is tied to the exact tested commit (uploaded as an artifact).
-    if: github.event_name == 'push' || startsWith(github.head_ref, 'feature/dex-coverage') || github.head_ref == 'audit/dex-candidate-ranking-20261129'
+    # PR #32 (feature/party-scenarios-*) changes the dex objectives, so it is audited too.
+    if: github.event_name == 'push' || startsWith(github.head_ref, 'feature/dex-coverage') || startsWith(github.head_ref, 'feature/party-integration') || startsWith(github.head_ref, 'feature/party-scenarios') || github.head_ref == 'audit/dex-candidate-ranking-20261129'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -22,12 +23,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - name: Install browser (retries; must launch)
+        run: bash tools/ci-install-browser.sh
       - name: Build
+        id: build
         run: npm run build
         env:
           SITE_URL: https://pokechan-hub.pages.dev
       - name: All-form dex audit independent of unrelated tests
+        if: steps.build.outcome == 'success'
         shell: bash
         run: |
           set -o pipefail

@@ -3,6 +3,8 @@
 // Future Sight / Wish / Yawn, Poltergeist's item condition, per-hit multi-hit HP, Toxic residual,
 // Encore / Taunt / hazards bookkeeping, contact punishment, result statuses, determinism, and the
 // tactical coverage audit over every selectable form (separate from immediate-action coverage).
+import {assertBuilt} from './build-guard.mjs';
+assertBuilt();
 import {chromium} from 'playwright';
 import path from 'node:path';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
@@ -166,6 +168,55 @@ const R=await pg.evaluate(()=>{
      &&t2.status==='partial'&&t2.value.members[1].reason==='no-registered-set'&&t2.value.evaluated===1
      &&pcTactical([]).status==='invalid'&&pcTactical([{no:-12345,set:g}]).status==='invalid'
      &&PC_METRIC.IMMEDIATE==='immediate'&&JSON.stringify(pcTactical([{no:gar.no,set:g}]).value)===JSON.stringify(t1.value);}
+
+  // 19. Review fix: recoil derives from the damage actually dealt in the same path.
+  {const me=S(gar,[38],{hp:9999}),op=S(gar,[],{side:'op',hp:9999});
+   const r=run(me,op,[38],[38],1);
+   o.recoilPathOk=r.ok&&['worst','best'].every(pth=>{const e=ev(r,pth,1).find(x=>x.indexOf('me:hit:38:')===0);const dealt=+e.split(':')[3];
+     const want=pth==='worst'?bc(me,38,op,85):bc(me,38,op,100);
+     return dealt===want&&r.value[pth].meHP===9999-Math.max(1,Math.round(dealt*33/100));});}
+
+  // 20. Item consumption: a resist berry halves only the first super-effective hit.
+  {const arc=N('ウインディ'),me=S(gar,[89],{hp:9999}),op=S(arc,[],{side:'op',item:'shucaberry',hp:9999});
+   const r=run(me,op,[89,89],[89],2);
+   const opNo={...op,item:null},d1=bc(me,89,op,85),d2=bc(me,89,opNo,85);
+   o.resistBerryOnce=r.ok&&d1<d2&&ev(r,'worst',1).indexOf('me:hit:89:'+d1)>=0&&ev(r,'worst',1).indexOf('op:item-consumed:shucaberry')>=0
+     &&ev(r,'worst',2).indexOf('me:hit:89:'+d2)>=0;
+   // Poltergeist then fails because the berry is gone.
+   const me2=S(gar,[89,809],{hp:9999}),r2=run(me2,op,[89,809],[89,809],2);
+   o.poltAfterConsume=r2.ok&&ev(r2,'worst',2).indexOf('me:poltergeist-fail')>=0;}
+
+  // 21. Focus Sash: survives at 1 from full HP once, then is gone.
+  {const me=S(gar,[89],{hp:9999}),op=S(N('ウインディ'),[],{side:'op',item:'focussash'});
+   const r=run(me,op,[89,89],[89],2);
+   o.sashOnce=r.ok&&ev(r,'worst',1).indexOf('op:item-consumed:focussash')>=0&&r.value.worst.turns[0].events.indexOf('op:fainted')<0
+     &&r.value.worst.oppFaintTurn===2;}
+
+  // 22. Sitrus Berry is checked after residual damage (Toxic tick crosses half HP).
+  {const me=S(gar,[89],{hp:9999}),op=S(gar,[],{side:'op',item:'sitrusberry',hp:1600});op.hp=801;op.status='psn';
+   const r=run(me,op,[182],[182,89],1);
+   o.sitrusAfterResidual=r.ok&&ev(r,'worst',1).indexOf('op:poison:200')>=0&&r.value.worst.oppHP===801-200+400;}
+
+  // 23. Attacker order: contact chip, Sitrus, then recoil (Showdown order), never recoil first.
+  {const me=S(gar,[38],{item:'sitrusberry',hp:1000}),op=S(gar,[],{side:'op',ab:'rough-skin',hp:9999});me.hp=520;
+   const r=run(me,op,[38],[38],1);
+   o.chipBerryRecoil=r.ok&&['worst','best'].every(pth=>{const e=ev(r,pth,1).find(x=>x.indexOf('me:hit:38:')===0),dealt=+e.split(':')[3];
+     let hp=520-125;if(hp*2<=1000)hp+=250;hp-=Math.max(1,Math.round(dealt*33/100));return r.value[pth].meHP===Math.max(0,hp);});}
+
+  // 24. A fainted Pokemon receives no residual healing (Future Sight KO, then Leftovers).
+  {const me=S(gar,[248,89],{hp:9999}),op=S(gar,[],{side:'op',item:'leftovers',hp:160});op.hp=1;
+   const fs=bc(me,248,op,85);o.fsKills=fs>1+2*10;
+   const r=run(me,op,[248,182,182],[248,182,89],3);
+   o.noHealAfterFaint=r.ok&&r.value.worst.oppHP===0&&r.value.worst.oppFaintTurn===3&&ev(r,'worst',3).indexOf('me:futuresight-hit:21')>=0
+     &&!ev(r,'worst',3).some(e=>e.indexOf('op:leftovers')===0);}
+
+  // 25. Normal Gem is used up by the boosted Normal move; multi-hit into Sitrus is unsupported.
+  {const nm=[...GM_ATTACK_SETS.simple].find(id=>MV[id]&&mvObj(id).t==='ノーマル'&&mvObj(id).cls===0&&!REVIEWED_RECOIL[id]);
+   const me=S(gar,[nm],{item:'normalgem',hp:9999}),op=S(gar,[],{side:'op',hp:9999});
+   const r=run(me,op,[nm,nm],[nm],2),meNo={...me,item:null};
+   o.gemOnce=!!nm&&r.ok&&ev(r,'worst',1).indexOf('me:hit:'+nm+':'+bc(me,nm,op,85))>=0&&ev(r,'worst',2).indexOf('me:hit:'+nm+':'+bc(meNo,nm,op,85))>=0&&bc(me,nm,op,85)>bc(meNo,nm,op,85);
+   const r2=run(S(gar,[333],{hp:9999}),S(gar,[],{side:'op',item:'sitrusberry',hp:9999}),[333],[333],1);
+   o.multiSitrus=r2.status==='unsupported'&&r2.reason==='multihit-sitrus';}
   return o;
 });
 for(const [k,v] of Object.entries(R))ok(v===true,'scenario: '+k+' = '+JSON.stringify(v));
