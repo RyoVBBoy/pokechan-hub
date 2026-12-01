@@ -6,7 +6,7 @@
 // then compare every remaining improvement metric before deterministic tie-breaking.
 // A bounded beam is still a heuristic, not an exhaustive Pareto search.
 function gmIntegratedRankMetrics(r){
-  return [Math.min(r.quality,r.repeatQuality),Math.min(r.margin,r.postMargin),r.quality,r.repeatQuality,r.margin,r.postMargin,r.postHP,r.endHP,r.recoveryHP??0,r.order??0,r.postOrder];
+  return [Math.min(r.quality,r.repeatQuality),Math.min(r.margin,r.postMargin),r.quality,r.repeatQuality,r.margin,r.postMargin,r.postHP,r.endHP,r.recoveryHP??0,r.order??0,r.postOrder,...(r.wallHP||[]),...(r.wallTurnHP||[]),...(r.statusScores||[]),...(r.tauntScores||[]),...(r.encoreScores||[]),...(r.rockScores||[]),...(r.spikesScores||[]),...(r.toxicSpikesScores||[])];
 }
 function gmIntegratedChoiceRank(a,b){
   const x=gmIntegratedRankMetrics(a),y=gmIntegratedRankMetrics(b);
@@ -21,6 +21,23 @@ function gmIntegratedBuildRank(a,b){
     if(d)return d;
   }
   return 0;
+}
+// Separate first-use damage evidence; never enroll these moves in joint search.
+const GM_FIRST_ACTION={"37":[120,100,0,"ノーマル","連続行動・こんらん"],"80":[120,100,1,"くさ","連続行動・こんらん"],"136":[130,90,0,"かくとう","失敗時のHP消費",0,"crash"],"200":[120,100,0,"ドラゴン","連続行動・こんらん"],"253":[90,100,1,"ノーマル","連続行動・眠り防止"],"369":[70,100,0,"むし","交代"],"521":[70,100,1,"でんき","交代"],"609":[20,100,0,"でんき","まひと行動順の変化",0,"par"],"676":[90,100,1,"むし","味方への回復"],"682":[130,100,1,"ほのお","使用後のタイプ消失",0,"fire"],"690":[120,100,0,"ひこう","準備中の接触によるやけど",-3],"812":[60,100,0,"みず","交代"],"833":[120,100,0,"ほのお","連続行動・こんらん"],"861":[80,100,0,"こおり","フィールド解除"],"892":[120,100,0,"でんき","使用後のタイプ消失",0,"electric"],"893":[160,100,0,"はがね","連続使用制限"],"916":[100,95,0,"でんき","失敗時のHP消費",0,"crash"],"917":[75,100,1,"エスパー","回復封じ"]};
+function gmFirstActionSpec(m){
+  const v=m&&GM_FIRST_ACTION[m.id];
+  if(!v||m.pow!==v[0]||m.acc!==v[1]||m.cls!==v[2]||m.t!==v[3]||m.pri!==(v[5]||0)||m.tg!==0||m.minH!==1||m.maxH!==1||m.drain!==0)return null;
+  const effect=v[6]==='crash'?m.e?.cx===1:v[6]==='par'?m.e?.a?.[0]==='par'&&m.e.a[1]===100:m.e?.o===1;
+  return effect?v:null;
+}
+function gmFirstActionCondition(m,a,d){
+  const v=gmFirstActionSpec(m);
+  if(!v)return false;
+  if(v[6]==='fire'||v[6]==='electric'){
+    if(['protean','libero','color-change'].includes(a.ab))return false;
+    return Array.isArray(a.t)&&a.t.includes(v[3]);
+  }
+  return true;
 }
 const GM_PSET=['swordsdance','dragondance','bulkup','bellydrum','shiftgear','coil','tidyup','curse','noretreat','victorydance','howl','honeclaws','filletaway'];
 const GM_SSET=['nastyplot','quiverdance','calmmind','tailglow','geomancy','takeheart'];
@@ -414,11 +431,62 @@ function monGuide(p,o={}){
       {no:445,ab:'rough-skin',moves:[89,337],sp:[2,32,0,0,0,32],up:1,dn:3}
     ];
     const build=(q,x,side)=>mkMon(q,side,{...x,moves:x.moves.filter(id=>MV[id]).map(mvObj)});
+    // Independent legal support-move scenario; do not alter damage fixtures.
+    const tauntEvidence=(a,d)=>{
+      const learn=LSD[d.p.no]?.[1]||[];
+      const attacks=d.moves.map(m=>m.id);
+      const extra=[349,187,14,105,355,113,115,446].filter(id=>learn.includes(id)&&MD[id]&&MVU[id]?.[1]===2).slice(0,Math.max(0,4-attacks.length));
+      if(!extra.length)return null;
+      const ids=[...attacks,...extra],v=reviewedTauntOptions(a,d,ids);
+      if(!v)return null;
+      const sa=effSpd(a,d),sd=effSpd(d,a);
+      if(![sa,sd].every(Number.isFinite))return null;
+      const order=a.ab==='prankster'?1:Math.sign(sa-sd);
+      return {ids,...v,order,prevented:v.blocked||order<=0?0:v.disabled.length};
+    };
+    // Independent previous-move scenarios, not an inferred battle history.
+    const encoreEvidence=(a,d)=>{
+      const learn=LSD[d.p.no]?.[1]||[],attacks=d.moves.map(m=>m.id);
+      const extra=[349,187,14,105,355,113,115,446].filter(id=>learn.includes(id)&&MD[id]&&MVU[id]?.[1]===2).slice(0,Math.max(0,4-attacks.length));
+      if(!extra.length)return null;
+      const ids=[...attacks,...extra],rows=[];
+      const sa=effSpd(a,d),sd=effSpd(d,a);
+      if(![sa,sd].every(Number.isFinite))return null;
+      const order=a.ab==='prankster'?1:Math.sign(sa-sd);
+      for(const last of extra){
+        const v=reviewedEncoreOptions(a,d,ids,last,1);if(!v)return null;
+        const pa=a.ab==='prankster'?1:0;
+        // Compare each attack's actual priority, including Gale Wings.
+        const prevented=v.blocked?0:d.moves.filter(m=>v.disabled.includes(m.id)&&(pa>effPri(d,m)||pa===effPri(d,m)&&sa>sd)).length;
+        rows.push({last,...v,order,prevented});
+      }
+      return {ids,rows,scores:rows.flatMap(v=>[v.disabled.length,v.prevented])};
+    };
+    // Established hazard, one subsequent ordinary attack; no assumed switch or setup turn.
+    const rockEvidence=(a,d,m,format,spread=false,layers=0)=>{
+      if(!m||m.maxH!==1||m.prot||!moveUsable(m,{a,d}).ok)return null;
+      if([a,d].some(x=>x.formErr||CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)||x.ab==='parental-bond'))return null;
+      const follow=state=>{
+        const v=hitRemainingDist(a,m,state,{format,spread,crit:false,protean:false,surv:true,hits:1,nHits:1});
+        return v.length&&v.every(x=>Number.isInteger(x[0]))?[Math.min(...v.map(x=>x[0])),Math.max(...v.map(x=>x[0]))]:null;
+      };
+      return layers?reviewedSpikesFollowup(d,layers,follow):reviewedRockFollowup(d,follow);
+    };
     const simple=new Set([89,337,245,453,583,127,401,710,7,8,9,53,57,58,85,94,188,247,242,399,404,406,418,430,442,585,98,421,444,157,411,667,441,56,412,414,224,126,408,438]);
     // Restricted double-format benchmark. No inferred partner or opponent team;
     // compare one selected target under one-target and multi-target conditions.
     if(s.fmt==='double'){
-      const doubleSimple=new Set([...simple,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number)].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
+      // Reviewed opposing-target spread attacks only; neutral-field noncritical damage, excluding secondary effects. Guard metadata drift.
+      const doubleSpreadReviewed=[[605,80,100,'フェアリー'],[304,90,100,'ノーマル'],[59,110,70,'こおり'],[257,95,90,'ほのお'],[330,90,85,'みず'],[284,150,100,'ほのお'],[323,150,100,'みず']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&m.tg===1&&m.minH===1&&m.maxH===1&&!m.pri;}).map(([id])=>id);
+      // Psychic Fangs: neutral-field damage, screen-breaking damage already tested separately.
+      const doubleFangsReviewed=[706].filter(id=>{const m=MV[id]&&mvObj(id);return m&&m.pow===85&&m.acc===100&&m.cls===0&&m.t==='エスパー'&&!m.tg&&m.minH===1&&m.maxH===1&&!m.pri&&mfl(m,'c')&&mfl(m,'b');});
+      // Reviewed physical single-target attacks: secondary effects and critical-hit probability remain outside the noncritical benchmark.
+      const doubleDirectReviewed=[[398,80,100,'どく'],[348,90,100,'くさ'],[529,80,95,'じめん'],[44,60,100,'あく'],[34,85,100,'ノーマル'],[211,70,90,'はがね'],[231,100,75,'はがね'],[675,80,100,'あく'],[428,80,90,'エスパー'],[280,75,100,'かくとう'],[402,80,100,'くさ'],[309,90,90,'はがね'],[25,120,75,'ノーマル'],[836,120,85,'こおり'],[663,85,100,'あく'],[263,70,100,'ノーマル'],[707,75,100,'じめん'],[776,80,100,'かくとう'],[369,70,100,'むし'],[812,60,100,'みず'],[200,120,100,'ドラゴン'],[37,120,100,'ノーマル'],[861,80,100,'こおり'],[609,20,100,'でんき'],[679,80,100,'むし']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===0&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0&&mfl(m,'c')===![402,836].includes(id);}).map(([id])=>id);
+      // Reviewed single-target special attacks. No secondary-effect or critical probability simulation.
+      const doubleSpecialReviewed=[[542,110,70,'ひこう'],[815,70,100,'じめん'],[403,75,95,'ひこう'],[405,90,100,'むし'],[914,80,100,'フェアリー'],[539,90,95,'あく'],[326,80,100,'エスパー'],[503,80,100,'みず'],[161,80,100,'ノーマル'],[796,140,95,'はがね'],[521,70,100,'でんき'],[80,120,100,'くさ'],[253,90,100,'ノーマル'],[676,90,100,'むし'],[917,75,100,'エスパー'],[595,75,100,'ほのお']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
+      // Discharge / Sludge Wave: all adjacent targets, restricted damage and ally HP loss only.
+      const doubleAdjacentReviewed=[[435,80,'でんき'],[482,95,'どく']].filter(([id,pow,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===100&&m.cls===1&&m.t===type&&m.tg===2&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
+      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...doubleAdjacentReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number),...Object.keys(REVIEWED_DRAIN).map(Number).filter(id=>MV[id]&&!mvObj(id).tg&&mvObj(id).maxH===1&&mvObj(id).drain===100*REVIEWED_DRAIN[id][0]/REVIEWED_DRAIN[id][1])].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
       const weather=B.weather;B.weather=null;
       try{
         const me=build(p,s,'me'),rows=[],foes=[],focus=[],friendly=[],support=[];
@@ -533,7 +601,7 @@ function monGuide(p,o={}){
         const firstIds=originalAttacks.filter(id=>reviewedDoubleFirstTurn(mvObj(id)));
         const supportedAttack=id=>doubleSimple.has(id)||firstIds.includes(id);
         const statusSlots=s.moves.filter(id=>!MV[id]);
-        const statusReviewed=statusSlots.filter(id=>Object.prototype.hasOwnProperty.call(REVIEWED_SETUP,id)||REVIEWED_DIRECT_HEAL.has(id)||id===182||id===197||id===469);
+        const statusReviewed=statusSlots.filter(id=>Object.prototype.hasOwnProperty.call(REVIEWED_SETUP,id)||REVIEWED_DIRECT_HEAL.has(id)||id===182||id===197||id===469||id===113||id===115||id===86||id===261||id===92||id===137||id===269||id===227||id===446||id===191||id===390);
         const locked=s.moves.filter(id=>!MV[id]||mvObj(id).pri);
         const stabTypes=[...new Set(originalAttacks.map(id=>mvObj(id).t).filter(t=>p.t.includes(t)))];
         const legal=x=>x.moves.length===4&&new Set(x.moves).size===4&&x.moves.every(id=>ls.includes(id)&&(MV[id]||MD[id]))&&locked.every(id=>x.moves.includes(id))&&stabTypes.every(t=>x.moves.some(id=>MV[id]&&mvObj(id).t===t))&&x.sp.length===6&&x.sp.every(n=>Number.isInteger(n)&&n>=0&&n<=32)&&x.sp.reduce((a,b)=>a+b,0)===budget&&budget<=66&&itemOK(x.item)&&(!/^choice/.test(x.item)||(!firstIds.length&&locked.every(id=>!!MV[id])));
@@ -580,7 +648,7 @@ function monGuide(p,o={}){
               const allyLosses=[];
               for(const ally of foes){const v=memoJoint(JSON.stringify([stateKey,m.id,ally.p.no]),()=>reviewedFriendlyHit(c,m,ally));if(!v)return null;allyLosses.push(v.max);}
               const allyLoss=Math.max(0,...allyLosses);
-              const self=reviewedDoublePostAttack(c,m,op,Math.max(one[1],many[1]),Math.max(one[1],many[1])>0&&acc>0);if(!self)return null;
+              const self=reviewedDoublePostAttack(c,m,op,Math.max(one[1],many[1]),Math.max(one[1],many[1])>0&&acc>0,acc===100?Math.min(one[0],many[0]):0);if(!self)return null;
               const postKeys=['atk','def','spa','spd','spe'];
               const post=postKeys.map(k=>self.stg[k]);if(!post.every(Number.isInteger))return null;
               const attack={id:m.id,one:Math.min(op.hp,one[0])*acc/100,many:Math.min(op.hp,many[0])*acc/100,order,allyLoss,selfHP:self.hp,post};
@@ -589,7 +657,7 @@ function monGuide(p,o={}){
                 if(!h1||!h2)return null;
                 // Helping Hand and ally injury are separate conditional scenarios:
                 // do not imply the unboosted ally damage is the boosted damage.
-                const assistedSelf=reviewedDoublePostAttack(c,m,op,Math.max(h1[1],h2[1]),Math.max(h1[1],h2[1])>0&&acc>0);if(!assistedSelf)return null;
+                const assistedSelf=reviewedDoublePostAttack(c,m,op,Math.max(h1[1],h2[1]),Math.max(h1[1],h2[1])>0&&acc>0,acc===100?Math.min(h1[0],h2[0]):0);if(!assistedSelf)return null;
                 attack.help={...attack,one:Math.min(op.hp,h1[0])*acc/100,many:Math.min(op.hp,h2[0])*acc/100,selfHP:assistedSelf.hp,post:postKeys.map(k=>assistedSelf.stg[k])};
               }
               return attack;
@@ -609,7 +677,7 @@ function monGuide(p,o={}){
               const usable=moveUsable(m,{a:c,d:op,turn:'first'}).ok;
               const hit=usable?rollSupport(c,op,m,{spread:false}):[0,0],acc=accOf(c,m,op);
               if(!hit||!Number.isFinite(acc))return null;
-              const post=reviewedDoublePostAttack(c,m,op,hit[1],usable&&hit[1]>0&&acc>0);if(!post)return null;
+              const post=reviewedDoublePostAttack(c,m,op,hit[1],usable&&hit[1]>0&&acc>0,usable&&acc===100?hit[0]:0);if(!post)return null;
               scores.push(Math.min(op.hp,hit[0])*acc/100,post.hp);
               for(const [,field] of scenarios)for(const n of op.moves){
                 const order=reviewedDoubleOrder(c,m,op,n,field);if(!order)return null;
@@ -639,6 +707,62 @@ function monGuide(p,o={}){
                   const result=reviewedRecoveryExchange(injured,id,order,state=>rollSupport(op,state,n,{spread:!!n.tg})?.[1]);
                   if(!result)return null;
                   scores.push(result.minHP,result.minEndHP);
+                }
+              }else if(id===390){
+                for(const layers of [1,2]){
+                  const v=reviewedToxicSpikesResidual(op,layers);if(!v)return null;
+                  scores.push(v.loss);
+                }
+              }else if(id===191){
+                const moves=reviewedDoubleRepeatable(c.moves.filter(m=>doubleSimple.has(m.id)&&!m.prot&&m.cls!==2));
+                for(const layers of [1,2,3]){
+                  const one=moves.map(m=>rockEvidence(c,op,m,'double',false,layers)),many=moves.map(m=>rockEvidence(c,op,m,'double',!!m.tg,layers));
+                  if(!one.length||one.some(v=>!v)||many.some(v=>!v))return null;
+                  scores.push(op.hp-Math.min(...one.map(v=>v.remaining[1])),op.hp-Math.min(...many.map(v=>v.remaining[1])));
+                }
+              }else if(id===446){
+                const entry=reviewedStealthRockEntry(op);if(!entry)return null;
+                const moves=reviewedDoubleRepeatable(c.moves.filter(m=>doubleSimple.has(m.id)&&!m.prot&&m.cls!==2));
+                const one=moves.map(m=>rockEvidence(c,op,m,'double',false)),many=moves.map(m=>rockEvidence(c,op,m,'double',!!m.tg));
+                if(!one.length||one.some(v=>!v)||many.some(v=>!v))return null;
+                scores.push(op.hp-Math.min(...one.map(v=>v.remaining[1])),op.hp-Math.min(...many.map(v=>v.remaining[1])));
+              }else if(id===227){
+                const v=encoreEvidence(c,op);if(!v)return null;
+                scores.push(...v.scores);
+              }else if(id===269){
+                const v=tauntEvidence(c,op);if(!v)return null;
+                scores.push(v.disabled.length,v.prevented);
+              }else if(id===86||id===261||id===92||id===137){
+                // Independent single-target status, not a simulated doubles turn.
+                const v=reviewedStatusState(c,id,op);if(!v)return null;
+                const statusAcc=reviewedStatusAccuracy(c,id,op);if(statusAcc===null)return null;
+                scores.push(statusAcc);
+                if(v.blocked){scores.push(0,0,0,0,0,0,0);continue;}
+                const target=v.state,one=[],many=[];
+                const burn=id===261?reviewedBurnEnd(target):id===92?reviewedPoisonEnd(target):null;if((id===261||id===92)&&!burn)return null;
+                scores.push(burn?.loss??0);
+                for(const m of reviewedDoubleRepeatable(c.moves.filter(m=>!m.prot&&m.cls!==2))){
+                  const a=rollSupport(c,target,m,{spread:false}),b=rollSupport(c,target,m,{spread:!!m.tg}),acc=accOf(c,m,target);
+                  if(!a||!b||!Number.isFinite(acc))return null;
+                  one.push(Math.min(target.hp,a[0])*acc/100);many.push(Math.min(target.hp,b[0])*acc/100);
+                }
+                const inc=target.moves.map(m=>rollSupport(target,c,m,{spread:!!m.tg}));
+                const order=Math.sign(effSpd(c,target)-effSpd(target,c));
+                if(!one.length||!inc.length||inc.some(v=>!v)||!Number.isFinite(order))return null;
+                const exchanges=op.moves.map((m,i)=>{
+                  const plain=rollSupport(op,c,m,{spread:!!m.tg});if(!plain)return null;
+                  return reviewedStatusExchange(c.hp,reviewedStatusActionOrder(c,id,op,m)?.order??null,statusAcc,plain[1],inc[i][1]);
+                });
+                if(exchanges.some(v=>!v))return null;
+                scores.push(Math.max(...one),Math.max(...many),Math.max(0,c.hp-Math.max(...inc.map(v=>v[1]))),order,Math.min(...exchanges.map(v=>v.minHP)),Math.min(...exchanges.map(v=>v.minChance)));
+              }else if(id===113||id===115){
+                for(const n of op.moves){
+                  const active=id===115?n.cls===0:n.cls===1;
+                  const v=rollSupport(op,c,n,{spread:!!n.tg,screen:active});if(!v)return null;
+                  scores.push(Math.max(0,c.hp-v[1]));
+                  const order=reviewedScreenOrder(c,id,op,n);
+                  const plain=rollSupport(op,c,n,{spread:!!n.tg,screen:false});if(!plain)return null;
+                  scores.push(Math.max(0,c.hp-(order?.order===1?v[1]:order?.order===0?Math.max(v[1],plain[1]):plain[1])));
                 }
               }else{
                 for(const n of op.moves){
@@ -687,7 +811,7 @@ function monGuide(p,o={}){
         if(typeof o.auditDouble==='function')o.auditDouble({rows,focus,friendly,support,orderRows,guardRows,speedPlans,doubleJoint,jointReason,unsupportedAttacks:originalAttacks.filter(id=>!supportedAttack(id))});
         if(o.jointOnly)return doubleJoint;
         const note='固定の相手1体へのダメージ比較です。複数対象に当たる場合の範囲補正は0.75倍を計算途中で適用します。味方にも当たる技は固定の味方候補へのHP減少も比較します。交代・補助技の発動過程は未評価です。ダブルの統合比較は限定条件のみ対応します。対応する単体技の攻撃後HP・能力ランクも独立した下限として比較します。初回限定技は通常攻撃とは別に比較し、ひるみや味方の行動は評価しません。';
-        return '<details class="gset-alt"><summary>ダブル：攻撃対象別の計算例</summary><p class="vcap">'+note+'</p>'+(rows.length?rows.map(r=>'<p>'+esc(r.name)+'／'+esc(mName(r.id))+'：1対象 '+r.one.join('〜')+'、複数対象条件 '+r.many.join('〜')+' / '+r.hp+' HP'+(r.tg===2?'（味方にも当たる）':r.tg===1?'（相手全体）':'（単体技・補正なし）')+'</p>').join(''):'<p>この育成の対応する攻撃技は比較できませんでした。</p>')+'<h4>集中攻撃の耐久計算例</h4><p class="vcap">固定の相手2体の攻撃が命中する条件で、両方の順序と各16段階の乱数を比較します。範囲技は複数対象条件。行動順の確率、追加効果、オボンのみ以外のきのみ回復、味方の行動は含みません。</p>'+(focus.length?focus.map(f=>'<p>'+esc(f.nameA)+'の'+esc(mName(f.m))+' ＋ '+esc(f.nameB)+'の'+esc(mName(f.n))+'：残りHP '+f.min+'〜'+f.max+' / '+me.max+'</p>').join(''):'<p>この育成条件では集中攻撃の計算は未対応です。</p>')+'<h4>味方への巻き込み計算例</h4><p class="vcap">固定の比較用育成を味方に置き、複数対象条件での命中時HP減少を計算します。実際のパーティ推奨や勝率ではありません。吸収特性による回復・能力上昇、味方の補助行動は含みません。</p>'+(friendly.length?friendly.map(f=>'<p>'+esc(mName(f.id))+' → '+esc(f.name)+'：HP減少 '+f.min+'〜'+f.max+' / '+f.hp+(f.max===0?'（この条件でHP減少なし）':'')+'</p>').join(''):'<p>対象となる巻き込み技・対応する味方条件がありません。</p>')+'<h4>味方の補助効果の計算例</h4><p class="vcap">てだすけが成功した攻撃、または味方のフレンドガードが有効な被弾を個別に比較します。収録データに習得・所持例がある場合だけ表示します。実際の選出・行動順・補助の成功・複数効果の同時発動は保証しません。</p>'+(support.length?support.map(f=>'<p>'+esc(f.kind==='helpingHand'?'てだすけ':'フレンドガード')+'（例：'+esc(f.sourceName)+'）／'+esc(f.name)+'・'+esc(mName(f.id))+'：'+f.normal.join('〜')+' → '+f.modified.join('〜')+'</p>').join(''):'<p>この条件では補助効果の計算例がありません。</p>')+'<h4>行動順の条件別比較</h4><p class="vcap">場の効果が既に有効な条件で、指定した攻撃技の優先度と素早さを比較します。同速は未確定。ターン途中の変化や発動成功は評価しません。</p>'+(orderRows.length?orderRows.map(f=>'<p>'+esc(f.name)+'（'+esc(mName(f.m))+'／'+esc(mName(f.n))+'）：'+f.values.map(v=>esc(v.label)+' '+v.result.sa+'対'+v.result.sd+' '+(v.result.order>0?'先行':v.result.order<0?'後攻':'同速')).join('／')+'</p>').join(''):'<p>対応する行動順の比較条件がありません。</p>')+'<h4>防御技の条件別比較</h4><p class="vcap">防御技が既に成立した場合の比較です。複数対象条件。まもる・ワイドガードの習得や発動成功を保証するものではありません。貫通技・特殊条件は対象外です。</p>'+(guardRows.length?guardRows.map(f=>'<p>'+esc(f.name)+'・'+esc(mName(f.id))+'：通常 '+f.normal.min+'〜'+f.normal.max+'／まもる '+f.protect.min+'〜'+f.protect.max+'／ワイドガード '+f.wideGuard.min+'〜'+f.wideGuard.max+'</p>').join(''):'<p>対応する防御技の比較条件がありません。</p>')+'<h4>行動順を目的とした能力ポイント再配分</h4><p class="vcap">固定の比較相手に対して、素早さと他の1能力の間でポイントを移します。各場の条件を独立に評価します。対応する攻撃技のHP減少と被弾後の残りHPの差を個別に計算し、悪化があれば明示します。命中時・単発の比較で、集中攻撃・回復・ターン進行は含みません。技・特性・持ち物・能力補正は固定です。</p>'+(speedPlans.some(f=>f.best.length)?speedPlans.filter(f=>f.best.length).map(f=>'<p>'+esc(f.label)+'：'+f.best.slice(0,3).map(v=>['HP','攻撃','防御','特攻','特防'][v.donor]+' '+(-v.delta>0?'+':'')+(-v.delta)+'／素早さ '+(v.delta>0?'+':'')+v.delta+'（行動順改善 '+v.gains+'体'+(v.tradeoff?'、火力差 '+v.tradeoff.outMin+'〜'+v.tradeoff.outMax+' HP／残りHP差 '+v.tradeoff.hpMin+'〜'+v.tradeoff.hpMax+' HP'+(v.tradeoff.preserved?'・比較範囲で悪化なし':'・低下あり'):'、火力・耐久の一体比較未対応')+'）').join('、')+'</p>').join(''):'<p>対応する単一能力間の再配分候補はありません。総合的な最適配分を意味しません。</p>')+'<h4>技・持ち物・能力ポイントの一体比較（限定探索）</h4><p class="vcap">固定相手への命中率込み最低火力・被弾後HPを比較します。場の条件ごとに、同じ攻撃技で同速以上・先行できる場合の火力も比較します。変化技は維持し、対応する積み技成立後・半分HPからの回復と単発被弾・成立済み防御技を独立条件で評価します。未対応の変化技の効果、積む途中の被弾や妨害は評価しません。こだわり系は固定した攻撃技を全比較条件で評価し、元の各選択方針を維持できる候補だけを残します。対応する集中攻撃については両方の順序別に残りHPの上下限と256乱数中の生存数も比較します。両攻撃の命中を仮定した条件付き比較で、実際の生存確率ではありません。味方への通常時の最大巻き込みHP減少を上限とした同一技の火力・行動順、対応するてだすけ・フレンドガードの独立条件も比較します。補助と巻き込みの同時発動、交代による固定解除・連続ターンは評価しません。最大48育成の探索であり、全体最適を保証しません。</p>'+(doubleJoint?('<p>比較 '+doubleJoint.attempts+'件／有効 '+(doubleJoint.accepted+1)+'件／集中攻撃 '+(doubleJoint.focusCases?doubleJoint.focusCases+'組':'未対応')+'／評価対象変化技 '+doubleJoint.statusReviewed.length+'件／効果未評価 '+doubleJoint.statusUnreviewed.length+'件</p>'+(doubleJoint.best.length?doubleJoint.best.map(v=>'<p>'+esc(ITEMN[v.x.item]||v.x.item)+'／'+v.x.moves.map(id=>esc(mName(id))).join('・')+'／AP '+v.x.sp.join('/')+'（比較範囲で悪化なし・技選択制約を考慮）</p>').join(''):'<p>探索範囲内で全指標を維持した改善候補は見つかりませんでした。</p>')):'<p>この育成条件では一体比較は未対応です。</p>')+'</details>';
+        return '<details class="gset-alt"><summary>ダブル：攻撃対象別の計算例</summary><p class="vcap">'+note+'</p>'+(rows.length?rows.map(r=>'<p>'+esc(r.name)+'／'+esc(mName(r.id))+'：1対象 '+r.one.join('〜')+'、複数対象条件 '+r.many.join('〜')+' / '+r.hp+' HP'+(r.tg===2?'（味方にも当たる）':r.tg===1?'（相手全体）':'（単体技・補正なし）')+'</p>').join(''):'<p>この育成の対応する攻撃技は比較できませんでした。</p>')+'<h4>集中攻撃の耐久計算例</h4><p class="vcap">固定の相手2体の攻撃が命中する条件で、両方の順序と各16段階の乱数を比較します。範囲技は複数対象条件。行動順の確率、追加効果、オボンのみ以外のきのみ回復、味方の行動は含みません。</p>'+(focus.length?focus.map(f=>'<p>'+esc(f.nameA)+'の'+esc(mName(f.m))+' ＋ '+esc(f.nameB)+'の'+esc(mName(f.n))+'：残りHP '+f.min+'〜'+f.max+' / '+me.max+'</p>').join(''):'<p>この育成条件では集中攻撃の計算は未対応です。</p>')+'<h4>味方への巻き込み計算例</h4><p class="vcap">固定の比較用育成を味方に置き、複数対象条件での命中時HP減少を計算します。実際のパーティ推奨や勝率ではありません。吸収特性による回復・能力上昇、味方の補助行動は含みません。</p>'+(friendly.length?friendly.map(f=>'<p>'+esc(mName(f.id))+' → '+esc(f.name)+'：HP減少 '+f.min+'〜'+f.max+' / '+f.hp+(f.max===0?'（この条件でHP減少なし）':'')+'</p>').join(''):'<p>対象となる巻き込み技・対応する味方条件がありません。</p>')+'<h4>味方の補助効果の計算例</h4><p class="vcap">てだすけが成功した攻撃、または味方のフレンドガードが有効な被弾を個別に比較します。収録データに習得・所持例がある場合だけ表示します。実際の選出・行動順・補助の成功・複数効果の同時発動は保証しません。</p>'+(support.length?support.map(f=>'<p>'+esc(f.kind==='helpingHand'?'てだすけ':'フレンドガード')+'（例：'+esc(f.sourceName)+'）／'+esc(f.name)+'・'+esc(mName(f.id))+'：'+f.normal.join('〜')+' → '+f.modified.join('〜')+'</p>').join(''):'<p>この条件では補助効果の計算例がありません。</p>')+'<h4>行動順の条件別比較</h4><p class="vcap">場の効果が既に有効な条件で、指定した攻撃技の優先度と素早さを比較します。同速は未確定。ターン途中の変化や発動成功は評価しません。</p>'+(orderRows.length?orderRows.map(f=>'<p>'+esc(f.name)+'（'+esc(mName(f.m))+'／'+esc(mName(f.n))+'）：'+f.values.map(v=>esc(v.label)+' '+v.result.sa+'対'+v.result.sd+' '+(v.result.order>0?'先行':v.result.order<0?'後攻':'同速')).join('／')+'</p>').join(''):'<p>対応する行動順の比較条件がありません。</p>')+'<h4>防御技の条件別比較</h4><p class="vcap">防御技が既に成立した場合の比較です。複数対象条件。まもる・ワイドガードの習得や発動成功を保証するものではありません。貫通技・特殊条件は対象外です。</p>'+(guardRows.length?guardRows.map(f=>'<p>'+esc(f.name)+'・'+esc(mName(f.id))+'：通常 '+f.normal.min+'〜'+f.normal.max+'／まもる '+f.protect.min+'〜'+f.protect.max+'／ワイドガード '+f.wideGuard.min+'〜'+f.wideGuard.max+'</p>').join(''):'<p>対応する防御技の比較条件がありません。</p>')+'<h4>行動順を目的とした能力ポイント再配分</h4><p class="vcap">固定の比較相手に対して、素早さと他の1能力の間でポイントを移します。各場の条件を独立に評価します。対応する攻撃技のHP減少と被弾後の残りHPの差を個別に計算し、悪化があれば明示します。命中時・単発の比較で、集中攻撃・回復・ターン進行は含みません。技・特性・持ち物・能力補正は固定です。</p>'+(speedPlans.some(f=>f.best.length)?speedPlans.filter(f=>f.best.length).map(f=>'<p>'+esc(f.label)+'：'+f.best.slice(0,3).map(v=>['HP','攻撃','防御','特攻','特防'][v.donor]+' '+(-v.delta>0?'+':'')+(-v.delta)+'／素早さ '+(v.delta>0?'+':'')+v.delta+'（行動順改善 '+v.gains+'体'+(v.tradeoff?'、火力差 '+v.tradeoff.outMin+'〜'+v.tradeoff.outMax+' HP／残りHP差 '+v.tradeoff.hpMin+'〜'+v.tradeoff.hpMax+' HP'+(v.tradeoff.preserved?'・比較範囲で悪化なし':'・低下あり'):'、火力・耐久の一体比較未対応')+'）').join('、')+'</p>').join(''):'<p>対応する単一能力間の再配分候補はありません。総合的な最適配分を意味しません。</p>')+'<h4>技・持ち物・能力ポイントの一体比較（限定探索）</h4><p class="vcap">固定相手への命中率込み最低火力・被弾後HPを比較します。場の条件ごとに、同じ攻撃技で同速以上・先行できる場合の火力も比較します。変化技は維持し、対応する積み技成立後・半分HPからの回復と単発被弾・成立済み防御技、壁の発動順、ちょうはつ成立後の変化技制限と通常優先度に対する先行時の制限数、アンコールは直前の変化技と残りPPを仮定した成立後の制限数と攻撃技ごとの優先度に対する先行時の制限数、でんじは・おにび成立後の単体・複数対象火力と被弾HP、同優先度の行動順を独立条件で評価します。状態異常技の命中率と相手1体の攻撃が命中する条件での使用ターン最小残りHP・付与率下限も比較します。行動不能・反射先・吸収後の効果、味方の状態異常付与やひらいしん等による対象変更は未評価です。未対応の変化技の効果、積む途中の被弾や妨害は評価しません。こだわり系は固定した攻撃技を全比較条件で評価し、元の各選択方針を維持できる候補だけを残します。対応する集中攻撃については両方の順序別に残りHPの上下限と256乱数中の生存数も比較します。両攻撃の命中を仮定した条件付き比較で、実際の生存確率ではありません。味方への通常時の最大巻き込みHP減少を上限とした同一技の火力・行動順、対応するてだすけ・フレンドガードの独立条件も比較します。補助と巻き込みの同時発動、交代による固定解除・連続ターンは評価しません。最大48育成の探索であり、全体最適を保証しません。</p>'+(doubleJoint?('<p>比較 '+doubleJoint.attempts+'件／有効 '+(doubleJoint.accepted+1)+'件／集中攻撃 '+(doubleJoint.focusCases?doubleJoint.focusCases+'組':'未対応')+'／評価対象変化技 '+doubleJoint.statusReviewed.length+'件／効果未評価 '+doubleJoint.statusUnreviewed.length+'件</p>'+(doubleJoint.best.length?doubleJoint.best.map(v=>'<p>'+esc(ITEMN[v.x.item]||v.x.item)+'／'+v.x.moves.map(id=>esc(mName(id))).join('・')+'／AP '+v.x.sp.join('/')+'（比較範囲で悪化なし・技選択制約を考慮）</p>').join(''):'<p>探索範囲内で全指標を維持した改善候補は見つかりませんでした。</p>')):'<p>この育成条件では一体比較は未対応です。</p>')+'</details>';
       }finally{B.weather=weather}
     }
     const result=(a,d,m)=>{
@@ -699,6 +823,42 @@ function monGuide(p,o={}){
       if(!vals.length||!vals.every(Number.isFinite))return null;
       const lo=Math.min(...vals),hi=Math.max(...vals),ko=koInfo(r,d.hp);
       return {m,lo,hi,hp:d.max,ko,acc:accOf(a,m,d)};
+    };
+    const statusEvidenceHTML=(a,d)=>{
+      const rows=s.moves.filter(id=>id===86||id===261).flatMap(id=>{
+        const v=reviewedStatusState(a,id,d);
+        if(!v)return [];
+        if(v.blocked)return ['<p>'+esc(mName(id))+'：この条件では相手への状態異常付与なし（タイプ・特性・優先度による無効または反射）。</p>'];
+        const statusAcc=reviewedStatusAccuracy(a,id,d);if(statusAcc===null)return [];
+        const target=v.state,sa=effSpd(a,d),before=effSpd(d,a),after=effSpd(target,a);
+        if(![sa,before,after].every(Number.isFinite))return [];
+        const lines=[];
+        const burn=id===261?reviewedBurnEnd(target):null;
+        if(burn)lines.push('<p>やけどのみのターン終了時HP減少：'+burn.loss+'（最大HP '+target.max+'、残り '+burn.hp+'）</p>');
+        for(const m of d.moves){
+          const x=result(d,a,m),y=result(target,a,m);
+          if(x&&y)lines.push('<p>被ダメージ '+esc(mName(m.id))+'：'+x.lo+'〜'+x.hi+' → '+y.lo+'〜'+y.hi+' HP</p>');
+        }
+        for(const m of a.moves){
+          const x=result(a,d,m),y=result(a,target,m);
+          if(x&&y)lines.push('<p>与ダメージ '+esc(mName(m.id))+'：'+x.lo+'〜'+x.hi+' → '+y.lo+'〜'+y.hi+' HP</p>');
+        }
+        return ['<p>'+esc(mName(id))+'：命中率 '+statusAcc+'%／相手の素早さ '+before+' → '+after+'（自分 '+sa+'）</p>'+lines.join('')];
+      });
+      return rows.length?'<details class="gset-alt"><summary>状態異常成立後の比較</summary><p class="vcap">命中・成立後の独立条件。相手の持ち物なし、天候なし。表示命中率は行動成功率ではありません。使用中の被弾、行動不能、反射先は未評価。やけど単独のターン終了時HP減少を表示し、他の継続効果との合算はしません。一体比較は対応条件に限ります。</p>'+rows.join('')+'</details>':'';
+    };
+    const firstActionHTML=(a,d)=>{
+      if(a.formErr||d.formErr||[a,d].some(x=>CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)||x.ab==='parental-bond'))return '';
+      const rows=a.moves.flatMap(m=>{
+        if(m.id===248)return ['<p>'+esc(mName(m.id))+'：2ターン後の攻撃。着弾時の相手・能力・場を評価できないためダメージ計算対象外。</p>'];
+        if(m.id===809&&!d.item)return ['<p>'+esc(mName(m.id))+'：この比較相手は持ち物なしのため失敗。持ち物がある場合の評価は未対応。</p>'];
+        const spec=gmFirstActionSpec(m);if(!spec||!gmFirstActionCondition(m,a,d)||!moveUsable(m,{a,d}).ok)return [];
+        const r=dmgRolls(a,m,d,{format:'single',spread:false,crit:false,protean:true,noNext:true});
+        if(!r.length||r.dist||r.fband||!r.every(Number.isFinite))return [];
+        const acc=accOf(a,m,d);if(!Number.isFinite(acc))return [];
+        return ['<p>'+esc(mName(m.id))+'：'+Math.min(...r)+'〜'+Math.max(...r)+' / '+d.max+' HP（命中 '+acc+'%）／未評価：'+esc(spec[4])+'</p>'];
+      });
+      return rows.length?'<details class="gset-alt"><summary>初回の攻撃ダメージ（特殊効果は別）</summary><p class="vcap">シングル・初回・命中時の通常ダメージのみ。交代、連続行動、混乱、回復、場の変化、攻撃後のHPや確定数、失敗時の反動、状態異常、タイプ消失、行動制限、遅延攻撃の着弾は評価しません。統合最適化の対象外です。</p>'+rows.join('')+'</details>':'';
     };
     // Exact one-axis search, with the other allocations held fixed.
     // Only show targets that the existing build achieves and can preserve with fewer AP.
@@ -927,7 +1087,19 @@ function monGuide(p,o={}){
       // Knock Off is evaluated here only against fixtures without held items.
       // Fixed-power immediate single-hit attacks. Additional effects after the
       // hit are not evaluated by this one-use objective (see displayed limits).
-      const extraSimple=new Set([667,441,56,412,414,224,126,408,438,542,815,706,675,25,402,398,403,231,348,529,280,428,304,605,914,59,161,211,257,326,405,44,34,309,330,503,539,836]);
+      const extraSimple=new Set([667,441,56,412,414,224,126,408,438,542,815,706,675,25,402,398,403,231,348,529,280,428,304,605,914,59,161,211,257,326,405,44,34,309,330,503,539,836,
+        // Pivot attacks: the one-use damage is an ordinary fixed-power single hit.
+        // The self-switch is positioning, already excluded from this one-use objective (see displayed limits).
+        369,521,812,
+        // Rampage attacks: the first use is an ordinary fixed-power single hit.
+        // The 2-3 turn lock and the self-confusion that follows are multi-turn, excluded here like the switch.
+        200,37,80,833,
+        // Immediate single-hit attacks whose only extra behaviour is out of this one-use objective:
+        // Uproar (253) 3-turn lock, Pollen Puff (676) heals only when aimed at an ally, Ice Spinner (861)
+        // clears terrain (this benchmark is fieldless), Psychic Noise (917) heal-block, Nuzzle (609)
+        // guaranteed paralysis, Lunge (679) / Mystical Fire (595) attack-or-special-attack drop.
+        // These secondary/field/multi-turn effects are not credited here.
+        253,676,861,917,609,679,595]);
       // Reviewed fixed-damage attacks: reuse bcalc immunity and current HP handling.
       const fixedSimple=new Set([69,101,162]);
       const statSimple=new Set([776,492,473,573]);
@@ -942,23 +1114,28 @@ function monGuide(p,o={}){
       const stab=[...new Set(original.map(id=>mvObj(id).t).filter(t=>p.t.includes(t)))];
       const setupIds=Object.keys(REVIEWED_SETUP).map(Number);
       const statusMoves=s.moves.filter(id=>!MV[id]);
-      // One reviewed setup or direct recovery move; other status moves remain excluded.
-      if(statusMoves.some(id=>!setupIds.includes(id)&&!REVIEWED_DIRECT_HEAL.has(id)))return skip('unsupported status move',{moves:statusMoves.filter(id=>!setupIds.includes(id)&&!REVIEWED_DIRECT_HEAL.has(id))});
-      if(statusMoves.length>1)return skip('multiple setup moves',{moves:statusMoves});
+      const screens=statusMoves.filter(id=>id===113||id===115);
+      const statusIds=statusMoves.filter(id=>id===86||id===261||id===92||id===137);
+      const taunt=statusMoves.includes(269),encore=statusMoves.includes(227),rock=statusMoves.includes(446),spikes=statusMoves.includes(191),toxicSpikes=statusMoves.includes(390);
+      const nonScreens=statusMoves.filter(id=>!screens.includes(id)&&!statusIds.includes(id)&&id!==269&&id!==227&&id!==446&&id!==191&&id!==390);
+      // Independently established walls; at most one setup or recovery action.
+      if(nonScreens.some(id=>!setupIds.includes(id)&&!REVIEWED_DIRECT_HEAL.has(id)))return skip('unsupported status move',{moves:nonScreens.filter(id=>!setupIds.includes(id)&&!REVIEWED_DIRECT_HEAL.has(id))});
+      if(nonScreens.length>1)return skip('multiple setup moves',{moves:nonScreens});
       const recovery=statusMoves.find(id=>REVIEWED_DIRECT_HEAL.has(id));
       const setup=statusMoves.find(id=>setupIds.includes(id));
       if(base&&(!stoneK||s.item!==stoneK||me.p.no!==p.no))return skip('mega form mismatch');
       if(me.ab==='parental-bond'||me.item==='focusband')return skip('unsupported probabilistic or multi-hit state');
       if(CALC_UNIMPL.includes(me.ab)||CALC_UNVERIFIED[me.ab])return skip('unsupported ability');
       if(CALC_UNIMPL_IT.includes(me.item))return skip('unsupported item');
-      const items=setup||recovery?['lifeorb','leftovers','expertbelt','muscleband','wiseglasses',...(setup?['sitrusberry']:[])]:['lifeorb','leftovers','sitrusberry','choicescarf','expertbelt','muscleband','wiseglasses'];
-      const legalItem=item=>Object.prototype.hasOwnProperty.call(ITEMN,item)&&!CALC_UNIMPL_IT.includes(item)&&(base?item===stoneK:CH_ITEMS.has(item)&&(!(setup||recovery)||!/^choice/.test(item)));
+      const items=setup||recovery||screens.length||statusIds.length||taunt||encore||rock||spikes||toxicSpikes?['lifeorb','leftovers','expertbelt','muscleband','wiseglasses',...(setup?['sitrusberry']:[])]:['lifeorb','leftovers','sitrusberry','choicescarf','expertbelt','muscleband','wiseglasses'];
+      const legalItem=item=>Object.prototype.hasOwnProperty.call(ITEMN,item)&&!CALC_UNIMPL_IT.includes(item)&&(base?item===stoneK:CH_ITEMS.has(item)&&(!(setup||recovery||screens.length||statusIds.length||taunt||encore||rock||spikes||toxicSpikes)||!/^choice/.test(item)));
       const opt={format:'single',spread:false,crit:false,protean:true,noNext:true};
       const budget=s.sp.reduce((a,b)=>a+b,0),cache=new Map();
       const started=performance.now();let attempts=0,baselineReason=null;
       const reject=(reason,detail={})=>{if(attempts===1&&!baselineReason)baselineReason={reason,...detail};return null};
       const legal=x=>x.moves.length===4&&new Set(x.moves).size===4&&x.moves.every(id=>ls.includes(id)&&(MV[id]||MD[id]))&&locked.every(id=>x.moves.includes(id))&&stab.every(t=>x.moves.some(id=>MV[id]&&mvObj(id).t===t))&&x.sp.length===6&&x.sp.every(n=>Number.isInteger(n)&&n>=0&&n<=32)&&x.sp.reduce((a,b)=>a+b,0)===budget&&budget<=66&&legalItem(x.item);
-      const bounds=(a,d,m)=>{
+      const bounds=(a,d,m,screen=false)=>{
+        const calcOpt=screen?{...opt,screen:true}:opt;
         // Guard reviewed fixed-power moves against local metadata drift.
         if(m.id===542&&(m.pow!==110||m.acc!==70||m.cls!==1||m.t!=='ひこう'||m.maxH!==1))return null;
         if(m.id===815&&(m.pow!==70||m.acc!==100||m.cls!==1||m.t!=='じめん'||m.maxH!==1))return null;
@@ -989,26 +1166,45 @@ function monGuide(p,o={}){
         if(m.id===503&&(m.pow!==80||m.acc!==100||m.cls!==1||m.t!=='みず'||m.maxH!==1))return null;
         if(m.id===539&&(m.pow!==90||m.acc!==95||m.cls!==1||m.t!=='あく'||m.maxH!==1))return null;
         if(m.id===836&&(m.pow!==120||m.acc!==85||m.cls!==0||m.t!=='こおり'||m.maxH!==1))return null;
+        // Pivot attacks: plain immediate single hit; self-switch is outside this objective.
+        if(m.id===369&&(m.pow!==70||m.acc!==100||m.cls!==0||m.t!=='むし'||m.maxH!==1||m.pri))return null;
+        if(m.id===521&&(m.pow!==70||m.acc!==100||m.cls!==1||m.t!=='でんき'||m.maxH!==1||m.pri))return null;
+        if(m.id===812&&(m.pow!==60||m.acc!==100||m.cls!==0||m.t!=='みず'||m.maxH!==1||m.pri))return null;
+        // Rampage attacks: plain first-use single hit; the lock and confusion are multi-turn.
+        if(m.id===200&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ドラゴン'||m.maxH!==1||m.pri))return null;
+        if(m.id===37&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1||m.pri))return null;
+        if(m.id===80&&(m.pow!==120||m.acc!==100||m.cls!==1||m.t!=='くさ'||m.maxH!==1||m.pri))return null;
+        if(m.id===833&&(m.pow!==120||m.acc!==100||m.cls!==0||m.t!=='ほのお'||m.maxH!==1||m.pri))return null;
+        // Immediate single-hit attacks with out-of-scope secondary/field/multi-turn effects.
+        if(m.id===253&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='ノーマル'||m.maxH!==1||m.pri))return null;
+        if(m.id===676&&(m.pow!==90||m.acc!==100||m.cls!==1||m.t!=='むし'||m.maxH!==1||m.pri))return null;
+        if(m.id===861&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='こおり'||m.maxH!==1||m.pri))return null;
+        if(m.id===917&&(m.pow!==75||m.acc!==100||m.cls!==1||m.t!=='エスパー'||m.maxH!==1||m.pri))return null;
+        if(m.id===609&&(m.pow!==20||m.acc!==100||m.cls!==0||m.t!=='でんき'||m.maxH!==1||m.pri))return null;
+        if(m.id===679&&(m.pow!==80||m.acc!==100||m.cls!==0||m.t!=='むし'||m.maxH!==1||m.pri))return null;
+        if(m.id===595&&(m.pow!==75||m.acc!==100||m.cls!==1||m.t!=='ほのお'||m.maxH!==1||m.pri))return null;
         // Fresh independent attacks: Stomping Tantrum uses ordinary power,
         // never assumes a failed preceding move. Hex/Facade use current status.
         if(m.id===506&&(m.pow!==65||m.acc!==100||m.cls!==1||m.t!=='ゴースト'||m.maxH!==1))return null;
         if(m.id===263&&(m.pow!==70||m.acc!==100||m.cls!==0||m.t!=='ノーマル'||m.maxH!==1))return null;
         if(m.id===707&&(m.pow!==75||m.acc!==100||m.cls!==0||m.t!=='じめん'||m.maxH!==1))return null;
         if(m.id===663&&(m.pow!==85||m.acc!==100||m.cls!==0||m.t!=='あく'||m.maxH!==1))return null;
+        // Grav Apple is evaluated in fresh neutral field only; gravity is outside this benchmark.
+        if(m.id===788&&(m.pow!==90||m.acc!==100||m.cls!==0||m.t!=='くさ'||m.maxH!==1||m.tg))return null;
         if((m.id===492&&!m.e?.fp)||(m.id===473&&!m.e?.ps))return null;
         if([484,535].includes(m.id)&&[a,d].some(x=>!((WT[x.p.no]||WT[x.p.base])>0)))return null;
         if([500,681].includes(m.id)&&m.pow!==20)return null;
         if(!moveUsable(m,{a,d}).ok||(m.maxH>1&&!multiSimple.has(m.id))||m.prot||[a,d].some(x=>CALC_UNIMPL.includes(x.ab)||CALC_UNVERIFIED[x.ab]||CALC_UNIMPL_IT.includes(x.item)))return null;
         if(m.pri>0&&typeof PRIO_BLOCK!=='undefined'&&PRIO_BLOCK.has(d.ab)&&a.ab!=='mold-breaker')return null;
         if(multiSimple.has(m.id)){
-          const dist=hitRemainingDist(a,m,d,opt),acc=accOf(a,m,d);
+          const dist=hitRemainingDist(a,m,d,calcOpt),acc=accOf(a,m,d);
           if(!dist.length||!Number.isFinite(acc)||dist.some(([hp,w])=>!Number.isFinite(hp)||!Number.isFinite(w)||w<0)||Math.abs(dist.reduce((t,x)=>t+x[1],0)-1)>1e-8)return null;
           const loss=dist.map(([hp])=>d.hp-hp);
           // Conservative lower bound across all positive-probability hit counts.
           // First-hit accuracy is applied once by quality; later misses are in dist.
           return {lo:Math.min(...loss),hi:Math.max(...loss),lossLo:Math.min(...loss),lossHi:Math.max(...loss),acc,id:m.id,multi:true};
         }
-        const r=dmgRolls(a,m,d,opt),v=r.dist?r.dist.map(x=>x[0]):r,acc=accOf(a,m,d);
+        const r=dmgRolls(a,m,d,calcOpt),v=r.dist?r.dist.map(x=>x[0]):r,acc=accOf(a,m,d);
         if(!v.length||!v.every(Number.isFinite)||!Number.isFinite(acc)||r.dist||r.fband)return null;
         // Reuse the calculator's first-use survival metadata. Keep raw damage
         // separate from effective HP loss, including Disguise's separate HP cost.
@@ -1105,13 +1301,67 @@ function monGuide(p,o={}){
             if(outcomes.some(v=>!v))return reject('recovery exchange',{opponent:op.p.no,item:c.item});
             recoveryHP=Math.min(...outcomes.map(v=>v.minEndHP));
           }
-          rows.push({no:op.p.no,name:op.p.n,...choice,recoveryHP,hp:op.hp,remaining:c.hp,max:c.max,speed,order:Math.sign(speed-oppSpeed),item:c.item});
+          const wallHP=[],wallTurnHP=[];
+          // Each registered wall is established independently, from fresh HP.
+          for(const id of screens)for(const m of op.moves){
+            const active=id===115?m.cls===0:m.cls===1;
+            const v=bounds(op,a,m,active);if(!v)return reject('screen bounds',{id,move:m.id,opponent:op.p.no});
+            wallHP.push(Math.max(0,a.hp-v.lossHi));
+            // Independent neutral-field first action; unknown order is conservatively unshielded.
+            const order=reviewedScreenOrder(a,id,op,m);
+            const plain=bounds(op,a,m,false);if(!plain)return reject('screen turn bounds',{id,move:m.id});
+            wallTurnHP.push(Math.max(0,a.hp-(order?.order===1?v.lossHi:order?.order===0?Math.max(v.lossHi,plain.lossHi):plain.lossHi)));
+          }
+          const statusScores=[];
+          // Independent successful status action against an itemless fixture; no assumed turn sequence.
+          for(const id of statusIds){
+            const v=reviewedStatusState(a,id,op);if(!v)return reject('status eligibility',{id,opponent:op.p.no});
+            // Reflection and absorption may change other states, so do not simulate them as neutral turns.
+            const statusAcc=reviewedStatusAccuracy(a,id,op);if(statusAcc===null)return reject('status accuracy',{id});
+            if(v.blocked){statusScores.push(0,0,0,0,0,0,0);continue;}
+            const target=v.state,burn=id===261?reviewedBurnEnd(target):id===92?reviewedPoisonEnd(target):null;
+            if((id===261||id===92)&&!burn)return reject('burn residual',{id});
+            const out=a.moves.map(m=>bounds(a,target,m)),inc=target.moves.map(m=>bounds(target,a,m));
+            if(!out.length||!inc.length||out.some(x=>!x)||inc.some(x=>!x))return reject('status damage bounds',{id,opponent:op.p.no});
+            const order=Math.sign(effSpd(a,target)-effSpd(target,a));
+            if(!Number.isFinite(order))return reject('status speed',{id});
+            const exchanges=op.moves.map((m,i)=>{
+              const plain=bounds(op,a,m);if(!plain)return null;
+              return reviewedStatusExchange(a.hp,reviewedStatusActionOrder(a,id,op,m)?.order??null,statusAcc,plain.lossHi,inc[i].lossHi);
+            });
+            if(exchanges.some(v=>!v))return reject('status exchange',{id});
+            statusScores.push(Math.max(...out.map(x=>Math.min(1,x.lossLo/target.hp)*x.acc/100)),Math.max(0,a.hp-Math.max(...inc.map(x=>x.lossHi))),order,statusAcc,Math.min(...exchanges.map(v=>v.minHP)),Math.min(...exchanges.map(v=>v.minChance)),burn?.loss??0);
+          }
+          const tv=taunt?tauntEvidence(a,op):null;if(taunt&&!tv)return reject('taunt evidence',{opponent:op.p.no});
+          const tauntScores=tv?[tv.disabled.length,tv.prevented]:[];
+          const ev=encore?encoreEvidence(a,op):null;if(encore&&!ev)return reject('encore evidence',{opponent:op.p.no});
+          const encoreScores=ev?ev.scores:[];
+          const rockScores=[];
+          if(rock){
+            const entry=reviewedStealthRockEntry(op);if(!entry)return reject('rock entry',{opponent:op.p.no});
+            const values=a.moves.filter(m=>simple.has(m.id)).map(m=>rockEvidence(a,op,m,'single'));
+            if(!values.length||values.some(v=>!v))return reject('rock followup',{opponent:op.p.no});
+            // Best guaranteed total HP removal conditional on the follow-up hit.
+            rockScores.push(op.hp-Math.min(...values.map(v=>v.remaining[1])));
+          }
+          const spikesScores=[];
+          if(spikes)for(const layers of [1,2,3]){
+            const values=a.moves.filter(m=>simple.has(m.id)).map(m=>rockEvidence(a,op,m,'single',false,layers));
+            if(!values.length||values.some(v=>!v))return reject('spikes followup',{opponent:op.p.no,layers});
+            spikesScores.push(op.hp-Math.min(...values.map(v=>v.remaining[1])));
+          }
+          const toxicSpikesScores=[];
+          if(toxicSpikes)for(const layers of [1,2]){
+            const v=reviewedToxicSpikesResidual(op,layers);if(!v)return reject('toxic spikes entry',{opponent:op.p.no,layers});
+            toxicSpikesScores.push(v.loss);
+          }
+          rows.push({no:op.p.no,name:op.p.n,...choice,recoveryHP,wallHP,wallTurnHP,statusScores,tauntScores,encoreScores,rockScores,spikesScores,toxicSpikesScores,hp:op.hp,remaining:c.hp,max:c.max,speed,order:Math.sign(speed-oppSpeed),item:c.item});
         }
         const v={x,rows};cache.set(k,v);return v;
       };
       const baseline=evaluate(s);if(!baseline){if(typeof o.auditBaselineFailure==='function')o.auditBaselineFailure(baselineReason||{reason:'unknown'});return skip('unsupported baseline');}
-      const compare=(a,b)=>a.rows.every((r,i)=>r.quality+1e-9>=b.rows[i].quality&&r.repeatQuality+1e-9>=b.rows[i].repeatQuality&&r.margin>=b.rows[i].margin&&r.postMargin>=b.rows[i].postMargin&&r.postHP>=b.rows[i].postHP&&r.endHP>=b.rows[i].endHP&&r.postOrder>=b.rows[i].postOrder&&(r.recoveryHP===null||r.recoveryHP>=b.rows[i].recoveryHP)&&r.order>=b.rows[i].order);
-      const improves=(a,b)=>compare(a,b)&&a.rows.some((r,i)=>r.quality>b.rows[i].quality+1e-9||r.repeatQuality>b.rows[i].repeatQuality+1e-9||r.margin>b.rows[i].margin||r.postMargin>b.rows[i].postMargin||r.postHP>b.rows[i].postHP||r.endHP>b.rows[i].endHP||r.postOrder>b.rows[i].postOrder||(r.recoveryHP!==null&&r.recoveryHP>b.rows[i].recoveryHP)||r.order>b.rows[i].order);
+      const compare=(a,b)=>a.rows.every((r,i)=>r.quality+1e-9>=b.rows[i].quality&&r.repeatQuality+1e-9>=b.rows[i].repeatQuality&&r.margin>=b.rows[i].margin&&r.postMargin>=b.rows[i].postMargin&&r.postHP>=b.rows[i].postHP&&r.endHP>=b.rows[i].endHP&&r.postOrder>=b.rows[i].postOrder&&(r.recoveryHP===null||r.recoveryHP>=b.rows[i].recoveryHP)&&r.order>=b.rows[i].order&&r.wallHP.every((hp,j)=>hp>=b.rows[i].wallHP[j])&&r.wallTurnHP.every((hp,j)=>hp>=b.rows[i].wallTurnHP[j])&&r.statusScores.every((v,j)=>v>=b.rows[i].statusScores[j])&&r.tauntScores.every((v,j)=>v>=b.rows[i].tauntScores[j])&&r.encoreScores.every((v,j)=>v>=b.rows[i].encoreScores[j])&&r.rockScores.every((v,j)=>v>=b.rows[i].rockScores[j])&&r.spikesScores.every((v,j)=>v>=b.rows[i].spikesScores[j])&&r.toxicSpikesScores.every((v,j)=>v>=b.rows[i].toxicSpikesScores[j]));
+      const improves=(a,b)=>compare(a,b)&&a.rows.some((r,i)=>r.quality>b.rows[i].quality+1e-9||r.repeatQuality>b.rows[i].repeatQuality+1e-9||r.margin>b.rows[i].margin||r.postMargin>b.rows[i].postMargin||r.postHP>b.rows[i].postHP||r.endHP>b.rows[i].endHP||r.postOrder>b.rows[i].postOrder||(r.recoveryHP!==null&&r.recoveryHP>b.rows[i].recoveryHP)||r.order>b.rows[i].order||r.wallHP.some((hp,j)=>hp>b.rows[i].wallHP[j])||r.wallTurnHP.some((hp,j)=>hp>b.rows[i].wallTurnHP[j])||r.statusScores.some((v,j)=>v>b.rows[i].statusScores[j])||r.tauntScores.some((v,j)=>v>b.rows[i].tauntScores[j])||r.encoreScores.some((v,j)=>v>b.rows[i].encoreScores[j])||r.rockScores.some((v,j)=>v>b.rows[i].rockScores[j])||r.spikesScores.some((v,j)=>v>b.rows[i].spikesScores[j])||r.toxicSpikesScores.some((v,j)=>v>b.rows[i].toxicSpikesScores[j]));
       // Seed each legal held item and one-slot move alternative before searching AP.
       // Keep a small deterministic beam; cap calculation work per page.
       const variants=[s.moves];
@@ -1139,9 +1389,9 @@ function monGuide(p,o={}){
         unique.sort(rank);beam=unique.slice(0,6);
       }
       const best=[...cache.values()].filter(v=>v&&improves(v,baseline)).sort(rank).slice(0,3);
-      if(typeof o.auditIntegrated==='function')o.auditIntegrated({baseline,best,attempts,valid:[...cache.values()].filter(Boolean).length,elapsedMs:performance.now()-started,setup,recovery,opponents,attemptedItems:[...new Set([...cache.keys()].map(k=>JSON.parse(k)[0]))],eligibleItems:itemPool});
-      const render=v=>'<div class="gdoc"><b>'+esc(ITEMN[v.x.item])+'</b><p>'+v.x.moves.map(id=>esc(mName(id))).join('・')+'</p><p>'+v.x.sp.map((n,i)=>esc(SN[i])+n).join('・')+'（合計'+budget+'）</p>'+v.rows.map((r,i)=>'<p>'+esc(r.name)+'：'+esc(mName(baseline.rows[i].hit.id))+' '+baseline.rows[i].hit.lo+'〜'+baseline.rows[i].hit.hi+' → '+esc(mName(r.hit.id))+' '+r.hit.lo+'〜'+r.hit.hi+' / '+r.hp+' HP（命中 '+baseline.rows[i].hit.acc+' → '+r.hit.acc+'%）／被弾後の残りHP指標 '+baseline.rows[i].margin+' → '+r.margin+'／使用直後のHP '+baseline.rows[i].postHP+' → '+r.postHP+'／使用後の残りHP指標 '+baseline.rows[i].postMargin+' → '+r.postMargin+ '／被弾とたべのこしのみを仮定した残りHP '+baseline.rows[i].endHP+' → '+r.endHP+(r.recoveryHP===null?'':'／半分HPから回復技を使用した場合の最小残りHP '+baseline.rows[i].recoveryHP+' → '+r.recoveryHP)+'／使用後の同じ技 '+baseline.rows[i].repeat.lo+'〜'+baseline.rows[i].repeat.hi+' → '+r.repeat.lo+'〜'+r.repeat.hi+'／素早さ '+baseline.rows[i].speed+' → '+r.speed+'／使用後の素早さ '+baseline.rows[i].postSpeed+' → '+r.postSpeed+'</p>').join('')+'</div>';
-      return '<details class="gset-alt"><summary>技・持ち物・能力ポイントの一体比較</summary><p class="vcap">'+(setup?esc(mName(setup))+'が満タンから1回成功した後':'通常時')+ 'の比較。'+(base?'メガシンカ後の姿・対応するメガストーン固定で技と能力ポイントを比較します。':'')+'相手全員への命中を考慮した最小ダメージ、被弾後の残りHP指標、同優先度での行動順に加え、対応する能力変化技の使用後の火力・耐久・行動順指標も悪化させない候補だけを掲載。</p>'+(best.length?best.map(render).join(''):'<p>今回の探索範囲では全条件を維持しながら改善する候補は見つかりませんでした。</p>')+'<p class="vcap">比較した育成 '+[...cache.values()].filter(Boolean).length+'件（探索試行 '+attempts+'件）。限定した技・持ち物・配分移動による探索で、全組み合わせの最適解ではありません。通常技の偶発的な急所は含まず、対応する確定急所技は急所防止特性を含めて計算します。単発技と対応する連続攻撃のタスキ・がんじょう・ばけのかわによるHP減少を考慮。連続技は初撃命中後に起こり得る最小・最大のHP減少を使い、初撃の命中率は別に評価します。連続技の表示値は実際のHP減少（HP上限まで）で、単発技は通常のダメージ幅。対応する12種類の技は初撃命中後の自分の能力変化を反映し、いのちのたまのHP消費と対応する反動技9種類の最大実ダメージに基づく反動、てっていこうせんの使用時HP消費（オボンのみ併用は未評価）と、対応する吸収技8種類の最小実ダメージに基づく命中時の回復も考慮して、相手への対応する5種類の能力低下技も、相手が生存したと仮定しHP満タンのまま能力変化だけを反映して再攻撃・被弾を別々に比較します。実際の2ターンの進行ではありません。たべのこしは使用後の最大被弾を仮定し、生存時のみ回復を加えた独立指標です。対応する通常回復技は最大HPの半分（切り捨て、最低1）の開始HPから相手の各攻撃との先後を比較し、同速は両順序を評価します。未対応の技の反動、被弾後のきのみ発動、たべのこし以外のターン終了処理、積む際の被弾、その他の技の追加効果（ぼうふうの混乱・ねっさのだいちのやけど・サイコファングの壁破壊による後続の恩恵・じごくづきの音技封じを含む）は含みません。こだわり系は相手ごとに選んだ1回の攻撃だけを評価します。</p></details>';
+      if(typeof o.auditIntegrated==='function')o.auditIntegrated({baseline,best,attempts,valid:[...cache.values()].filter(Boolean).length,elapsedMs:performance.now()-started,setup,recovery,screens,statusIds,taunt,encore,rock,spikes,toxicSpikes,opponents,attemptedItems:[...new Set([...cache.keys()].map(k=>JSON.parse(k)[0]))],eligibleItems:itemPool});
+      const render=v=>'<div class="gdoc"><b>'+esc(ITEMN[v.x.item])+'</b><p>'+v.x.moves.map(id=>esc(mName(id))).join('・')+'</p><p>'+v.x.sp.map((n,i)=>esc(SN[i])+n).join('・')+'（合計'+budget+'）</p>'+v.rows.map((r,i)=>'<p>'+esc(r.name)+'：'+esc(mName(baseline.rows[i].hit.id))+' '+baseline.rows[i].hit.lo+'〜'+baseline.rows[i].hit.hi+' → '+esc(mName(r.hit.id))+' '+r.hit.lo+'〜'+r.hit.hi+' / '+r.hp+' HP（命中 '+baseline.rows[i].hit.acc+' → '+r.hit.acc+'%）／被弾後の残りHP指標 '+baseline.rows[i].margin+' → '+r.margin+'／使用直後のHP '+baseline.rows[i].postHP+' → '+r.postHP+'／使用後の残りHP指標 '+baseline.rows[i].postMargin+' → '+r.postMargin+ '／被弾とたべのこしのみを仮定した残りHP '+baseline.rows[i].endHP+' → '+r.endHP+(r.recoveryHP===null?'':'／半分HPから回復技を使用した場合の最小残りHP '+baseline.rows[i].recoveryHP+' → '+r.recoveryHP)+(screens.length?'／'+screens.map((id,j)=>esc(mName(id))+'成立後の最小残りHP '+Math.min(...baseline.rows[i].wallHP.slice(j*opponents[i].moves.length,(j+1)*opponents[i].moves.length))+' → '+Math.min(...r.wallHP.slice(j*opponents[i].moves.length,(j+1)*opponents[i].moves.length))).join('／'):'')+'／使用後の同じ技 '+baseline.rows[i].repeat.lo+'〜'+baseline.rows[i].repeat.hi+' → '+r.repeat.lo+'〜'+r.repeat.hi+'／素早さ '+baseline.rows[i].speed+' → '+r.speed+'／使用後の素早さ '+baseline.rows[i].postSpeed+' → '+r.postSpeed+'</p>').join('')+'</div>';
+      return '<details class="gset-alt"><summary>技・持ち物・能力ポイントの一体比較</summary><p class="vcap">'+(setup?esc(mName(setup))+'が満タンから1回成功した後':'通常時')+ 'の比較。'+(base?'メガシンカ後の姿・対応するメガストーン固定で技と能力ポイントを比較します。':'')+'相手全員への命中を考慮した最小ダメージ、被弾後の残りHP指標、同優先度での行動順に加え、対応する能力変化技の使用後の火力・耐久・行動順指標も悪化させない候補だけを掲載。</p>'+(best.length?best.map(render).join(''):'<p>今回の探索範囲では全条件を維持しながら改善する候補は見つかりませんでした。</p>')+'<p class="vcap">比較した育成 '+[...cache.values()].filter(Boolean).length+'件（探索試行 '+attempts+'件）。限定した技・持ち物・配分移動による探索で、全組み合わせの最適解ではありません。通常技の偶発的な急所は含まず、対応する確定急所技は急所防止特性を含めて計算します。単発技と対応する連続攻撃のタスキ・がんじょう・ばけのかわによるHP減少を考慮。連続技は初撃命中後に起こり得る最小・最大のHP減少を使い、初撃の命中率は別に評価します。連続技の表示値は実際のHP減少（HP上限まで）で、単発技は通常のダメージ幅。対応する12種類の技は初撃命中後の自分の能力変化を反映し、いのちのたまのHP消費と対応する反動技10種類の最大実ダメージに基づく反動、てっていこうせんの使用時HP消費（オボンのみ併用は未評価）と、対応する吸収技8種類の最小実ダメージに基づく命中時の回復も考慮して、相手への対応する8種類の能力低下技も、相手が生存したと仮定しHP満タンのまま能力変化だけを反映して再攻撃・被弾を別々に比較します。Gのちからは通常時のみで、じゅうりょくによる威力変化は含みません。実際の2ターンの進行ではありません。リフレクター・ひかりのかべは成立後と発動ターンの個別の最大被弾を比較します。同速は不利な順序、順序未対応の特性・持ち物は壁なしで保守的に評価します。継続ターン・壁の併用・後続への恩恵・発動妨害は含みません。でんじは・おにびは独立した成立後の火力・最大被弾後HP・同優先度の行動順を比較します。無効条件は状態異常指標の改善対象外とし、状態異常技の命中率、相手の各攻撃が命中する条件での使用ターン最小残りHPと行動可能時の付与率下限も比較します。同速・順序不明は両順序を考慮します。行動不能・反射や吸収後の効果は評価しません。やけど単独の継続HP減少も比較します。ちょうはつは独立した習得技条件での成立後と通常優先度の変化技への先行制限数を比較します。アンコールは直前の変化技成功・残りPPありの独立条件で比較し、継続・交代は評価しません。たべのこしは使用後の最大被弾を仮定し、生存時のみ回復を加えた独立指標です。対応する通常回復技は最大HPの半分（切り捨て、最低1）の開始HPから相手の各攻撃との先後を比較し、同速は両順序を評価します。未対応の技の反動、被弾後のきのみ発動、たべのこし以外のターン終了処理、積む際の被弾、その他の技の追加効果（ぼうふうの混乱・ねっさのだいちのやけど・サイコファングの壁破壊による後続の恩恵・じごくづきの音技封じを含む）は含みません。こだわり系は相手ごとに選んだ1回の攻撃だけを評価します。</p></details>';
     };
     const sw=B.weather;B.weather=null;
     try{
@@ -1154,8 +1404,12 @@ function monGuide(p,o={}){
         if(!op.formErr)opponents.push(op);
         const out=me.moves.map(m=>result(me,op,m)).filter(Boolean);
         const inc=op.moves.map(m=>result(op,me,m)).filter(Boolean);
-        if(!out.length&&!inc.length)return '';
-        return '<details class="gset-alt"><summary>'+esc(q.n)+'との比較</summary><p class="vcap">相手：'+esc(ABN[x.ab]||x.ab)+'・持ち物なし・'+esc(natName(x.up,x.dn))+'・'+x.sp.map((v,i)=>v?SN[i]+v:'').filter(Boolean).join('・')+'</p><b>与えるダメージ</b>'+out.map(y=>'<p>'+line(y)+'</p>').join('')+'<b>受けるダメージ</b>'+inc.map(y=>'<p>'+line(y)+'</p>').join('')+thresholds(me,op,out,inc)+jointPlan(me,op,out,inc)+setupHTML(me,op)+berryPlan(me,op)+itemPlans(me,op)+'</details>';
+        const first=firstActionHTML(me,op),status=statusEvidenceHTML(me,op),tv=s.moves.includes(269)?tauntEvidence(me,op):null;
+        const tauntHTML=tv?'<p class="vcap">ちょうはつ：習得可能な変化技を追加した独立比較（'+tv.ids.map(id=>esc(mName(id))).join('・')+'）。成立後に制限する技：'+(tv.disabled.map(id=>esc(mName(id))).join('・')||'なし')+'。先行時に制限できる通常優先度の変化技 '+tv.prevented+'件。相手の選択・命中・継続ターンは保証しません。</p>':'';const ev=s.moves.includes(227)?encoreEvidence(me,op):null;
+        const rockRows=s.moves.includes(446)?me.moves.filter(m=>simple.has(m.id)).flatMap(m=>{const v=rockEvidence(me,op,m,'single');return v?[esc(mName(m.id))+'：交代時 '+v.loss+' HP減少／追加攻撃後の残りHP '+v.remaining.join('〜')]:[]}):[];
+        const rockHTML=rockRows.length?'<p class="vcap">ステルスロック成立済み・持ち物なしの相手が交代した独立条件（攻撃命中を仮定）：'+rockRows.join('／')+'。設置の成功や交代の発生は保証しません。</p>':'';
+        const encoreHTML=ev?'<p class="vcap">アンコール：相手が直前に変化技を成功させ、残りPPがある独立条件。'+ev.rows.map(v=>esc(mName(v.last))+'：制限技 '+v.disabled.length+'件、優先度・素早さで先行して制限する攻撃技 '+v.prevented+'件').join('／')+'。実際の選択・継続・交代は未評価。</p>':'';if(!out.length&&!inc.length&&!first&&!status&&!tauntHTML&&!encoreHTML&&!rockHTML)return '';
+        return '<details class="gset-alt"><summary>'+esc(q.n)+'との比較</summary><p class="vcap">相手：'+esc(ABN[x.ab]||x.ab)+'・持ち物なし・'+esc(natName(x.up,x.dn))+'・'+x.sp.map((v,i)=>v?SN[i]+v:'').filter(Boolean).join('・')+'</p><b>与えるダメージ</b>'+out.map(y=>'<p>'+line(y)+'</p>').join('')+'<b>受けるダメージ</b>'+inc.map(y=>'<p>'+line(y)+'</p>').join('')+thresholds(me,op,out,inc)+jointPlan(me,op,out,inc)+setupHTML(me,op)+berryPlan(me,op)+itemPlans(me,op)+first+status+tauntHTML+encoreHTML+rockHTML+'</details>';
       }).join('');
       return sections?'<details class="gset-alt"><summary>火力・耐久の計算例</summary><p class="vcap">双方HP満タン・ランク0・天候なし。通常技の偶発的な急所は含みません。比較用の固定育成であり、環境使用率ではありません。確定数は命中を前提とした計算機の推定で、反動・交代・ターン終了時の回復などは別途確認してください。</p>'+sections+movePlans(me,opponents)+integratedPlans(me,opponents)+'</details>':'';
     }catch(e){return '<p class="vcap">火力・耐久の比較は計算できませんでした。</p>'}finally{B.weather=sw}

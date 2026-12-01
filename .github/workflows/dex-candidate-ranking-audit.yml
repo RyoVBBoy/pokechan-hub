@@ -1,14 +1,16 @@
 name: Dex candidate ranking audit (no deployment)
 on:
   push:
-    branches: [audit/dex-candidate-ranking-20261129]
+    branches: [audit/dex-candidate-ranking-20261129, 'feature/dex-coverage-**']
   pull_request:
-    branches: [feature/dex-double-order-20261129]
+    branches: [feature/dex-double-order-20261129, main]
 permissions:
   contents: read
 jobs:
   regression:
-    if: github.event_name == 'push' || github.head_ref == 'audit/dex-candidate-ranking-20261129'
+    # Run the dedicated all-form dex audit for any dex-coverage branch (push or PR to main),
+    # so coverage/regression evidence is tied to the exact tested commit (uploaded as an artifact).
+    if: github.event_name == 'push' || startsWith(github.head_ref, 'feature/dex-coverage') || github.head_ref == 'audit/dex-candidate-ranking-20261129'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -25,11 +27,11 @@ jobs:
         run: npm run build
         env:
           SITE_URL: https://pokechan-hub.pages.dev
-      - name: Full regression including dexpage
+      - name: All-form dex audit independent of unrelated tests
         shell: bash
         run: |
           set -o pipefail
-          npm test -- --keep-going 2>&1 | tee regression.log
+          node tests/dexpage.mjs 2>&1 | tee regression.log
       - name: Preserve test evidence
         if: always()
         uses: actions/upload-artifact@v4

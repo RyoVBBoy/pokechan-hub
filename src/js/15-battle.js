@@ -802,7 +802,10 @@ const REVIEWED_SELF_STAGES={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2}
 // Isolated self-inflicted stage changes: these abilities do not alter
 // the reviewed move deltas (except the explicit multipliers and Sheer Force). External stage drops and end-turn effects
 // are not part of this predicate.
-const REVIEWED_POST_STAGE_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','contrary','simple','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','sheer-force']);
+const REVIEWED_POST_STAGE_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','contrary','simple','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','sheer-force','keen-eye','scrappy','clear-body','sharpness','unnerve','battle-armor','magic-bounce','lightning-rod','strong-jaw','tough-claws','regenerator','solar-power','fire-mane','gluttony','speed-boost','drought','guts','chlorophyll','flash-fire','slush-rush','iron-fist','sap-sipper','torrent','heatproof','aerilate','skill-link','adaptability','swift-swim','infiltrator','bulletproof','no-guard','intimidate','sturdy','filter','solid-rock','pure-power','oblivious','prankster','defiant','static','flame-body','mold-breaker']);
+// Drought is not activated here: these are already-established neutral-field states.
+// These two abilities do not alter immediate self-stage deltas. The isolated
+// benchmark excludes turn-end Speed Boost and quarter-HP-triggered berries.
 function reviewedSelfStageAfterHit(a,mv,connected){
   const out={...a,stg:{...a.stg}},expected=REVIEWED_SELF_STAGES[mv.id];
   if(!expected)return null;
@@ -821,7 +824,7 @@ function reviewedSelfStageAfterHit(a,mv,connected){
    target. Reference: Showdown data/abilities.ts, data/moves.ts; Covert Cloak
    blocks secondary effects, including guaranteed drops. No reflection chains,
    Substitute, Mist, Flower Veil, Ability Shield or field state modeled. */
-const REVIEWED_TARGET_STAGES={491:{spd:-2},855:{spd:-2},886:{atk:-1},679:{atk:-1},688:{atk:-1}};
+const REVIEWED_TARGET_STAGES={491:{spd:-2},855:{spd:-2},886:{atk:-1},679:{atk:-1},688:{atk:-1},595:{spa:-1},555:{spa:-1},788:{def:-1}};
 const REVIEWED_TARGET_AB=new Set(['multiscale','huge-power','rough-skin','pressure','levitate','inner-focus','magic-guard','clear-body','white-smoke','full-metal-body','hyper-cutter','shield-dust','contrary','simple','defiant','competitive']);
 function reviewedTargetStageAfterHit(a,mv,d,connected){
   const delta=REVIEWED_TARGET_STAGES[mv.id];
@@ -866,7 +869,7 @@ function reviewedSteelBeamCost(a,mv,executed){
   if(executed&&a.hp>0&&a.ab!=='magic-guard')out.hp=Math.max(0,a.hp-Math.ceil(a.max/2));
   return out;
 }
-const REVIEWED_RECOIL={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100]};
+const REVIEWED_RECOIL={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100],617:[1,2]};
 function reviewedMoveRecoilAfterHit(a,mv,dealt){
   const ratio=REVIEWED_RECOIL[mv.id];
   if(!ratio||!Number.isSafeInteger(dealt)||dealt<0||!Number.isInteger(a.hp)||!Number.isInteger(a.max)||a.max<1||a.hp<0||a.hp>a.max)return null;
@@ -893,8 +896,14 @@ function reviewedDrainAfterHit(a,mv,dealt,d){
    Reference: Showdown e7f50cd data/moves.ts. No entry effects or turn end.
    Caller validates learnset, selected move, format and action legality.
    Keep the ability/item scope explicit; expand only after separate review. */
-const REVIEWED_SETUP={349:{atk:1,spe:1},14:{atk:2},417:{spa:2},483:{spa:1,spd:1,spe:1},504:{atk:2,spa:2,spe:2,def:-1,spd:-1},347:{spa:1,spd:1},339:{atk:1,def:1},97:{spe:2},334:{def:2},133:{spd:2},397:{spe:2},187:{atk:6}};
-const REVIEWED_SETUP_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary']);
+// Pure stat-boost self-actions with no HP cost. Growth is +1/+1 with no weather (×2 sun is
+// outside this weatherless benchmark). Coil's accuracy boost and Tidy Up's hazard/substitute
+// clearing are not stat stages, so they are not represented (conservative, never inflating).
+const REVIEWED_SETUP={349:{atk:1,spe:1},14:{atk:2},417:{spa:2},483:{spa:1,spd:1,spe:1},504:{atk:2,spa:2,spe:2,def:-1,spd:-1},347:{spa:1,spd:1},339:{atk:1,def:1},97:{spe:2},334:{def:2},133:{spd:2},397:{spe:2},187:{atk:6},174:{atk:1,def:1,spe:-1},74:{atk:1,spa:1},489:{atk:1,def:1},508:{atk:1,spe:2},336:{atk:1},882:{atk:1,spe:1}};
+// Magic Bounce and Sharpness do not modify the user's isolated self-boost action.
+const REVIEWED_SETUP_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary','magic-bounce','sharpness','guts','chlorophyll','quick-feet','flash-fire','sheer-force','sand-rush','slush-rush','iron-fist','tough-claws','scrappy','liquid-voice','keen-eye','sap-sipper','torrent','heatproof','mega-launcher','aerilate','skill-link','solar-power','adaptability','swift-swim','sand-force','infiltrator','bulletproof','no-guard','aura-guard','intimidate','sand-stream','speed-boost','dry-skin','ice-body','flame-body','oblivious','defiant','emergency-exit','prankster','poison-point','good-as-gold','shadow-tag','mold-breaker','snow-warning','stalwart','berserk','sturdy','solid-rock','strong-jaw','guard-dog','filter']);
+// Added abilities are evaluated only after a successful isolated self-boost;
+// weather, entry effects, contact reactions, and end-turn effects are not simulated.
 // A stone is inert in these isolated actions once the exact Mega form is resolved.
 function reviewedFixedMegaItem(a){
   if(!a||!a.p||!a.item||a.formErr||!MEGA[a.item])return false;
@@ -903,6 +912,8 @@ function reviewedFixedMegaItem(a){
 }
 function reviewedSetupState(me,id,op){
   const stages=REVIEWED_SETUP[id];
+  // Curse's Ghost branch is not a self-boost. Require resolved, ordinary typing.
+  if(id===174&&(!me||me.formErr||!Array.isArray(me.p?.t)||me.p.t.length<1||me.p.t.length>2||new Set(me.p.t).size!==me.p.t.length||me.p.t.some(t=>!T.includes(t))||me.p.t.includes('ゴースト')||me.ab==='protean'||me.ab==='libero'||me.volatiles&&Object.keys(me.volatiles).length))return null;
   if(!stages||!op||!REVIEWED_SETUP_AB.has(me.ab)||(![null,'lifeorb','sitrusberry','expertbelt','muscleband','wiseglasses','leftovers'].includes(me.item)&&!reviewedFixedMegaItem(me)))return null;
   if(!Number.isInteger(me.hp)||!Number.isInteger(me.max)||me.hp<1||me.hp>me.max||!me.stg||['atk','def','spa','spd','spe'].some(k=>!Number.isInteger(me.stg[k])||Math.abs(me.stg[k])>6))return null;
   const a={...me,stg:{...me.stg}};
@@ -923,13 +934,17 @@ function reviewedSetupState(me,id,op){
    Plain immediate self-heal only. Roost, weather, sleep, delayed recovery,
    PP, action denial, Heal Block and post-action effects are separate.
    Caller must establish that the move may legally be used in this state. */
-const REVIEWED_DIRECT_HEAL=new Set([105,303,135,208,456]);
+// 105 Recover / 303 Slack Off / 135 Soft-Boiled / 208 Milk Drink / 456 (reviewed 1/2 heals).
+// 234 Morning Sun / 235 Synthesis / 236 Moonlight heal exactly 1/2 with no weather; the
+// weather-dependent amount is outside this weatherless benchmark, and no typing change occurs.
+// 791 Life Dew heals a flat 1/4 (the ally heal in doubles is a separate target, not modeled here).
+const REVIEWED_DIRECT_HEAL=new Set([105,303,135,208,456,234,235,236,791]);
 function reviewedDirectHeal(a,id,canAct){
   if(!REVIEWED_DIRECT_HEAL.has(id)||typeof canAct!=='boolean'||!Number.isInteger(a.hp)||!Number.isInteger(a.max)||a.max<1||a.hp<0||a.hp>a.max)return null;
   if(a.healblock||a.volatiles?.healblock)return null;
   const out={...a,stg:{...a.stg}};
   if(!canAct||a.hp===0||a.hp===a.max)return out;
-  out.hp=Math.min(a.max,a.hp+Math.round(a.max/2));
+  out.hp=Math.min(a.max,a.hp+(id===791?Math.floor(a.max/4):Math.round(a.max/2)));
   return out;
 }
 /* Restricted one-action recovery scenario. The caller provides the actual
@@ -970,6 +985,185 @@ function reviewedDoubleOrder(a,m,d,n,field={}){
   if(![sa,sd,pa,pd].every(Number.isFinite)||sa<1||sd<1)return null;
   return {sa,sd,pa,pd,order:Math.sign(pa-pd)||Math.sign(sa-sd)*(field.trickRoom===true?-1:1)};
 }
+// Isolated, already-landed status action on a neutral field; not a turn simulator.
+// Only reviewed source/target abilities and itemless targets are accepted.
+// Reference mechanics: Showdown data/moves.ts and data/abilities.ts; Champions device validation pending.
+// User abilities that change a status action beyond what accOf already models: Corrosion
+// bypasses Poison/Steel immunity, the Mold-Breaker family and Neutralizing Gas suppress/ignore the
+// target's blocking ability, and Victory Star's accuracy boost is not in accOf. These are
+// conservatively unsupported here. Every other user ability is inert for applying a status move
+// (No Guard / Compound Eyes / Hustle / Unaware accuracy effects are already handled by accOf).
+// Prankster is handled explicitly (priority and the Dark-type immunity to it).
+const STATUS_USER_INTERACT=new Set(['corrosion','mold-breaker','teravolt','turboblaze','victory-star','neutralizing-gas']);
+function reviewedStatusState(a,id,d){
+  // 86 Thunder Wave / 137 Glare apply paralysis; 261 Will-O-Wisp burn; 92 Toxic badly-poisoned.
+  const spec={86:['thunderwave','par'],137:['glare','par'],261:['willowisp','brn'],92:['toxic','tox']}[id];
+  if(!spec||MD[id]?.[3]!==spec[0]||!a||!d||a.formErr||d.formErr||!Array.isArray(d.p?.t)||d.hp<=0||a.hp<=0||d.item||d.status||d.prot)return null;
+  if(STATUS_USER_INTERACT.has(a.ab))return null;
+  // Thunder Wave is Electric (Ground immune); paralysis itself cannot land on Electric-types.
+  // Will-O-Wisp cannot burn Fire-types; Toxic cannot poison Poison/Steel-types.
+  const immuneType={86:['でんき','じめん'],137:['でんき'],261:['ほのお'],92:['どく','はがね']}[id];
+  if(d.p.t.some(t=>immuneType.includes(t)))return {blocked:true,reason:'type'};
+  // Poison Heal is NOT poison immunity: Toxic still lands, but the holder gains HP instead of taking
+  // residual damage. That recovery is not modelled here, so Poison-Heal targets fall through to the
+  // unsupported path below rather than being treated as blocked. Immunity / Pastel Veil truly prevent poison.
+  const immuneAb={86:['limber','volt-absorb','lightning-rod','motor-drive'],137:['limber'],261:['water-veil','water-bubble','thermal-exchange','flash-fire'],92:['immunity','pastel-veil']}[id];
+  if(['magic-bounce','good-as-gold','comatose','purifying-salt'].includes(d.ab)||immuneAb.includes(d.ab)||(a.ab==='prankster'&&d.p.t.includes('あく')))return {blocked:true,reason:'ability or priority'};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  const state={...d,stg:{...d.stg},status:spec[1]};
+  if(spec[1]==='tox')state.toxN=0;
+  return {blocked:false,state};
+}
+// Taunt evidence for a declared target move list, after successful application.
+// No turn-duration, forced Struggle, switching, or prediction of move choice.
+// Source-only abilities below do not modify this isolated non-contact Taunt action.
+function reviewedTauntOptions(a,d,ids){
+  if(!a||!d||a.formErr||d.formErr||a.hp<=0||d.hp<=0||d.item||d.prot||!Array.isArray(d.p?.t)||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!MD[id]||!MVU[id]||![0,1,2].includes(MVU[id][1])))return null;
+  if(!['pressure','prankster','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','contrary','sturdy','intimidate','wandering-spirit'].includes(a.ab))return null;
+  if((a.ab==='prankster'&&d.p.t.includes('あく'))||['oblivious','aroma-veil','magic-bounce','good-as-gold'].includes(d.ab))return {blocked:true,disabled:[],available:ids.slice()};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  return {blocked:false,disabled:ids.filter(id=>MVU[id][1]===2),available:ids.filter(id=>MVU[id][1]!==2)};
+}
+// Independent Encore eligibility after a specified successful previous action.
+// Deliberately excludes PP depletion, active volatiles, reflection resolution,
+// switching, duration and moves with special Encore restrictions.
+function reviewedEncoreOptions(a,d,ids,last,pp){
+  if(!a||!d||a.formErr||d.formErr||a.hp<=0||d.hp<=0||d.item||d.prot||!Array.isArray(d.p?.t)||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!MD[id])||!ids.includes(last)||!Number.isInteger(pp)||pp<=0)return null;
+  if(!['pressure','prankster','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','contrary'].includes(a.ab))return null;
+  // Restrict initial coverage to explicitly reviewed ordinary moves.
+  if(![89,58,85,94,337,245,453,583,14,349,187,105,355,113,115,446,182,197].includes(last))return null;
+  if((a.ab==='prankster'&&d.p.t.includes('あく'))||['aroma-veil','magic-bounce','good-as-gold'].includes(d.ab))return {blocked:true,available:ids.slice(),disabled:[]};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','oblivious'].includes(d.ab))return null;
+  return {blocked:false,available:[last],disabled:ids.filter(id=>id!==last)};
+}
+// Isolated entry damage with Stealth Rock already established.
+// Standard reference arithmetic, Champions device rounding not yet verified.
+// Exclude held items and unreviewed form/type/ability interactions; no other hazards.
+function reviewedStealthRockEntry(d){
+  if(!d||d.formErr||d.item!=null||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<1||d.hp>d.max)return null;
+  const types=d.p?.t;
+  if(!Array.isArray(types)||types.length<1||types.length>2||new Set(types).size!==types.length||types.some(t=>!T.includes(t)))return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','sturdy','disguise','contrary','prankster'].includes(d.ab))return null;
+  const eff=mult('いわ',types);
+  if(![.25,.5,1,2,4].includes(eff))return null;
+  const loss=d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max*eff/8)));
+  const hp=d.hp-loss;
+  return {eff,loss,hp,fainted:hp===0,fullHP:hp===d.max};
+}
+// Independent established-hazard state followed by a caller-supplied attack
+// evaluation. No simulated switching order, ability activation or other hazards.
+function reviewedRockFollowup(d,evaluate){
+  return reviewedEntryFollowup(d,reviewedStealthRockEntry(d),evaluate);
+}
+function reviewedSpikesFollowup(d,layers,evaluate){
+  return reviewedEntryFollowup(d,reviewedSpikesEntry(d,layers),evaluate);
+}
+// Shared post-entry evaluation for independently established hazards.
+function reviewedEntryFollowup(d,entry,evaluate){
+  if(!entry||typeof evaluate!=='function'||!d.stg)return null;
+  if(entry.fainted)return {...entry,remaining:[0,0],attackEvaluated:false};
+  const state={...d,stg:{...d.stg},hp:entry.hp,fainted:false};
+  const remaining=evaluate(state);
+  if(!Array.isArray(remaining)||remaining.length!==2||!remaining.every(n=>Number.isInteger(n)&&n>=0&&n<=entry.hp)||remaining[0]>remaining[1])return null;
+  return {...entry,remaining:[...remaining],attackEvaluated:true};
+}
+// Isolated established Spikes; ordinary grounding only. No held item,
+// gravity, temporary grounding/airborne effects or simultaneous hazards.
+function reviewedSpikesEntry(d,layers){
+  if(![1,2,3].includes(layers)||!d||d.item!=null||d.gravity||d.grounded||d.volatiles&&Object.keys(d.volatiles).length)return null;
+  // Reuse the restricted entry-state validation, not the rock damage.
+  if(!reviewedStealthRockEntry(d))return null;
+  const airborne=d.p.t.includes('ひこう')||d.ab==='levitate';
+  const divisor=[0,8,6,4][layers];
+  const loss=airborne||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max/divisor)));
+  const hp=d.hp-loss;
+  return {layers,airborne,loss,hp,fainted:hp===0,fullHP:hp===d.max};
+}
+// Isolated established Toxic Spikes: ordinary grounding, no held item,
+// field protection, reflection or other entry effects. Reference model only.
+function reviewedToxicSpikesEntry(d,layers){
+  if(![1,2].includes(layers)||!reviewedSpikesEntry(d,layers))return null;
+  if(![undefined,null,'','brn','par','psn','tox','slp','frz'].includes(d.status))return null;
+  const airborne=d.p.t.includes('ひこう')||d.ab==='levitate';
+  if(!d.stg)return null;
+  const state={...d,stg:{...d.stg}};
+  if(airborne)return {reason:'airborne',absorbed:false,state};
+  if(d.p.t.includes('どく'))return {reason:'absorb',absorbed:true,state};
+  if(d.p.t.includes('はがね'))return {reason:'type',absorbed:false,state};
+  if(d.status)return {reason:'existing status',absorbed:false,state};
+  state.status=layers===1?'psn':'tox';
+  state.toxN=0;
+  return {reason:'applied',absorbed:false,state};
+}
+// One isolated poison residual tick; no healing, weather, switching or other effects.
+// Reference formula, not independent device verification. Only reviewed abilities.
+function reviewedPoisonEnd(d){
+  if(!d||!['psn','tox'].includes(d.status)||d.item!=null||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<0||d.hp>d.max)return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','sturdy','disguise','contrary','prankster'].includes(d.ab))return null;
+  if(d.status==='tox'&&(!Number.isInteger(d.toxN)||d.toxN<0||d.toxN>15))return null;
+  const next=d.status==='tox'?Math.min(15,d.toxN+1):0;
+  const loss=d.hp===0||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.status==='tox'?d.max*next/16:d.max/8)));
+  return {loss,hp:d.hp-loss,fainted:d.hp===loss,toxN:d.hp===0?d.toxN??0:next};
+}
+// Independent established Toxic Spikes and one residual tick on entry.
+// No incoming attack, healing, turn-order claim or hazard placement simulation.
+function reviewedToxicSpikesResidual(d,layers){
+  const entry=reviewedToxicSpikesEntry(d,layers);
+  if(!entry)return null;
+  if(entry.reason!=='applied')return {...entry,residual:null,loss:0};
+  const residual=reviewedPoisonEnd(entry.state);
+  return residual?{...entry,residual,loss:residual.loss}:null;
+}
+// Independent end-of-turn burn loss, with no other residual effects.
+// Reference formula already used by the legacy battle engine; device verification pending.
+function reviewedBurnEnd(d){
+  if(!d||d.status!=='brn'||d.item||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<0||d.hp>d.max)return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  const loss=d.hp===0||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max/16)));
+  return {loss,hp:d.hp-loss,fainted:d.hp-loss===0};
+}
+// Conditional status move accuracy, not probability of completing a turn.
+// Standard reference values; reject local metadata drift where the usage table supplies accuracy.
+function reviewedStatusAccuracy(a,id,d){
+  const v=reviewedStatusState(a,id,d);if(!v)return null;
+  if(v.blocked)return 0;
+  const spec={86:{t:'でんき',acc:90},137:{t:'ノーマル',acc:100},261:{t:'ほのお',acc:85},92:{t:'どく',acc:90}}[id];
+  // A Poison-type user's Toxic bypasses accuracy and evasion entirely.
+  if(id===92&&a.p?.t?.includes('どく'))return 100;
+  const m={id,t:spec.t,acc:spec.acc,cls:2,pri:0};
+  if(!a.stg||!d.stg)return null;
+  const acc=accOf(a,m,d);
+  return Number.isFinite(acc)&&acc>=0&&acc<=100?acc:null;
+}
+// Independent exchange: one incoming attack lands, no secondary effects or full paralysis.
+// Both hit and miss branches are retained; unknown order uses both possibilities.
+function reviewedStatusExchange(hp,order,acc,plain,modified){
+  if(!Number.isSafeInteger(hp)||hp<1||![null,-1,0,1].includes(order)||!Number.isFinite(acc)||acc<0||acc>100||![plain,modified].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
+  const orders=order===1?[true]:order===-1?[false]:[true,false];
+  const rows=orders.map(first=>{
+    const missHP=Math.max(0,hp-plain),canAct=first||missHP>0;
+    const hitHP=first?Math.max(0,hp-modified):missHP;
+    const chance=canAct?acc:0;
+    const worst=chance===100?hitHP:chance===0?missHP:Math.min(hitHP,missHP);
+    return {first,missHP,hitHP,canAct,chance,worst};
+  });
+  return {rows,minHP:Math.min(...rows.map(r=>r.worst)),minChance:Math.min(...rows.map(r=>r.chance))};
+}
+function reviewedStatusActionOrder(a,id,d,m){
+  if(![86,261,92,137].includes(id))return null;
+  // Same neutral-field priority mechanics as the reviewed self-side screen action.
+  return reviewedScreenOrder(a,113,d,m);
+}
+// Neutral-field screen order. Prankster boosts self-side status moves, not opposing attacks.
+// Unknown priority effects deliberately return null; callers use unshielded damage.
+function reviewedScreenOrder(a,id,d,m){
+  if(![113,115].includes(id)||!a||!d||!m||a.formErr||d.formErr||m.prot||m.cls===2)return null;
+  const unknown=['quick-draw','stall','mycelium-might'];
+  if([a,d].some(x=>unknown.includes(x.ab)||['quickclaw','custapberry','laggingtail','fullincense'].includes(x.item))||d.ab==='triage')return null;
+  const pa=a.ab==='prankster'?1:0,pd=effPri(d,m),sa=effSpd(a,d),sd=effSpd(d,a);
+  if(![pa,pd,sa,sd].every(Number.isFinite)||sa<1||sd<1)return null;
+  return {sa,sd,pa,pd,order:Math.sign(pa-pd)||Math.sign(sa-sd)};
+}
 // Exhaustive single-donor transfers for one declared field scenario.
 function reviewedSpeedTransfers(sp,evaluate){
   if(!Array.isArray(sp)||sp.length!==6||sp.some(n=>!Number.isInteger(n)||n<0||n>32)||sp.reduce((a,b)=>a+b,0)>66||typeof evaluate!=='function')return null;
@@ -1007,9 +1201,15 @@ function reviewedDoubleFirstTurn(m){
 function reviewedDoubleRepeatable(attacks){
   return attacks.filter(m=>!reviewedDoubleFirstTurn(m));
 }
-function reviewedDoublePostAttack(a,m,d,maxDamage,connected){
+function reviewedDoublePostAttack(a,m,d,maxDamage,connected,minDamage=null){
   if(!a||!m||!d||typeof connected!=='boolean'||!Number.isSafeInteger(maxDamage)||maxDamage<0)return null;
   let post=a;
+  // Independent executed Steel Beam: fixed HP cost even on a miss.
+  // Do not approximate the immediate berry trigger.
+  if(m.id===796){
+    if(m.tg||m.maxH!==1||a.item==='sitrusberry')return null;
+    post=reviewedSteelBeamCost(a,m,true);if(!post)return null;
+  }
   if(Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,m.id)){
     if(m.tg||m.maxH!==1||!REVIEWED_POST_STAGE_AB.has(a.ab))return null;
     post=reviewedSelfStageAfterHit(a,m,connected);if(!post)return null;
@@ -1017,6 +1217,12 @@ function reviewedDoublePostAttack(a,m,d,maxDamage,connected){
   if(Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,m.id)){
     if(m.tg||m.maxH!==1||d.disg||d.item)return null;
     post=reviewedMoveRecoilAfterHit(post,m,connected?Math.min(d.hp,maxDamage):0);if(!post)return null;
+  }
+  // Drain uses a conservative lower bound, not the recoil upper bound.
+  // Do not credit healing on an uncertain connection or unsupported target state.
+  if(Object.prototype.hasOwnProperty.call(REVIEWED_DRAIN,m.id)){
+    if(m.tg||m.maxH!==1||d.disg||d.item||!Number.isSafeInteger(minDamage)||minDamage<0||minDamage>maxDamage)return null;
+    post=reviewedDrainAfterHit(post,m,connected?Math.min(d.hp,minDamage):0,d);if(!post)return null;
   }
   return reviewedLifeOrbAfterHit(post,m,connected);
 }
