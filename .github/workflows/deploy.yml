@@ -18,7 +18,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # 2026/12/01：テストだけで約22〜24分かかり、25分では公開の途中で止まった（テストは合格していた）ので35分に
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
 

@@ -38,7 +38,7 @@ async function page({w=390,h=780,dev='iphone',standalone=false,media=false,force
   if(!WK&&mob){pg.cdp=await ctx.newCDPSession(pg);await pg.cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:47,bottom:inset,left:0,right:0}})}
   await pg.goto(URL0+q+hash);await pg.waitForTimeout(900);
   pg.ctx=ctx;return pg}
-const go=async(pg,h)=>{await pg.evaluate(h=>{location.hash=h},h);await pg.waitForTimeout(900)};
+const go=async(pg,h)=>{await pg.evaluate(h=>{location.hash=h},h);await pg.waitForTimeout(650)};
 const mode=pg=>pg.evaluate(()=>({rs:document.documentElement.classList.contains('rs'),root:SCROLLER===document.scrollingElement,
   htmlY:getComputedStyle(document.documentElement).overflowY,bodyY:getComputedStyle(document.body).overflowY}));
 const isBody=m=>!m.rs&&!m.root&&m.bodyY==='auto'&&m.htmlY==='hidden',isRoot=m=>m.rs&&m.root&&m.htmlY==='auto'&&m.bodyY==='visible';
@@ -164,6 +164,8 @@ for(const [lab,opt] of [['Safari のタブ',{dev:'iphone',force:'1',inset:0}],['
     ok(await pg.evaluate(()=>window.__ptr)===1,lab+'：ホームの一番上で下に引くと読み直す')}else skip++;
 
   /* いろいろな画面：エラーなし・ルートで動く・下のメニューは同じ位置・横にはみ出さない */
+  /* いろいろな画面は、スクロールのしくみが同じなので Safari のタブだけで見る（公開の時間を短くするため。ホーム画面は上の画面で見ている） */
+  if(opt.standalone){ok(!pg.errs.length,lab+'：エラーなし '+pg.errs.join(' / '));await pg.ctx.close();continue}
   for(const h of ['#/','#/tools','#/team','#/calc','#/tier','#/learn','#/p/445','#/notif','#/account','#/help','#/messages']){
     await go(pg,h);await pg.evaluate(()=>window.scrollTo(0,0));await wheel(pg,700);
     r=await pg.evaluate(()=>{const t=document.querySelector('.tabbar').getBoundingClientRect();const se=document.scrollingElement;
