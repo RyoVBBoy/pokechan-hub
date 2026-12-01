@@ -132,10 +132,11 @@ for(const ex of [0,59,62]){
   const pg=await ctx.newPage();await pg.route(/^https?:/,r=>r.abort());
   const cdp=await ctx.newCDPSession(pg);await cdp.send('Emulation.setSafeAreaInsetsOverride',{insets:{top:47,bottom:34,left:0,right:0}});
   await pg.goto(URL0+'#/tools');await pg.waitForTimeout(900);
-  const r=await pg.evaluate(()=>{const t=document.querySelector('.tabbar').getBoundingClientRect();return{H:innerHeight,bot:Math.round(t.bottom),top:Math.round(t.top),html:Math.round(document.documentElement.getBoundingClientRect().height)}});
-  ok(r.bot<=r.H&&r.H-r.bot===24&&r.html===r.H,`ホーム画面（差${ex}px）：下のメニューは画面の中（下から24px）・ページはのばさない `+JSON.stringify(r));
+  const r=await pg.evaluate(()=>{const t=document.querySelector('.tabbar').getBoundingClientRect();return{H:innerHeight,bot:Math.round(t.bottom),top:Math.round(t.top),rs:document.documentElement.classList.contains('rs'),html:Math.round(document.documentElement.getBoundingClientRect().height),body:Math.round(document.body.scrollHeight)}});
+  /* 2026/12/01：ホーム画面ではページそのものがスクロールする（html.rs、tests/rootscroll.mjs）ので、html の高さは中身の高さ（のばしていないこと＝body と同じ） */
+  ok(r.bot<=r.H&&r.H-r.bot===24&&(r.rs?Math.abs(r.html-r.body)<=1:r.html===r.H),`ホーム画面（差${ex}px）：下のメニューは画面の中（下から24px）・ページはのばさない `+JSON.stringify(r));
   await pg.mouse.move(195,300);await pg.mouse.wheel(0,500);await pg.waitForTimeout(400);
-  const top=await pg.evaluate(()=>document.body.scrollTop);ok(top>100,`ホーム画面（差${ex}px）：中身はスクロールできる（${top}）`);
+  const top=await pg.evaluate(()=>scrY());ok(top>100,`ホーム画面（差${ex}px）：中身はスクロールできる（${top}）`);
   await ctx.close();
 }
 await b.close();

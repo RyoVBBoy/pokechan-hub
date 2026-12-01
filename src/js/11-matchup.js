@@ -214,6 +214,8 @@ function pickMon(cur,opt={}){
       <div class="mp-cats" role="tablist" aria-label="表示するポケモン">${CATS.map(([k,t,ic])=>`<button class="mp-cat" role="tab" data-cat="${k}" aria-selected="${k===cat}"><span class="mp-ci">${SVG(I[ic]||I.list,22)}</span><span class="mp-ct">${t}</span></button>`).join('')}</div>
       ${opt.multi?'<div class="mp-pt" id="mp-pt"></div><div class="mp-st" id="mp-st" role="status" aria-live="polite"></div>':''}
       <div class="mp-list" id="mp-list" role="tabpanel"></div>${full?'':`<button class="psheet-x">${opt.multi?'完了':'やめる'}</button>`}</div>`;
+    /* ページそのものでスクロールしているとき（ROOT_SCROLL）は、閉じたあと元の位置に戻す（0 に戻すと一番上へ飛んでしまう） */
+    const mpY0=scrY();
     const vv=window.visualViewport,fit=()=>{if(!full||!vv)return;o.style.top=vv.offsetTop+'px';o.style.height=vv.height+'px'};
     if(full&&vv){fit();vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit)}
     document.body.appendChild(o);requestAnimationFrame(()=>o.classList.add('on'));
@@ -225,7 +227,7 @@ function pickMon(cur,opt={}){
       document.removeEventListener('pcfav',onFav);
       /* 2026/11/09 フィードバック（2匹目を選んだあと先に進めない）：iPhone はキーボードを出したまま欄を消すと、画面のずれが残って押した場所と反応する場所が食い違うことがある。先にキーボードを閉じ、ずれを戻す */
       try{q.blur();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}catch(e){}
-      if(full)setTimeout(()=>{try{window.scrollTo(0,0);document.documentElement.scrollTop=0}catch(e){}},60);
+      if(full)setTimeout(()=>{try{if(ROOT_SCROLL)scrTo(0,mpY0);else{window.scrollTo(0,0);document.documentElement.scrollTop=0}}catch(e){}},60);
       o.classList.remove('on');setTimeout(()=>o.remove(),180);const rn=v&&typeof v==='object'?v.no:v;if(rn){lsW('pcmonrecent',[rn,...monRecent().filter(x=>x!==rn)].slice(0,typeof MON_RECENT_N!=='undefined'?MON_RECENT_N:8))}res(v)};
     const inTeam=p=>team.some(x=>x.no===p.no),hide=p=>opt.add&&inTeam(p);
     const fav=no=>typeof favBtn==='function'?favBtn(no,{cls:'mp-fav'}):'';

@@ -952,6 +952,13 @@ html[data-theme=light]{color-scheme:light}
 html{height:100%;overflow:hidden}
 body{height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:none;-webkit-overflow-scrolling:touch}
 .tabbar,.fabwrap{transform:translateZ(0)}
+/* ステータスバーをタップして一番上へ（2026/12/01）：iOS はページそのもの（ルート）のスクロールしか上に戻さない。
+   html.rs（00-start.js が決める。いまはホーム画面から開いたとき）だけ、スクロールを body の中からページそのものに移す。
+   body はスクロールの箱にしない（overflow-x:clip は箱を作らない＝見出しの sticky がそのまま効く）。
+   画面を止める（body.sm-lock 等・body.style.overflow='hidden'）は html に移して効かせる */
+html.rs{height:auto;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:none}
+html.rs body{height:auto;min-height:100%;overflow-y:visible!important;overflow-x:clip!important}
+html.rs:has(>body.sm-lock),html.rs:has(>body.tw-vopen),html.rs:has(>body.gkcm-on),html.rs:has(>body[style*="overflow: hidden"]){overflow:hidden}
 /* パーティの枠：選出ボタンを大きく（枠の下いっぱい）、外すボタンも押しやすく */
 .tile{aspect-ratio:auto;min-height:128px;padding:10px 6px 0;gap:4px;justify-content:flex-start}
 .t-rm{position:absolute;top:0;right:0;width:40px;height:40px;border:0;background:none;color:var(--mute);display:grid;place-items:center;border-radius:0 10px 0 50%;cursor:pointer}

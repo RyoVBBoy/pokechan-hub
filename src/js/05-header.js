@@ -21,7 +21,7 @@ function setHeader(title,back,o={}){
   if(!back&&typeof AUTH!=='undefined'&&AUTH.profile===undefined&&typeof twAuth==='function'){let pin=null;try{pin=localStorage.getItem('pcin')}catch(e){}if(pin)twAuth().then(refreshBrand)}
 }
 let lastY=0;
-SCROLLER.addEventListener('scroll',()=>{
+SCROLL_EV.addEventListener('scroll',()=>{
   const y=scrY();HD.classList.toggle('sc',y>4);
   if(sheetOpen)return;
   if(y>lastY+8&&y>140)HD.classList.add('hide');

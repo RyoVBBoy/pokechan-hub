@@ -152,7 +152,7 @@ function fabDock(){
   const dock=b.dataset.mode!=='post'&&(FAB_DOCK.has(keyOf(cur))||scrY()>120);
   if(dock!==w.classList.contains('dock'))w.classList.toggle('dock',dock);
 }
-SCROLLER.addEventListener('scroll',()=>{if(FAB_DY>=0)return;FAB_DY=requestAnimationFrame(()=>{FAB_DY=-1;fabDock()})},{passive:true});
+SCROLL_EV.addEventListener('scroll',()=>{if(FAB_DY>=0)return;FAB_DY=requestAnimationFrame(()=>{FAB_DY=-1;fabDock()})},{passive:true});
 const fabKbEl=t=>t&&t.matches&&t.matches('textarea,select,[contenteditable=""],[contenteditable=true],input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=file])');
 document.addEventListener('focusin',e=>{if(fabKbEl(e.target)&&matchMedia('(max-width:699px)').matches)document.body.classList.add('kb-open')});
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!fabKbEl(document.activeElement))document.body.classList.remove('kb-open')},120));
