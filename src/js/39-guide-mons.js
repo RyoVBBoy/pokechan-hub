@@ -107,6 +107,16 @@ function gmAttackReviewed(id){
   const S=GM_ATTACK_SETS;
   return !!MV[id]&&(S.simple.has(id)||(id===282||id===796)||S.extra.has(id)||S.fixed.has(id)||S.stat.has(id)||S.variable.has(id)||REVIEWED_ALWAYS_CRIT.has(id)||S.multi.has(id)||Object.prototype.hasOwnProperty.call(REVIEWED_TARGET_STAGES,id)||Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)||Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||Object.prototype.hasOwnProperty.call(REVIEWED_DRAIN,id));
 }
+/* HP-loss bounds of one use of a reviewed single-target multi-hit attack, from the per-hit
+   distribution (hitRemainingDist: per-hit rolls, hit-count distribution, later-hit misses, Sash /
+   Sturdy / Disguise per hit), conditional on the first hit. Spread never applies to these moves. */
+function gmMultiLossBounds(a,m,d,o){
+  if(!(m.maxH>1)||m.tg)return null;
+  const dist=hitRemainingDist(a,m,d,{crit:false,protean:false,noNext:true,...(o||{}),spread:false});
+  if(!dist.length||dist.some(([h,w])=>!Number.isFinite(h)||!Number.isFinite(w)||w<0))return null;
+  const hs=dist.map(x=>x[0]);
+  return [d.hp-Math.max(...hs),d.hp-Math.min(...hs)];
+}
 function gmAttackGuardOk(m,a,d){
   // Guard reviewed fixed-power moves against local metadata drift.
   if(m.id===542&&(m.pow!==110||m.acc!==70||m.cls!==1||m.t!=='ひこう'||m.maxH!==1))return false;
@@ -571,7 +581,11 @@ function monGuide(p,o={}){
       const doubleSpecialReviewed=[[542,110,70,'ひこう'],[815,70,100,'じめん'],[403,75,95,'ひこう'],[405,90,100,'むし'],[914,80,100,'フェアリー'],[539,90,95,'あく'],[326,80,100,'エスパー'],[503,80,100,'みず'],[161,80,100,'ノーマル'],[796,140,95,'はがね'],[521,70,100,'でんき'],[80,120,100,'くさ'],[253,90,100,'ノーマル'],[676,90,100,'むし'],[917,75,100,'エスパー'],[595,75,100,'ほのお']].filter(([id,pow,acc,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===acc&&m.cls===1&&m.t===type&&!m.tg&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
       // Discharge / Sludge Wave: all adjacent targets, restricted damage and ally HP loss only.
       const doubleAdjacentReviewed=[[435,80,'でんき'],[482,95,'どく']].filter(([id,pow,type])=>{const m=MV[id]&&mvObj(id);return m&&m.pow===pow&&m.acc===100&&m.cls===1&&m.t===type&&m.tg===2&&!m.pri&&m.minH===1&&m.maxH===1&&m.drain===0;}).map(([id])=>id);
-      const doubleSimple=new Set([...simple,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...doubleAdjacentReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number),...Object.keys(REVIEWED_DRAIN).map(Number).filter(id=>MV[id]&&!mvObj(id).tg&&mvObj(id).maxH===1&&mvObj(id).drain===100*REVIEWED_DRAIN[id][0]/REVIEWED_DRAIN[id][1])].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
+      // Single-target multi-hit attacks: the reviewed single-format set minus Dragon Darts (its doubles
+      // targeting splits across both foes, a separate mechanic). One use = per-hit HP-loss bounds.
+      const doubleMultiReviewed=[...GM_ATTACK_SETS.multi].filter(id=>id!==751&&MV[id]&&(()=>{const m=mvObj(id);return !m.tg&&m.maxH>1&&m.drain===0;})());
+      const doubleMulti=new Set(doubleMultiReviewed);
+      const doubleSimple=new Set([...simple,...doubleMultiReviewed,...doubleSpreadReviewed,...doubleFangsReviewed,...doubleDirectReviewed,...doubleSpecialReviewed,...doubleAdjacentReviewed,...Object.keys(REVIEWED_SELF_STAGES).map(Number),...Object.keys(REVIEWED_RECOIL).map(Number),...Object.keys(REVIEWED_DRAIN).map(Number).filter(id=>MV[id]&&!mvObj(id).tg&&mvObj(id).maxH===1&&mvObj(id).drain===100*REVIEWED_DRAIN[id][0]/REVIEWED_DRAIN[id][1])].filter(id=>MV[id]&&(!Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,id)&&!Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,id)||(!mvObj(id).tg&&mvObj(id).maxH===1))));
       const weather=B.weather;B.weather=null;
       try{
         const me=build(p,s,'me'),rows=[],foes=[],focus=[],friendly=[],support=[];
@@ -582,8 +596,8 @@ function monGuide(p,o={}){
             const op=build(q,{...x,item:null},'op');if(op.formErr)continue;
             foes.push(op);
             for(const m of me.moves){
-              if(!doubleSimple.has(m.id)||m.maxH>1||!moveUsable(m,{a:me,d:op}).ok)continue;
-              const roll=spread=>{const v=dmgRolls(me,m,op,{format:'double',spread,crit:false,protean:false,noNext:true});return v.length&&!v.dist&&!v.fband&&v.every(Number.isFinite)?[Math.min(...v),Math.max(...v)]:null};
+              if(!doubleSimple.has(m.id)||(m.maxH>1&&!doubleMulti.has(m.id))||!moveUsable(m,{a:me,d:op}).ok)continue;
+              const roll=spread=>{if(m.maxH>1)return gmMultiLossBounds(me,m,op,{format:'double'});const v=dmgRolls(me,m,op,{format:'double',spread,crit:false,protean:false,noNext:true});return v.length&&!v.dist&&!v.fband&&v.every(Number.isFinite)?[Math.min(...v),Math.max(...v)]:null};
               const one=roll(false),many=roll(true);if(!one||!many)continue;
               rows.push({no:q.no,name:q.n,id:m.id,tg:m.tg||0,one,many,hp:op.max});
             }
@@ -609,6 +623,8 @@ function monGuide(p,o={}){
           const v=dmgRolls(a,m,d,{format:'double',spread:!!m.tg,crit:false,protean:false,noNext:true,...extra});
           return v.length&&!v.dist&&!v.fband&&v.every(Number.isFinite)?[Math.min(...v),Math.max(...v)]:null;
         };
+        // Our attacks in the joint objective: reviewed multi-hit use the per-hit HP-loss bounds.
+        const rollAny=(a,d,m,extra)=>m.maxH>1?(doubleMulti.has(m.id)?gmMultiLossBounds(a,m,d,{format:'double',...(extra||{})}):null):rollSupport(a,d,m,extra);
         for(const op of foes){
           if(helper)for(const m of me.moves){
             if(!doubleSimple.has(m.id)||m.maxH>1||!moveUsable(m,{a:me,d:op}).ok)continue;
@@ -724,8 +740,8 @@ function monGuide(p,o={}){
             for(const n of op.moves){const hp=reviewedDoubleIncoming(op,n,c);if(!hp)return null;scores.push(...hp);}
             if(jointGuard)for(const n of op.moves){const hp=reviewedDoubleIncoming(op,n,c,{friendGuard:true});if(!hp)return null;scores.push(...hp);}
             const attacks=reviewedDoubleRepeatable(c.moves.filter(m=>!m.prot&&m.cls!==2)).map(m=>{
-              if(!doubleSimple.has(m.id)||m.maxH>1||!moveUsable(m,{a:c,d:op}).ok)return null;
-              const one=rollSupport(c,op,m,{spread:false}),many=m.tg?rollSupport(c,op,m,{spread:true}):one,acc=accOf(c,m,op);
+              if(!doubleSimple.has(m.id)||(m.maxH>1&&!doubleMulti.has(m.id))||!moveUsable(m,{a:c,d:op}).ok)return null;
+              const one=rollAny(c,op,m,{spread:false}),many=m.tg?rollAny(c,op,m,{spread:true}):one,acc=accOf(c,m,op);
               if(!one||!many||!Number.isFinite(acc))return null;
               const order=[];
               for(const [,field] of scenarios)for(const n of op.moves){const v=reviewedDoubleOrder(c,m,op,n,field);if(!v)return null;order.push(v.order);}
@@ -738,7 +754,7 @@ function monGuide(p,o={}){
               const post=postKeys.map(k=>self.stg[k]);if(!post.every(Number.isInteger))return null;
               const attack={id:m.id,one:Math.min(op.hp,one[0])*acc/100,many:Math.min(op.hp,many[0])*acc/100,order,allyLoss,selfHP:self.hp,post};
               if(jointSupport){
-                const h1=rollSupport(c,op,m,{spread:false,helpingHand:true}),h2=m.tg?rollSupport(c,op,m,{spread:true,helpingHand:true}):h1;
+                const h1=rollAny(c,op,m,{spread:false,helpingHand:true}),h2=m.tg?rollAny(c,op,m,{spread:true,helpingHand:true}):h1;
                 if(!h1||!h2)return null;
                 // Helping Hand and ally injury are separate conditional scenarios:
                 // do not imply the unboosted ally damage is the boosted damage.

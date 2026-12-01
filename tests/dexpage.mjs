@@ -342,7 +342,9 @@ const DCS={total:DC.length,counts:DC.reduce((a,x)=>(a[x.status]=(a[x.status]||0)
 console.log('double integrated coverage '+JSON.stringify(DCS));
 console.log('double joint actual coverage '+JSON.stringify({total:DC.length,evaluated:DC.filter(x=>x.joint).length,withCandidates:DC.filter(x=>x.joint?.best>0).length,attempts:DC.reduce((n,x)=>n+(x.joint?.attempts||0),0),reasons:DC.reduce((a,x)=>{const k=x.jointReason||x.status;a[k]=(a[k]||0)+1;return a},{})}));
 // Coverage floor for the double joint objective; raise only with justifying mechanics.
-const DOUBLE_COVER_FLOOR=226;
+const DOUBLE_COVER_FLOOR=236;
+// Dragon Darts splits across both foes in doubles: it must stay outside the doubles multi-hit set.
+ok(DC.filter(x=>x.moves.includes(751)).every(x=>x.unsupportedAttacks.includes(751)),'ダブル：ドラゴンアローは対象が分かれるので連続技として扱わない '+JSON.stringify(DC.filter(x=>x.moves.includes(751)).map(x=>[x.no,x.unsupportedAttacks])));
 ok(DC.filter(x=>x.joint).length>=DOUBLE_COVER_FLOOR,'統合評価の適用件数（ダブル）が検証済みの下限を下回らない 実測'+DC.filter(x=>x.joint).length+'／下限'+DOUBLE_COVER_FLOOR);
 const doubleToxicSpikes=DC.filter(x=>x.joint&&x.moves.includes(390));
 console.log('double toxic spikes integrated coverage '+JSON.stringify(doubleToxicSpikes));
@@ -692,6 +694,23 @@ const MISC_IMMEDIATE_AUDIT=await pg.evaluate(()=>{
 });
 console.log('misc immediate audit '+JSON.stringify(MISC_IMMEDIATE_AUDIT));
 ok(MISC_IMMEDIATE_AUDIT.total===14&&!MISC_IMMEDIATE_AUDIT.failed.length,'即時ダメージ技（さわぐ・かふんだんご・アイススピナー・サイコノイズ・ほっぺすりすり・とびかかる・マジカルフレイム）'+JSON.stringify(MISC_IMMEDIATE_AUDIT));
+// Doubles multi-hit (one use): HP-loss bounds from the per-hit distribution must equal independent
+// per-hit bcalc in doubles format — fewest hits at the minimum roll, most hits at the maximum roll.
+const DOUBLE_MULTI_AUDIT=await pg.evaluate(()=>{
+  const mk=(no,side,ab)=>mkMon(byNo[no],side,{ab,item:null,sp:[2,32,0,0,0,32],up:1,dn:3,moves:[]});
+  const a=mk(445,'me','pressure'),d={...mk(184,'op','pressure')};d.max=d.hp=9999;
+  const rows=[];
+  for(const [id,lo,hi] of [[333,2,5],[331,2,5],[814,2,2],[24,2,2]]){
+    const m=mvObj(id),b=gmMultiLossBounds(a,m,d,{format:'double'});
+    const per=r=>bcalc(a,m,d,{r,format:'double',spread:false}).dmg;
+    rows.push({id,pass:!!b&&!m.tg&&b[0]===lo*per(85)&&b[1]===hi*per(100),b,want:[lo*per(85),hi*per(100)]});
+  }
+  rows.push({id:'spread-ignored',pass:JSON.stringify(gmMultiLossBounds(a,mvObj(333),d,{format:'double',spread:true}))===JSON.stringify(gmMultiLossBounds(a,mvObj(333),d,{format:'double'}))});
+  rows.push({id:'single-hit-null',pass:gmMultiLossBounds(a,mvObj(89),d,{format:'double'})===null});
+  return {total:rows.length,failed:rows.filter(x=>!x.pass)};
+});
+console.log('double multi-hit audit '+JSON.stringify(DOUBLE_MULTI_AUDIT));
+ok(DOUBLE_MULTI_AUDIT.total===6&&!DOUBLE_MULTI_AUDIT.failed.length,'ダブルの連続技：当たりごとの分布と独立計算の一致 '+JSON.stringify(DOUBLE_MULTI_AUDIT));
 // Audit requirement: rampage moves are single-target (so a random choice yields one damage value)
 // and resolve as one action (the multi-turn lock is not simulated), including in doubles.
 const RAMPAGE_TARGET_AUDIT=await pg.evaluate(()=>{
