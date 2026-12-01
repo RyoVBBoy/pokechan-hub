@@ -73,4 +73,16 @@ for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{t
   j=await tl('');ok(!j.notes.some(x=>x.id===p1)&&j.notes.some(x=>x.id===p2),'共通の投稿だけにもしぼれる');
   ok((await raw('/api/tl?game=efootball',{}))[0]===400,'一覧にないゲームでしぼるのは断る');
   ok((await raw('/api/search?q='+encodeURIComponent('投稿')+'&game=pokechamp',{}))[1].notes.every(x=>x.game==='pokechamp'),'検索もゲームでしぼれる')}
+/* 6. 2つの端末がほぼ同時に送っても、両方の変更が残る（お気に入り・戦術メモ） */
+{await raw('/api/me/favs',{method:'POST',auth:TK.alice,body:{favs:{'6':{on:1,at:1000}}}});
+  /* 端末A：6を外す（at 2000）、端末B：古い状態のまま25を足す（6 は at 1000 のまま） */
+  await raw('/api/me/favs',{method:'POST',auth:TK.alice,body:{favs:{'6':{on:0,at:2000}}}});
+  await raw('/api/me/favs',{method:'POST',auth:TK.alice,body:{favs:{'6':{on:1,at:1000},'25':{on:1,at:2100}}}});
+  const f=(await raw('/api/me/favs',{auth:TK.alice}))[1].favs;
+  ok(f['6'].on===0&&f['25'].on===1,'お気に入り：先の端末の「外した」もあとの端末の「足した」も残る '+JSON.stringify(f));
+  await raw('/api/me/memo',{method:'POST',auth:TK.alice,body:{memo:{mon:{'445':{t:'A端末のメモ',at:3000}}}}});
+  await raw('/api/me/memo',{method:'POST',auth:TK.alice,body:{memo:{mon:{'445':{t:'古いメモ',at:100},'727':{t:'B端末のメモ',at:3100}}}}});
+  const m=(await raw('/api/me/memo',{auth:TK.alice}))[1].memo;
+  ok(m.mon['445'].t==='A端末のメモ'&&m.mon['727'].t==='B端末のメモ','戦術メモ：新しいほうを1つずつ残す '+JSON.stringify(m.mon));
+  ok(!(await raw('/api/me/favs',{auth:TK.bob}))[1].favs?.['25'],'ほかの人のお気に入りと混ざらない')}
 console.log(process.exitCode?'authz: NG':`authz: OK（${n}項目）`);

@@ -139,6 +139,10 @@ async function userApi(req,env,db,path,body,now){
         if(!/^[0-2]$/.test(id)||!e||typeof e!=='object')continue;const s={};
         SECS.forEach(k=>{const v=e.s&&typeof e.s==='object'?e.s[k]:'';if(v)s[k]=k==='tp'?String(v).replace(/[^a-z,]/g,'').slice(0,120):clean(String(v),k==='arch'?40:600)});
         out.party[id]={s,at:Math.min(Date.now()+864e5,Math.max(0,Math.floor(+e.at||0))),sig:String(e.sig||'').replace(/[^\d-]/g,'').slice(0,40)}}
+      /* 2026/12/01 監査：前は送られた中身で丸ごと置きかえていたので、2つの端末がほぼ同時に送ると先に送った端末の変更が消えた。
+         いまはサーバーの分と1つずつ at の新しいほうを残す（同じなら送られたほう） */
+      {const r=await db.prepare(`SELECT memo FROM user_data WHERE uid=?`).bind(me.uid).first();let old=null;try{old=r&&r.memo?JSON.parse(r.memo):null}catch(e){}
+        if(old&&typeof old==='object')for(const k of ['mon','type','party'])for(const [id,e] of Object.entries(old[k]||{})){if(e&&(!out[k][id]||(e.at||0)>(out[k][id].at||0)))out[k][id]=e}}
       const txt=JSON.stringify(out);if(txt.length>200000)return J({error:'メモが多すぎます。'},400);
       await db.prepare(`INSERT INTO user_data(uid,memo,updated_at) VALUES(?,?,0) ON CONFLICT(uid) DO UPDATE SET memo=excluded.memo`).bind(me.uid,txt).run();
       return J({ok:true})}
@@ -153,6 +157,9 @@ async function userApi(req,env,db,path,body,now){
       for(const [id,e] of Object.entries(m).slice(0,1000)){
         if(!/^\d{1,5}$/.test(id)||!e||typeof e!=='object')continue;
         out[id]={on:e.on?1:0,at:Math.min(Date.now()+864e5,Math.max(0,Math.floor(+e.at||0)))}}
+      /* サーバーの分と1つずつ at の新しいほうを残す（戦術メモと同じ。同時に送った2つの端末の変更を両方残す） */
+      {const r=await db.prepare(`SELECT favs FROM user_data WHERE uid=?`).bind(me.uid).first();let old=null;try{old=r&&r.favs?JSON.parse(r.favs):null}catch(e){}
+        if(old&&typeof old==='object')for(const [id,e] of Object.entries(old)){if(e&&/^\d{1,5}$/.test(id)&&(!out[id]||(e.at||0)>(out[id].at||0)))out[id]=e}}
       const txt=JSON.stringify(out);if(txt.length>60000)return J({error:'お気に入りが多すぎます。'},400);
       await db.prepare(`INSERT INTO user_data(uid,favs,updated_at) VALUES(?,?,0) ON CONFLICT(uid) DO UPDATE SET favs=excluded.favs`).bind(me.uid,txt).run();
       return J({ok:true})}
