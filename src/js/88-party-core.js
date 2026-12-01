@@ -24,11 +24,38 @@ const pcIsStatus=s=>Object.prototype.hasOwnProperty.call(PC_STATUS_RANK,s);
 /* Reproducible evidence: enough to re-run the exact calculation and to justify it to the user.
    device:false marks every value as reference-model (champions-mod-derived), never device-verified.
    refs are machine keys the UI maps to links; assumptions are machine codes, never prose. */
+/* Versions recorded in every evidence object so a result can be re-run on the same engine and data:
+   the core/scenario engine versions (bumped whenever a rule changes) and fingerprints of the data
+   tables the engines read (moves, species stats/types, learnsets, abilities, usage snapshot). */
+const PC_CORE_VERSION='4b.2';
+let PC_DATA_FP=null;
+function pcHash(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h.toString(16).padStart(8,'0')}
+function pcDataVersion(){
+  if(PC_DATA_FP)return PC_DATA_FP;
+  const fp=x=>{try{return x===undefined?null:pcHash(JSON.stringify(x))}catch(e){return null}};
+  PC_DATA_FP=Object.freeze({
+    moves:fp(typeof MV!=='undefined'?MV:undefined),
+    species:fp(typeof P!=='undefined'?P.map(p=>[p.no,p.t,p.s]):undefined),
+    megas:fp(typeof MEGAP!=='undefined'?MEGAP.map(p=>[p.no,p.t,p.s]):undefined),
+    learnsets:fp(typeof LSD!=='undefined'?LSD:undefined),
+    abilities:fp(typeof ABD!=='undefined'?ABD:undefined),
+    usage:(typeof MVP_DATA!=='undefined'&&MVP_DATA.version)||null,
+    stats:(typeof SRC!=='undefined'&&SRC.stats&&SRC.stats.date)||null});
+  return PC_DATA_FP;
+}
 function pcEvidence(o){
   o=o||{};
   return {engine:o.engine||'unknown',inputs:o.inputs===undefined?null:o.inputs,
     assumptions:Array.isArray(o.assumptions)?o.assumptions.slice():[],
-    refs:Array.isArray(o.refs)?o.refs.slice():[],device:!!o.device};
+    refs:Array.isArray(o.refs)?o.refs.slice():[],device:!!o.device,
+    versions:{core:PC_CORE_VERSION,scenario:typeof SC_ENGINE_VERSION!=='undefined'?SC_ENGINE_VERSION:null,data:pcDataVersion()}};
+}
+/* The exact battle inputs of a built mon (form, ability, item, moves, SP, nature, stages, HP, status). */
+function pcMonInputs(m){
+  if(!m||!m.p)return null;
+  return {no:m.p.no,ab:m.ab||null,item:m.item||null,moves:(m.moves||[]).map(x=>x&&x.id).filter(Number.isInteger),
+    sp:Array.isArray(m.sp)?m.sp.slice():null,up:m.up??null,dn:m.dn??null,stg:m.stg?{...m.stg}:null,
+    stats:Array.isArray(m.st)?m.st.slice():null,hp:m.hp,max:m.max,status:m.status||null,types:Array.isArray(m.p.t)?m.p.t.slice():null};
 }
 
 /* Canonical result object. value is engine-specific; reason is a machine code. */
@@ -95,7 +122,7 @@ function pcVersus(me,opp,opt){
     const value={outcome:m.k,first:m.first,spd:m.spd,switchIn:m.swIn,
       me:{min:m.myN,max:m.myNb},opp:{worst:m.opW,best:m.opB}};
     return pcResult(opt.oppSetConfirmed?PC_STATUS.VERIFIED:PC_STATUS.ESTIMATED,value,
-      {evidence:pcEvidence({engine:'dgMatch',assumptions:assume,refs:['bcalc','dgMatch']})});
+      {evidence:pcEvidence({engine:'dgMatch',inputs:{me:pcMonInputs(me),opp:pcMonInputs(opp),weather:(typeof B!=='undefined'&&B.weather)||null},assumptions:assume,refs:['bcalc','dgMatch']})});
   });
 }
 
@@ -115,20 +142,24 @@ function pcOpponentPool(n){
   });
 }
 
-/* ---- Conditional synergy ----------------------------------------------------
-   Delegates to prScore (pair/role/weather synergy). Estimated: uses type + usage heuristics.
-   opt carries the conditional context (weather/field) the redesign varies; recorded as assumptions. */
+/* ---- Synergy (unconditional) -------------------------------------------------
+   Delegates to prScore (type complement, roles, setters/users, usage pairs). This is an
+   UNCONDITIONAL heuristic score: prScore has no weather/terrain/field input, so a request for a
+   conditional evaluation (opt.weather / opt.terrain / opt.field / opt.context) is not silently
+   answered with the unconditional score — it is UNSUPPORTED until an engine applies the condition. */
+const PC_SYNERGY_CONTEXT_KEYS=Object.freeze(['weather','terrain','field','context','trickRoom','tailwind']);
 function pcSynergy(candidate,team,opt){
   opt=opt||{};
   return pcTry('prScore',()=>{
     if(!candidate)return pcResult(PC_STATUS.INVALID,null,{reason:'missing-candidate'});
+    const ctx=PC_SYNERGY_CONTEXT_KEYS.filter(k=>opt[k]!=null&&opt[k]!==false);
+    if(ctx.length)return pcResult(PC_STATUS.UNSUPPORTED,null,{reason:'conditional-context-not-evaluated',
+      evidence:pcEvidence({engine:'prScore',inputs:{candidate:candidate.no,context:ctx.reduce((a,k)=>(a[k]=opt[k],a),{})}})});
     const v=prScore(candidate,team||[]);
     if(!v||!Array.isArray(v.R))return pcResult(PC_STATUS.FAILED,null,{reason:'no-score'});
     const score=v.R.reduce((a,x)=>a+(x&&typeof x.pts==='number'?x.pts:0),0);
-    const assume=['type-and-usage-heuristic'];
-    if(opt.weather)assume.push('weather:'+opt.weather);
-    return pcResult(PC_STATUS.ESTIMATED,{score,tags:v.R.map(x=>x&&x.k).filter(Boolean)},
-      {evidence:pcEvidence({engine:'prScore',assumptions:assume})});
+    return pcResult(PC_STATUS.ESTIMATED,{score,conditional:false,tags:v.R.map(x=>x&&x.k).filter(Boolean)},
+      {evidence:pcEvidence({engine:'prScore',inputs:{candidate:candidate.no,team:(team||[]).map(x=>x&&x.no)},assumptions:['type-and-usage-heuristic','unconditional']})});
   });
 }
 
@@ -160,27 +191,52 @@ function pcStrategies(entries){
 }
 
 /* ---- Win conditions ---------------------------------------------------------
-   Derived from the reviewed tables already used across the app (setup moves, direct heal, priority),
-   not a new heuristic: a slot is a setup-sweep carrier if its set holds a REVIEWED_SETUP move; a
-   stall carrier if it holds a REVIEWED_DIRECT_HEAL move. Deterministic over registered sets. */
-function pcWinConditions(entries){
+   Owning a setup or recovery move is only a CANDIDATE, never a verified win condition. A setup
+   candidate is DEMONSTRATED only when the bounded scenario engine (89-battle-scenarios) shows that,
+   against a reviewed benchmark opponent, the line [setup, attack] wins in the pessimistic path while
+   the same attack used from turn 1 does not — i.e. the setup itself creates the win. Scenario results
+   are estimates (fixed lines, assumed sets), so even a demonstrated win condition is ESTIMATED.
+   Recovery ('stall') is reported as an ownership-only candidate: the engine does not yet score
+   a sustained heal-attack rotation, so it is never demonstrated here. */
+function pcWinConditions(entries,opt){
+  opt=opt||{};
   return pcTry('winConditions',()=>{
     if(!Array.isArray(entries)||!entries.length)return pcResult(PC_STATUS.INVALID,null,{reason:'empty-team'});
     const setupIds=(typeof REVIEWED_SETUP!=='undefined')?Object.keys(REVIEWED_SETUP).map(Number):[];
-    const sweep=[],stall=[];let known=0;
+    const healIds=(typeof REVIEWED_DIRECT_HEAL!=='undefined')?[...REVIEWED_DIRECT_HEAL]:[];
+    const canScenario=typeof scScenario==='function'&&typeof GM_FIXTURES!=='undefined';
+    const value=[],childStatus=[];let known=0;
     for(const e of entries){
-      const moves=(e&&e.set&&Array.isArray(e.set.moves))?e.set.moves:null;
-      if(moves)known++; else continue;
-      if(moves.some(id=>setupIds.indexOf(id)>=0))sweep.push(e.no);
-      if(typeof REVIEWED_DIRECT_HEAL!=='undefined'&&moves.some(id=>REVIEWED_DIRECT_HEAL.has(id)))stall.push(e.no);
+      const set=e&&e.set,moves=set&&Array.isArray(set.moves)?set.moves:null,p=e&&byNo[e.no];
+      if(!moves||!p)continue;known++;
+      const atk=moves.find(id=>MV[id]);
+      for(const id of moves.filter(x=>setupIds.indexOf(x)>=0)){
+        const w={kind:'setup-sweep',carrier:e.no,move:id,basis:'move-ownership',demonstrated:[],status:PC_STATUS.ESTIMATED,reason:'not-demonstrated'};
+        if(canScenario&&atk){
+          const me=mkMon(p,'me',{...set,moves:moves.filter(x=>MV[x]).map(mvObj)});
+          const rows=[];
+          for(const f of (opt.opponents||GM_FIXTURES)){
+            const op=mkMon(byNo[f.no],'op',{...f,item:f.item||null,moves:f.moves.filter(x=>MV[x]).map(mvObj)});
+            const a=scScenario(me,op,[id,atk],{setMoves:moves,turns:opt.turns||4}),b=scScenario(me,op,[atk],{setMoves:moves,turns:opt.turns||4});
+            rows.push(a,b);
+            if(a.ok&&b.ok&&a.value.worst.outcome==='win'&&b.value.worst.outcome!=='win')w.demonstrated.push({opp:f.no,setupWinTurn:a.value.worst.oppFaintTurn,plain:b.value.worst.outcome});
+          }
+          const st=pcCombineStatus(rows.map(r=>r.status));childStatus.push(st);
+          if(w.demonstrated.length){w.basis='scenario';w.reason=null}
+          else if(st===PC_STATUS.UNSUPPORTED){w.status=PC_STATUS.UNSUPPORTED;w.reason='scenario-unsupported'}
+        }else if(!atk){w.reason='no-attack-to-follow'}
+        value.push(w);
+      }
+      for(const id of moves.filter(x=>healIds.indexOf(x)>=0))
+        value.push({kind:'stall',carrier:e.no,move:id,basis:'move-ownership',demonstrated:[],status:PC_STATUS.ESTIMATED,reason:'ownership-only'});
     }
-    const value=[];
-    if(sweep.length)value.push({kind:'setup-sweep',carriers:sweep,status:PC_STATUS.VERIFIED});
-    if(stall.length)value.push({kind:'stall',carriers:stall,status:PC_STATUS.VERIFIED});
-    // No registered sets -> we cannot read win conditions from moves yet.
-    const status=known?(value.length?PC_STATUS.VERIFIED:PC_STATUS.ESTIMATED):PC_STATUS.UNSUPPORTED;
-    return pcResult(status,value,{reason:known?null:'no-registered-sets',
-      evidence:pcEvidence({engine:'winConditions',inputs:{known,total:entries.length},refs:['REVIEWED_SETUP','REVIEWED_DIRECT_HEAL']})});
+    if(!known)return pcResult(PC_STATUS.UNSUPPORTED,[],{reason:'no-registered-sets',evidence:pcEvidence({engine:'winConditions',inputs:{known,total:entries.length}})});
+    // Never VERIFIED: the best this can be is an estimate.
+    const st=value.some(w=>w.status===PC_STATUS.UNSUPPORTED)?PC_STATUS.PARTIAL:PC_STATUS.ESTIMATED;
+    return pcResult(st,value,{reason:value.some(w=>w.demonstrated.length)?null:'no-demonstrated-win-condition',
+      evidence:pcEvidence({engine:'winConditions',inputs:{known,total:entries.length,sets:entries.map(e=>e&&e.set?{no:e.no,moves:e.set.moves,ab:e.set.ab||null,item:e.set.item||null}:null),
+        opponents:(opt.opponents||(typeof GM_FIXTURES!=='undefined'?GM_FIXTURES:[])).map(f=>({no:f.no,ab:f.ab,item:f.item||null,moves:f.moves})),turns:opt.turns||4},
+        assumptions:['ownership-is-candidate-only','scenario-fixed-lines'],refs:['REVIEWED_SETUP','REVIEWED_DIRECT_HEAL','scScenario']})});
   });
 }
 
@@ -206,51 +262,170 @@ function pcValidateIntent(intent){
     return pcResult(PC_STATUS.INVALID,null,{reason:'intent-weight'});
   return pcResult(PC_STATUS.VERIFIED,{archetype:intent.archetype||null,winCon:intent.winCon||null,weight:w||{}});
 }
+/* Hard locks. Contract (every list entry names a party slot):
+     slots:[i]                       the whole member is fixed (form + full set) — legacy
+     mons:[{slot,no}]                Pokémon / form (byNo key; Mega forms use their own number)
+     moves:[{slot,id}]               this move must be in the set (max 4 per slot)
+     abilities:[{slot,ab}]           ability key
+     items:[{slot,item}] | [i]       held item key; a bare slot index fixes the current item (legacy)
+     sp:[{slot,sp:[h,a,b,c,d,s]}]    stat points (SP): integers 0..SP_CAP each, total <= SP_TOTAL
+     nature:[{slot,up,dn}]           nature as raised/lowered stat index (1..5), or -1/-1 neutral
+     mega:'auto'|'none'|megaNo
+   pcValidateLocks checks shape and legality against the locked (or current) form: learnable move,
+   holdable ability, an item that exists in the game (or this form's Mega Stone), SP limits, a real
+   nature, and no contradictory locks. pcLockCheck enforces them on a candidate team; optimisers and
+   pcObjectiveVector call it BEFORE scoring, so a violating candidate is never evaluated. */
+const PC_LOCK_KEYS=Object.freeze(['slots','mons','moves','abilities','items','sp','nature','mega']);
+function pcLockForm(entries,locks,slot){
+  const m=(locks.mons||[]).find(x=>x&&x.slot===slot);
+  return m?byNo[m.no]:(entries&&entries[slot]?byNo[entries[slot].no]:null);
+}
 function pcValidateLocks(entries,locks){
-  if(locks==null)return pcResult(PC_STATUS.VERIFIED,{slots:[],moves:[],items:[],mega:'auto'});
-  if(typeof locks!=='object')return pcResult(PC_STATUS.INVALID,null,{reason:'locks-not-object'});
+  const empty={slots:[],mons:[],moves:[],abilities:[],items:[],sp:[],nature:[],mega:'auto'};
+  if(locks==null)return pcResult(PC_STATUS.VERIFIED,empty);
+  if(typeof locks!=='object'||Array.isArray(locks))return pcResult(PC_STATUS.INVALID,null,{reason:'locks-not-object'});
+  const unknown=Object.keys(locks).filter(k=>PC_LOCK_KEYS.indexOf(k)<0);
+  if(unknown.length)return pcResult(PC_STATUS.INVALID,null,{reason:'lock-unknown-key:'+unknown[0]});
   const n=Array.isArray(entries)?entries.length:0;
-  const slots=Array.isArray(locks.slots)?locks.slots:[];
-  if(slots.some(i=>!Number.isInteger(i)||i<0||i>=n))return pcResult(PC_STATUS.INVALID,null,{reason:'lock-slot-oob'});
-  const mv=Array.isArray(locks.moves)?locks.moves:[];
-  if(mv.some(m=>!m||!Number.isInteger(m.slot)||m.slot<0||m.slot>=n))return pcResult(PC_STATUS.INVALID,null,{reason:'lock-move-slot-oob'});
+  const slotOk=i=>Number.isInteger(i)&&i>=0&&i<n;
+  const list=k=>locks[k]==null?[]:locks[k];
+  for(const k of PC_LOCK_KEYS.filter(k=>k!=='mega'))if(!Array.isArray(list(k)))return pcResult(PC_STATUS.INVALID,null,{reason:'lock-'+k+'-not-array'});
+  const bad=r=>pcResult(PC_STATUS.INVALID,null,{reason:r});
+  if(list('slots').some(i=>!slotOk(i)))return bad('lock-slot-oob');
+  for(const x of list('mons')){
+    if(!x||!slotOk(x.slot))return bad('lock-mon-slot-oob');
+    if(!Number.isInteger(x.no)||!byNo[x.no])return bad('lock-mon-unknown');
+  }
+  const perSlot=(k,f)=>{const seen={};for(const x of list(k)){if(seen[x.slot]!==undefined&&seen[x.slot]!==f(x))return true;seen[x.slot]=f(x)}return false};
+  if(perSlot('mons',x=>x.no))return bad('lock-mon-conflict');
+  for(const x of list('moves')){
+    if(!x||!slotOk(x.slot))return bad('lock-move-slot-oob');
+    if(!Number.isInteger(x.id)||!(MD[x.id]||MV[x.id]))return bad('lock-move-unknown');
+    const f=pcLockForm(entries,locks,x.slot);
+    if(f&&typeof lsOf==='function'&&!lsOf(f).includes(x.id))return bad('lock-move-not-learnable');
+  }
+  for(let i=0;i<n;i++)if(new Set(list('moves').filter(x=>x.slot===i).map(x=>x.id)).size>4)return bad('lock-moves-over-4');
+  for(const x of list('abilities')){
+    if(!x||!slotOk(x.slot))return bad('lock-ability-slot-oob');
+    const f=pcLockForm(entries,locks,x.slot),abs=f&&typeof ABD!=='undefined'?(ABD[f.no]||[]).map(a=>a[0]):[];
+    if(typeof x.ab!=='string'||!x.ab)return bad('lock-ability-unknown');
+    if(f&&abs.length&&abs.indexOf(x.ab)<0)return bad('lock-ability-not-holdable');
+  }
+  if(perSlot('abilities',x=>x.ab))return bad('lock-ability-conflict');
+  for(const x of list('items')){
+    if(Number.isInteger(x)){if(!slotOk(x))return bad('lock-item-slot-oob');continue}
+    if(!x||!slotOk(x.slot))return bad('lock-item-slot-oob');
+    const f=pcLockForm(entries,locks,x.slot);
+    const stone=typeof isStone==='function'&&isStone(x.item);
+    if(!(CH_ITEMS.has(x.item)||(stone&&f&&(megaOf(f.no,x.item)||Object.values(MEGA[x.item]).indexOf(f.no)>=0))))return bad('lock-item-not-holdable');
+  }
+  if(perSlot('items',x=>Number.isInteger(x)?'#cur':x.item))return bad('lock-item-conflict');
+  const keyed=list('items').filter(x=>!Number.isInteger(x)),cur=new Set(list('items').filter(Number.isInteger));
+  if(keyed.some(x=>cur.has(x.slot)))return bad('lock-item-conflict');
+  const keyItems=keyed.map(x=>x.item);
+  if(new Set(keyItems).size!==keyItems.length)return bad('lock-item-duplicate');
+  for(const x of list('sp')){
+    if(!x||!slotOk(x.slot))return bad('lock-sp-slot-oob');
+    if(!Array.isArray(x.sp)||x.sp.length!==6||x.sp.some(v=>!Number.isInteger(v)||v<0||v>SP_CAP)||x.sp.reduce((a,b)=>a+b,0)>SP_TOTAL)return bad('lock-sp-invalid');
+  }
+  if(perSlot('sp',x=>JSON.stringify(x.sp)))return bad('lock-sp-conflict');
+  for(const x of list('nature')){
+    if(!x||!slotOk(x.slot))return bad('lock-nature-slot-oob');
+    const neutral=x.up===-1&&x.dn===-1,okIdx=v=>Number.isInteger(v)&&v>=1&&v<=5;
+    if(!(neutral||(okIdx(x.up)&&okIdx(x.dn)&&x.up!==x.dn)))return bad('lock-nature-invalid');
+  }
+  if(perSlot('nature',x=>x.up+'/'+x.dn))return bad('lock-nature-conflict');
   const mega=locks.mega==null?'auto':locks.mega;
-  if(!(mega==='auto'||mega==='none'||Number.isInteger(mega)))return pcResult(PC_STATUS.INVALID,null,{reason:'lock-mega'});
-  return pcResult(PC_STATUS.VERIFIED,{slots:slots.slice(),moves:mv.slice(),items:Array.isArray(locks.items)?locks.items.slice():[],mega});
+  if(!(mega==='auto'||mega==='none'||(Number.isInteger(mega)&&byNo[mega])))return bad('lock-mega');
+  if(mega==='none'&&keyed.some(x=>typeof isStone==='function'&&isStone(x.item)))return bad('lock-mega-conflict');
+  const out={mega};for(const k of PC_LOCK_KEYS.filter(k=>k!=='mega'))out[k]=list(k).map(x=>typeof x==='object'?{...x,...(x.sp?{sp:x.sp.slice()}:{})}:x);
+  return pcResult(PC_STATUS.VERIFIED,out);
+}
+/* Enforce validated locks on a candidate team against the baseline it was derived from.
+   Returns VERIFIED {ok:true} or INVALID with every violation listed (slot, lock, expected, actual). */
+function pcLockCheck(baseline,candidate,locks){
+  const v=pcValidateLocks(baseline,locks);
+  if(!v.ok)return v;
+  const L=v.value,viol=[],eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(!Array.isArray(candidate)||candidate.length!==(baseline||[]).length)return pcResult(PC_STATUS.INVALID,null,{reason:'lock-team-size'});
+  const set=i=>(candidate[i]&&candidate[i].set)||{};
+  const pick=e=>e?{no:e.no,set:e.set?{ab:e.set.ab||null,item:e.set.item||null,moves:(e.set.moves||[]).slice(),sp:e.set.sp||null,up:e.set.up??null,dn:e.set.dn??null}:null}:null;
+  for(const i of L.slots)if(!eq(pick(baseline[i]),pick(candidate[i])))viol.push({slot:i,lock:'slot'});
+  for(const x of L.mons)if(!candidate[x.slot]||candidate[x.slot].no!==x.no)viol.push({slot:x.slot,lock:'mon',want:x.no,got:candidate[x.slot]&&candidate[x.slot].no});
+  for(const x of L.moves)if((set(x.slot).moves||[]).indexOf(x.id)<0)viol.push({slot:x.slot,lock:'move',want:x.id});
+  for(const x of L.abilities)if(set(x.slot).ab!==x.ab)viol.push({slot:x.slot,lock:'ability',want:x.ab,got:set(x.slot).ab||null});
+  for(const x of L.items){
+    if(Number.isInteger(x)){const w=(baseline[x].set||{}).item||null;if((set(x).item||null)!==w)viol.push({slot:x,lock:'item',want:w,got:set(x).item||null});continue}
+    if(set(x.slot).item!==x.item)viol.push({slot:x.slot,lock:'item',want:x.item,got:set(x.slot).item||null});
+  }
+  for(const x of L.sp)if(!eq(set(x.slot).sp||null,x.sp))viol.push({slot:x.slot,lock:'sp',want:x.sp,got:set(x.slot).sp||null});
+  for(const x of L.nature)if((set(x.slot).up??-1)!==x.up||(set(x.slot).dn??-1)!==x.dn)viol.push({slot:x.slot,lock:'nature',want:[x.up,x.dn],got:[set(x.slot).up??-1,set(x.slot).dn??-1]});
+  const megas=candidate.map(e=>e&&e.set&&e.set.item&&typeof isStone==='function'&&isStone(e.set.item)?megaOf(e.no,e.set.item):null).filter(Boolean);
+  if(L.mega==='none'&&megas.length)viol.push({lock:'mega',want:'none',got:megas.map(m=>m.no)});
+  if(Number.isInteger(L.mega)&&!megas.some(m=>m.no===L.mega))viol.push({lock:'mega',want:L.mega,got:megas.map(m=>m.no)});
+  if(viol.length)return pcResult(PC_STATUS.INVALID,{violations:viol},{reason:'lock-violated',evidence:pcEvidence({engine:'pcLockCheck',inputs:{locks:L}})});
+  return pcResult(PC_STATUS.VERIFIED,{ok:true},{evidence:pcEvidence({engine:'pcLockCheck',inputs:{locks:L}})});
 }
 
 /* ---- Multi-objective evaluation (reference aggregation) ---------------------
-   The redesign's optimiser will search builds; Stage 4 provides the shared SCORING primitive it
-   optimises against, so search and display agree. Given a team and an invariant opponent pool it
-   produces one objective vector built only from reviewed matchups, with an aggregate status that
-   honestly reflects any unevaluable opponent (partial) rather than hiding it. No team is mutated. */
+   The shared SCORING primitive optimisers use, so search and display agree. Denominator = every
+   opponent in the pool, including ones that could not be built or evaluated. Each axis is reported
+   as an interval: lower = proven successes / pool, upper = (successes + unknown) / pool; `score` is
+   the conservative lower bound. An opponent is 'unknown' on an axis when no evaluated member
+   achieves it and at least one member's matchup could not be evaluated — missing evaluations are
+   never counted as successes. Locks (opt.locks, against opt.baseline or entries) are enforced first:
+   a violating team is INVALID and never scored. */
 function pcObjectiveVector(entries,pool,opt){
   opt=opt||{};
   return pcTry('objectiveVector',()=>{
     if(!Array.isArray(entries)||!entries.length)return pcResult(PC_STATUS.INVALID,null,{reason:'empty-team'});
+    if(opt.locks!=null){const lc=pcLockCheck(opt.baseline||entries,entries,opt.locks);if(!lc.ok)return lc;}
     const poolRes=pool||pcOpponentPool(opt.poolSize||20);
     if(!poolRes.ok)return pcResult(poolRes.status,null,{reason:poolRes.reason||'pool-unavailable',evidence:poolRes.evidence});
     const built=entries.map(e=>e&&e.mon).filter(Boolean);
     if(built.length!==entries.length)return pcResult(PC_STATUS.INVALID,null,{reason:'mon-not-built'});
-    const childStatuses=[];let cover=0,fast=0,wall=0,cnt=0;
+    const AX=['coverage','speed','defense'];
+    const has={coverage:v=>['ko_fast','tank','wall','switch'].indexOf(v.outcome)>=0,
+      speed:v=>['ko_fast','tank','wall','switch'].indexOf(v.outcome)>=0&&v.first>0,
+      defense:v=>v.outcome==='wall'||v.outcome==='tank'};
+    const childStatuses=[poolRes.status],tally={},per=[],oppInputs=[];
+    for(const k of AX)tally[k]={yes:0,unknown:0};
     for(const op of poolRes.value){
       const o=opt.buildOpp&&opt.buildOpp(op.no);
-      if(!o){childStatuses.push(PC_STATUS.UNSUPPORTED);continue;}
-      let best=null;
-      for(const me of built){
-        const m=pcVersus(me,o,opt);childStatuses.push(m.status);
-        if(!m.ok||!m.value)continue;
-        const v=m.value;const good=v.outcome==='ko_fast'||v.outcome==='tank'||v.outcome==='wall'||v.outcome==='switch';
-        if(good&&(!best||v.outcome==='ko_fast'))best=v;
+      oppInputs.push(o?pcMonInputs(o):{no:op.no,built:false});
+      if(!o){childStatuses.push(PC_STATUS.UNSUPPORTED);for(const k of AX)tally[k].unknown++;per.push({no:op.no,evaluated:false});continue}
+      const res=built.map(me=>pcVersus(me,o,opt));res.forEach(r=>childStatuses.push(r.status));
+      const okv=res.filter(r=>r.ok&&r.value).map(r=>r.value),anyMissing=res.some(r=>!r.ok||!r.value);
+      const row={no:op.no,evaluated:!anyMissing};
+      for(const k of AX){
+        if(okv.some(has[k])){tally[k].yes++;row[k]=true}
+        else if(anyMissing){tally[k].unknown++;row[k]=null}
+        else row[k]=false;
       }
-      cnt++;if(best){cover++;if(best.first>0)fast++;if(best.outcome==='wall'||best.outcome==='tank')wall++;}
+      per.push(row);
     }
-    const status=pcCombineStatus(childStatuses.concat([poolRes.status]));
-    const vector=[
-      {key:'coverage',weight:(opt.weight&&opt.weight.coverage)||1,score:cnt?cover/cnt:0},
-      {key:'speed',weight:(opt.weight&&opt.weight.speed)||1,score:cnt?fast/cnt:0},
-      {key:'defense',weight:(opt.weight&&opt.weight.defense)||1,score:cnt?wall/cnt:0}];
-    return pcResult(status,{vector,opponents:cnt},
-      {evidence:pcEvidence({engine:'objectiveVector',inputs:{opponents:cnt},refs:['dgMatch','metaOpps']})});
+    const total=poolRes.value.length,w=k=>(opt.weight&&opt.weight[k])||1;
+    const vector=AX.map(k=>({key:k,weight:w(k),score:total?tally[k].yes/total:0,
+      lower:total?tally[k].yes/total:0,upper:total?(tally[k].yes+tally[k].unknown)/total:0,
+      yes:tally[k].yes,unknown:tally[k].unknown,total}));
+    return pcResult(pcCombineStatus(childStatuses),{vector,opponents:total,evaluated:per.filter(x=>x.evaluated).length,per},
+      {evidence:pcEvidence({engine:'objectiveVector',inputs:{team:built.map(pcMonInputs),pool:poolRes.value.map(x=>x.no),opponents:oppInputs,weather:(typeof B!=='undefined'&&B.weather)||null},refs:['dgMatch','metaOpps']})});
+  });
+}
+/* Compare two objective vectors over the SAME pool. An axis improves only when the new lower bound
+   exceeds the old upper bound (unknowns cannot create an improvement), worsens when the new upper
+   bound is below the old lower bound, is 'equal' when both are fully evaluated and equal, otherwise
+   'indeterminate'. */
+function pcObjectiveDelta(before,after){
+  return pcTry('objectiveDelta',()=>{
+    if(!before||!after||!before.ok||!after.ok)return pcResult(PC_STATUS.UNSUPPORTED,null,{reason:'objective-unavailable'});
+    const pb=before.evidence&&before.evidence.inputs&&before.evidence.inputs.pool,pa=after.evidence&&after.evidence.inputs&&after.evidence.inputs.pool;
+    if(!Array.isArray(pb)||JSON.stringify(pb)!==JSON.stringify(pa))return pcResult(PC_STATUS.INVALID,null,{reason:'pool-mismatch'});
+    const axes=before.value.vector.map(b=>{const a=after.value.vector.find(x=>x.key===b.key);
+      const verdict=a.lower>b.upper?'improved':a.upper<b.lower?'worsened':(!a.unknown&&!b.unknown&&a.yes===b.yes)?'equal':'indeterminate';
+      return {key:b.key,verdict,before:[b.lower,b.upper],after:[a.lower,a.upper]};});
+    const st=pcCombineStatus([before.status,after.status]);
+    return pcResult(st,{axes,improved:axes.some(x=>x.verdict==='improved')&&!axes.some(x=>x.verdict==='worsened')},
+      {evidence:pcEvidence({engine:'objectiveDelta',inputs:{pool:pb}})});
   });
 }

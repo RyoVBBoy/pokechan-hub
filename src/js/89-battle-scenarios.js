@@ -25,6 +25,8 @@
    some quantity. Consumers must present them as two scenarios, never as a guaranteed range.
    Reference model (champions-mod-derived), never device-verified. */
 
+// Bumped whenever a state-transition rule changes (recorded in every result's evidence).
+const SC_ENGINE_VERSION='4b.2';
 const SC_MAX_TURNS=5;
 const SC_STATUS_PRI=Object.freeze({182:4,197:4,433:-7});
 const SC_PROTECT=Object.freeze(new Set([182,197]));
@@ -369,7 +371,9 @@ function scScenario(me,op,line,opt){
     if(worst.unsupported||best.unsupported)
       return pcResult(PC_STATUS.UNSUPPORTED,null,{reason:worst.unsupported||best.unsupported,evidence:pcEvidence({engine:'scScenario',inputs:{line:lineIds}})});
     return pcResult(PC_STATUS.ESTIMATED,{worst,best,line:lineIds},
-      {evidence:pcEvidence({engine:'scScenario',inputs:{me:me.p&&me.p.no,op:op.p&&op.p.no,line:lineIds,turns:opt.turns||3},assumptions:SC_ASSUMPTIONS.slice(),refs:['hitRemainingDist','effSpd','reviewedResiduals']})});
+      {evidence:pcEvidence({engine:'scScenario',inputs:{me:pcMonInputs(me),op:pcMonInputs(op),line:lineIds,turns:H,
+        conditions:{weather:null,terrain:null,screens:null,hazards:null,opponentPolicy:'max-damage-reviewed-attack',bounds:['worst','best']}},
+        assumptions:SC_ASSUMPTIONS.slice(),refs:['hitStep','effSpd','reviewedResiduals']})});
   });
 }
 
@@ -407,7 +411,8 @@ function scTacticalEval(p,set,opt){
     const consistent=okRows.every(r=>['worst','best'].every(k=>scPathConsistent(r.value[k],opt.turns||3)));
     const inversions=okRows.filter(r=>r.value.worst.meHP>r.value.best.meHP||r.value.worst.oppHP<r.value.best.oppHP).length;
     return pcResult(agg.status,{rows:rows.length,ok:okRows.length,reasons:[...new Set(reasons)],consistent,inversions},
-      {reason:reasons[0]||null,evidence:pcEvidence({engine:'scTacticalEval',inputs:{no:p.no,moves:set.moves,opponents:opps.map(o=>o.p.no)},assumptions:SC_ASSUMPTIONS.slice()})});
+      {reason:reasons[0]||null,evidence:pcEvidence({engine:'scTacticalEval',inputs:{no:p.no,set:{ab:set.ab||null,item:set.item||null,moves:set.moves.slice(),sp:set.sp||null,up:set.up??null,dn:set.dn??null},
+        lines,turns:opt.turns||3,opponents:opps.map(pcMonInputs)},assumptions:SC_ASSUMPTIONS.slice()})});
   });
 }
 
@@ -448,6 +453,6 @@ function pcTactical(entries,opt){
       evaluated:members.filter(m=>PC_OK.has(m.status)).length,total:members.length,
       consistent:rows.every(r=>!r.ok||r.value.consistent)},
       {reason:rows.find(r=>!r.ok)?.reason||null,
-       evidence:pcEvidence({engine:'pcTactical',inputs:{members:entries.map(e=>e&&e.no),turns:opt.turns||3},assumptions:SC_ASSUMPTIONS.slice(),refs:['scTacticalEval']})});
+       evidence:pcEvidence({engine:'pcTactical',inputs:{members:entries.map(e=>e&&{no:e.no,set:e.set?{ab:e.set.ab||null,item:e.set.item||null,moves:(e.set.moves||[]).slice(),sp:e.set.sp||null,up:e.set.up??null,dn:e.set.dn??null}:null}),turns:opt.turns||3},assumptions:SC_ASSUMPTIONS.slice(),refs:['scTacticalEval']})});
   });
 }
