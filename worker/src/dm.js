@@ -85,7 +85,7 @@ async function dmRead(db,conv,me){
   await db.prepare(`UPDATE dm_members SET last_read=(SELECT COALESCE(MAX(id),0) FROM dm_msgs WHERE conv_id=?1) WHERE conv_id=?1 AND uid=?2`).bind(conv,me).run();
 }
 async function dmApi(req,env,db,path,u,body,now,ip,ctx){
-  if(!/^\/api\/(dm(\/|$)|me\/(private|dmfrom|dmreceipts)$)/.test(path))return null;
+  if(!/^\/api\/(dm(\/|$)|me\/(private|dmfrom|dmreceipts|pushpreview)$)/.test(path))return null;
   if(!fbPid(env))return J({error:'ログイン機能は準備中です。'},503);
   const later=p=>{if(ctx&&ctx.waitUntil)ctx.waitUntil(p);else return p};
   const me=await authOf(req,env);
@@ -108,6 +108,12 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     const on=body.on===true;
     await db.prepare(`UPDATE users SET dm_receipts=?,updated_at=? WHERE uid=?`).bind(on?1:0,now,uid).run();
     return J({ok:true,dm_receipts:on});
+  }
+  /* スマホの通知にメッセージの中身を出す {on} */
+  if(path==='/api/me/pushpreview'&&req.method==='POST'){
+    const on=body.on!==false;
+    await db.prepare(`UPDATE users SET push_preview=?,updated_at=? WHERE uid=?`).bind(on?1:0,now,uid).run();
+    return J({ok:true,push_preview:on});
   }
   /* メッセージを探す ?q=言葉&from=ID&since=ミリ秒&until=ミリ秒（自分が入っている会話だけ。ブロックの関係にある人のメッセージは出さない。新しい順30件） */
   if(path==='/api/dm/search'&&req.method==='GET'){
@@ -220,6 +226,9 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     for(const o of others){
       /* ブロック（どちら向きでも）・ミュートしている人には知らせない */
       if(await relBlocked(db,uid,o)||await relQuiet(db,o,uid))continue;
+      /* 受け取る人が「通知に中身を出さない」にしていれば、名前と本文を出さない（ロック画面で見えるため） */
+      const pv=await db.prepare(`SELECT COALESCE(push_preview,1) AS p FROM users WHERE uid=?`).bind(o).first();
+      if(pv&&pv.p===0){await later(pushTo(db,o,{title:'メッセージが届きました',body:'',url,tag:'dm-'+conv},'dm:'+conv+':'+Math.floor(now/6e5)));continue}
       await later(pushTo(db,o,{title:`${meRow.name}さんからメッセージ`,body:text.slice(0,60),url,tag:'dm-'+conv},'dm:'+conv+':'+Math.floor(now/6e5)))}
     return J({ok:true,conv,msg:{id:r.id,body:text,created_at:now,mine:true,user:{handle:meRow.handle,name:meRow.name,av:null}}});
   }
@@ -238,7 +247,7 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
       const why=await dmBlock(db,uid,t);if(why)return J({error:(t?`@${t.handle}：`:'')+why,locked:why===DM_LOCKED},why===DM_LOCKED||why===DM_BOT||why===REL_BLOCKED?403:400);mem.push(t.uid)}
     const c=await db.prepare(`INSERT INTO dm_convs(kind,title,owner,created_at,last_at,last_body,last_uid) VALUES('group',?,?,?,?,?,?) RETURNING id`).bind(title,uid,now,now,'グループを作りました',uid).first();
     await db.batch([uid,...mem].map(x=>db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at) VALUES(?,?,0,?)`).bind(c.id,x,now)));
-    for(const o of mem)await later(pushTo(db,o,{title:`${meRow.name}さんがグループ「${title}」に追加しました`,body:'',url:'#/messages/g/'+c.id,tag:'dm-'+c.id},'dmg:'+c.id));
+    for(const o of mem)if(!await relQuiet(db,o,uid))await later(pushTo(db,o,{title:`${meRow.name}さんがグループ「${title}」に追加しました`,body:'',url:'#/messages/g/'+c.id,tag:'dm-'+c.id},'dmg:'+c.id));
     return J({ok:true,conv:c.id});
   }
   /* ブロックした人のメッセージを1件だけ表示する（本人が押したとき）。自分をブロックした人のメッセージは読めない */

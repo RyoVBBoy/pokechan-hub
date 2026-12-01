@@ -61,4 +61,24 @@ gone=true;r=await call('/api/me/push/test',{method:'POST',tok:A,body:{}});gone=f
 r=await call('/api/me/push/test',{method:'POST',tok:A,body:{}});expect('受け取れない宛先は消える',sent.length===3,sent.length);
 r=await call('/api/me/push',{method:'POST',tok:A,body:sub});r=await call('/api/me/push/delete',{method:'POST',tok:A,body:{endpoint:sub.endpoint}});
 r=await call('/api/me/push/test',{method:'POST',tok:A,body:{}});expect('通知をオフにすると届かない',sent.length===3,sent.length);
+/* メッセージの通知（2026/12/01）：中身を出す・出さない設定、ミュート・ブロックでは送らない */
+{const dec=m=>{try{return JSON.parse(ece.decrypt(Buffer.from(m.o.body),{version:'aes128gcm',privateKey:ua,authSecret}).toString())}catch(e){return null}};
+  await call('/api/me/push',{method:'POST',tok:A,body:sub});
+  let k=sent.length;await call('/api/dm/send',{method:'POST',tok:B,body:{to:'alice',body:'ひみつのメッセージです'}});
+  let p=sent.length>k&&dec(sent[sent.length-1]);expect('メッセージの通知（はじめは中身を出す）',p&&p.body.includes('ひみつ')&&p.title.includes('ボブ'),p);
+  r=await call('/api/me/pushpreview',{method:'POST',tok:A,body:{on:false}});expect('中身を出さない設定',r[0]===200&&r[1].push_preview===false,r);
+  r=await call('/api/me',{tok:A});expect('設定が /api/me に出る',r[1].user.push_preview===false,r[1].user);
+  /* 同じ会話は10分に1回なので、別の会話（グループ）で */
+  r=await call('/api/dm/group',{method:'POST',tok:B,body:{title:'通知の確認',handles:['alice']}});const g=r[1].conv;
+  await new Promise(r=>setTimeout(r,2100)); /* 2秒に1件の決まり */
+  k=sent.length;await call('/api/dm/send',{method:'POST',tok:B,body:{conv:g,body:'ひみつその2'}});
+  p=sent.length>k&&dec(sent[sent.length-1]);expect('中身を出さない設定なら、名前も本文も出さない',p&&!JSON.stringify(p).includes('ひみつ')&&!JSON.stringify(p).includes('ボブ')&&p.title==='メッセージが届きました',p);
+  await call('/api/me/pushpreview',{method:'POST',tok:A,body:{on:true}});
+  r=await call('/api/me/relation',{method:'POST',tok:A,body:{handle:'bob',kind:'mute'}});
+  const k0=sent.length;r=await call('/api/dm/group',{method:'POST',tok:B,body:{title:'通知の確認2',handles:['alice']}});
+  expect('ミュートした人からのグループへの追加も通知しない',sent.length===k0,sent.length-k0);
+  await new Promise(r=>setTimeout(r,2100));
+  k=sent.length;await call('/api/dm/send',{method:'POST',tok:B,body:{conv:r[1].conv,body:'ミュート中'}});
+  const gs=sent.slice(k).map(dec).filter(x=>x&&String(x.body).includes('ミュート中'));expect('ミュートした人のメッセージは通知しない',gs.length===0,gs);
+  await call('/api/me/relation',{method:'POST',tok:A,body:{handle:'bob',kind:'none'}})}
 console.log(bad?`push: NG（${bad}件）`:`push: OK（${n}項目）`);if(bad)process.exitCode=1;

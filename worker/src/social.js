@@ -69,6 +69,8 @@ async function socialInit(db){
   try{await db.prepare(`ALTER TABLE follows ADD COLUMN ok INTEGER DEFAULT 1`).run()}catch(e){}
   /* 既読を見せる（2026/12/01）：はじめは 0。1対1で2人とも 1 のときだけ、お互いにどこまで読んだかを返す */
   try{await db.prepare(`ALTER TABLE users ADD COLUMN dm_receipts INTEGER DEFAULT 0`).run()}catch(e){}
+  /* スマホの通知にメッセージの中身を出すか（2026/12/01）：はじめは 1（いままでどおり）。0 なら「メッセージが届きました」だけ */
+  try{await db.prepare(`ALTER TABLE users ADD COLUMN push_preview INTEGER DEFAULT 1`).run()}catch(e){}
   await db.batch([
     db.prepare(`CREATE INDEX IF NOT EXISTS notes_reply ON notes(reply_to,id)`),
     db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS notes_repost ON notes(repost_of,uid) WHERE repost_of>0`)

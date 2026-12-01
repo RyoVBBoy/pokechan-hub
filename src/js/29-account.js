@@ -152,6 +152,7 @@ async function accountView(){
     <section class="sm-sec ac2-sec" aria-label="プライバシーと安全"><h3 class="sm-sh">プライバシーと安全</h3>
       <label class="dr-row pv-row ac2-pv">${drRowIn(I.lock,'アカウントを非公開にする（鍵垢）','許可したユーザーのみに投稿とメッセージを公開します',`<input type="checkbox" class="pv-sw" data-priv${prof.private?' checked':''} role="switch" aria-checked="${!!prof.private}" aria-label="アカウントを非公開にする">`)}</label>
       <button class="dr-row" data-ac2="dm">${drRowIn(I.mail,'メッセージ設定','',`<span class="dr-rv" id="ac2-dmv">${acDmTxt()}</span>${drChev()}`)}</button>
+      <label class="dr-row pv-row ac2-pp">${drRowIn(I.bell||I.mail,'通知にメッセージの中身を出す','オフにすると、スマホの通知は「メッセージが届きました」だけになります（ロック画面で見えないように）',`<input type="checkbox" class="pv-sw" data-ppv${prof.push_preview!==false?' checked':''} role="switch" aria-checked="${prof.push_preview!==false}" aria-label="通知にメッセージの中身を出す">`)}</label>
       <label class="dr-row pv-row ac2-rc">${drRowIn(I.mail,'既読を表示する','オンにした人どうしの1対1のメッセージで、相手が読んだかを表示します',`<input type="checkbox" class="pv-sw" data-rcpt${prof.dm_receipts?' checked':''} role="switch" aria-checked="${!!prof.dm_receipts}" aria-label="既読を表示する">`)}</label>
       ${drLink('#/requests',I.user,'フォローのリクエスト')}
       ${drLink('#/relations',I.user,'ミュートとブロック')}</section>
@@ -172,6 +173,11 @@ async function accountView(){
     try{await authFetch('/api/me/private',{on});if(AUTH.profile)AUTH.profile.private=on;if(typeof haptic==='function')haptic();
       pv.setAttribute('aria-checked',String(on));document.getElementById('ac2-lk').hidden=!on;toast(on?'アカウントを非公開にしました':'アカウントを公開しました')}
     catch(e){pv.checked=!on;toast(e.message)}finally{pv.disabled=false}};
+  /* 通知に中身を出す（2026/12/01） */
+  const pp=V.querySelector('.ac2-pp [data-ppv]');
+  if(pp)pp.onchange=async()=>{const on=pp.checked;pp.disabled=true;
+    try{await authFetch('/api/me/pushpreview',{on});if(AUTH.profile)AUTH.profile.push_preview=on;pp.setAttribute('aria-checked',String(on));toast(on?'通知にメッセージの中身を出します':'通知にメッセージの中身を出しません')}
+    catch(e){pp.checked=!on;toast(e.message)}finally{pp.disabled=false}};
   /* 既読を表示する（2026/12/01）：はじめはオフ。オフなら相手の既読も見えない */
   const rc=V.querySelector('.ac2-rc [data-rcpt]');
   if(rc)rc.onchange=async()=>{const on=rc.checked;rc.disabled=true;

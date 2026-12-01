@@ -72,7 +72,7 @@ function nameError(n){
 }
 const pubUser=u=>u&&{handle:u.handle,name:u.name,bio:u.bio||'',av:u.avatar||null,created_at:u.created_at,private:!!u.private};
 /* 本人にだけ返す項目（メッセージの設定） */
-const meUser=u=>u&&{...pubUser(u),dm_from:u.dm_from==='following'?'following':'all',dm_receipts:!!u.dm_receipts};
+const meUser=u=>u&&{...pubUser(u),dm_from:u.dm_from==='following'?'following':'all',dm_receipts:!!u.dm_receipts,push_preview:u.push_preview!==0};
 async function userApi(req,env,db,path,body,now){
   /* 公開プロフィール（/api/u/…）は social.js */
   if(!path.startsWith('/api/me'))return null;
