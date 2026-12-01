@@ -182,12 +182,13 @@ async function api(req,env,u,ctx){
   if(path==='/api/reasons')return J({reasons:REASONS});
   if(path==='/api/admin/reports'&&req.method==='GET'){
     if(!isAdmin)return J({error:!env.ADMIN_TOKEN?'管理用の合言葉（ADMIN_TOKEN）がサーバーに設定されていません。':String(env.ADMIN_TOKEN).length<12?'サーバーの ADMIN_TOKEN を12文字以上にしてください。':'管理用の合言葉が違います。'},401);
+    await dmInit(db); /* 通報されたメッセージの本文を読むため、表があることを確かめる */
     const r=await db.prepare(`SELECT r.kind,r.target,COUNT(*) AS n,MAX(r.created_at) AS last,GROUP_CONCAT(r.reason,' / ') AS reasons,
-      CASE r.kind WHEN 'post' THEN (SELECT body FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT body FROM notes WHERE id=r.target) WHEN 'thread' THEN (SELECT title FROM threads WHERE id=r.target) ELSE (SELECT COALESCE(comment,'')||'（あいことば '||pass||'）' FROM lobby WHERE id=r.target) END AS content,
+      CASE r.kind WHEN 'post' THEN (SELECT body FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT body FROM notes WHERE id=r.target) WHEN 'dm' THEN (SELECT '［メッセージ］'||body FROM dm_msgs WHERE id=r.target) WHEN 'thread' THEN (SELECT title FROM threads WHERE id=r.target) ELSE (SELECT COALESCE(comment,'')||'（あいことば '||pass||'）' FROM lobby WHERE id=r.target) END AS content,
       CASE r.kind WHEN 'post' THEN (SELECT hidden FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT hidden FROM notes WHERE id=r.target) WHEN 'thread' THEN (SELECT hidden FROM threads WHERE id=r.target) ELSE (SELECT hidden FROM lobby WHERE id=r.target) END AS hidden,
       CASE r.kind WHEN 'note' THEN (SELECT media FROM notes WHERE id=r.target) ELSE NULL END AS media,CASE r.kind WHEN 'note' THEN (SELECT media_hidden FROM notes WHERE id=r.target) ELSE 0 END AS media_hidden,
       CASE r.kind WHEN 'post' THEN (SELECT thread_id FROM posts WHERE id=r.target) WHEN 'thread' THEN r.target ELSE NULL END AS thread_id,
-      CASE r.kind WHEN 'post' THEN (SELECT aid FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT '@'||u.handle FROM notes n JOIN users u ON u.uid=n.uid WHERE n.id=r.target) WHEN 'thread' THEN (SELECT aid FROM threads WHERE id=r.target) ELSE (SELECT aid FROM lobby WHERE id=r.target) END AS aid
+      CASE r.kind WHEN 'post' THEN (SELECT aid FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT '@'||u.handle FROM notes n JOIN users u ON u.uid=n.uid WHERE n.id=r.target) WHEN 'dm' THEN (SELECT '@'||u.handle FROM dm_msgs x JOIN users u ON u.uid=x.uid WHERE x.id=r.target) WHEN 'thread' THEN (SELECT aid FROM threads WHERE id=r.target) ELSE (SELECT aid FROM lobby WHERE id=r.target) END AS aid
       FROM reports r GROUP BY r.kind,r.target ORDER BY last DESC LIMIT 100`).all();
     return J({reports:r.results});
   }

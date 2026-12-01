@@ -3823,3 +3823,17 @@ body.gkcm-on{overflow:hidden}
 .cmp-pb{fill:var(--cmp-b);fill-opacity:.16;stroke:var(--cmp-b);stroke-width:2.2;stroke-linejoin:round;stroke-dasharray:5 3}
 .lg .cmp-la{background:var(--cmp-a)}.lg .cmp-lb{background:var(--cmp-b)}
 .cmp-sc{font-size:9px}
+
+/* ブロックの関係にある人のメッセージ（2026/12/01） */
+.dm-b.dm-hid{color:var(--dim);font-style:italic;display:flex;flex-direction:column;gap:4px}
+.dm-hid-b{display:flex;gap:12px;font-style:normal}
+.dm-hid-b .bback{padding:6px 0;min-height:32px}
+
+/* メッセージの検索・送信の状態（2026/12/01） */
+.dm-sch{padding:8px 12px 0}.dm-sch .srch{margin:0}
+.dm-sopt{font-size:13px;color:var(--dim);padding:6px 4px}.dm-sopt summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.dm-sopt label{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0}
+.dm-sopt input{font-size:16px;background:var(--bg2,transparent);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:60%}
+#dm-res mark{background:var(--acc-t);color:inherit;border-radius:3px;padding:0 1px}
+.dm-m.dm-hit .dm-b{outline:2px solid var(--acc);outline-offset:2px}
+.dm-st{font-size:11px;color:var(--dim);text-align:right;margin-top:2px;width:100%}

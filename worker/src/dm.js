@@ -60,25 +60,38 @@ async function dmBlock(db,fromUid,to){
 }
 /* off＝「運営」の札（social.js の OFFX と同じ決め方） */
 const dmUser=x=>({handle:x.handle,name:x.name,av:x.avatar||null,private:!!x.private,...(x.uid==='bot:tips'||x.off?{off:true}:{})});
-const dmMsgOut=(x,me)=>({id:x.id,body:x.body,created_at:x.created_at,mine:x.uid===me,user:x.handle?{handle:x.handle,name:x.name,av:x.avatar||null}:null});
+/* ブロックとメッセージ（2026/12/01 依頼主の決定）：グループのメンバーはそのまま残し、ブロックの関係にある人のメッセージは本文を送らない。
+   hid='mine'＝自分がブロックした人のメッセージ（本人が「表示する」を押せば GET /api/dm/:conv/msg/:id で読める・通報できる）
+   hid='theirs'＝自分をブロックした人のメッセージ（読めない。相手の気持ちを守る）。1対1の会話も同じ */
+const dmMsgOut=(x,me,rel)=>{const h=x.uid!==me&&rel?rel.get(x.uid):null;
+  return {id:x.id,body:h?'':x.body,created_at:x.created_at,mine:x.uid===me,...(h?{hid:h}:{}),user:x.handle?{handle:x.handle,name:x.name,av:x.avatar||null}:null}};
+/* me から見たブロックの関係：uid→'mine'|'theirs'（自分がブロックしていれば mine を優先） */
+async function dmRel(db,me){
+  const r=(await db.prepare(`SELECT uid,target FROM user_rel WHERE kind='block' AND (uid=?1 OR target=?1)`).bind(me).all()).results;
+  const m=new Map();for(const x of r){if(x.uid===me)m.set(x.target,'mine');else if(!m.has(x.uid))m.set(x.uid,'theirs')}
+  return m;
+}
+/* 読んでいない数・一覧の最後のメッセージに、ブロックの関係にある人のメッセージを入れない */
+const DM_NOREL=(col)=>`NOT EXISTS(SELECT 1 FROM user_rel br WHERE br.kind='block' AND ((br.uid=?1 AND br.target=${col}) OR (br.uid=${col} AND br.target=?1)))`;
 async function dmMsgs(db,conv,me,u){
   const after=parseInt(u.searchParams.get('after')||'',10)||0,before=parseInt(u.searchParams.get('before')||'',10)||9e15;
   const r=after?await db.prepare(`SELECT m.id,m.uid,m.body,m.created_at,s.handle,s.name,s.avatar FROM dm_msgs m LEFT JOIN users s ON s.uid=m.uid WHERE m.conv_id=? AND m.id>? ORDER BY m.id LIMIT ${DM_PAGE}`).bind(conv,after).all()
     :await db.prepare(`SELECT m.id,m.uid,m.body,m.created_at,s.handle,s.name,s.avatar FROM dm_msgs m LEFT JOIN users s ON s.uid=m.uid WHERE m.conv_id=? AND m.id<? ORDER BY m.id DESC LIMIT ${DM_PAGE}`).bind(conv,before).all();
   const l=after?r.results:r.results.reverse();
-  return{msgs:l.map(x=>dmMsgOut(x,me)),more:!after&&r.results.length===DM_PAGE};
+  const rel=await dmRel(db,me);
+  return{msgs:l.map(x=>dmMsgOut(x,me,rel)),more:!after&&r.results.length===DM_PAGE};
 }
 async function dmRead(db,conv,me){
   await db.prepare(`UPDATE dm_members SET last_read=(SELECT COALESCE(MAX(id),0) FROM dm_msgs WHERE conv_id=?1) WHERE conv_id=?1 AND uid=?2`).bind(conv,me).run();
 }
 async function dmApi(req,env,db,path,u,body,now,ip,ctx){
-  if(!/^\/api\/(dm(\/|$)|me\/(private|dmfrom)$)/.test(path))return null;
+  if(!/^\/api\/(dm(\/|$)|me\/(private|dmfrom|dmreceipts)$)/.test(path))return null;
   if(!fbPid(env))return J({error:'ログイン機能は準備中です。'},503);
   const later=p=>{if(ctx&&ctx.waitUntil)ctx.waitUntil(p);else return p};
   const me=await authOf(req,env);
   if(!me)return J({error:'ログインしてください。'},401);
   await dmInit(db);
-  const meRow=await db.prepare(`SELECT uid,handle,name,banned,private FROM users WHERE uid=?`).bind(me.uid).first();
+  const meRow=await db.prepare(`SELECT uid,handle,name,banned,private,COALESCE(dm_receipts,0) AS dm_receipts FROM users WHERE uid=?`).bind(me.uid).first();
   if(!meRow)return J({error:'先にプロフィールを作ってください。'},403);
   if(meRow.banned)return J({error:'このアカウントは利用を停止しています。'},403);
   const uid=meRow.uid;let m;
@@ -89,6 +102,26 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     const v=body.v==='following'?'following':'all';
     await db.prepare(`UPDATE users SET dm_from=?,updated_at=? WHERE uid=?`).bind(v,now,uid).run();
     return J({ok:true,dm_from:v});
+  }
+  /* 既読を見せる {on}（2026/12/01）。自分が off なら相手の既読も見えない（お互いさま） */
+  if(path==='/api/me/dmreceipts'&&req.method==='POST'){
+    const on=body.on===true;
+    await db.prepare(`UPDATE users SET dm_receipts=?,updated_at=? WHERE uid=?`).bind(on?1:0,now,uid).run();
+    return J({ok:true,dm_receipts:on});
+  }
+  /* メッセージを探す ?q=言葉&from=ID&since=ミリ秒&until=ミリ秒（自分が入っている会話だけ。ブロックの関係にある人のメッセージは出さない。新しい順30件） */
+  if(path==='/api/dm/search'&&req.method==='GET'){
+    const q=String(u.searchParams.get('q')||'').trim().slice(0,40),fh=String(u.searchParams.get('from')||'').replace(/^@/,'');
+    const since=parseInt(u.searchParams.get('since')||'',10)||0,until=parseInt(u.searchParams.get('until')||'',10)||9e15,before=parseInt(u.searchParams.get('before')||'',10)||9e15;
+    if(!q&&!fh)return J({results:[],next:null});
+    let fu=null;if(fh){if(!/^[A-Za-z0-9_]{3,15}$/.test(fh))return J({results:[],next:null});fu=await db.prepare(`SELECT uid FROM users WHERE handle=? COLLATE NOCASE`).bind(fh).first();if(!fu)return J({results:[],next:null})}
+    const r=(await db.prepare(`SELECT x.id,x.conv_id,x.uid,x.body,x.created_at,c.kind,c.title,s.handle,s.name,s.avatar,
+        (SELECT o.handle FROM dm_members om JOIN users o ON o.uid=om.uid WHERE om.conv_id=c.id AND om.uid<>?1 LIMIT 1) AS other
+      FROM dm_msgs x JOIN dm_members mm ON mm.conv_id=x.conv_id AND mm.uid=?1 JOIN dm_convs c ON c.id=x.conv_id LEFT JOIN users s ON s.uid=x.uid
+      WHERE x.id<?2 AND x.created_at>=?3 AND x.created_at<?4 AND (?5='' OR instr(lower(x.body),lower(?5))>0) AND (?6='' OR x.uid=?6) AND ${DM_NOREL('x.uid')}
+      ORDER BY x.id DESC LIMIT 30`).bind(uid,before,since,until,q,fu?fu.uid:'').all()).results;
+    return J({results:r.map(x=>({id:x.id,conv:x.conv_id,kind:x.kind,title:x.title||'',with:x.kind==='dm'?x.other:null,body:x.body,created_at:x.created_at,mine:x.uid===uid,
+      user:x.handle?{handle:x.handle,name:x.name,av:x.avatar||null}:null})),next:r.length===30?r[29].id:null});
   }
   if(path==='/api/me/private'&&req.method==='POST'){
     const on=!!body.on;
@@ -101,19 +134,20 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
   if(path==='/api/dm'&&req.method==='GET'){
     const kind=u.searchParams.get('kind')==='group'?'group':'dm';
     const r=(await db.prepare(`SELECT c.id,c.kind,c.title,c.last_at,c.last_body,c.last_uid,
-      (SELECT COUNT(*) FROM dm_msgs x WHERE x.conv_id=c.id AND x.id>m.last_read AND x.uid<>?1) AS unread,
+      (SELECT COUNT(*) FROM dm_msgs x WHERE x.conv_id=c.id AND x.id>m.last_read AND x.uid<>?1 AND ${DM_NOREL('x.uid')}) AS unread,
+      CASE WHEN c.last_uid IS NOT NULL AND c.last_uid<>?1 AND NOT ${DM_NOREL('c.last_uid')} THEN 1 ELSE 0 END AS last_hid,
       (SELECT COUNT(*) FROM dm_members y WHERE y.conv_id=c.id) AS n
       FROM dm_members m JOIN dm_convs c ON c.id=m.conv_id WHERE m.uid=?1 AND c.kind=?2 AND c.last_at>0 ORDER BY c.last_at DESC LIMIT 100`).bind(uid,kind).all()).results;
     const mem=r.length?(await db.prepare(`SELECT m.conv_id,s.handle,s.name,s.avatar,s.private,s.uid,COALESCE(s.off,0) AS off FROM dm_members m JOIN users s ON s.uid=m.uid AND s.banned=0
       WHERE m.conv_id IN (SELECT conv_id FROM dm_members WHERE uid=?1) AND m.uid<>?1`).bind(uid).all()).results:[];
     const by={};for(const x of mem)(by[x.conv_id]=by[x.conv_id]||[]).push(dmUser(x));
-    const out=r.map(c=>({id:c.id,kind:c.kind,title:c.title||'',n:c.n,last_at:c.last_at,last:c.last_body||'',last_mine:c.last_uid===uid,unread:Math.min(c.unread,99),members:(by[c.id]||[]).slice(0,5)}))
+    const out=r.map(c=>({id:c.id,kind:c.kind,title:c.title||'',n:c.n,last_at:c.last_at,last:c.last_hid?'（ブロックの関係にある人のメッセージ）':c.last_body||'',last_mine:c.last_uid===uid,unread:Math.min(c.unread,99),members:(by[c.id]||[]).slice(0,5)}))
       .filter(c=>c.kind==='group'||c.members.length);
     return J({convs:out});
   }
   /* 読んでいない数（下のメニューの印） */
   if(path==='/api/dm/unread'&&req.method==='GET'){
-    const r=await db.prepare(`SELECT COUNT(*) AS c FROM dm_members m JOIN dm_msgs x ON x.conv_id=m.conv_id AND x.id>m.last_read AND x.uid<>?1 WHERE m.uid=?1`).bind(uid).first();
+    const r=await db.prepare(`SELECT COUNT(*) AS c FROM dm_members m JOIN dm_msgs x ON x.conv_id=m.conv_id AND x.id>m.last_read AND x.uid<>?1 WHERE m.uid=?1 AND ${DM_NOREL('x.uid')}`).bind(uid).first();
     return J({unread:r?Math.min(r.c,99):0});
   }
   /* 1対1の会話を開く：相手・送れるか（理由）・やりとり */
@@ -125,7 +159,11 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     const c=await db.prepare(`SELECT id FROM dm_convs WHERE pair=?`).bind([uid,t.uid].sort().join('|')).first();
     let msgs={msgs:[],more:false};
     if(c){msgs=await dmMsgs(db,c.id,uid,u);await dmRead(db,c.id,uid)}
-    return J({user:dmUser(t),conv:c?c.id:null,can:!reason,reason:reason||null,...msgs});
+    /* 既読：2人とも「既読を見せる」にしていて、ブロックの関係にないときだけ、相手がどこまで読んだか */
+    let seen=null;
+    if(c&&meRow.dm_receipts){const o=await db.prepare(`SELECT m.last_read,s.dm_receipts FROM dm_members m JOIN users s ON s.uid=m.uid WHERE m.conv_id=? AND m.uid=?`).bind(c.id,t.uid).first();
+      if(o&&o.dm_receipts&&!await relBlocked(db,uid,t.uid))seen=o.last_read||0}
+    return J({user:dmUser(t),conv:c?c.id:null,can:!reason,reason:reason||null,...msgs,...(seen!==null?{seen}:{})});
   }
   /* グループの会話を開く */
   if((m=path.match(/^\/api\/dm\/(\d+)$/))&&req.method==='GET'){
@@ -179,7 +217,10 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     await db.batch([db.prepare(`UPDATE dm_convs SET last_at=?,last_body=?,last_uid=? WHERE id=?`).bind(now,text.slice(0,80),uid,conv),
       db.prepare(`UPDATE dm_members SET last_read=? WHERE conv_id=? AND uid=?`).bind(r.id,conv,uid)]);
     /* 通知は同じ会話で10分に1回まで（中身は先頭だけ） */
-    for(const o of others)await later(pushTo(db,o,{title:`${meRow.name}さんからメッセージ`,body:text.slice(0,60),url,tag:'dm-'+conv},'dm:'+conv+':'+Math.floor(now/6e5)));
+    for(const o of others){
+      /* ブロック（どちら向きでも）・ミュートしている人には知らせない */
+      if(await relBlocked(db,uid,o)||await relQuiet(db,o,uid))continue;
+      await later(pushTo(db,o,{title:`${meRow.name}さんからメッセージ`,body:text.slice(0,60),url,tag:'dm-'+conv},'dm:'+conv+':'+Math.floor(now/6e5)))}
     return J({ok:true,conv,msg:{id:r.id,body:text,created_at:now,mine:true,user:{handle:meRow.handle,name:meRow.name,av:null}}});
   }
   /* グループを作る {title, handles:[…]}（相手ごとに、送れる相手か確かめる） */
@@ -199,6 +240,22 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     await db.batch([uid,...mem].map(x=>db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at) VALUES(?,?,0,?)`).bind(c.id,x,now)));
     for(const o of mem)await later(pushTo(db,o,{title:`${meRow.name}さんがグループ「${title}」に追加しました`,body:'',url:'#/messages/g/'+c.id,tag:'dm-'+c.id},'dmg:'+c.id));
     return J({ok:true,conv:c.id});
+  }
+  /* ブロックした人のメッセージを1件だけ表示する（本人が押したとき）。自分をブロックした人のメッセージは読めない */
+  if((m=path.match(/^\/api\/dm\/(\d+)\/msg\/(\d+)$/))&&req.method==='GET'){
+    const x=await db.prepare(`SELECT x.id,x.uid,x.body,x.created_at FROM dm_msgs x JOIN dm_members mm ON mm.conv_id=x.conv_id AND mm.uid=? WHERE x.conv_id=? AND x.id=?`).bind(uid,+m[1],+m[2]).first();
+    if(!x)return J({error:'メッセージが見つかりません。'},404);
+    if(x.uid!==uid&&await db.prepare(`SELECT 1 AS y FROM user_rel WHERE uid=? AND target=? AND kind='block'`).bind(x.uid,uid).first())return J({error:'このメッセージは表示できません。'},403);
+    return J({msg:{id:x.id,body:x.body,created_at:x.created_at}});
+  }
+  /* メッセージを通報する（会話のメンバーだけ・自分のメッセージは不可）。運営者が管理画面の「通報」で本文を確かめる */
+  if((m=path.match(/^\/api\/dm\/(\d+)\/msg\/(\d+)\/report$/))&&req.method==='POST'){
+    const x=await db.prepare(`SELECT x.id,x.uid FROM dm_msgs x JOIN dm_members mm ON mm.conv_id=x.conv_id AND mm.uid=? WHERE x.conv_id=? AND x.id=?`).bind(uid,+m[1],+m[2]).first();
+    if(!x)return J({error:'メッセージが見つかりません。'},404);
+    if(x.uid===uid)return J({error:'自分のメッセージは通報できません。'},400);
+    const reason=REASONS.includes(body.reason)?body.reason:'その他',rid='u'+(await sha('dm|'+uid)).slice(0,15);
+    await db.prepare(`INSERT OR IGNORE INTO reports(kind,target,reason,aid,created_at) VALUES('dm',?,?,?,?)`).bind(x.id,reason,rid,now).run();
+    return J({ok:true});
   }
   /* 既読にする */
   if((m=path.match(/^\/api\/dm\/(\d+)\/read$/))&&req.method==='POST'){await dmRead(db,+m[1],uid);return J({ok:true})}

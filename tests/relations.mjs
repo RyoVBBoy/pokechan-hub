@@ -80,6 +80,62 @@ ok(!(await env.DB.prepare(`SELECT COUNT(*) AS c FROM user_rel WHERE uid='uE' OR 
   const c=await call('/api/dm/send',TK.sakura,{to:'ren',body:'二重確認',cid:'otherCID9999'});ok(c[0]===200&&!c[1].dup&&c[1].msg.id!==a[1].msg.id,'別の cid なら新しいメッセージ');
   const d=await call('/api/dm/send',TK.ren,{to:'sakura',body:'他人の番号',cid:'abcDEF123456'});ok(d[0]===200&&!d[1].dup,'cid は人ごと（ほかの人の番号とぶつからない）')}
 
+/* 8. グループとブロック（2026/12/01 依頼主の決定）：メンバーは残す・本文はサーバーが送らない・自分がブロックした人のものだけ表示と通報ができる */
+TK.outsider=await tok('uF');ok((await call('/api/me',TK.outsider,{handle:'outsider',name:'そと',bio:'',agree:true}))[0]===200,'プロフィール outsider');
+await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'none'});
+const G=(await call('/api/dm/group',TK.ren,{title:'ブロック確認のグループ',handles:['sakura','troll','mio']}))[1].conv;ok(G>0,'グループを作る');
+await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'block'});
+const tm=(await call('/api/dm/send',TK.troll,{conv:G,body:'あらしのひみつのことば'}))[1].msg;ok(tm&&tm.id,'ブロックされた人もグループには送れる（メンバーは残す）');
+const sm=(await call('/api/dm/send',TK.sakura,{conv:G,body:'さくらのひとこと'}))[1].msg;
+{const [,j]=await call('/api/dm/'+G,TK.sakura);const x=j.msgs.find(m=>m.id===tm.id);
+  ok(x&&x.hid==='mine'&&x.body==='','ブロックした人のメッセージは本文を送らない '+JSON.stringify(x));
+  ok(j.conv.members.some(m=>m.handle==='troll'),'メンバーには残っている')}
+{const [,j]=await call('/api/dm/'+G,TK.troll);const x=j.msgs.find(m=>m.id===sm.id);ok(x&&x.hid==='theirs'&&x.body==='','ブロックされた側からも、ブロックした人の本文は見えない '+JSON.stringify(x))}
+{const [,j]=await call('/api/dm/'+G,TK.mio);ok(j.msgs.find(m=>m.id===tm.id).body==='あらしのひみつのことば'&&!j.msgs.find(m=>m.id===tm.id).hid,'関係のない人にはふつうに見える')}
+{const [,j]=await call('/api/dm/'+G+'?after='+(tm.id-1),TK.sakura);ok(j.msgs.find(m=>m.id===tm.id).hid==='mine','新しいメッセージの読み取りでも本文を送らない')}
+{const [s,j]=await call(`/api/dm/${G}/msg/${tm.id}`,TK.sakura);ok(s===200&&j.msg.body==='あらしのひみつのことば','自分がブロックした人のメッセージは、押せば1件だけ読める')}
+ok((await call(`/api/dm/${G}/msg/${sm.id}`,TK.troll))[0]===403,'ブロックされた側は、ブロックした人のメッセージを読めない');
+ok((await call(`/api/dm/${G}/msg/${tm.id}`,TK.outsider))[0]===404,'メンバーでない人は1件の読み取りもできない');
+ok((await call(`/api/dm/${G+999}/msg/${tm.id}`,TK.sakura))[0]===404,'会話の番号をすりかえても読めない');
+{const [s]=await call(`/api/dm/${G}/msg/${tm.id}/report`,TK.sakura,{reason:'迷惑行為'});ok(s===200,'通報できる')}
+ok((await call(`/api/dm/${G}/msg/${sm.id}/report`,TK.sakura,{reason:'迷惑行為'}))[0]===400,'自分のメッセージは通報できない');
+ok((await call(`/api/dm/${G}/msg/${tm.id}/report`,TK.outsider,{reason:'迷惑行為'}))[0]===404,'メンバーでない人は通報できない');
+{const [,j]=await w.fetch(new Request('https://x.dev/api/admin/reports',{headers:{'x-admin-token':'admin-secret-123','cf-connecting-ip':'10.9.0.1'}}),env,{waitUntil(){}}).then(async r=>[r.status,await r.json()]);
+  ok(j.reports&&j.reports.some(r=>r.kind==='dm'&&String(r.content).includes('あらしのひみつのことば')&&r.aid==='@troll'),'管理画面の通報に本文と送った人 '+JSON.stringify(j.reports&&j.reports.filter(r=>r.kind==='dm')))}
+{const [,j]=await call('/api/dm?kind=group',TK.sakura);const c=j.convs.find(c=>c.id===G);ok(c&&!c.last.includes('あらし'),'一覧の最後のメッセージにも本文を出さない '+JSON.stringify(c))}
+const un0=(await call('/api/dm/unread',TK.sakura))[1].unread;
+await call('/api/dm/send',TK.troll,{conv:G,body:'あらしの二通目'});
+{const [,j]=await call('/api/dm?kind=group',TK.sakura);const c=j.convs.find(c=>c.id===G);ok(c.unread===0&&c.last==='（ブロックの関係にある人のメッセージ）','読んでいない数に入れず、最後のメッセージは伏せる '+JSON.stringify(c))}
+{const [,j]=await call('/api/dm/unread',TK.sakura);ok(j.unread===un0,'下のメニューの数にも入れない '+JSON.stringify([un0,j]))}
+ok((await call('/api/dm/group',TK.troll,{title:'さそい',handles:['sakura']}))[0]===403,'ブロックされた人は新しいグループに誘えない');
+ok((await call('/api/dm/send',TK.troll,{to:'sakura',body:'こんにちは'}))[0]===403,'1対1も送れない');
+/* 9. メッセージの検索：自分が入っている会話だけ・ブロックの関係の本文は探せない */
+{const q=s=>call('/api/dm/search?q='+encodeURIComponent(s),TK.sakura);
+  let [st,j]=await q('ひみつ');ok(st===200&&j.results.length===0,'ブロックした人のメッセージは検索に出ない');
+  [,j]=await call('/api/dm/search?q='+encodeURIComponent('ひみつ'),TK.mio);ok(j.results.length===1&&j.results[0].conv===G&&j.results[0].kind==='group','関係のない人は探せる');
+  [,j]=await call('/api/dm/search?q='+encodeURIComponent('ひみつ'),TK.outsider);ok(j.results.length===0,'入っていない会話は探せない');
+  [,j]=await q('二重確認');ok(j.results.length>=1&&j.results.every(r=>r.with==='ren'&&r.kind==='dm'),'1対1の会話も探せる（相手のID） '+JSON.stringify(j.results.map(r=>r.with)));
+  [,j]=await call('/api/dm/search?from=ren',TK.sakura);ok(j.results.length>0&&j.results.every(r=>r.user.handle==='ren'),'送った人でしぼれる');
+  [,j]=await call('/api/dm/search?q=a&since='+(Date.now()+864e5),TK.sakura);ok(j.results.length===0,'日付でしぼれる');
+  [,j]=await call('/api/dm/search?q=%25',TK.sakura);ok(Array.isArray(j.results)&&!j.results.some(r=>!r.body.includes('%')),'% は文字として探す');
+  ok((await call('/api/dm/search?q=x',null))[0]===401,'ログインしていなければ断る')}
+/* 10. 既読（はじめはオフ・2人ともオンのときだけ・ブロック中は出さない） */
+{let [,j]=await call('/api/dm/with/ren',TK.sakura);ok(!('seen' in j),'はじめは既読を返さない');
+  ok((await call('/api/me',TK.sakura))[1].user.dm_receipts===false,'設定ははじめオフ');
+  await call('/api/me/dmreceipts',TK.sakura,{on:true});[,j]=await call('/api/dm/with/ren',TK.sakura);ok(!('seen' in j),'片方だけオンなら返さない');
+  await call('/api/me/dmreceipts',TK.ren,{on:true});await call('/api/dm/with/sakura',TK.ren);
+  [,j]=await call('/api/dm/with/ren',TK.sakura);ok(typeof j.seen==='number'&&j.seen>=j.msgs.filter(m=>m.mine).slice(-1)[0].id,'2人ともオンなら相手が読んだところ '+j.seen);
+  ok((await call('/api/me',TK.sakura))[1].user.dm_receipts===true,'設定が残る');
+  await call('/api/me/relation',TK.ren,{handle:'sakura',kind:'block'});[,j]=await call('/api/dm/with/ren',TK.sakura);ok(!('seen' in j),'ブロック中は既読を返さない');
+  await call('/api/me/relation',TK.ren,{handle:'sakura',kind:'none'});
+  await call('/api/me/dmreceipts',TK.ren,{on:false});[,j]=await call('/api/dm/with/ren',TK.sakura);ok(!('seen' in j),'相手がオフに戻すと返さない')}
+/* 11. 送信の番号は、端末をまたいでも人ごとに1件（読み直し・別の端末から同じ番号で送っても二重にならない） */
+{const a=await call('/api/dm/send',TK.mio,{to:'ren',body:'端末Aから',cid:'devAcid000001'});
+  const b2=await call('/api/dm/send',TK.mio,{conv:a[1].conv,body:'端末Aから',cid:'devAcid000001'});
+  ok(b2[1].dup&&b2[1].msg.id===a[1].msg.id,'同じ番号なら会話の指定の仕方が違っても1件');
+  const bad=await call('/api/dm/send',TK.mio,{to:'ren',body:'短い番号',cid:'x'});ok(bad[0]===200&&!bad[1].dup,'形の合わない番号は使わない（ふつうに送る）')}
+await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'mute'}); /* 5. の画面の確認のため、ミュートに戻す */
+
 const b=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{});
 const FB_APP=`export const initializeApp=c=>({c});`;
 const FB_AUTH=`const who=localStorage.getItem('fakeuser');let user=who?{uid:who,email:who+'@example.com',getIdToken:async()=>window.__TOKS[who]}:null;const cbs=[];
@@ -160,5 +216,33 @@ async function page(who,vp={width:390,height:844}){
   await pg.click('#dm-send');await pg.waitForFunction(()=>document.querySelector('#dm-log').textContent.includes('とぎれた送信'),null,{timeout:8000});
   ok(sent.length===2&&sent[0]&&sent[0]===sent[1],'送り直しは同じ番号 '+JSON.stringify(sent));
   ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '));}
+/* 12. メッセージの画面：書きかけが残る・検索からそのメッセージへ・ブロックした人のメッセージを押して表示・既読 */
+{await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'block'});
+  await call('/api/me/dmreceipts',TK.sakura,{on:true});await call('/api/me/dmreceipts',TK.ren,{on:true});
+  const pg=await page('sakura');
+  await pg.goto(URL0+'#/messages/ren');await pg.waitForSelector('#dm-t',{timeout:8000});
+  await pg.fill('#dm-t','書きかけのメッセージ');await pg.dispatchEvent('#dm-t','input');
+  await pg.reload();await pg.waitForSelector('#dm-t',{timeout:8000});await pg.waitForFunction(()=>document.querySelector('#dm-t').value!=='',null,{timeout:5000}).catch(()=>{});
+  ok(await pg.$eval('#dm-t',e=>e.value)==='書きかけのメッセージ','読み直しても書きかけが残る');
+  ok(!await pg.$eval('#dm-send',e=>e.disabled),'戻した書きかけはそのまま送れる');
+  await pg.click('#dm-send');await pg.waitForFunction(()=>document.querySelector('#dm-log').textContent.includes('書きかけのメッセージ'),null,{timeout:8000});
+  ok(await pg.evaluate(()=>!dmDraftGet('ren')),'送ったら書きかけを消す');
+  ok(await pg.$eval('.dm-m.me:last-of-type .dm-st, #dm-log .dm-st',e=>e.textContent)==='送信済み','相手がまだ読んでいなければ「送信済み」');
+  await call('/api/dm/with/sakura',TK.ren); /* レンが読む */
+  await pg.waitForFunction(()=>document.querySelector('#dm-log .dm-st')?.textContent==='既読',null,{timeout:8000}).catch(()=>{});
+  ok(await pg.$eval('#dm-log .dm-st',e=>e.textContent)==='既読','2人とも既読を表示する設定なら「既読」に変わる');
+  await pg.evaluate(()=>{location.hash='#/messages'});await pg.waitForSelector('#dm-q',{timeout:8000});
+  await pg.fill('#dm-q','ひとこと');await pg.waitForSelector('#dm-res [data-jump]',{timeout:8000});
+  ok(await pg.$eval('#dm-res',e=>e.textContent.includes('ブロック確認のグループ')&&!!e.querySelector('mark')),'検索の結果に会話の名前と印');
+  await pg.fill('#dm-q','ひみつ');await pg.waitForFunction(()=>/見つかりませんでした/.test(document.querySelector('#dm-res').textContent),null,{timeout:8000}).catch(()=>{});
+  ok(await pg.$eval('#dm-res',e=>e.textContent.includes('見つかりませんでした')),'ブロックした人のメッセージは検索に出ない（画面）');
+  await pg.fill('#dm-q','ひとこと');await pg.waitForSelector('#dm-res [data-jump]',{timeout:8000});
+  await pg.click('#dm-res [data-jump]');await pg.waitForSelector('.dm-m.dm-hit',{timeout:8000});
+  ok((await pg.evaluate(()=>location.hash)).startsWith('#/messages/g/')&&await pg.$eval('.dm-m.dm-hit',e=>e.textContent.includes('さくらのひとこと')),'検索の結果を押すと、そのメッセージに印をつけて開く');
+  ok(await pg.$$eval('.dm-hid',l=>l.length)>=1,'ブロックした人のメッセージは伏せて出る');
+  await pg.click('[data-dmrev]');await pg.waitForFunction(()=>document.querySelector('#dm-log').textContent.includes('あらしのひみつのことば'),null,{timeout:8000});
+  ok(true,'「表示する」で1件だけ読める');
+  ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '));
+  await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'none'})}
 await b.close();
 console.log(process.exitCode?'relations: NG':`relations: OK（${n}項目）`);
