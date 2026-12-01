@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {priceSensitivity} from './pricing-model.mjs';
+const allowed=new Set(['dashboard-preview.html','weekly-metrics.mjs','pricing-model.mjs']);
+const server=createServer(async(req,res)=>{
+  const name=req.url?.slice(1);
+  if(!allowed.has(name)){res.writeHead(404).end();return;}
+  try{res.setHeader('Content-Type',name.endsWith('.html')?'text/html; charset=utf-8':'text/javascript; charset=utf-8');res.end(await readFile(new URL('./'+name,import.meta.url)));}catch{res.writeHead(500).end();}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try{
+  browser=await chromium.launch({headless:true});
+  for(const width of [320,390,768,1280]){
+    const page=await browser.newPage({viewport:{width,height:900}});
+    try{
+      await page.goto('http://127.0.0.1:'+server.address().port+'/dashboard-preview.html');
+      const rows=page.locator('#sensitivity tr');
+      const fmt=n=>n===null?'未確認':n.toLocaleString('ja-JP');
+      await page.locator('#members').fill('2500');
+      await page.locator('#ai').fill('60');
+      await page.locator('#fixed').fill('150000');
+      await page.click('#calc');
+      const expected=priceSensitivity({price:480,members:2500,aiPerMember:60,fixed:150000}).map(r=>[fmt(r.price)+'円',fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers)]);
+      assert.equal(await rows.count(),4);
+      for(let i=0;i<4;i++)assert.deepEqual(await rows.nth(i).locator('td').allTextContents(),expected[i]);
+      const region=page.getByRole('region',{name:'料金比較表（横スクロール可能）'});
+      await region.focus();
+      assert.equal(await region.evaluate(el=>el===document.activeElement),true);
+      if(width===320)assert.equal(await region.evaluate(el=>el.scrollWidth>el.clientWidth),true);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      assert.equal(await page.locator('#calc').evaluate(el=>el.getBoundingClientRect().height>=44),true);
+      for(const [id,bad,good] of [['price','501','480'],['members','1.5','2500'],['ai','','60'],['fixed','-1','150000']]){
+        await page.locator('#'+id).fill(bad);
+        assert.equal(await rows.count(),0);
+        assert.match(await page.locator('#profit').textContent(),/未試算/);
+        await page.click('#calc');
+        assert.equal(await rows.count(),0);
+        assert.match(await page.locator('#profit').textContent(),/入力条件/);
+        await page.locator('#'+id).fill(good);
+        await page.click('#calc');
+        assert.equal(await rows.count(),4);
+      }
+    }finally{await page.close();}
+  }
+  console.log('Dashboard pricing: 4 viewport configurations passed');
+}finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve));}
