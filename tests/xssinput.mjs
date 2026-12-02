@@ -37,6 +37,22 @@ else{
   const bad=await pg.evaluate(h=>{const d=document.createElement('div');d.innerHTML=h;return !!d.querySelector('#pwn,#pwn2')},html);
   ok(!bad,'取り込みの確認欄：読み取った文字が部品として読まれました');
 }
+/* T52：いろいろな文字（引用符・不等号・&・絵文字・日本語・空白）を入れても、部品の形が変わらない */
+await pg.goto(URL0+'#/cmp');await pg.waitForTimeout(600);
+for(const q of ['a&b<c>"d\'e','&lt;b&gt;','🐉ドラゴン','　メガ　','<svg onload=alert(1)>','${1}`x`','‮abc']){
+  await pg.fill('#cq',q);await pg.waitForTimeout(60);
+  await pg.evaluate(()=>{location.hash='#/dex'});await pg.waitForTimeout(250);await pg.evaluate(()=>{location.hash='#/cmp'});await pg.waitForTimeout(350);
+  const r=await pg.evaluate(()=>({v:document.getElementById('cq').value,n:document.querySelectorAll('#cmproot input').length,svg:document.querySelectorAll('#cmproot .srch svg').length}));
+  ok(r.v===q&&r.n===1&&r.svg===1,'比較の検索欄に「'+q+'」：値がそのまま・部品が増えない '+JSON.stringify(r));
+}
+/* T53：元の姿とメガ（X・Y の両方）を探して選べる */
+await pg.fill('#cq','リザードン');await pg.waitForTimeout(150);
+const hits=await pg.$$eval('#csg [data-no]',a=>a.map(x=>+x.dataset.no));
+const want=await pg.evaluate(()=>[6,...megasOf(6).map(m=>m.no)]);
+ok(want.length>=3&&want.every(n=>hits.includes(n)),'「リザードン」で元の姿とメガX・メガYが出る '+JSON.stringify({hits,want}));
+await pg.click(`#csg [data-no="${want[1]}"]`);await pg.fill('#cq','リザードン');await pg.waitForTimeout(150);await pg.click(`#csg [data-no="${want[2]}"]`);await pg.waitForTimeout(150);
+const sel=await pg.evaluate(()=>({a:cmp.a,b:cmp.b,txt:document.getElementById('cout').textContent,sA:byNo[cmp.a].s.join(),sB:byNo[cmp.b].s.join()}));
+ok(sel.a===want[1]&&sel.b===want[2]&&sel.txt.includes(sel.sA.split(',')[1])&&sel.sA!==sel.sB,'メガX とメガY を選んで、それぞれの種族値で比べる '+JSON.stringify({a:sel.a,b:sel.b}));
 ok(errs.length===0,'画面のエラー '+errs.join('|'));
 await b.close();
 console.log(ng?'xssinput: NG':'xssinput: OK（'+n+'項目）');process.exit(ng?1:0);

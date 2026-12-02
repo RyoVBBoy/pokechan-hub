@@ -48,7 +48,8 @@ function cmpView(arg){
       return p?`<button class="cslot ${k}" data-k="${k}" aria-label="${p.n}を外す"><span class="tag">${l}</span><div style="display:flex;gap:8px;align-items:center"><span class="av" style="width:38px;height:38px">${stamp(p)}</span><b style="font-size:15px">${p.n}</b></div><div class="chips" style="margin:0">${p.t.map(chip).join('')}</div></button>`
         :`<div class="cslot empty">${l}：未選択</div>`}).join('');
     const sq=cmpQ.trim();
-    const l=sq?P.filter(p=>nmHit(p,sq)&&p.no!==cmp.a&&p.no!==cmp.b).slice(0,6):[];
+    /* メガシンカの姿も探せるように（G09・T53）：前は P（元の姿・地方の姿）だけで、メガリザードンX・Y などを比べられなかった */
+    const l=sq?[...P,...MEGAP].filter(p=>nmHit(p,sq)&&p.no!==cmp.a&&p.no!==cmp.b).slice(0,8):[];
     document.getElementById('csg').innerHTML=l.length?l.map(p=>`<button class="row" data-no="${p.no}" style="width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;font-family:inherit"><span class="av" style="width:40px;height:40px">${stamp(p)}</span><div class="row-m"><div class="row-t">${nm(p)}</div><div class="chips">${p.t.map(chip).join('')}</div></div></button>`).join(''):(sq?'<p class="empty" style="padding:16px">見つかりません。</p>':'');
     document.getElementById('cout').innerHTML=cmpOut();
   };
