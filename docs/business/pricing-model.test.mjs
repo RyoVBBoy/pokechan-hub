@@ -119,3 +119,9 @@ assert.equal(aiGrid[3].targetMembers,null);
 assert.equal(aiGrid[3].targetMonthlyGrowth,null);
 for(const costs of [[],[60,60],[-1],[NaN],[Infinity],['60'],null,Array.from({length:21},(_,i)=>i)])assert.throws(()=>aiCostSensitivity({},costs),RangeError);
 assert.throws(()=>aiCostSensitivity({},[60],-1),RangeError);
+
+// Default sensitivity includes the current assumption exactly once, in numeric order.
+assert.deepEqual(aiCostSensitivity({aiPerMember:75}).map(r=>r.aiPerMember),[0,30,60,75,120,240]);
+assert.deepEqual(aiCostSensitivity({aiPerMember:60}).map(r=>r.aiPerMember),[0,30,60,120,240]);
+assert.deepEqual(aiCostSensitivity({aiPerMember:300}).map(r=>r.aiPerMember),[0,30,60,120,240,300]);
+assert.deepEqual(aiCostSensitivity({aiPerMember:75},[60,0]).map(r=>r.aiPerMember),[60,0]);
