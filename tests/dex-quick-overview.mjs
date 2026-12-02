@@ -169,7 +169,10 @@ try{
       await page.keyboard.press('ArrowLeft');
       assert.equal(await options.first().isChecked(),true);
       if(no===184)assert.equal(await feature.locator('.dp-state:visible meter').getAttribute('value'),'224');
-      if(no===681)assert.equal(await feature.locator('.dp-state:visible meter').first().getAttribute('value'),'50');
+      if(no===681){
+        assert.equal(await feature.locator('.dp-state:visible meter').first().getAttribute('value'),'50');
+        assert.ok(await feature.locator('meter').evaluateAll(meters=>meters.every(m=>m.max===255)));
+      }
       if(no===279)assert.match(await feature.locator('.dp-state:visible').innerText(),/すいすい.*発動しない/);
       await feature.locator('label').last().tap();
       assert.equal(await options.last().isChecked(),true);

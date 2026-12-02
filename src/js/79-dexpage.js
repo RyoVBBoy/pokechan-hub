@@ -127,7 +127,7 @@ function dpEvidenceHTML(p,g){
     headline='ダブルでは、'+mName(doubles[0])+'で'+doubles[1]+'選択肢がある。';
   }else if(attack.length){
     const classes=[...new Set(attack.map(id=>mvObj(id).cls===0?'物理':'特殊'))].join('・');
-    headline=classes+'のタイプ一致技で攻める選択肢があり、習得例は'+moveText(attack)+'。';
+    headline=classes+'のタイプ一致技で相手の弱点を狙える。';
     if(dragonDance)headline+='りゅうのまいを採用すると、攻撃と素早さを同時に上げられる。';
     else if(pivot!=null)headline+=mName(pivot)+'を採用すると、攻撃しながら交代を狙える。';
     else if(heal!=null)headline+=mName(heal)+'でHPを回復する選択肢もある。';
@@ -151,7 +151,7 @@ function dpEvidenceHTML(p,g){
     const afterName=form?'メガシンカ後':battleForm.name;
     feature={title:form?(p.t.join()!==form.t.join()?'メガシンカでタイプと能力が変わる':'メガシンカで変わる能力'):
       battleForm.always?'交代からの再登場で変身':'攻める姿、受ける姿',
-      label:'姿による種族値の変化', condition:form?'対応するメガストーンを持たせてメガシンカ。対戦中にメガシンカできるのは1匹。':
+      label:'姿による種族値の変化', max:255, condition:form?'対応するメガストーンを持たせてメガシンカ。対戦中にメガシンカできるのは1匹。':
         battleForm.always?'一度交代してから、もう一度場に出す。':'攻撃技を使うとブレードフォルムに変わる。',
       states:[[beforeName,statRows(before,indices)],[afterName,statRows(after,indices)]]};
   }else if(hasMove(187)){
@@ -207,14 +207,13 @@ function dpBaseStats(p){
 const dpJump=(tab,label,target='')=>`<button type="button" data-dpgo="${tab}"${target?` data-dptarget="${target}"`:''}>${label}<span aria-hidden="true">›</span></button>`;
 function dpFeatureHTML(feature){
   const {label,condition,states}=feature;
-  const maxima=new Map();
-  for(const [,rows] of states)for(const [name,value] of rows)maxima.set(name,Math.max(maxima.get(name)||1,value));
+  const max=feature.max||Math.max(1,...states.flatMap(([,rows])=>rows.map(([,value])=>value)));
   return `<fieldset class="dp-feature"><legend>${esc(label)}</legend>
     ${states.length>1?`<div class="dp-switch">${states.map(([name],i)=>`
       <label><input type="radio" name="dp-mechanic" value="${i}"${i===states.length-1?' checked':''}><span>${esc(name)}</span></label>`).join('')}</div>`:''}
     <div class="dp-states">${states.map(([name,rows,note,types])=>`<div class="dp-state">
       ${states.length===1?`<strong>${esc(name)}</strong>`:''}
-      ${rows.length?`<dl>${rows.map(([name,value,unit=''])=>`<div><dt>${esc(name)}</dt><dd>${value}${unit}<meter min="0" max="${maxima.get(name)}" value="${value}" aria-hidden="true"></meter></dd></div>`).join('')}</dl>`:''}
+      ${rows.length?`<dl>${rows.map(([name,value,unit=''])=>`<div><dt>${esc(name)}</dt><dd>${value}${unit}<meter min="0" max="${max}" value="${value}" aria-hidden="true"></meter></dd></div>`).join('')}</dl>`:''}
       ${note?`<p>${esc(note)}</p>`:''}
       ${types?`<div class="chips">${dpTyA(types)||'なし'}</div>`:''}
     </div>`).join('')}</div>
