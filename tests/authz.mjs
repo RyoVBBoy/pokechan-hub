@@ -38,14 +38,15 @@ for(const [m,p] of ADMIN){
 const NEED=[['GET','/api/me'],['POST','/api/me'],['POST','/api/me/avatar'],['GET','/api/me/bookmarks'],['POST','/api/me/card'],['POST','/api/me/delete'],['POST','/api/me/dmfrom'],['POST','/api/me/dmreceipts'],['GET','/api/me/favs'],['GET','/api/me/memo'],['POST','/api/me/private'],
   ['POST','/api/me/relation'],['GET','/api/me/relations'],['GET','/api/me/teams'],['POST','/api/me/teams'],['GET','/api/dm'],['POST','/api/dm/group'],['GET','/api/dm/search?q=a'],['POST','/api/dm/send'],['GET','/api/dm/unread'],['GET','/api/dm/1'],['GET','/api/dm/with/bob'],
   ['POST','/api/dm/1/read'],['POST','/api/dm/1/leave'],['GET','/api/dm/1/msg/1'],['POST','/api/dm/1/msg/1/report'],['POST','/api/follow'],['POST','/api/follow/answer'],['GET','/api/follow/requests'],['GET','/api/notifs'],['POST','/api/notifs/seen'],
-  ['POST','/api/notes'],['POST','/api/notes/1/like'],['POST','/api/notes/1/repost'],['POST','/api/notes/1/bookmark'],['POST','/api/notes/1/delete'],['POST','/api/notes/1/report'],['GET','/api/battles'],['POST','/api/battles'],['POST','/api/battles/1/delete'],['POST','/api/media']];
+  ['POST','/api/notes'],['POST','/api/notes/1/like'],['POST','/api/notes/1/repost'],['POST','/api/notes/1/bookmark'],['POST','/api/notes/1/delete'],['POST','/api/notes/1/report'],['GET','/api/battles'],['POST','/api/battles'],['POST','/api/battles/1/delete'],['POST','/api/media'],
+  ['POST','/api/dm/1/accept'],['POST','/api/dm/1/decline'],['GET','/api/me/gdata?game=testgame&kind=favs'],['POST','/api/me/gdata?game=testgame&kind=favs'],['POST','/api/me/pushpreview'],['GET','/api/me/relations'],['POST','/api/me/relation']];
 for(const [m,p] of NEED){const [s]=await raw(p,{method:m,body:m==='POST'?{}:undefined});ok(s===401||(p==='/api/media'&&s>=400),`${m} ${p}：ログインなしは断る（${s}）`)}
 /* 3. ほかの人のもの（オブジェクトごとの確かめ） */
 const an=(await raw('/api/notes',{method:'POST',auth:TK.alice,body:{body:'アリスの投稿'}}))[1].id;
 ok((await raw(`/api/notes/${an}/delete`,{method:'POST',auth:TK.bob}))[0]===404,'ほかの人の投稿は消せない');
 ok((await raw(`/api/notes/${an}`,{}))[0]===200,'（消えていない）');
 const dm=(await raw('/api/dm/send',{method:'POST',auth:TK.alice,body:{to:'bob',body:'ボブへのひみつ'}}))[1];ok(dm.conv>0,'1対1の会話');
-for(const [m,p] of [['GET',`/api/dm/${dm.conv}`],['GET',`/api/dm/${dm.conv}/msg/${dm.msg.id}`],['POST',`/api/dm/${dm.conv}/msg/${dm.msg.id}/report`],['POST',`/api/dm/${dm.conv}/leave`]]){
+for(const [m,p] of [['POST',`/api/dm/${dm.conv}/accept`],['POST',`/api/dm/${dm.conv}/decline`],['GET',`/api/dm/${dm.conv}`],['GET',`/api/dm/${dm.conv}/msg/${dm.msg.id}`],['POST',`/api/dm/${dm.conv}/msg/${dm.msg.id}/report`],['POST',`/api/dm/${dm.conv}/leave`]]){
   const [s,j]=await raw(p,{method:m,auth:TK.carol,body:m==='POST'?{}:undefined});ok(s===404&&!JSON.stringify(j).includes('ひみつ'),`${m} ${p}：会話に入っていない人は 404（${s}）`)}
 ok((await raw('/api/dm/send',{method:'POST',auth:TK.carol,body:{conv:dm.conv,body:'わりこみ'}}))[0]===404,'入っていない会話には送れない');
 await raw(`/api/dm/${dm.conv}/read`,{method:'POST',auth:TK.carol});

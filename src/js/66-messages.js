@@ -59,7 +59,7 @@ async function messagesView(){
   if(seg[0]&&/^[A-Za-z0-9_]{3,15}$/.test(seg[0]))return dmTalkView({handle:seg[0]});
   return dmListView();
 }
-const dmKind=()=>{try{return sessionStorage.getItem('pcdmk')==='group'?'group':'dm'}catch(e){return 'dm'}};
+const dmKind=()=>{try{const k=sessionStorage.getItem('pcdmk');return k==='group'||k==='req'?k:'dm'}catch(e){return 'dm'}};
 function dmNeedLogin(prof){
   if(prof)return false;
   V.innerHTML=`<div class="dm-empty">${SVG(I.mail,40)}<b>メッセージ</b><span>ログインしてプロフィールを作ると、ほかのトレーナーと1対1やグループでメッセージをやりとりできます。</span>
@@ -107,8 +107,11 @@ async function dmListView(){
       <details class="dm-sopt"><summary>しぼりこみ</summary><label>送った人のID <input id="dm-qf" placeholder="例：ren" maxlength="16" autocomplete="off"></label>
         <label>この日から <input id="dm-qs" type="date"></label><label>この日まで <input id="dm-qu" type="date"></label></details></div>
     <div id="dm-res" hidden></div>
+    <button class="bback dm-reqb" id="dm-reqb" hidden></button>
+    ${kind==='req'?'<p class="note" style="padding:4px 16px 0">あなたがフォローしていない人からの最初のメッセージです。許可するまで、相手にはあなたが読んだかは伝わらず、通知に名前も中身も出ません。</p>':''}
     <div id="dm-push" class="dm-push"></div><div id="dm-list"><p class="empty">読み込み中…</p></div>`;
   V.querySelectorAll('[data-dmk]').forEach(b=>b.onclick=()=>{if(b.dataset.dmk===dmKind())return;try{sessionStorage.setItem('pcdmk',b.dataset.dmk)}catch(e){}haptic();dmListView()});
+  {const rb=document.getElementById('dm-reqb');if(rb)rb.onclick=()=>{try{sessionStorage.setItem('pcdmk',dmKind()==='req'?'dm':'req')}catch(e){}dmListView()}}
   const prof=await twAuth();if(keyOf(cur)!=='messages')return;
   const box=document.getElementById('dm-list');if(!box)return;
   if(!prof){V.querySelector('.dm-top').remove();dmNeedLogin(prof);return}
@@ -118,6 +121,8 @@ async function dmListView(){
   const here=cur;let last='';
   const fill=async()=>{
     const j=await authFetch('/api/dm?kind='+kind);if(cur!==here||!document.getElementById('dm-list'))return;
+    /* メッセージのリクエスト（知らない人からの最初のメッセージ）：数があるときだけ入口を出す */
+    {const rb=document.getElementById('dm-reqb');if(rb){rb.hidden=!(j.requests>0)&&kind!=='req';rb.textContent=kind==='req'?'← メッセージに戻る':`メッセージのリクエスト（${j.requests}件）`}}
     const sig=JSON.stringify(j.convs);if(sig===last)return;last=sig;
     box.innerHTML=j.convs.length?j.convs.map(c=>{
       const u=c.members[0]||{handle:'',name:'（退会したユーザー）'};
@@ -188,7 +193,8 @@ function dmBubbles(msgs,group,prevAt){
     const d=dmDay(m.created_at);if(d!==pd){out+=`<div class="dm-day"><span>${d}</span></div>`;pd=d}
     const g=group&&!m.mine;
     out+=`<div class="dm-m${m.mine?' me':''}${g?' dm-g':''}" data-id="${m.id}"${g?` data-u="${esc(m.user?m.user.handle:'')}"`:''}>${g?dmHead(m):''}
-      ${m.hid?dmHidHTML(m):`${m.body?`<div class="dm-b" data-notr>${esc(m.body).replace(/\n/g,'<br>')}</div>`:''}${m.att&&typeof attHTML==='function'?attHTML(m.att):''}`}<div class="dm-tm">${dmTime(m.created_at)}</div></div>`;
+      ${m.quote&&!m.hid?`<button class="dm-q" data-qid="${m.quote.id}">${m.quote.gone?'（消えたメッセージ）':`<b data-notr>${esc(m.quote.name)}</b><span data-notr>${m.quote.hid?'（表示できないメッセージ）':esc(m.quote.body)}</span>`}</button>`:''}
+      ${m.hid?dmHidHTML(m):`${m.body?`<div class="dm-b" data-notr>${esc(m.body).replace(/\n/g,'<br>')}</div>`:''}${m.att&&typeof attHTML==='function'?attHTML(m.att):''}`}<div class="dm-tm">${dmTime(m.created_at)}${m.hid?'':` <button class="dm-rp" data-rp="${m.id}" data-rpn="${esc(m.mine?'あなた':m.user?m.user.name:'')}" data-rpb="${esc(String(m.body||'').slice(0,60))}" aria-label="このメッセージに返信">返信</button>`}</div></div>`;
   }
   return out;
 }
@@ -242,6 +248,18 @@ async function dmTalkView(o){
       <div class="dm-warn" id="dm-warn" role="status"></div></div></div>`;
   const log=document.getElementById('dm-log'),ta=document.getElementById('dm-t'),sb=document.getElementById('dm-send'),warn=document.getElementById('dm-warn');
   dmRuns(log);dmHidBind(log,()=>convId);
+  /* メッセージのリクエスト：許可する・消す・ブロック */
+  if(j.request&&!group){const rb=document.createElement('div');rb.className='bnote dm-reqbar';rb.innerHTML=`<b>${esc(u.name)}さんからのメッセージのリクエストです</b><span>許可すると、ふつうのメッセージの一覧に入ります。</span><div class="btns"><button class="btn btn-p" data-rq="accept">許可する</button><button class="btn btn-s" data-rq="decline">削除</button><button class="btn btn-s" data-rq="block">ブロック</button></div>`;
+    log.before(rb);rb.onclick=async e=>{const b=e.target.closest('[data-rq]');if(!b)return;
+      if(b.dataset.rq==='block'){relMenu(u.handle,{},()=>nav('#/messages'));return}
+      try{await authFetch(`/api/dm/${convId}/${b.dataset.rq}`,{});if(b.dataset.rq==='accept'){rb.remove();toast('メッセージを許可しました')}else{toast('リクエストを削除しました');nav('#/messages')}}catch(err){toast(err.message)}}}
+  /* 返信の引用：「返信」を押すと入力欄の上に札。送ると reply_to。引用を押すとそのメッセージへ */
+  let rq=null;
+  const rqBox=()=>{let el=document.getElementById('dm-rq');if(!el){el=document.createElement('div');el.id='dm-rq';ta.closest('.dm-in').before(el)}
+    el.innerHTML=rq?`<span class="twc-attc">返信先：<b data-notr>${esc(rq.n)}</b><span data-notr>${esc(rq.b)}</span><button aria-label="返信をやめる" data-rqx>${SVG(I.x,13)}</button></span>`:'';
+    const x=el.querySelector('[data-rqx]');if(x)x.onclick=()=>{rq=null;rqBox()}};
+  log.addEventListener('click',e=>{const r=e.target.closest('[data-rp]');if(r){rq={id:+r.dataset.rp,n:r.dataset.rpn,b:r.dataset.rpb};rqBox();ta.focus();return}
+    const q=e.target.closest('[data-qid]');if(q){const t=log.querySelector(`.dm-m[data-id="${q.dataset.qid}"]`);if(t){t.scrollIntoView({block:'center',behavior:reduceMotion?'auto':'smooth'});t.classList.add('dm-hit');setTimeout(()=>t.classList.remove('dm-hit'),1600)}else toast('前のメッセージを読むと表示できます')}});
   if(jump){const el=log.querySelector(`[data-id="${jump}"]`);if(el){el.classList.add('dm-hit');requestAnimationFrame(()=>el.scrollIntoView({block:'center'}))}}
   /* 送信の状態：サーバーが受け取った＝「送信済み」、2人とも既読を見せる設定なら相手が読んだ＝「既読」。分からないことは書かない */
   let seen=typeof j.seen==='number'?j.seen:null;
@@ -277,7 +295,8 @@ async function dmTalkView(o){
     if(!pend||pend.v!==pk){const d=dmDraftRaw(dk);pend={v:pk,cid:d&&d.cid&&d.t.trim()===v&&!datt?d.cid:newCid()}}
     dmDraftSet(dk,ta.value,pend.cid);
     warn.textContent='送信中…';warn.classList.remove('bad');
-    try{const r=await authFetch('/api/dm/send',{...(convId?{conv:convId}:{to:u.handle}),body:v,cid:pend.cid,...(datt?{att:datt}:{})});convId=r.conv;pend=null;
+    try{const r=await authFetch('/api/dm/send',{...(convId?{conv:convId}:{to:u.handle}),body:v,cid:pend.cid,...(datt?{att:datt}:{}),...(rq&&convId?{reply_to:rq.id}:{})});convId=r.conv;pend=null;rq=null;rqBox();
+      {const rbar=document.querySelector('.dm-reqbar');if(rbar)rbar.remove()}
       if(datt){datt=null;try{sessionStorage.removeItem('pcdmatt')}catch(e){}dattBox()}
       /* 送っている間に書きかえた文は消さない */
       if(ta.value.trim()===v){ta.value='';dmDraftSet(dk,'')}check();add([r.msg],true);mark();toBottom();haptic()}

@@ -31,6 +31,8 @@ const TSLUG={'ノーマル':'normal','ほのお':'fire','みず':'water','でん
  await pg.goto('file://'+SRC+'#/');await pg.waitForTimeout(400);
  const D=await pg.evaluate((TSLUG)=>{
   const out={mons:[],types:[]};
+  /* データの日付（2026/12/01）：出典の確かめた日のいちばん新しい日。sitemap の lastmod に使う（毎日「今日」にしない） */
+  out.dataDate=Object.values(SRC).map(x=>String(x.date||'').replace(/\//g,'-')).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().pop()||'';
   const lvRange=(p,i)=>{const b=p.s[i];if(i===0)return[b+75,b+75,b+32+75];return[Math.floor((b+20)*.9),b+20,Math.floor((b+32+20)*1.1)]};
   const rowL=(q,root)=>`<a class="row" href="${root}pokemon/${q.no}/"><span class="av">${stamp(q)}</span><div class="row-m"><div class="row-t">${q.n}<span class="no">No.${String(q.dno||q.no).padStart(4,'0')}</span></div><div class="chips">${q.t.map(chip).join('')}</div></div><div class="row-n"><b>${q.bst}</b><span>合計</span></div></a>`;
   const badge=(lab,c)=>`<span class="srcb" style="--c:${c};cursor:default"><i></i>${lab}</span>`;
@@ -182,6 +184,8 @@ ${mvIds.length?`<div class="sec"><h2>よく使う技</h2></div><div class="pills
  /* サーバーのプログラム（tools/tap-worker.js）は公開しない（2026/11/05 セキュリティ対策。背面タップ連携は削除済み） */
  fs.writeFileSync(OUT+'/robots.txt',`User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
  const today=new Date().toISOString().slice(0,10);
- fs.writeFileSync(OUT+'/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u=>`<url><loc>${SITE_URL}/${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+ /* lastmod（2026/12/01）：中身が変わる日。トップ＝今日（公開のたびに変わる）、ランキング＝集計を読めたら今日・読めなければデータの日付、ほか＝データの日付（出典の確かめた日） */
+ const lm=u=>u===''?today:u==='ranking/'?(TIER&&TIER.live?today:(D.dataDate||today)):(D.dataDate||today);
+ fs.writeFileSync(OUT+'/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u=>`<url><loc>${SITE_URL}/${u}</loc><lastmod>${lm(u)}</lastmod></url>`).join('\n')}\n</urlset>\n`);
  console.log('ranking',TIER&&TIER.live?'live':'offline','pages',urls.length,'mons',D.mons.length,'counters',D.counters.length,'types',D.types.length,'builds',D.builds.length);
 })();

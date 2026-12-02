@@ -3859,3 +3859,13 @@ html.zoom-ok,html.zoom-ok body{touch-action:auto}
 .att-x{font-size:13px;color:var(--dim)}
 .twc-attc{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px solid var(--line);border-radius:12px;padding:4px 8px;margin:4px 0}
 .twc-attc button{border:0;background:transparent;color:var(--dim);display:grid;place-items:center;min-width:28px;min-height:28px}
+
+/* オフラインの知らせ（2026/12/01） */
+#offline-bar{position:sticky;top:0;z-index:60;background:var(--acc-t);color:var(--fg);font-size:13px;line-height:1.5;padding:8px 16px;border-bottom:1px solid var(--line)}
+
+/* メッセージの引用・リクエスト（2026/12/01） */
+.dm-q{display:block;max-width:100%;text-align:left;border:0;border-left:3px solid var(--acc);background:var(--acc-t);color:var(--fg);font:inherit;font-size:12px;border-radius:8px;padding:4px 8px;margin:2px 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.dm-q b{margin-right:6px}.dm-q span{color:var(--dim)}
+.dm-rp{border:0;background:transparent;color:var(--dim);font:inherit;font-size:11px;padding:2px 4px;min-height:24px;cursor:pointer}
+.dm-reqbar{margin:8px 12px;display:flex;flex-direction:column;gap:4px}.dm-reqbar span{font-size:13px;color:var(--dim)}
+.dm-reqb{display:block;margin:6px 16px 0}

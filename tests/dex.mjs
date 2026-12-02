@@ -20,25 +20,27 @@ for(const W of [390,1000,1280]){
   ok(!(await pg.evaluate(()=>document.getElementById('toast').classList.contains('on'))),W+'：通知の消える時間が変わった');
   /* 2〜5. 絞り込み・並び替え。期待値はデータから直接（判定は 02-data.js の roles()＝素早さ種族値100以上） */
   const R=await pg.evaluate(async()=>{const r={},sel=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event(id==='dq'?'input':'change'))};
+    /* 41匹目からは次の処理で足す（2026/12/01 速さの監査）。数・並びを見る前に1回待つ */
+    const tick=()=>new Promise(r=>setTimeout(r,30));
     const names=()=>[...document.querySelectorAll('#dl a.row')].map(e=>e.getAttribute('href').replace('#/p/',''));
     const cnt=()=>+document.querySelector('.dx-cnt b').textContent.replace('匹','');
     const fast=P.filter(p=>p.s[5]>=100);
-    document.querySelector('#pills [data-r="高速"]').click();
+    document.querySelector('#pills [data-r="高速"]').click();await tick();
     r.fast=cnt()===fast.length&&P.every(p=>p.roles.includes('高速')===(p.s[5]>=100));
     r.fastOrder=names().join()===fast.map(p=>String(p.no)).join();
     r.desc=/高速（素早さ種族値が100以上）/.test(document.querySelector('.dx-cond').textContent)&&document.querySelector('#pills [data-r="高速"]').title==='高速（素早さ種族値が100以上）';
-    document.querySelector('#pills [data-r=""]').click();sel('ds','5');
+    document.querySelector('#pills [data-r=""]').click();sel('ds','5');await tick();
     const bySpd=[...P].sort((a,b)=>b.s[5]-a.s[5]);
     r.sort=cnt()===P.length&&names().join()===bySpd.map(p=>String(p.no)).join();
-    document.querySelector('#pills [data-r="高速"]').click();
+    document.querySelector('#pills [data-r="高速"]').click();await tick();
     r.both=cnt()===fast.length&&names().join()===[...fast].sort((a,b)=>b.s[5]-a.s[5]).map(p=>String(p.no)).join()&&/絞り込んだ中で並び替え/.test(document.querySelector('.dx-cond').textContent);
-    sel('dt','ほのお');
+    sel('dt','ほのお');await tick();
     const ft=[...fast].filter(p=>p.t.includes('ほのお')).sort((a,b)=>b.s[5]-a.s[5]);
     r.type=cnt()===ft.length&&names().join()===ft.map(p=>String(p.no)).join();
-    sel('dq','リザ');
+    sel('dq','リザ');await tick();
     const fq=ft.filter(p=>nmHit(p,'リザ'));
     r.name=fq.length>0&&cnt()===fq.length&&names().join()===fq.map(p=>String(p.no)).join();
-    sel('dq','');sel('dt','');document.querySelector('#pills [data-r=""]').click();sel('ds','no');
+    sel('dq','');await tick();sel('dt','');await tick();document.querySelector('#pills [data-r=""]').click();sel('ds','no');await tick();
     r.reset=cnt()===P.length&&names()[0]===String(P[0].no);
     /* 出典の札：SRC.stats の名前・確認の状況（LV）・日付と同じ */
     const s=document.querySelector('.dx-src .srcb-l');

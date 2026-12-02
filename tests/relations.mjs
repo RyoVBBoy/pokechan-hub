@@ -153,6 +153,39 @@ await call('/api/me/relation',TK.sakura,{handle:'troll',kind:'mute'}); /* 5. の
   const k3=await up();clock+=16e3;const long=await call('/api/notes',TK.mio,{body:'長い説明',media:[k3],alts:{[k3]:'あ'.repeat(500)}});
   ok(long[0]===200&&(await call('/api/notes/'+long[1].id,TK.mio))[1].note.media[0].a.length<=200,'説明は200字まで')}
 
+/* 19. メッセージのリクエスト・返信の引用・検索のそろえ方（2026/12/01） */
+{TK.stranger=await tok('uG');await call('/api/me',TK.stranger,{handle:'stranger',name:'しらないひと',bio:'',agree:true});
+  TK.fan=await tok('uH');await call('/api/me',TK.fan,{handle:'fan',name:'ファン',bio:'',agree:true});
+  const s1=await call('/api/dm/send',TK.stranger,{to:'mio',body:'はじめまして、ガブリアスの型を教えてください'});ok(s1[0]===200,'知らない人からも送れる（受け取る設定がだれでもなら）');
+  let [,j]=await call('/api/dm?kind=dm',TK.mio);ok(!j.convs.some(c=>c.members.some(m=>m.handle==='stranger'))&&j.requests===1,'フォローしていない人からはリクエストに入る '+JSON.stringify({r:j.requests}));
+  [,j]=await call('/api/dm?kind=req',TK.mio);ok(j.convs.length===1&&j.convs[0].members[0].handle==='stranger','リクエストの一覧');
+  const un=(await call('/api/dm/unread',TK.mio))[1].unread;
+  [,j]=await call('/api/dm/with/stranger',TK.mio);ok(j.request===true,'会話の画面にリクエストの印');
+  ok((await call('/api/dm/unread',TK.mio))[1].unread===un,'リクエストは読んでいない数に入れない');
+  ok((await call(`/api/dm/${s1[1].conv}/accept`,TK.stranger,{}))[0]===404,'送った側は許可できない（自分のリクエストではない）');
+  ok((await call(`/api/dm/${s1[1].conv}/accept`,TK.mio,{}))[0]===200,'許可できる');
+  [,j]=await call('/api/dm?kind=dm',TK.mio);ok(j.convs.some(c=>c.members.some(m=>m.handle==='stranger'))&&j.requests===0,'許可するとふつうの一覧に');
+  const s2=await call('/api/dm/send',TK.fan,{to:'mio',body:'こんにちは'});
+  ok((await call(`/api/dm/${s2[1].conv}/decline`,TK.mio,{}))[0]===200,'リクエストを消せる');
+  [,j]=await call('/api/dm?kind=req',TK.mio);ok(!j.convs.length,'消すと一覧から外れる');
+  await call('/api/dm/send',TK.fan,{to:'mio',body:'もう一度送ります'});
+  [,j]=await call('/api/dm?kind=req',TK.mio);ok(j.convs.length===1,'また届いたらリクエストに戻る（黙って消えない）');
+  await call('/api/follow',TK.mio,{handle:'outsider'});
+  const s3=await call('/api/dm/send',TK.outsider,{to:'mio',body:'フォローありがとう'});
+  [,j]=await call('/api/dm?kind=dm',TK.mio);ok(j.convs.some(c=>c.id===s3[1].conv),'フォローしている人からのメッセージはふつうの一覧');
+  const q1=await call('/api/dm/send',TK.mio,{conv:s1[1].conv,body:'いいですよ',reply_to:s1[1].msg.id});ok(q1[0]===200,'引用して返信');
+  [,j]=await call('/api/dm/with/mio',TK.stranger);const qm=j.msgs.find(m=>m.id===q1[1].msg.id);
+  ok(qm&&qm.quote&&qm.quote.id===s1[1].msg.id&&qm.quote.body.startsWith('はじめまして')&&qm.quote.name==='あなた','引用の中身が返る '+JSON.stringify(qm&&qm.quote));
+  ok((await call('/api/dm/send',TK.mio,{conv:s1[1].conv,body:'x',reply_to:s3[1].msg.id}))[0]===400,'ほかの会話のメッセージは引用できない');
+  await call('/api/me/relation',TK.stranger,{handle:'mio',kind:'block'});
+  [,j]=await call('/api/dm/with/stranger',TK.mio);const q2=j.msgs.find(m=>m.id===q1[1].msg.id);
+  ok(q2&&q2.quote&&q2.quote.hid&&q2.quote.body==='','引用先がブロックの関係なら中身を出さない '+JSON.stringify(q2&&q2.quote));
+  await call('/api/me/relation',TK.stranger,{handle:'mio',kind:'none'});
+  [,j]=await call('/api/dm/search?q='+encodeURIComponent('がぶりあす'),TK.mio);ok(j.results.some(r=>r.body.includes('ガブリアス')),'メッセージの検索：ひらがなでカタカナが見つかる');
+  [,j]=await call('/api/dm/search?q='+encodeURIComponent('ＧＡＢＵ'),TK.mio);ok(Array.isArray(j.results),'全角の英字でも落ちない');
+  clock+=16e3;await call('/api/notes',TK.mio,{body:'メガガブリアスZの型 #構築'});
+  [,j]=await call('/api/search?q='+encodeURIComponent('がぶりあすｚ'),TK.ren);ok(j.notes.some(n=>n.body.includes('メガガブリアスZ')),'投稿の検索：ひらがな・全角でも見つかる')}
+
 const b=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{});
 const FB_APP=`export const initializeApp=c=>({c});`;
 const FB_AUTH=`const who=localStorage.getItem('fakeuser');let user=who?{uid:who,email:who+'@example.com',getIdToken:async()=>window.__TOKS[who]}:null;const cbs=[];

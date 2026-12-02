@@ -5,7 +5,8 @@ const PUSH={sub:null,ready:false};
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const isStandalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 const pushSupported=()=>location.protocol==='https:'&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
-if(location.protocol==='https:'&&'serviceWorker' in navigator)
+/* オフライン（2026/12/01）のため、https のほか localhost（確かめる用）でも登録する。file:// では登録しない */
+if(window.isSecureContext&&location.protocol!=='file:'&&'serviceWorker' in navigator)
   navigator.serviceWorker.register('sw.js').then(r=>r.pushManager?r.pushManager.getSubscription():null).then(s=>{PUSH.sub=s||null;PUSH.ready=true}).catch(()=>{PUSH.ready=true});
 const u8=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
 async function pushOn(){
@@ -65,3 +66,15 @@ function pushRow(el,compact,list){
     else{try{await authFetch('/api/me/push/test',{});toast('テスト通知を送りました')}catch(err){toast(err.message)}}
     pushRow(el,compact)};
 }
+
+/* オフラインの知らせ（2026/12/01）：つながっていないときは画面の上に1行。図鑑・計算などは使える、投稿・メッセージ・集計は使えないと書く。
+   送れなかった投稿・メッセージは書きかけとして残る（送れたと出さない） */
+function offlineBar(){
+  const off=navigator.onLine===false;let el=document.getElementById('offline-bar');
+  if(!off){if(el)el.remove();document.documentElement.classList.remove('is-off');return}
+  if(!el){el=document.createElement('div');el.id='offline-bar';el.setAttribute('role','status');document.body.prepend(el)}
+  el.textContent='オフラインです。図鑑・ダメージ計算・タイプ相性・比較・育成・お気に入り・メモは使えます。投稿・メッセージ・使用率の読み込みはできません（書いたものは残ります）。';
+  document.documentElement.classList.add('is-off');
+}
+addEventListener('online',offlineBar);addEventListener('offline',offlineBar);
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',offlineBar);else offlineBar();

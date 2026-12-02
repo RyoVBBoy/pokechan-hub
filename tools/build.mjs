@@ -40,16 +40,28 @@ const jsName = `assets/app.${hash(js)}.js`, cssName = `assets/app.${hash(css)}.c
 fs.writeFileSync(path.join(DIST, jsName), js);
 fs.writeFileSync(path.join(DIST, cssName), css);
 if (!shell.includes('__JS__') || !shell.includes('__CSS__')) throw new Error('src/index.html に __JS__ / __CSS__ がありません');
-fs.writeFileSync(path.join(DIST, 'index.html'), shell.replace('<script src="__JS__"></script>', cfgTag + `<script src="${jsName}"></script>`).replace('__CSS__', cssName));
+/* 収録ポケモンの数（2026/12/01）：手で書かず、02-data.js の RAWDATA の行の数から入れる */
+const NMON = (() => { const m = fs.readFileSync(path.join(SRC, 'js/02-data.js'), 'utf8').match(/const RAWDATA=`([\s\S]*?)`/); if (!m) throw new Error('02-data.js の RAWDATA が見つかりません'); return m[1].trim().split('\n').length; })();
+if (!shell.includes('__NMON__')) throw new Error('src/index.html に __NMON__ がありません');
+fs.writeFileSync(path.join(DIST, 'index.html'), shell.replace('__NMON__', String(NMON)).replace('<script src="__JS__"></script>', cfgTag + `<script src="${jsName}"></script>`).replace('__CSS__', cssName));
 
 // 1ファイル版（オフラインで開いて確かめる用）。公開しない（中に大きなスクリプトがあり、下のセキュリティの決まりに合わないため）＝ out/ に置く
 fs.mkdirSync(path.join(ROOT, 'out'), { recursive: true });
-const single = shell.replace('<link rel="stylesheet" href="__CSS__">', `<style>${css}</style>`).replace('<script src="__JS__"></script>', cfgTag + `<script>${js}</script>`);
+const single = shell.replace('__NMON__', String(NMON)).replace('<link rel="stylesheet" href="__CSS__">', `<style>${css}</style>`).replace('<script src="__JS__"></script>', cfgTag + `<script>${js}</script>`);
 fs.writeFileSync(path.join(ROOT, 'out/single.html'), single);
 
 // src/static の中身（通知の受け取り sw.js・ホーム画面用の manifest とアイコン）はそのまま dist に置く
 const ST = path.join(SRC, 'static');
 if (fs.existsSync(ST)) for (const f of fs.readdirSync(ST)) fs.copyFileSync(path.join(ST, f), path.join(DIST, f));
+// オフライン（2026/12/01）：sw.js に、この版の画面の部品の一覧と版の印を入れる（版が変わると古い保存を消す）
+{const swp = path.join(DIST, 'sw.js');
+  if (fs.existsSync(swp)) {
+    const shellFiles = ['./', 'index.html', jsName, cssName, 'manifest.webmanifest', 'logo.png', 'icon-192.png'].filter(f => f === './' || fs.existsSync(path.join(DIST, f)));
+    const ver = hash(jsName + cssName + fs.readFileSync(path.join(DIST, 'index.html'), 'utf8'));
+    const t = fs.readFileSync(swp, 'utf8');
+    if (!t.includes('__SW_VER__') || !t.includes('__SW_SHELL__')) throw new Error('sw.js に __SW_VER__ / __SW_SHELL__ がありません');
+    fs.writeFileSync(swp, t.replace('__SW_VER__', ver).replace('__SW_SHELL__', JSON.stringify(shellFiles)));
+  }}
 
 // _headers（Cloudflare Pages）：キャッシュ＋セキュリティの決まり（2026/11/05 セキュリティ対策）
 //   /__/（Firebase のログインの窓口を取り次ぐ所）は Firebase 自身の決まりで動くので、ここの決まりを外す（自分のページの中に埋め込まれるため）

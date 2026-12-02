@@ -9,6 +9,7 @@ function dxCond(){const f=[];if(dq.q.trim())f.push(L(`名前「${dq.q.trim()}」
   const so=dq.sort==='no'?L('図鑑番号順','Pokédex order'):dq.sort==='bst'?L('合計種族値順','Base stat total'):L(`${SN[+dq.sort]}が高い順`,`${DX_SN_EN[+dq.sort]}, high to low`);
   return `<span class="dx-cond">${esc(f.length?L(`絞り込み：${f.join('・')}／並び替え：${so}（絞り込んだ中で並び替え）`,`Filter: ${f.join(', ')} / Sort: ${so} (within the filtered list)`):L(`並び替え：${so}`,`Sort: ${so}`))}</span>`}
 let DX_EVN=0;
+let DX_TOK=0;
 function dex(){
   setHeader('図鑑');
   if(typeof toastDropOld==='function')toastDropOld();
@@ -24,15 +25,20 @@ function dex(){
   <div class="pills" id="pills">${[['','すべて'],...RDESC.map(r=>[r[0],r[0]])].map(([r,l])=>`<button class="pill" data-r="${r}" aria-pressed="false"${r?` title="${esc(dxRoleDesc(r))}"`:''}>${l}</button>`).join('')}</div>
   <div id="dl"></div>`;
   document.getElementById('ds').value=dq.sort;
+  /* 2026/12/01 速さの監査：はじめの40匹だけ先に描き、残りは次の処理で足す（画面の切りかえを早く）。
+     打ち直したら前の続きは捨てる（DX_TOK）。前に見ていた位置へ戻るときは、全部を先に描く（位置を戻せるように） */
   const upd=()=>{
+    const tok=++DX_TOK,back=typeof scrollMem!=='undefined'&&(scrollMem[cur]||0)>0;
     const q=dq.q.trim();
     let l=P.filter(p=>(!q||nmHit(p,q))&&(!dq.type||p.t.includes(dq.type))&&(!dq.role||p.roles.includes(dq.role)));
     if(dq.sort==='bst')l=[...l].sort((a,b)=>b.bst-a.bst);
     else if(dq.sort!=='no')l=[...l].sort((a,b)=>b.s[dq.sort]-a.s[dq.sort]);
-    const m=dq.sort==='no'||dq.sort==='bst'?null:+dq.sort;
+    const m=dq.sort==='no'||dq.sort==='bst'?null:+dq.sort,first=back?l.length:40;
     document.getElementById('dl').innerHTML=l.length
-      ?`<div class="dx-meta"><p class="dx-cnt"><b>${l.length}匹</b>${dxCond()}</p><div class="dx-src"><span class="dx-src-k">${L('データの出典','Data source')}</span>${srcBadge('stats',null,{long:true})}<span class="dx-src-d">${esc(L(`${LV[lvOf('stats').lv][0]}＝${LV[lvOf('stats').lv][2]}。押すと出典の名前とくわしい説明が出ます。`,`${EN[LV[lvOf('stats').lv][0]]||LV[lvOf('stats').lv][0]} = ${EN[LV[lvOf('stats').lv][2]]||'how this data was checked'}. Tap for the source names and details.`))}</span></div></div>`+l.map(p=>rowP(p,m,{fav:true})).join('')
+      ?`<div class="dx-meta"><p class="dx-cnt"><b>${l.length}匹</b>${dxCond()}</p><div class="dx-src"><span class="dx-src-k">${L('データの出典','Data source')}</span>${srcBadge('stats',null,{long:true})}<span class="dx-src-d">${esc(L(`${LV[lvOf('stats').lv][0]}＝${LV[lvOf('stats').lv][2]}。押すと出典の名前とくわしい説明が出ます。`,`${EN[LV[lvOf('stats').lv][0]]||LV[lvOf('stats').lv][0]} = ${EN[LV[lvOf('stats').lv][2]]||'how this data was checked'}. Tap for the source names and details.`))}</span></div></div>`+l.slice(0,first).map(p=>rowP(p,m,{fav:true})).join('')
       :`<p class="empty">条件に合うポケモンがいません。<br>検索語や絞り込みを変えてください。</p>`;
+    if(l.length>first)setTimeout(()=>{if(tok!==DX_TOK)return;const dl=document.getElementById('dl');if(!dl)return;
+      dl.insertAdjacentHTML('beforeend',l.slice(first).map(p=>rowP(p,m,{fav:true})).join(''))},0);
   };
   /* 操作の回数（2026/11/12）：検索・絞り込み・並び替えを使ったら、この表示で1回だけ数える（検索語は送らない） */
   const dxv=++DX_EVN,dxEv=()=>{if(typeof evCount==='function')evCount('dex_find','v'+dxv)};

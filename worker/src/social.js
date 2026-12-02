@@ -10,6 +10,8 @@
 const NOTE_MAX=140,PAGE=20;
 /* 投稿に付けられるゲーム（サーバーが決める一覧。ゲームを足すときはここと 27-games.js の GAMES に足す） */
 const NOTE_GAMES=['pokechamp',''];
+/* 検索用にそろえた本文（全角半角・カタカナ→ひらがな・小文字。dm.js の dmNorm と同じ）。前からの投稿は空で、本文の小文字で探す */
+const noteNorm=t=>String(t||'').normalize('NFKC').replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).toLowerCase();
 /* ?game= でしぼる（無ければしぼらない）。おかしな値は null */
 /* ゲームのデータの添付（2026/12/01、多ゲームの段取り3）：投稿・メッセージに付ける、変えられない写し。
    {game, kind, v（版）, data}。ゲームごと・種類ごとに、受けてよい版と中身の確かめ方を ATT_KINDS に書く（サーバーが決める）。
@@ -86,7 +88,7 @@ async function socialInit(db){
   /* あとから足した列（返信・リポスト）。すでにあるときのエラーは無視する */
   /* tool＝運営の Tips が紹介するツール（tips.js、2026/11/16） */
   /* game＝どのゲームの投稿か（2026/12/01 監査・多ゲームの準備）。前からの投稿はポケモンチャンピオンズ。'' はゲームによらない共通の投稿 */
-  for(const c of ['reply_to INTEGER DEFAULT 0','repost_of INTEGER DEFAULT 0','replies INTEGER DEFAULT 0','reposts INTEGER DEFAULT 0','link TEXT','tool TEXT',"game TEXT DEFAULT 'pokechamp'",'att TEXT']){
+  for(const c of ['reply_to INTEGER DEFAULT 0','repost_of INTEGER DEFAULT 0','replies INTEGER DEFAULT 0','reposts INTEGER DEFAULT 0','link TEXT','tool TEXT',"game TEXT DEFAULT 'pokechamp'",'att TEXT','bnorm TEXT']){
     try{await db.prepare(`ALTER TABLE notes ADD COLUMN ${c}`).run()}catch(e){}}
   /* プロフィールの写真（media の鍵。2026/11/03） */
   try{await db.prepare(`ALTER TABLE users ADD COLUMN avatar TEXT`).run()}catch(e){}
@@ -250,7 +252,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     if(to&&!pa)return J({error:'返信先の投稿が見つかりません（削除された可能性があります）。'},404);
     if(pa&&await relBlocked(db,meUid,pa.uid))return J({error:REL_BLOCKED,blocked:true},403);
     const paQuiet=pa&&await relQuiet(db,pa.uid,meUid);
-    const r=await db.prepare(`INSERT OR IGNORE INTO notes(uid,body,created_at,ip,reply_to,media,game,cid,att) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null,game,cid,ac.att?JSON.stringify(ac.att):null).first();
+    const r=await db.prepare(`INSERT OR IGNORE INTO notes(uid,body,created_at,ip,reply_to,media,game,cid,att,bnorm) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null,game,cid,ac.att?JSON.stringify(ac.att):null,noteNorm(text)).first();
     if(!r){const d=cid&&await db.prepare(`SELECT id FROM notes WHERE uid=? AND cid=?`).bind(meUid,cid).first();return d?J({ok:true,id:d.id,dup:true}):J({error:'投稿できませんでした。もう一度お試しください。'},500)}
     if(r&&med.length)await mediaAttach(db,meUid,med.map(x=>x.k),r.id);
     const tg=tagsOf(text);if(r&&tg.length)await db.batch(tg.map(t=>db.prepare(`INSERT OR IGNORE INTO note_tags(tag,note_id,created_at) VALUES(?,?,?)`).bind(t,r.id,now)));
@@ -492,7 +494,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     if(tag)r=await db.prepare(`SELECT ${NOTE_COLS} FROM note_tags g JOIN notes n ON n.id=g.note_id ${NOTE_JOIN}
       WHERE g.tag=?3 AND n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before,tag[1].normalize('NFKC').toLowerCase()).all();
     else r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN}
-      WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} AND instr(lower(n.body),lower(?3))>0 ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before,q).all();
+      WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} AND (instr(COALESCE(n.bnorm,''),?4)>0 OR instr(lower(n.body),lower(?3))>0) ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before,q,noteNorm(q)).all();
     let users=[];
     if(!tag&&before>=9e15){const like='%'+q.replace(/[%_\\]/g,c=>'\\'+c)+'%';
       users=(await db.prepare(`SELECT handle,name,bio,avatar,private,uid=?2 AS me,EXISTS(SELECT 1 FROM follows f WHERE f.src=?2 AND f.dst=users.uid AND f.ok=1) AS followed,${CARDVIS('users','?2')} AS card,${OFFX('users')} AS off FROM users WHERE banned=0 AND NOT EXISTS(SELECT 1 FROM user_rel br WHERE br.kind='block' AND ((br.uid=?2 AND br.target=users.uid) OR (br.uid=users.uid AND br.target=?2))) AND (name LIKE ?1 ESCAPE '\\' OR handle LIKE ?1 ESCAPE '\\') LIMIT 5`).bind(like,meUid).all()).results

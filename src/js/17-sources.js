@@ -4,7 +4,7 @@ const SRC={
  stats:{name:'種族値・タイプ',lv:'single',date:'2026/10/18',per:['t','s'],src:[['PokeTools（Champions図鑑）',null],['PokeAPI','https://pokeapi.co/']],
   note:'2026/10/18 の照合（そのときの収録208匹）ですべての値が一致しましたが、PokeToolsはPokeAPIのデータをもとにしているため、独立した確認にはなりません。Champions独自の調整があっても反映されていない可能性があります。'},
  learn:{name:'覚える技・特性',lv:'multi',date:'2026/10/28',per:['a','m'],src:[['Pokémon Showdown（Champions用データ）','https://github.com/smogon/pokemon-showdown'],['PokeAPI（日本語名）','https://pokeapi.co/']],
-  note:'Pokémon ShowdownのChampions用の習得技リスト（変化技を含む全技）と、収録ポケモン264匹の一覧を使っています。技の性能はゲーム内で書き写した510技と照らし合わせ、504技が一致しました（PPなどが違った5技はゲーム内の値を採用）。効果の説明は当サイトがデータからまとめた文章です。'},
+  note:'Pokémon ShowdownのChampions用の習得技リスト（変化技を含む全技）と、収録ポケモン'+P.length+'匹の一覧を使っています。技の性能はゲーム内で書き写した510技と照らし合わせ、504技が一致しました（PPなどが違った5技はゲーム内の値を採用）。効果の説明は当サイトがデータからまとめた文章です。'},
  movedata:{name:'技のタイプ・分類・威力・命中・PP',lv:'ingame',date:'2026/10/19',src:[['ゲーム内の技の説明（510技を書き写し）',null],['PokeAPI（510技に含まれない技のみ）','https://pokeapi.co/']],
   note:'ゲーム画面から書き写した510技の値を使っています。本編シリーズ（PokeAPI）と比べると、威力・命中・タイプが違う技が約20個（例：きりさく 70→80、スターアサルト 150→170、トラバサミ くさ→はがね）、PPは412技で違いました。書き写しの際の入力ミスがあれば、見つけしだい直します。'},
  typechart:{name:'タイプ相性',lv:'single',date:'2026/10/18',src:[['本編シリーズの相性表（第6世代以降・フェアリーを含む）',null]],
