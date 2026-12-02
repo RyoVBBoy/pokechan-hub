@@ -30,7 +30,7 @@ async function page(W){
     if(p==='/api/follow'){const bd=JSON.parse(r.request().postData()||'{}');return J({ok:true,followed:bd.on!==false,requested:false,followers:343})}
     return r.abort()});
   return pg}
-const open=async(pg,h)=>{await pg.evaluate(h=>{location.hash='#/u/'+h},h);await pg.locator('.gkp-hd').filter({hasText:'@'+h}).waitFor({timeout:8000})};
+const open=async(pg,h)=>{await pg.evaluate(h=>{location.hash='#/u/'+h},h);await pg.locator('.gkp-hd').filter({hasText:'@'+h}).waitFor({timeout:8000});await pg.waitForTimeout(450)};
 const layout=(pg,root)=>pg.evaluate(root=>{const R=document.querySelector(root);const Q=s=>[...R.querySelectorAll(s)];
   return{over:document.documentElement.scrollWidth>innerWidth+1||document.body.scrollWidth>innerWidth+1,
     clip:Q('b,small,span,em,h2,h3,button').filter(e=>e.children.length===0&&e.textContent.trim()&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=='visible').map(e=>e.textContent),
