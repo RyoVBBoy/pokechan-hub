@@ -92,8 +92,11 @@ function dpEvidenceHTML(p){
 function dpQuickTypes(p){
   const a=T.map(t=>[t,mult(t,p.t)]);
   const groups=[[4,'4倍弱点'],[2,'2倍弱点'],[0,'無効']];
-  return '<section class="dp-sec"><h3 class="dp-st">タイプ相性の要点</h3>'+groups.map(([v,label])=>'<p><b>'+label+'</b>：'+(a.filter(x=>x[1]===v).map(x=>esc(x[0])).join('・')||'なし')+'</p>').join('')+'<p class="dp-fn">タイプのみの倍率。特性・持ち物・技の効果は別です。</p></section>';
+  return `<section class="dp-sec dp-quick"><h3 class="dp-st">タイプ相性の要点</h3>
+    <dl>${groups.map(([v,label])=>`<div><dt>${label}</dt><dd class="chips">${dpTyA(a.filter(([,m])=>m===v).map(([t])=>t))||'なし'}</dd></div>`).join('')}</dl>
+    <p class="dp-fn">タイプのみの倍率。特性・持ち物・技の効果は別です。</p></section>`;
 }
+const dpJump=(tab,label,target='')=>`<button type="button" data-dpgo="${tab}"${target?` data-dptarget="${target}"`:''}>${label}<span aria-hidden="true">›</span></button>`;
 function dpOverviewHTML(p,g){
   const evidence=dpEvidenceHTML(p);
   const overviewPros=evidence.strengths;
@@ -106,21 +109,21 @@ function dpOverviewHTML(p,g){
   if(base)forms=`<section class="dp-sec"><h3 class="dp-st">メガシンカで変わるところ</h3><p>タイプ：${esc(dpList(base.t))} → ${esc(dpList(p.t))}。特性：${esc(ABN[p.ab]||p.ab)}。</p>
     <a class="dp-link" href="#/p/${base.no}"><span>元の姿（${esc(base.n)}）</span><span aria-hidden="true">›</span></a></section>`;
   else if(g.megas.length)forms=`<section class="dp-sec"><h3 class="dp-st">ほかの姿</h3>${g.megas.map(({m,stone})=>{const tc=m.t.join()!==p.t.join();
-    return `<a class="dp-form" href="#/p/${m.no}"><span class="av">${stamp(m)}</span><span class="dp-form-m"><span class="dp-form-n">${nm(m)}</span><span class="dp-form-s">${esc(ITEMN[stone]||'メガストーン')}でメガシンカ・合計 ${p.bst}→${m.bst}${tc?`・${esc(dpList(m.t))}タイプに`:''}・特性 ${esc(ABN[m.ab]||m.ab)}</span></span><span class="dp-li-c" aria-hidden="true">›</span></a>`}).join('')}
+    return `<a class="dp-form" href="#/p/${m.no}"><span class="av" aria-hidden="true">${typeEmblem(m)}</span><span class="dp-form-m"><span class="dp-form-n">${nm(m)}</span><span class="dp-form-s">${esc(ITEMN[stone]||'メガストーン')}でメガシンカ・合計 ${p.bst}→${m.bst}${tc?`・${esc(dpList(m.t))}タイプに`:''}・特性 ${esc(ABN[m.ab]||m.ab)}</span></span><span class="dp-li-c" aria-hidden="true">›</span></a>`}).join('')}
     <p class="dp-fn">1回の対戦でメガシンカできるのは1匹だけです。</p></section>`;
   /* 英語のときは文が日本語だけと知らせる（攻略ガイドと同じ、英語は未翻訳） */
   const en=typeof LANG!=='undefined'&&LANG==='en';
   return `${en?'<p class="note" style="padding:12px 16px 0">This overview is currently available in Japanese only.</p>':''}<div class="dp-ov" data-notr>
+    ${dpQuickTypes(p)}
+    <nav class="dp-jumps" aria-label="概要から詳しい項目へ">
+      ${dpJump(4,'型・育成')}${dpJump(5,'対策')}${dpJump(2,'タイプ相性')}
+      ${dpJump(3,'特性','dp-abilities')}${dpJump(3,'覚える技','dp-learnset')}${dpJump(1,'種族値・実数値')}
+    </nav>
     <section class="dp-intro"><h2 class="dp-ov-h">${esc(p.n)}はどんなポケモン？</h2><p class="dp-lead">${evidence.headline}</p></section>
     ${overviewPros.length?`<section class="dp-sec"><h3 class="dp-st"><i class="dp-dot is-good" aria-hidden="true"></i>強いところ</h3><div class="dp-list">${overviewPros.slice(0,3).map(([t,d])=>li(esc(t),d)).join('')}</div></section>`:''}
     ${cautions.length?`<section class="dp-sec"><h3 class="dp-st"><i class="dp-dot is-bad" aria-hidden="true"></i>注意するポイント</h3><div class="dp-list">${cautions.slice(0,2).map(([t,d])=>li(esc(t),d)).join('')}</div></section>`:''}
-    ${dpQuickTypes(p)}
-    <section class="dp-sec"><h3 class="dp-st">くわしく見る</h3><nav class="dp-nav" aria-label="ほかのタブへ">
-      <button type="button" class="dp-link" data-dpgo="4"><span>型・育成<small>使われている型と、計算で組んだ型</small></span><span aria-hidden="true">›</span></button>
-      <button type="button" class="dp-link" data-dpgo="2"><span>相性<small>受けるとき・攻めるときのタイプ相性</small></span><span aria-hidden="true">›</span></button>
-      <button type="button" class="dp-link" data-dpgo="5"><span>対策<small>相手にいるときの崩し方</small></span><span aria-hidden="true">›</span></button></nav></section>
     ${forms}
-    <details class="dp-sec"><summary class="dp-st">特性・技・能力の詳しい根拠を見る</summary>${evidence.html}</details>
+    <details class="dp-sec dp-evidence"><summary>特性・技・能力の詳しい根拠を見る</summary>${evidence.html}</details>
     <p class="dp-fn dp-fn-end">この概要は、当サイトのデータ（種族値・タイプ相性・覚える技・特性）から当サイトが組み立てたものです。</p></div>`;
 }
 /* ---- 3. 相性（攻めるとき）：タイプ一致技で弱点を突けるタイプ・半減以下のタイプ・いまの型の技の範囲 ---- */
@@ -180,7 +183,7 @@ function dpBuildsHTML(p,g){
     <div class="dp-bsec"><h3>当サイトが計算で組んだ提案（${f==='double'?'ダブル':'シングル'}）</h3>
       ${calc.length?calc.map(s=>g.setHTML(s,idx(s))).join(''):'<p class="note" style="padding:0">この形式の提案はありません。</p>'}</div>
     <div class="dp-bsec"><h3>自分で組む</h3><p class="note" style="padding:0">性格・能力ポイント・持ち物・特性・技4つは、パーティの育成の画面で決めます。実数値は「能力」タブでも試せます。</p>
-      <div class="btns" style="flex-wrap:wrap"><button class="btn btn-p" data-dpcustom>パーティに入れて育成を決める</button><button class="btn btn-s" data-dpgo-stats>能力タブで実数値を試す</button></div></div>
+      <div class="btns" style="flex-wrap:wrap"><button class="btn btn-p" data-dpcustom>パーティに入れて育成を決める</button><button class="btn btn-s" data-dpgo="1" data-dptarget="dp-real">能力タブで実数値を試す</button></div></div>
     ${g.partners.length?`<div class="dp-bsec"><h3>相性のいい味方の例</h3><p class="note" style="padding:0">${esc(p.n)}の弱点を受けられるか、天気・トリックルームで助け合えるポケモンです（タイプと特性から計算。実際の勝ち負けまでは見ていません）。</p>
       ${g.partners.map(({q,why})=>`<a class="row" href="#/p/${q.no}"><span class="av">${stamp(q)}</span><div class="row-m"><div class="row-t">${nm(q)}</div><div class="row-s">${why.slice(0,2).join('。')}</div></div><span class="chev">${SVG(I.chev,18)}</span></a>`).join('')}</div>`:''}
     ${g.axis}`;
@@ -203,6 +206,5 @@ function dpBuildsBind(el,p,g){
     const off=document.getElementById('dp-off');if(off&&off.innerHTML)off.innerHTML=dpOffenseHTML(p,g)});
   el.querySelectorAll('[data-useset]').forEach(b=>b.onclick=()=>{const s=g.sets[+b.dataset.useset];if(s)dpToParty(p,s)});
   const c=el.querySelector('[data-dpcustom]');if(c)c.onclick=()=>dpToParty(p,null);
-  const sg=el.querySelector('[data-dpgo-stats]');if(sg)sg.onclick=()=>{const b=document.querySelector('#seg [data-i="1"]');if(b)b.click();const r=document.getElementById('dp-real');if(r)r.scrollIntoView({block:'start'})};
   el.querySelectorAll('[data-axis]').forEach(b=>b.onclick=()=>{const d=AXIS_DATA[b.dataset.axis];if(d)useTeam(d.name,d.list)});
 }
