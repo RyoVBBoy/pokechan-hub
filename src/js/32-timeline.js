@@ -272,7 +272,7 @@ const twMe=()=>typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';
 function twDraft(){const d=twDraftAll()[twMe()];return d&&d.t&&Date.now()-d.at<7*864e5?d:null}
 function twDraftSet(t,cid){const me=twMe();if(!me)return;const a=twDraftAll();
   if(t&&t.trim()){const o=a[me];a[me]={t:String(t).slice(0,400),at:Date.now(),...(cid?{cid}:o&&o.cid&&o.t===t?{cid:o.cid}:{})}}else delete a[me];
-  try{localStorage.setItem('pctwdraft',JSON.stringify(a))}catch(e){}}
+  try{localStorage.setItem('pctwdraft',JSON.stringify(a))}catch(e){storeWarn()}}
 /* この文を送るときの番号：同じ文なら前に作った番号（返事が届かなかった送信の送り直しを1件にする） */
 function twDraftCid(t){const d=twDraft();if(d&&d.cid&&d.t===t)return d.cid;
   const c=twRid();twDraftSet(t,c);return c}

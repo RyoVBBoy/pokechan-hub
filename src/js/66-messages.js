@@ -96,7 +96,7 @@ function dmDraftRaw(k){const me=typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.u
 function dmDraftGet(k){const d=dmDraftRaw(k);return d?d.t:''}
 /* cid＝その文を送ろうとしたときの番号。返事が届かないまま読み直しても、同じ文なら同じ番号で送り直す（届いていれば二重にならない） */
 function dmDraftSet(k,t,cid){const me=typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';if(!me)return;const all=dmDraftAll();const a=all[me]=all[me]||{};
-  if(t){const old=a[k];a[k]={t:String(t).slice(0,600),at:Date.now(),...(cid?{cid}:old&&old.cid&&old.t===String(t).slice(0,600)?{cid:old.cid}:{})}}else delete a[k];try{localStorage.setItem(DMD_KEY,JSON.stringify(all))}catch(e){}}
+  if(t){const old=a[k];a[k]={t:String(t).slice(0,600),at:Date.now(),...(cid?{cid}:old&&old.cid&&old.t===String(t).slice(0,600)?{cid:old.cid}:{})}}else delete a[k];try{localStorage.setItem(DMD_KEY,JSON.stringify(all))}catch(e){storeWarn()}}
 async function dmListView(){
   dmStop();setHeader('メッセージ');
   const kind=dmKind();

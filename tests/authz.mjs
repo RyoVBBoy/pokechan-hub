@@ -86,4 +86,24 @@ for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{t
   const m=(await raw('/api/me/memo',{auth:TK.alice}))[1].memo;
   ok(m.mon['445'].t==='A端末のメモ'&&m.mon['727'].t==='B端末のメモ','戦術メモ：新しいほうを1つずつ残す '+JSON.stringify(m.mon));
   ok(!(await raw('/api/me/favs',{auth:TK.bob}))[1].favs?.['25'],'ほかの人のお気に入りと混ざらない')}
+/* 7. アカウントを消すと、ほかの表の uid も残らない（2026/12/01） */
+{TK.dave=await tok('uD');await raw('/api/me',{method:'POST',auth:TK.dave,body:{handle:'dave',name:'dave',bio:'',agree:true}});
+  const db=env.DB;
+  for(const q of ['CREATE TABLE IF NOT EXISTS opp_reads(uid TEXT NOT NULL,created_at INTEGER)','CREATE TABLE IF NOT EXISTS replay_reads(uid TEXT NOT NULL,created_at INTEGER)',
+    'CREATE TABLE IF NOT EXISTS usage_seen(uid TEXT NOT NULL,fmt TEXT,nos TEXT,src TEXT,day TEXT,created_at INTEGER)','CREATE TABLE IF NOT EXISTS push_sent(k TEXT PRIMARY KEY,at INTEGER)',
+    'CREATE TABLE IF NOT EXISTS contacts(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT,body TEXT,page TEXT,reply TEXT,uid TEXT,who TEXT,ua TEXT,st TEXT DEFAULT \'new\',note TEXT,created_at INTEGER)'])await db.prepare(q).run();
+  await db.prepare(`INSERT INTO opp_reads VALUES('uD',1)`).run();await db.prepare(`INSERT INTO replay_reads VALUES('uD',1)`).run();
+  await db.prepare(`INSERT INTO usage_seen VALUES('uD','single','[1]','x','d',1)`).run();await db.prepare(`INSERT INTO push_sent VALUES('uD|like:1',1)`).run();
+  await db.prepare(`INSERT INTO push_sent VALUES('uDX|like:1',1)`).run();await db.prepare(`INSERT INTO contacts(kind,body,uid) VALUES('bug','本文','uD')`).run();
+  const g=await raw('/api/dm/group',{method:'POST',auth:TK.dave,body:{title:'daveのグループ',handles:['alice','bob']}});
+  ok((await raw('/api/me/delete',{method:'POST',auth:TK.dave}))[0]===200,'アカウントを消せる');
+  const c=async(q)=>(await db.prepare(q).first()).c;
+  ok(!await c(`SELECT COUNT(*) AS c FROM opp_reads WHERE uid='uD'`)&&!await c(`SELECT COUNT(*) AS c FROM replay_reads WHERE uid='uD'`)&&!await c(`SELECT COUNT(*) AS c FROM usage_seen WHERE uid='uD'`),'読み取りの回数・集計のもとを消す');
+  ok(!await c(`SELECT COUNT(*) AS c FROM push_sent WHERE k LIKE 'uD|%'`)&&await c(`SELECT COUNT(*) AS c FROM push_sent WHERE k='uDX|like:1'`)===1,'通知の記録を消す（ほかの人の分は消さない）');
+  ok(await c(`SELECT COUNT(*) AS c FROM contacts WHERE uid='uD'`)===0&&await c(`SELECT COUNT(*) AS c FROM contacts WHERE body='本文'`)===1,'お問い合わせは残し、この人とのつながりだけ外す');
+  if(g[0]===200)ok(await c(`SELECT COUNT(*) AS c FROM dm_convs WHERE owner='uD'`)===0&&await c(`SELECT COUNT(*) AS c FROM dm_convs WHERE id=${g[1].conv}`)===1,'グループはほかのメンバーのために残し、作った人の印を外す');
+  const all=(await db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all()).results.map(r=>r.name);
+  const left=[];for(const t of all){const cols=(await db.prepare(`PRAGMA table_info(${t})`).all()).results.map(r=>r.name);
+    for(const col of cols.filter(x=>['uid','src','dst','actor','target','owner'].includes(x))){if(await c(`SELECT COUNT(*) AS c FROM ${t} WHERE ${col}='uD'`))left.push(t+'.'+col)}}
+  ok(!left.length,'どの表にも uid が残らない '+left.join(','))}
 console.log(process.exitCode?'authz: NG':`authz: OK（${n}項目）`);

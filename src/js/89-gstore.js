@@ -7,7 +7,7 @@
 const GS_KINDS=['favs','hist','teams','memo'];
 const gsKey=(game,kind)=>'gk.'+game+'.'+kind;
 function gsAll(game,kind){try{const o=JSON.parse(localStorage.getItem(gsKey(game,kind))||'{}');return o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){return {}}}
-function gsSave(game,kind,o){try{localStorage.setItem(gsKey(game,kind),JSON.stringify(o));return true}catch(e){return false}}
+function gsSave(game,kind,o){try{localStorage.setItem(gsKey(game,kind),JSON.stringify(o));return true}catch(e){if(typeof storeWarn==='function')storeWarn();return false}}
 const gsGet=(game,kind,id)=>{const e=gsAll(game,kind)[id];return e?e.v:undefined};
 const gsList=(game,kind)=>Object.entries(gsAll(game,kind)).filter(([,e])=>e&&e.v!=null).sort((a,b)=>(b[1].at||0)-(a[1].at||0)).map(([id,e])=>({id,v:e.v,at:e.at}));
 /* 値を変える（null で外す。外したことも at つきで残し、ほかの端末に伝わる）。保存できなければ false */

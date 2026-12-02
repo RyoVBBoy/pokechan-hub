@@ -7,7 +7,7 @@
 const MEMO_MAX=400;
 const MEMO=(()=>{let m=null;try{m=JSON.parse(localStorage.getItem('pcmemo')||'null')}catch(e){}
   m=m&&typeof m==='object'?m:{};m.mon=m.mon||{};m.type=m.type||{};m.party=m.party&&typeof m.party==='object'?m.party:{};m.mode=m.mode==='manual'?'manual':'hybrid';return m})();
-const memoSave=()=>{try{localStorage.setItem('pcmemo',JSON.stringify(MEMO))}catch(e){}memoSyncSoon()};
+const memoSave=()=>{try{localStorage.setItem('pcmemo',JSON.stringify(MEMO))}catch(e){storeWarn()}memoSyncSoon()};
 const memoKey=p=>p?(p.base&&byNo[p.base]?p.base:p.no):0;
 const memoOf=p=>{const e=MEMO.mon[memoKey(p)];return e&&e.t?e.t:''};
 const memoTypeOf=t=>{const e=MEMO.type[t];return e&&e.t?e.t:''};

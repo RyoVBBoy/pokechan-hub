@@ -24,7 +24,7 @@ const saveTeam=fromServer=>{TEAMS.list[TEAMS.cur].team=team;
   TEAMS.list.forEach((s,i)=>{const g=slotSig(s);if(g===TEAM_SIG[i])return;TEAM_SIG[i]=g;if(fromServer!==true){s.at=teamNow();ch=true}});
   if(ch){TEAMS.updated=Math.max(TEAMS.updated||0,...TEAMS.list.map(s=>s.at||0));if(typeof teamSyncSoon==='function')teamSyncSoon()}
   /* 端末に保存できたら true（2026/11/12、育成の画面の保存の表示に使う。前は失敗しても何も返さなかった） */
-  try{localStorage.setItem('pcteams',JSON.stringify(TEAMS));localStorage.setItem('pcteam',JSON.stringify(team));return true}catch(e){return false}};
+  try{localStorage.setItem('pcteams',JSON.stringify(TEAMS));localStorage.setItem('pcteam',JSON.stringify(team));return true}catch(e){if(typeof storeWarn==='function')storeWarn();return false}};
 function switchTeam(i){if(i===TEAMS.cur||!TEAMS.list[i])return;saveTeam();TEAMS.cur=i;team=TEAMS.list[i].team.map(x=>({...x}));saveTeam()}
 /* 同じブラウザのほかのタブでパーティを変えたら、このタブの中身も読み直す（2026/11/12。前は古い中身のまま保存して、ほかのタブの変更を消していた）。
    選んでいる枠はタブごとのまま */
