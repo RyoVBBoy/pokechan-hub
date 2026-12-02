@@ -134,7 +134,7 @@ try{
     ['4倍弱点なし','2倍弱点こおりドラゴンフェアリー','無効なし']);
   assert.equal(await page.locator('.dp-head .slot svg.temb:not(.temb2)').count(),1);
   assert.match(await overview.locator('.dp-quick').innerText(),/タイプのみの倍率/);
-  for(const [no,mechanic] of [[445,/タイプ一致技/],[279,/あめふらし/],[184,/ちからもち/],[681,/ブレードフォルム/],[964,/交代/],[10309,/特殊|ふゆう/],[132,/へんしん/]]){
+  for(const [no,mechanic] of [[445,/タイプ一致技/],[279,/あめふらし/],[184,/ちからもち/],[681,/ブレードフォルム/],[964,/交代/],[10309,/ふゆう：.*特殊/s],[132,/へんしん/]]){
     await page.evaluate(no=>location.hash='#/p/'+no,no);
     await page.waitForFunction(no=>curNo===no,no);
     await tab(0).click();

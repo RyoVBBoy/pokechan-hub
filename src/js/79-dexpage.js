@@ -94,29 +94,30 @@ function dpEvidenceHTML(p,g){
   const attack=g?.mvParts.find(([label])=>label==='タイプ一致の主力技')?.[2]?.slice(0,2)||
     ids.filter(id=>MV[id]&&mvObj(id).pow>0&&mvObj(id).cls<2&&p.t.includes(mvObj(id).t)).slice(0,2);
 
+  const whenAbility=k=>ABN[k]+(abs.length>1?'を選ぶと、':'で、');
   let headline='', caution='';
   if(weather){
-    headline=ABN[weather]+'を選ぶと、登場時に天気を'+GM_WN[WSET[weather]]+'にできる。天気で効果が変わる技や特性を持つ味方と組める。';
+    headline=whenAbility(weather)+'登場時に天気を'+GM_WN[WSET[weather]]+'にできる。天気で効果が変わる技や特性を持つ味方と組める。';
     caution='天気を書き換えられると、その天気に依存する効果は失われる。';
-    strengths.unshift(['登場時に天気を変える',ABN[weather]+'を選んだ場合。']);
+    strengths.unshift(['登場時に天気を変える',ABN[weather]+'の効果。']);
   }else if(hit.length){
     headline=ABN[hit[0]]+'が有効なら、攻撃の実数値が2倍になり、物理技を強化できる。';
     if(hasMove(187))headline+='はらだいこで攻撃を上げる選択肢があり'+(hasMove(453)?'、アクアジェットで先制を狙える。':'ます。');
     else if(attack.length)headline+='タイプ一致技の例は'+moveText(attack)+'。';
     if(hasMove(187))caution='はらだいこは最大HPの半分を消費する。使用に必要なHPを残すこと。';
   }else if(abs.includes('multiscale')&&dragonDance){
-    headline='マルチスケイルを選ぶと、HP満タンで受ける攻撃のダメージを軽減できる。りゅうのまいを採用すれば、攻撃と素早さを上げられる。';
+    headline=whenAbility('multiscale')+'HP満タンで受ける攻撃のダメージを軽減できる。りゅうのまいを採用すれば、攻撃と素早さを上げられる。';
     caution='HPが満タンでなければマルチスケイルの軽減は発動しない。';
   }else if(special.length){
     const k=special[0];
-    headline=ABN[k]+'を選んだ場合：'+facts[k];
+    headline=ABN[k]+(abs.length>1?'を選んだ場合：':'：')+facts[k];
     if(k==='regenerator'&&pivot!=null)headline+=mName(pivot)+'で攻撃しながら交代を狙える。';
     else if((k==='intimidate'||k==='prankster')&&doubles)headline+='ダブルでは、'+mName(doubles[0])+'で'+doubles[1]+'選択肢がある。';
     else if(k==='stance-change')headline+='攻撃技を使うとブレードフォルムになる。'+(ids.some(id=>MD[id]?.[3]==='kingsshield')?'キングシールドでシールドフォルムに戻れる。':'');
     else if(attack.length){const classes=[...new Set(attack.map(id=>mvObj(id).cls===0?'物理':'特殊'))].join('・');headline+=classes+'のタイプ一致技には'+moveText(attack)+'がある。'}
     strengths.unshift([ABN[k]+'の効果',facts[k]]);
   }else if(weatherSpeed){
-    headline=ABN[weatherSpeed]+'を選ぶと、'+GM_WN[WSPD[weatherSpeed]]+'のときに素早さが2倍になる。';
+    headline=whenAbility(weatherSpeed)+GM_WN[WSPD[weatherSpeed]]+'のときに素早さが2倍になる。';
     if(attack.length)headline+='タイプ一致技の例は'+moveText(attack)+'。';
     caution='発動に必要な天気を維持できる間だけ、素早さの補正を受ける。';
   }else if(hasMove(433)&&g?.roles[0]?.k==='tr'){
