@@ -81,11 +81,12 @@ export function plannedAiCalls({monthlyBudgetJPY,unitCostJPY,safetyMultiplier=2,
 // Hypothetical price sensitivity at constant membership and costs; not a demand forecast.
 export function priceSensitivity(options={},prices=[300,390,480,500],annualTarget=10000000){
   if(!Array.isArray(prices)||prices.length===0||prices.length>20||new Set(prices).size!==prices.length)throw new RangeError('Invalid price grid');
+  if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
   scenario(options);
   return prices.map(price=>{
     const opts={...options,price};
     const result=scenario(opts);
-    return {price,monthlyProfit:result.monthlyProfit,annualizedProfit:result.annualizedProfit,breakEvenMembers:requiredMembers(opts,0),targetMembers:requiredMembers(opts,annualTarget)};
+    return {price,monthlyProfit:result.monthlyProfit,annualizedProfit:result.annualizedProfit,breakEvenMembers:requiredMembers(opts,0),targetMembers:requiredMembers(opts,annualTarget),targetMonthlyGrowth:requiredMonthlyGrowth(opts,annualTarget)};
   });
 }
 
