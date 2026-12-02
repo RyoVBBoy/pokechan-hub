@@ -5,7 +5,16 @@ const NO_MOVED={670:10061};
 /* パーティは3つまで保存できる（pcteams：{cur:いま選んでいる番号, list:[{name,team}]}）。
    いま選んでいるパーティが team（ほかの画面はすべて team を使う）。pcteam は前の版との互換のために同じ中身を入れておく */
 const TEAM_N=3;
-const cleanTeam=a=>(Array.isArray(a)?a:[]).map(x=>x&&NO_MOVED[x.no]?{...x,no:NO_MOVED[x.no]}:x).filter(x=>x&&(byNo[x.no]||ensureMon(x.no)));
+/* 端末・サーバー・共有から入ってくる育成の形を確かめる（G07）。決まりに合わない能力ポイント（6つ・1つ32まで・合計66まで）・おかしな技の並びは、
+   計算に使わないよう外す（前は形を確かめずに入れていたので、合計66を超える値や5つ以上の技がそのまま計算・診断に使われた）。ほかの項目はそのまま */
+function cleanSetShape(s){
+  if(!s||typeof s!=='object'||Array.isArray(s))return undefined;
+  const o={...s};
+  if(o.sp!==undefined){const sp=o.sp;if(!(Array.isArray(sp)&&sp.length===6&&sp.every(v=>Number.isInteger(v)&&v>=0&&v<=32)&&sp.reduce((a,b)=>a+b,0)<=66)){delete o.sp;delete o.vals;delete o.up;delete o.dn}}
+  if(o.mv!==undefined){o.mv=Array.isArray(o.mv)?o.mv.filter(m=>m&&Number.isInteger(m.id)).slice(0,4):[]}
+  return o;
+}
+const cleanTeam=a=>(Array.isArray(a)?a:[]).slice(0,12).map(x=>x&&NO_MOVED[x.no]?{...x,no:NO_MOVED[x.no]}:x).filter(x=>x&&(byNo[x.no]||ensureMon(x.no))).slice(0,6).map(x=>x.set===undefined?x:{...x,set:cleanSetShape(x.set)});
 let TEAMS=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem('pcteams')||'null')}catch(e){}
   if(!o||!Array.isArray(o.list)){let old=[];try{old=JSON.parse(localStorage.getItem('pcteam')||'[]')}catch(e){}o={cur:0,list:[{name:'',team:old}]}}
   while(o.list.length<TEAM_N)o.list.push({name:'',team:[]});o.list=o.list.slice(0,TEAM_N);if(!(o.cur>=0&&o.cur<TEAM_N))o.cur=0;

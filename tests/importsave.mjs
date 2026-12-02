@@ -44,6 +44,18 @@ if(amb){
   ok(/通りあります/.test(html),'一通りに決まらないとき、カードに確かめてほしい注意が出る');
 }
 ok(await pg.evaluate(()=>{const p=byNo[445],vals=[p.s[0]+75+10,p.s[1]+20+24,p.s[2]+20,p.s[3]+20,p.s[4]+20,p.s[5]+20+24];const r=solveStats(p,vals,[10,24,0,0,0,24]);return !!r&&r.sp[0]===10&&r.sp[1]===24&&r.sp[5]===24}),'能力ポイントが読めていれば、その値に決まる');
+/* ⑤ 端末・サーバー・共有から入る育成の形を確かめる（cleanTeam） */
+const cl=await pg.evaluate(()=>{
+  const ok1={no:445,sel:true,set:{sp:[10,20,0,0,0,32],up:1,dn:2,vals:[1,2,3,4,5,6],mv:[{id:1},{id:2},{id:3},{id:4}],it:{k:'x'}}};
+  const bad={no:149,sel:true,set:{sp:[32,32,32,0,0,0],up:1,dn:2,vals:[1,2,3,4,5,6],mv:[{id:1},{id:2},{id:3},{id:4},{id:5},{id:6},{n:'x'}]}};
+  const bad2={no:6,sel:true,set:{sp:[40,0,0,0,0,0]}};const bad3={no:25,sel:true,set:'<script>'};
+  const r=cleanTeam([ok1,bad,bad2,bad3,{no:1},{no:2},{no:3},{no:4}]);
+  return{n:r.length,ok1:r[0].set,bad:r[1].set,bad2:r[2].set,bad3:r[3].set}});
+ok(cl.n===6,'6匹までに切る（'+cl.n+'）');
+ok(JSON.stringify(cl.ok1.sp)==='[10,20,0,0,0,32]'&&cl.ok1.up===1&&cl.ok1.mv.length===4&&cl.ok1.it.k==='x','決まりに合う育成はそのまま');
+ok(cl.bad.sp===undefined&&cl.bad.vals===undefined&&cl.bad.up===undefined&&cl.bad.mv.length===4,'合計66を超える能力ポイントは外し、技は4つまで（'+JSON.stringify(cl.bad)+'）');
+ok(cl.bad2.sp===undefined,'1つが32を超える能力ポイントは外す');
+ok(cl.bad3===undefined,'形のおかしい育成は捨てる');
 ok(errs.length===0,'画面のエラー '+errs.join('|'));
 await b.close();
 console.log(ng?'importsave: NG':'importsave: OK（'+n+'項目）');process.exit(ng?1:0);
