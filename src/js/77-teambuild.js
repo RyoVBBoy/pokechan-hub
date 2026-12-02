@@ -58,11 +58,11 @@ function tbValidate(mem){
   mem.forEach(x=>{const p=byNo[x.no];if(!p){notes.push('図鑑に無いポケモンを外しました');return}
     /* 2026/11/24：同じ種類（メガ・姿違いも同じ種類）は1匹だけ */
     if(fams.has(tbFam(x.no))){notes.push(`${p.n}：同じ種類のポケモンがすでにいるので外しました`);return}fams.add(tbFam(x.no));
-    const lg=mvpLegal(x.no);if(lg.st!=='ok')notes.push(`${p.n}：${lg.st==='unverified'?'M-C で使えるか未確認':'公式の M-C の一覧に無い'}（${lg.why||''}）`);
+    const lg=mvpLegal(x.no);if(lg.st!=='ok')notes.push(`${p.n}：${lg.st==='unverified'?'M-D で使えるか未確認':'公式の M-D の一覧に無い'}（${lg.why||''}）`);
     let s=x.set?JSON.parse(JSON.stringify(x.set)):null;
     if(s){const it=s.it&&s.it.k;
       if(it&&isStone(it)){if(!megaOf(x.no,it)){notes.push(`${p.n}：持てないメガストーン（${ITEMN[it]||it}）を外しました`);s.it=null}
-        else if(mvpStoneSt(it,x.no)!=='ok'){notes.push(`${p.n}：${ITEMN[it]||it}は M-C で使えるか未確認なので外しました（持ち物なし）`);s.it=null}}
+        else if(mvpStoneSt(it,x.no)!=='ok'){notes.push(`${p.n}：${ITEMN[it]||it}は M-D で使えるか未確認なので外しました（持ち物なし）`);s.it=null}}
       else if(it&&!CH_ITEMS.has(it)){notes.push(`${p.n}：ゲームに無い持ち物（${ITEMN[it]||it}）を外しました`);s.it=null}
       if(s.it&&used.has(s.it.k)){notes.push(`${p.n}：${s.it.n||ITEMN[s.it.k]}はほかのポケモンと重なるので外しました（同じ持ち物は2匹に持たせられません）`);s.it=null}
       if(s.it)used.add(s.it.k);
@@ -99,7 +99,7 @@ function tbDraw(){
   const tabs=[['find','1','環境のパーティ','① 環境のパーティ'],['cond','2','条件から組む','② 条件から組む'],['manual','3','自分で組む','③ 自分で組む']];
   V.innerHTML=`<div class="tbd">
     <div class="tbd-head"><a class="av" href="#/p/${st.no}">${monArt(st)}</a><div class="row-m"><div class="row-t">${nm(st)}<span class="mvp-tag">最初の1匹</span></div>
-      <div class="tbd-ctx" title="公式の一覧 ${esc(MVP_DATA.legal.fetched)}">${tbFmtN(FMT)}・レギュレーション ${esc(MVP_DATA.legal.reg)}</div></div></div>
+      <div class="tbd-ctx" title="公式の一覧 ${esc(MVP_CURRENT.fetched)}">${tbFmtN(FMT)}・レギュレーション ${esc(MVP_CURRENT.reg)}</div></div></div>
     ${fmtWarn}${(d=>d?`<div class="mvp-warn tbd-fmtw">集計（PokéKit・${esc(mvpMeta(FMT).month)}）の取得から${d}日たっています。いまの環境と違う可能性があります。</div>`:'')(tbStale(FMT))}
     <div class="tbd-tabs tbd-seg" role="tablist">${tabs.map(([k,n,t,full])=>`<button role="tab" class="tbd-tab" data-tbtab="${k}" aria-selected="${tab===k}" aria-label="${full}"><span class="tbd-tn">${n}</span><b>${t}</b></button>`).join('')}</div>
     <div id="tb-body"></div>
@@ -314,7 +314,7 @@ function tbSugDraw(el,tok){
     const g=nx.querySelector('[data-tbgo]');if(g)g.onclick=e=>{e.preventDefault();el.scrollIntoView({behavior:'smooth',block:'start'})}}
   el.innerHTML=`<div class="tbd-blk"><h3>次に入れる候補</h3><p class="tbd-sub">新しい大きな弱点を作らない → 減る大きな弱点が多い順</p>
     ${R.res.map((c,k)=>tbCandCard(c,k,nmI)).join('')||'<p class="note">候補が見つかりませんでした。</p>'}
-    <p class="note tbd-fine">くわしく比べた候補 ${R.res.length}匹（集計の${R.rows}匹から、M-C で使える・型が組める・持ち物が重ならないポケモンを、いまの大きな弱点の相手に有利か後出しできる数で並べた上位）。勝率ではありません。</p></div>`;
+    <p class="note tbd-fine">くわしく比べた候補 ${R.res.length}匹（集計の${R.rows}匹から、M-D で使える・型が組める・持ち物が重ならないポケモンを、いまの大きな弱点の相手に有利か後出しできる数で並べた上位）。勝率ではありません。</p></div>`;
   el.querySelectorAll('[data-tbin]').forEach(b=>b.onclick=()=>{const c=R.res[+b.dataset.tbin];if(TB.mem.length>=6)return;
     tbPush();TB.mem.push({no:c.r.no,set:c.S.sv,src:'pokekit',srcTxt:`${mvpSrcTxt(FMT)}（能力ポイントは仮定）`});tbSave();tbDraw()});
   el.querySelectorAll('[data-tbvs]').forEach(b=>b.onclick=()=>{const k=+b.dataset.tbvs,c=R.res[k],box=document.getElementById('tb-cmp'+k);
@@ -340,7 +340,7 @@ function tbCandCard(c,k,nmI){
     <ul class="tbc-l"><li class="tbc-up">${why}</li>${trade?`<li class="tbc-dn">${trade}</li>`:''}</ul>
     <div class="tbc-f">${TB.mem.length>1?`<button class="tbd-lk" data-tbvs="${k}">いまのポケモンと比べる${SVG(I.chev,14)}</button>`:''}
     <details class="tbd-set tbc-d"><summary>くわしく</summary><div class="mvp-body">
-      <div class="chips"><span class="mvp-tag mvp-ok">M-C で使える（公式の一覧で確認）</span>${C.cm?'<span class="mvp-tag mvp-unv">新しい大きな弱点あり</span>':''}</div>
+      <div class="chips"><span class="mvp-tag mvp-ok">M-D で使える（公式の一覧で確認）</span>${C.cm?'<span class="mvp-tag mvp-unv">新しい大きな弱点あり</span>':''}</div>
       ${C.pairs.map(z=>`<div class="mvp-pl">${esc(z.b.label)}：大きな弱点 ${z.a.weak.filter(w=>w.crit).length} → ${z.c1}件</div>`).join('')}
       ${C.added.map(z=>`<div class="mvp-pl">${esc(z.label)}：大きな弱点 ${z.weak.filter(w=>w.crit).length}件<small>（新しくできる場合。比べる前が無いので並べ方には入れていません）</small></div>`).join('')}
       ${fx.length?`<div class="mvp-h">なくなる大きな弱点（この候補が解決する問題）</div><ul class="mvp-up">${fx.map(w=>`<li>${mvpWkTxt(w)}</li>`).join('')}</ul>`:''}
@@ -448,7 +448,7 @@ function tbSetsHTML(fmt){
   const rows=R.rows.filter(r=>r.no===TB.start);
   const sets=rows.map(r=>{const S=mvpSet(fmt,r.no,{stone:r.stone,anyLegal:true,anyMv:true});const p=byNo[r.mega||r.no];
     const unv=r.stone&&mvpStoneSt(r.stone,r.no)!=='ok';
-    return `<div class="pr-c tbd-c"><div class="row"><span class="av">${monArt(p)}</span><div class="row-m"><div class="row-t">${nm(p)}</div><div class="chips"><span class="mvp-tag">使用率 ${r.usage}%・${r.rank}位（Showdown）</span>${unv?'<span class="mvp-tag mvp-unv">メガストーンは M-C で未確認</span>':''}</div></div></div>
+    return `<div class="pr-c tbd-c"><div class="row"><span class="av">${monArt(p)}</span><div class="row-m"><div class="row-t">${nm(p)}</div><div class="chips"><span class="mvp-tag">使用率 ${r.usage}%・${r.rank}位（Showdown）</span>${unv?'<span class="mvp-tag mvp-unv">メガストーンは M-D で未確認</span>':''}</div></div></div>
       <p class="note" style="padding:0 16px 10px">${S.st==='ok'?esc(S.txt):'この行からは型を組めません（'+esc(S.why||S.st)+'）'}</p></div>`}).join('');
   const base=rows.find(r=>!r.stone)||rows[0];
   const tm=(base&&base.tm||[]).map(([id,pc])=>{const z=R.rows.find(r=>r.id===id);return z?{z,pc}:null}).filter(Boolean).slice(0,10);
@@ -457,10 +457,10 @@ function tbSetsHTML(fmt){
     <details class="tbd-set tbd-about"><summary>この集計について</summary><p class="note">出典：${esc(mvpSrcTxt(fmt))}（取得 ${esc(m.fetched)}）。<b>Pokémon Showdown の集計で、ゲーム内の公式の集計ではありません。</b>型は、項目ごとにいちばん多いものを組み合わせたもので、この組み合わせのまま使われているとは限りません。能力ポイントは集計に無いので、計算では仮に決めています。</p></details>
     ${sets||`<p class="note">${esc(formInfo(st).base)}は${tbFmtN(fmt)}の集計の上位150匹に入っていません。</p>`}</div>
     ${tm.length?`<div class="tbd-blk"><div class="tbd-hd"><span class="tbd-kind">集計・参考</span><h3>一緒に使われる仲間</h3></div><p class="tbd-sub">${esc(formInfo(st).base)}を使った人のうち、その仲間も入れていた人の割合（Showdown）。6匹のパーティではありません。よく使われることは強さの証拠ではありません。</p>
-      <ul class="tbd-tm">${tm.map(({z,pc})=>{const p=byNo[z.mega||z.no],lg=mvpLegal(z.no).st;return `<li><span class="av">${monArt(p)}</span><span class="tbd-tmn">${esc(p.n)}${tbTyB(p)}</span><b>${pc}%</b>${lg==='ok'&&!TB.mem.some(x=>tbFam(x.no)===tbFam(z.no))&&TB.mem.length<6?`<button class="tbd-ib tbd-ibp" data-tbtm="${z.no}" data-tbst="${z.stone||''}" aria-label="${esc(p.n)}を③に追加" title="③に追加">${SVG(I.plus,18)}</button>`:lg!=='ok'?'<small>M-C で未確認</small>':''}</li>`}).join('')}</ul></div>`:''}`;
+      <ul class="tbd-tm">${tm.map(({z,pc})=>{const p=byNo[z.mega||z.no],lg=mvpLegal(z.no).st;return `<li><span class="av">${monArt(p)}</span><span class="tbd-tmn">${esc(p.n)}${tbTyB(p)}</span><b>${pc}%</b>${lg==='ok'&&!TB.mem.some(x=>tbFam(x.no)===tbFam(z.no))&&TB.mem.length<6?`<button class="tbd-ib tbd-ibp" data-tbtm="${z.no}" data-tbst="${z.stone||''}" aria-label="${esc(p.n)}を③に追加" title="③に追加">${SVG(I.plus,18)}</button>`:lg!=='ok'?'<small>M-D で未確認</small>':''}</li>`}).join('')}</ul></div>`:''}`;
 }
 function tbSetsBind(el){el.querySelectorAll('[data-tbtm]').forEach(b=>b.onclick=()=>{const no=+b.dataset.tbtm,st=b.dataset.tbst||null;
-  if(st&&mvpStoneSt(st,no)!=='ok'){toast('このメガストーンは M-C で使えるか未確認です');return}
+  if(st&&mvpStoneSt(st,no)!=='ok'){toast('このメガストーンは M-D で使えるか未確認です');return}
   if(TB.mem.length>=6||TB.mem.some(x=>tbFam(x.no)===tbFam(no)))return;
   const S=mvpSet(FMT,no,{stone:st,used:new Set(TB.mem.map(x=>x.set&&x.set.it&&x.set.it.k).filter(Boolean))});
   tbPush();TB.mem.push({no,set:S.st==='ok'?S.sv:null,src:S.st==='ok'?'pokekit':'none',srcTxt:S.st==='ok'?`${mvpSrcTxt(FMT)}（能力ポイントは仮定）`:''});tbSave();toast(`${byNo[no].n}を③の下書きに入れました`);tbDraw()})}
@@ -479,7 +479,7 @@ async function tbLoadTeam(mem,label){
 function tbCondCheck(c){
   c={...TB_CONDDEF,...c};
   const err=[],all=[TB.start,...c.must];
-  all.forEach(no=>{const lg=mvpLegal(no);if(lg.st!=='ok')err.push(`${byNo[no].n}は${lg.st==='unverified'?'M-C で使えるか未確認です':'公式の M-C の一覧にありません'}（${lg.why||''}）。入れたいポケモンから外してください。`)});
+  all.forEach(no=>{const lg=mvpLegal(no);if(lg.st!=='ok')err.push(`${byNo[no].n}は${lg.st==='unverified'?'M-D で使えるか未確認です':'公式の M-D の一覧にありません'}（${lg.why||''}）。入れたいポケモンから外してください。`)});
   const fams=all.map(tbFam);if(new Set(fams).size!==fams.length)err.push('同じ種類のポケモンが入れたいポケモンに2回入っています。');
   c.ng.forEach(no=>{if(fams.includes(tbFam(no)))err.push(`${byNo[no].n}は「入れたいポケモン」と「入れたくないポケモン」の両方に入っています。どちらかから外してください。`)});
   c.want.forEach(no=>{if(fams.includes(tbFam(no)))err.push(`${byNo[no].n}は「入れたいポケモン」と「できれば入れたいポケモン」の両方に入っています。どちらかから外してください。`);
@@ -488,13 +488,13 @@ function tbCondCheck(c){
   if(c.mega&&c.mega.startsWith('must:')){const no=+c.mega.slice(5);const ks=Object.keys(MEGA).filter(k=>MEGA[k][no]);
     if(!all.includes(no))err.push('メガシンカさせたいポケモンが、入れたいポケモンに入っていません。');
     else if(!ks.length)err.push(`${byNo[no].n}はメガシンカできません。`);
-    else if(!ks.some(k=>mvpStoneSt(k,no)==='ok'))err.push(`${byNo[no].n}のメガストーン（${ks.map(k=>ITEMN[k]||k).join('・')}）は、M-C で使えるか確認できていません（公式ページで確認できたのは${MVP_DATA.legal.newMegas.join('・')}だけ）。メガシンカを「おまかせ」か「なし」にしてください。`)}
+    else if(!ks.some(k=>mvpStoneSt(k,no)==='ok'))err.push(`${byNo[no].n}のメガストーン（${ks.map(k=>ITEMN[k]||k).join('・')}）は、M-D で使えるか確認できていません（公式ページで確認できたのは${[...MVP_DATA.legal.newMegas,...[...MVP_MD_MEGA].map(k=>ITEMN[k])].join('・')}だけ）。メガシンカを「おまかせ」か「なし」にしてください。`)}
   return err;
 }
 const tbStyleN=k=>(TB_STYLE.find(x=>x[0]===k)||[k,k])[1];
 /* できれば守る条件の、止めはしないが知らせること */
 function tbCondWarn(c){c={...TB_CONDDEF,...c};const w=[];
-  c.want.forEach(no=>{const lg=mvpLegal(no);if(lg.st!=='ok')w.push(`できれば入れたいポケモンの${byNo[no].n}は${lg.st==='unverified'?'M-C で使えるか未確認':'公式の M-C の一覧に無い'}ので、どちらの案にも入れません。`)});
+  c.want.forEach(no=>{const lg=mvpLegal(no);if(lg.st!=='ok')w.push(`できれば入れたいポケモンの${byNo[no].n}は${lg.st==='unverified'?'M-D で使えるか未確認':'公式の M-D の一覧に無い'}ので、どちらの案にも入れません。`)});
   if(c.type==='tr'&&c.style.some(k=>k==='fast'||k==='mid'))w.push('トリックルームの構築と「先に動く手段」「中速」は両立しにくい条件です（どちらかを守れないことがあります）。');
   return w.filter(Boolean)}
 /* 構築のタイプの役わり（58-kodawari.js の kdBuild と同じ部品） */
@@ -680,7 +680,7 @@ function tbPropEval(kind,mem,notes,skip){
     {t:'6匹そろう',ok:mem.length===6},
     {t:'同じ持ち物を2匹に持たせない',ok:(its=>new Set(its).size===its.length)(mem.map(x=>x.set&&x.set.it&&x.set.it.k).filter(Boolean))}];
   const pref=tbPrefCheck(c,mem).map(q=>{if(q.ok)return q;
-    const why=q.k==='want'?(mvpLegal(q.no).st!=='ok'?'M-C で使えると確認できない':kind==='comp'?(skip&&skip['want:'+q.no])||'候補の計算に入らなかった':'入れられなかった')
+    const why=q.k==='want'?(mvpLegal(q.no).st!=='ok'?'M-D で使えると確認できない':kind==='comp'?(skip&&skip['want:'+q.no])||'候補の計算に入らなかった':'入れられなかった')
       :q.k==='type'?`足りない役わり：${q.miss.join('・')}${kind==='comp'?'（勝ちやすさを下げずに満たせる候補が、上位の候補に無かった）':''}`
       :kind==='comp'?'勝ちやすさを下げずに満たせる候補が、上位の候補に無かった':'組み合わせの都合で満たせなかった';
     return{...q,why}});

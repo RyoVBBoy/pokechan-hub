@@ -24,9 +24,9 @@ await pg.evaluate(()=>{
   window.PARTS=()=>{const tp=KD_TYPES.find(t=>t[0]===KD.type),a=tp[2]?ARCHS.find(x=>x[0]===tp[2]):null;return{tp,parts:[...(KD_PARTS[KD.type]||[]),...(a?a[7]:[])]}};
 });
 
-/* 生成：4つの種で組む（kdEnsure と同じく、種ごとに少しゆらす） */
+/* M-Dの候補でも、kdEnsureの最初のページと同じ探索上限で条件を確認する。 */
 const G=await pg.evaluate(()=>{KD_CASE();const out=[];
-  for(let s=0;s<4;s++){KD.seed=s;const R=kdBuild();out.push(R)}
+  for(let s=0;s<=KD_PER*3&&(s<4||!out.some(x=>x.pass));s++){KD.seed=s;const R=kdBuild();out.push(R)}
   window.GEN=out;
   return out.map(R=>({pass:R.pass,mons:R.mons.map(m=>m.no),req:R.V.req.map(r=>({id:r.id,ok:r.ok,hard:r.hard,per:r.per||null})),checks:R.checks}))});
 const passed=G.filter(x=>x.pass);
@@ -163,7 +163,8 @@ const T7=await pg.evaluate(()=>{const r={};const keepFmt=FMT;FMT='single';
   const pt=kdPartners('single',ab);r.partners=pt.length>0&&pt[0].no===N('ラグラージ')&&pt[0].pc===A.tm[0][1]&&pt.every(z=>A.tm.some(([id,pc])=>pc===z.pc));
   /* 上位パーティが無いとき（この確かめではサーバーにつながない）：上位パーティを土台にしない */
   const keepT={st:TOPT.st,fmt:TOPT.fmt,teams:TOPT.teams};TOPT.st='idle';TOPT.teams=[];
-  KD_CASE();const G=[0,1,2,3].map(s=>{KD.seed=s;return kdBuild()});
+  KD_CASE();const G=[];
+  for(let s=0;s<=KD_PER*3&&(s<4||!G.some(x=>x.basis.kind==='core'&&x.pass));s++){KD.seed=s;G.push(kdBuild())}
   r.noFake=G.every(R=>R.basis.kind!=='template')&&G.some(R=>R.basis.kind==='theory'&&/上位構築データなし/.test(R.basis.txt));
   /* 実際に一緒に使われる仲間を土台にした案がある。理由の割合はデータの数そのもの */
   const C=G.filter(R=>R.basis.kind==='core');r.core=C.length>=1&&C.every(R=>R.basis.lock.every(no=>R.mons.some(m=>m.no===no)));

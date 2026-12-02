@@ -79,7 +79,7 @@ const MD={id:'M-D',game:'pokechamp',formats:['single','double'],start:'2026-12-0
 const ALL=[6,10034,10035,445,10058,823,1000,730,861,212,10046,450,530,778,115,10039,1018,130,302,324,186,149,279];
 const ADD={
   BADMV:{s:'S2',fmt:'double',rank:4,rate:2090,team:[M(279,{ab:'drizzle',mv:[59/* ふぶき：ペリッパーは覚えない？確かめる */]}),M(823),M(445),M(1000),M(730),M(861)]},
-  BADIT:{s:'S2',fmt:'double',rank:6,rate:2070,team:[M(445,{it:'choiceband'}),M(823),M(1000),M(730),M(861),M(212)]},
+  BADIT:{s:'S2',fmt:'double',rank:6,rate:2070,team:[M(445,{it:'heavydutyboots'}),M(823),M(1000),M(730),M(861),M(212)]},
   BADAB:{s:'S2',fmt:'double',rank:7,rate:2060,team:[M(445,{ab:'drizzle'}),M(823),M(1000),M(730),M(861),M(212)]},
   BADSP:{s:'S2',fmt:'double',rank:8,rate:2055,team:[M(445,{sp:[32,32,32,0,0,0]}),M(823),M(1000),M(730),M(861),M(212)]}
 };

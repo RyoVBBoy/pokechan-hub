@@ -134,7 +134,7 @@ function kdBuild(){
   const BS=bases[(KD.seed||0)%bases.length],stoneOk=()=>Object.keys(wantStone).length<KD.mega;
   if(BS.kind==='template'){const t=BS.t,kept=[],dropped=[];
     t.team.forEach(x=>{const c=byNo[kdFam(x.no)];if(!c)return;if(mons.some(m=>m.no===c.no)){if(x.set&&!given[c.no])given[c.no]={set:x.set,txt:`${kdTplTxt(t)}に登録された型`};return}
-      const why0=ng.has(c.no)?'入れたくないポケモン':!legalOk(c.no)?'M-C で使えると確認できない':mons.length>=6?'枠がない':'';
+      const why0=ng.has(c.no)?'入れたくないポケモン':!legalOk(c.no)?'M-D で使えると確認できない':mons.length>=6?'枠がない':'';
       if(why0){dropped.push(`${formInfo(c).base}（${why0}）`);return}
       mons.push(c);kept.push(c.no);why[c.no]=[`${kdTplTxt(t)}のメンバー`];
       if(x.set&&x.set.mv&&x.set.mv.length)given[c.no]={set:x.set,txt:`${kdTplTxt(t)}に登録された型`};

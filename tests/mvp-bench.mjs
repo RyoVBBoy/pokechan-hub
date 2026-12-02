@@ -90,7 +90,7 @@ const OUT=await pg.evaluate(()=>{
   const viv=P.find(p=>mvpLegal(p.no).st==='unverified');
   run('B09','single','未確認の匹がいるパーティ',[{no:viv.no,sel:false},...S_BAL.slice(1)],
     'パーティの未確認の匹に注意を出す。未確認・データ不足の候補は出さず、理由つきで分ける',R=>[
-    [R.st==='ok'&&/未確認/.test(mvpWeakHTML(R.E0))&&/M-C/.test(mvpWeakHTML(R.E0)),'パーティの未確認の匹に注意'],
+    [R.st==='ok'&&/未確認/.test(mvpWeakHTML(R.E0))&&/M-D/.test(mvpWeakHTML(R.E0)),'パーティの未確認の匹に注意'],
     [R.excluded.some(x=>x.st==='unverified'&&x.why)&&R.excluded.some(x=>(x.st==='insufficient'||x.st==='nodata')&&x.why),'未確認・データ不足を理由つきで分ける'],
     [legalOnly(R),'候補は確認した匹だけ']]);
   /* B10 ダブル：シングルと分ける（先にシングルを計算しても同じ結果） */
