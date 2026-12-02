@@ -101,7 +101,11 @@ ok((await call(`/api/dm/${G+999}/msg/${tm.id}`,TK.sakura))[0]===404,'会話の�
 ok((await call(`/api/dm/${G}/msg/${sm.id}/report`,TK.sakura,{reason:'迷惑行為'}))[0]===400,'自分のメッセージは通報できない');
 ok((await call(`/api/dm/${G}/msg/${tm.id}/report`,TK.outsider,{reason:'迷惑行為'}))[0]===404,'メンバーでない人は通報できない');
 {const [,j]=await w.fetch(new Request('https://x.dev/api/admin/reports',{headers:{'x-admin-token':'admin-secret-123','cf-connecting-ip':'10.9.0.1'}}),env,{waitUntil(){}}).then(async r=>[r.status,await r.json()]);
-  ok(j.reports&&j.reports.some(r=>r.kind==='dm'&&String(r.content).includes('あらしのひみつのことば')&&r.aid==='@troll'),'管理画面の通報に本文と送った人 '+JSON.stringify(j.reports&&j.reports.filter(r=>r.kind==='dm')))}
+  const dr=j.reports&&j.reports.find(r=>r.kind==='dm');
+  /* G06：一覧には本文を出さず（伏せた文）、送った人だけ見える。本文は「本文を開く」の道で、開いた記録が残る */
+  ok(dr&&!String(dr.content).includes('あらしのひみつのことば')&&/本文は「本文を開く」/.test(String(dr.content))&&dr.aid==='@troll','管理画面の通報の一覧には、送った人は出すが本文は伏せる '+JSON.stringify(dr));
+  const [es,ej]=await w.fetch(new Request('https://x.dev/api/admin/reports/evidence?target='+dr.target,{headers:{'x-admin-token':'admin-secret-123','cf-connecting-ip':'10.9.0.2'}}),env,{waitUntil(){}}).then(async r=>[r.status,await r.json()]);
+  ok(es===200&&ej.message&&String(ej.message.body).includes('あらしのひみつのことば'),'「本文を開く」の道では、通報された1件の本文が読める '+JSON.stringify(ej))}
 {const [,j]=await call('/api/dm?kind=group',TK.sakura);const c=j.convs.find(c=>c.id===G);ok(c&&!c.last.includes('あらし'),'一覧の最後のメッセージにも本文を出さない '+JSON.stringify(c))}
 const un0=(await call('/api/dm/unread',TK.sakura))[1].unread;
 await call('/api/dm/send',TK.troll,{conv:G,body:'あらしの二通目'});
