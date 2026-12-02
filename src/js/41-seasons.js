@@ -9,15 +9,21 @@ function cleanSet(s,no){
   if(!s||typeof s!=='object')return undefined;
   const q=no!=null?byNo[+no]:null,ls=q&&typeof lsOf==='function'?lsOf(q):[];
   const abOk=k=>{if(!q||typeof ABD==='undefined'||!ABD[q.no])return true;if(ABD[q.no].some(([a])=>a===k))return true;
-    return typeof MEGAP!=='undefined'&&MEGAP.some(m=>m.base===q.no&&m.ab===k)};
+    /* メガシンカの姿の番号で来たとき、その姿の特性はそのまま（姿の表示用）。元の姿の番号にメガシンカ後の特性は持たせない（G07・pcLegal と同じ） */
+    return !!(q.mega&&q.ab===k)};
   const ab=s.ab&&ABN[s.ab.k]&&abOk(s.ab.k)?{n:ABN[s.ab.k],k:s.ab.k}:null,it=s.it&&ITEMN[s.it.k]?{n:ITEMN[s.it.k],k:s.it.k}:null;
-  const mv=(Array.isArray(s.mv)?s.mv:[]).map(x=>x&&+x.id).filter(id=>(id===182||MD[id]||MV[id])&&(!ls.length||ls.includes(id))).slice(0,4).map(id=>({n:id===182?'まもる':mName(id),id}));
+  const mv=(Array.isArray(s.mv)?s.mv:[]).map(x=>x&&+x.id).filter((id,k,a)=>(id===182||MD[id]||MV[id])&&(!ls.length||ls.includes(id))&&a.indexOf(id)===k).slice(0,4).map(id=>({n:id===182?'まもる':mName(id),id}));
   const sp=Array.isArray(s.sp)&&s.sp.length===6?s.sp.map(v=>Math.max(0,Math.min(SP_CAP,Math.floor(+v||0)))):null;
-  const nat=v=>Number.isInteger(v)&&v>=-1&&v<=5?v:-1;
-  return{ab,it,mv,sp:sp&&sp.reduce((a,b)=>a+b,0)<=SP_TOTAL?sp:null,up:nat(s.up),dn:nat(s.dn)};
+  const nat=v=>Number.isInteger(v)&&v>=-1&&v<=5?v:-1;let up=nat(s.up),dn=nat(s.dn);
+  /* HP を上げ下げする性格・片方だけの性格は決まりに合わないので補正なしに（G07。useTeam は入れる前に pcLegal で知らせて同意をもらう） */
+  if(up!==dn&&(up<1||dn<1)){up=-1;dn=-1}
+  return{ab,it,mv,sp:sp&&sp.reduce((a,b)=>a+b,0)<=SP_TOTAL?sp:null,up,dn};
 }
 /* ほかから持ってきたパーティを、空いているパーティの枠に入れる（空きがなければ確認していまのパーティを入れかえる） */
 async function useTeam(name,list){
+  /* 入れる前に合法性の共通の決まり（pcLegal、G07）で確かめる。決まりに合わない項目があれば、黙って外さずに一覧を見せ、同意をもらってから空にする（元の共有・記録は変えない） */
+  const probs=(Array.isArray(list)?list:[]).filter(x=>x&&byNo[x.no]).slice(0,6).map(x=>({x,L:pcLegal(x.no,x.set)})).filter(o=>o.L.status==='invalid');
+  if(probs.length&&!await askConfirm({title:'決まりに合わない項目があります',text:probs.map(o=>byNo[o.x.no].n+'：'+o.L.issues.map(i=>i.m).join('、')).join('\n')+'\n\nこれらの項目を空にしてパーティに入れますか？（共有されたもの・記録は変わりません）',ok:'空にして入れる'}))return false;
   let i=TEAMS.cur;
   if(team.length){const e=TEAMS.list.findIndex(x=>!x.team.length);
     if(e>=0)i=e;else if(!await askConfirm({title:'パーティを入れかえますか？',text:`パーティの枠がいっぱいです。「${teamName(TEAMS.cur)}」を、このパーティに入れかえます。`,ok:'入れかえる',danger:false}))return}

@@ -378,6 +378,48 @@ const learnBase=p=>p&&p.mega&&byNo[p.base]?byNo[p.base]:p;
 /* 覚える技の唯一の確かめ方（2026/11/24）：メガは元の姿、地方・姿違いはその姿の LSD。数字（サイトの番号）でも姿でもよい */
 const lsOf=q=>{const p=q&&typeof q==='object'?q:byNo[+q];const b=learnBase(p);return (b&&typeof LSD!=='undefined'&&LSD[b.no]&&LSD[b.no][1])||[]};
 const canLearn=(q,id)=>lsOf(q).includes(+id);
+/* 育成の合法性の共通の決まり（G07・2026/12/02）。手で育成・画像から取り込み・共有のパーティ/1匹/計算・上位パーティ・推定の型・保存データの読み込み・サーバーの添付で同じものを使う。
+   表は今あるもの（姿 byNo・覚える技 LSD・特性 ABD・持ち物 CH_ITEMS・メガストーン MEGA）だけ。2つ目の表は作らない。
+   set は保存の形（ab:{k},it:{k},mv:[{id}]）でも添付の形（ab:'key',it:'key',mv:[id]）でもよい。
+   返す status：'valid'＝全部そろって決まりに合う／'incomplete'＝決まりに反するものはないが、まだ決めていない項目がある（違反ではない）／
+   'invalid'＝決まりに反する項目がある（issues に理由）／'unknown'＝確かめる表がない（姿のデータ・覚える技の表が無い等）。
+   決まり：能力ポイントは整数で1つ0〜32・合計66まで／HPは性格の補正を受けない／性格は補正なし（上がる＝下がる）か、HP以外の別々の能力を上げ下げ／
+   同じ技を2つ入れない・覚えない技を入れない（メガは元の姿の技）／特性は元の姿の特性（メガシンカ後の特性は持たせない）／持ち物はゲームにあるものとメガストーン／メガストーンはその種族のもの */
+function pcLegal(no,set){
+  const out={status:'valid',issues:[],missing:[]},bad=(k,m)=>out.issues.push({k,m});
+  const p=byNo[no];if(!p){bad('species','この番号のポケモンはいません');out.status='invalid';return out}
+  const s=set&&typeof set==='object'?set:{};
+  const key=v=>v==null?null:typeof v==='object'?(v.k||null):String(v);
+  const ab=key(s.ab),it=key(s.it),mv=(Array.isArray(s.mv)?s.mv:[]).map(m=>m==null?null:typeof m==='object'?+m.id:+m).filter(x=>x!=null);
+  const base=learnBase(p);let unknown=false;
+  /* 姿とメガストーン：メガの番号で保存されていても、そのストーンなら合法（元の姿＋ストーンと同じ） */
+  if(p.mega){if(it&&it!==p.stone)bad('stone','メガシンカの姿に、ほかの持ち物は持たせられません')}
+  if(it){
+    if(isStone(it)){if(!p.mega&&!itemFor(no,it))bad('stone',(ITEMN[it]||it)+'は'+p.n+'のメガストーンではありません')}
+    else if(typeof CH_ITEMS!=='undefined'&&!CH_ITEMS.has(it))bad('item','ゲームにない持ち物です（'+(ITEMN[it]||it)+'）');
+  }else out.missing.push('item');
+  /* 特性：元の姿の特性（メガシンカ後の特性は持たせられない） */
+  const abl=typeof ABD!=='undefined'&&ABD[base.no]?ABD[base.no].map(x=>x[0]):null;
+  if(ab){if(!abl)unknown=true;else if(!abl.includes(ab))bad('ability',(p.mega&&p.ab===ab?'メガシンカ後の特性は持たせられません':'この姿が持てない特性です')+'（'+((typeof ABN!=='undefined'&&ABN[ab])||ab)+'）')}
+  else out.missing.push('ability');
+  /* 技 */
+  if(mv.some(x=>!Number.isInteger(x)||x<=0))bad('move','技の番号が正しくありません');
+  if(new Set(mv).size!==mv.length)bad('dup','同じ技が2つ入っています');
+  if(mv.length>4)bad('move','技は4つまでです');
+  const ls=lsOf(p);
+  if(mv.length){if(!ls.length)unknown=true;else mv.forEach(id=>{if(Number.isInteger(id)&&id>0&&!ls.includes(id))bad('learn','覚えない技が入っています（'+(typeof MD!=='undefined'&&MD[id]?MD[id][0]:typeof MV!=='undefined'&&MV[id]?MV[id][0]:id)+'）')})}
+  if(mv.length<4)out.missing.push('moves');
+  /* 能力ポイント */
+  if(s.sp!=null){const sp=s.sp;if(!(Array.isArray(sp)&&sp.length===6&&sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)))bad('sp','能力ポイントは6つで、1つ0〜32の整数です');else if(sp.reduce((a,b)=>a+b,0)>66)bad('sp','能力ポイントの合計は66までです')}
+  else out.missing.push('sp');
+  /* 性格 */
+  const up=s.up??-1,dn=s.dn??-1,okN=x=>Number.isInteger(x)&&x>=-1&&x<=5;
+  if(!okN(up)||!okN(dn))bad('nature','性格の値が正しくありません');
+  else if(up!==dn&&(up<1||dn<1))bad('nature','HPは性格で上がり下がりしません。性格は、HP以外の別々の能力を上げ下げするか、補正なしです');
+  out.status=out.issues.length?'invalid':unknown?'unknown':out.missing.length?'incomplete':'valid';
+  return out;
+}
+const PC_LEGAL_TXT={valid:'決まりに合う',incomplete:'まだ決めていない項目がある',invalid:'決まりに合わない項目がある',unknown:'確かめる表がない（未確認）'};
 /* 技の性質（c接触・pパンチ・bかみつき・l波動・s切る） */
 const MFL={"1":"c","5":"cp","7":"cp","8":"cp","9":"cp","10":"c","20":"c","21":"c","24":"c","25":"c","29":"c","31":"c","33":"c","34":"c","35":"c","36":"c","38":"c","44":"cb","64":"c","65":"c","66":"c","70":"c","75":"s","98":"c","127":"c","136":"c","141":"c","152":"c","163":"cs","183":"cp","206":"c","209":"c","211":"c","223":"cp","224":"c","229":"c","231":"c","232":"c","238":"c","242":"cb","245":"c","249":"c","263":"c","276":"c","280":"c","282":"c","292":"c","299":"c","305":"cb","306":"c","309":"cp","314":"s","325":"cp","332":"cs","337":"c","342":"c","344":"c","348":"cs","352":"l","359":"cp","365":"c","369":"c","370":"c","394":"c","396":"l","398":"c","399":"l","400":"cs","401":"c","403":"s","404":"cs","406":"l","407":"c","409":"cp","413":"c","418":"cp","421":"c","422":"cb","423":"cb","424":"cb","425":"c","427":"s","428":"c","438":"c","440":"cs","442":"c","450":"c","452":"c","453":"c","457":"c","458":"c","480":"c","488":"c","490":"c","492":"c","509":"c","525":"c","528":"c","529":"c","532":"c","533":"cs","534":"cs","541":"c","560":"c","565":"c","577":"c","583":"c","609":"c","611":"c","663":"c","665":"cp","667":"c","679":"c","680":"c","684":"c","688":"c","693":"c","706":"cb","707":"c","709":"c","710":"c","716":"c","776":"c","784":"c","785":"c","789":"c","803":"c","806":"c","808":"c","812":"c","813":"c","814":"c","827":"c","828":"c","830":"cs","834":"c","838":"cp","845":"cs","857":"cp","860":"cs","866":"c","869":"cs","872":"c","873":"c","884":"c","885":"c","891":"cs","892":"c","895":"s"};
 const mfl=(mv,f)=>(MDK[mv.id]?MDK[mv.id].split('|')[1]:(MFL[mv.id]||'')).includes(f);

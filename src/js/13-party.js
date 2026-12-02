@@ -10,11 +10,21 @@ const TEAM_N=3;
 function cleanSetShape(s){
   if(!s||typeof s!=='object'||Array.isArray(s))return undefined;
   const o={...s};
-  if(o.sp!==undefined){const sp=o.sp;if(!(Array.isArray(sp)&&sp.length===6&&sp.every(v=>Number.isInteger(v)&&v>=0&&v<=32)&&sp.reduce((a,b)=>a+b,0)<=66)){delete o.sp;delete o.vals;delete o.up;delete o.dn}}
+  /* 決まりに合わない能力ポイントは計算に使わないが、消さずに held に残す（G07：見直し・移し替えのため。編集の画面に出す） */
+  if(o.sp!==undefined&&o.sp!==null){const sp=o.sp;if(!(Array.isArray(sp)&&sp.length===6&&sp.every(v=>Number.isInteger(v)&&v>=0&&v<=32)&&sp.reduce((a,b)=>a+b,0)<=66)){o.held={...(o.held||{}),sp:o.sp,vals:o.vals,up:o.up,dn:o.dn};delete o.sp;delete o.vals;delete o.up;delete o.dn}}
   if(o.mv!==undefined){o.mv=Array.isArray(o.mv)?o.mv.filter(m=>m&&Number.isInteger(m.id)).slice(0,4):[]}
   return o;
 }
 const cleanTeam=a=>(Array.isArray(a)?a:[]).slice(0,12).map(x=>x&&NO_MOVED[x.no]?{...x,no:NO_MOVED[x.no]}:x).filter(x=>x&&(byNo[x.no]||ensureMon(x.no))).slice(0,6).map(x=>x.set===undefined?x:{...x,set:cleanSetShape(x.set)});
+/* 合法性の状態の1行（G07）：編集・取り込みの画面に出す。'valid' のときは出さない */
+function legalLineHTML(no,set){
+  if(typeof pcLegal!=='function')return '';const L=pcLegal(no,set);
+  const held=set&&set.held&&set.held.sp?`<div class="imgs"><b>前に保存した値</b> 決まりに合わない能力ポイント（${esc(JSON.stringify(set.held.sp))}）は計算に使っていません。入れ直してください。</div>`:'';
+  if(L.status==='valid')return held;
+  if(L.status==='invalid')return held+`<div class="imgs legal-bad" data-legal="invalid"><b>決まりに合わない</b> ${L.issues.map(i=>esc(i.m)).join('／')}</div>`;
+  if(L.status==='unknown')return held+`<div class="imgs" data-legal="unknown"><b>未確認</b> 確かめる表がないため、決まりに合うか確かめていません。</div>`;
+  return held+`<div class="note" data-legal="incomplete" style="padding:4px 0">まだ決めていない項目：${L.missing.map(k=>({item:'持ち物',ability:'特性',moves:'技（4つ）',sp:'能力ポイント'})[k]||k).join('・')}</div>`;
+}
 let TEAMS=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem('pcteams')||'null')}catch(e){}
   if(!o||!Array.isArray(o.list)){let old=[];try{old=JSON.parse(localStorage.getItem('pcteam')||'[]')}catch(e){}o={cur:0,list:[{name:'',team:old}]}}
   while(o.list.length<TEAM_N)o.list.push({name:'',team:[]});o.list=o.list.slice(0,TEAM_N);if(!(o.cur>=0&&o.cur<TEAM_N))o.cur=0;

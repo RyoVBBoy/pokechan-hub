@@ -44,9 +44,16 @@ for(const [lab,a] of bad){const [s]=await post({body:'x',att:a});ok(s===400,'だ
   const [s,j]=await post({body:'大きい',att:big});ok(s===200||s===400,'大きさの上限で落ちない');
   const pad={...team,data:{name:'あ'.repeat(500),mons:team.data.mons}};const [s3,j3]=await post({body:'名前が長い',att:pad});
   ok(s3===200&&(await raw('/api/notes/'+j3.id,{}))[1].note.att.data.name.length<=20,'パーティの名前は20字まで')}
-{const extra={...team,data:{...team.data,evil:'<script>',mons:[{no:445,set:{ab:'<img src=x>',it:'choicescarf',mv:[89],sp:null},hack:1}]}};
+{const extra={...team,data:{...team.data,evil:'<script>',mons:[{no:445,set:{ab:'rough-skin',it:'choicescarf',mv:[89],sp:null},hack:1}]}};
   const [s,j]=await post({body:'余計なもの',att:extra});const a=(await raw('/api/notes/'+j.id,{}))[1].note.att;
-  ok(s===200&&!JSON.stringify(a).includes('script')&&!JSON.stringify(a).includes('hack')&&a.data.mons[0].set.ab===null,'知らない項目・おかしな文字は捨てる '+JSON.stringify(a))}
+  ok(s===200&&!JSON.stringify(a).includes('script')&&!JSON.stringify(a).includes('hack')&&a.data.mons[0].set.ab==='rough-skin','知らない項目は捨てる '+JSON.stringify(a))}
+/* G07：合法性の共通の決まり（pcLegal）。決まりに反する育成は、黙って直さずに断る（2026/12/02、前は「おかしな特性の文字は捨てて受け付ける」だった＝期待値を変えた） */
+{const T=set=>({...team,data:{name:'x',mons:[{no:445,set}]}});
+  const ill=[['特性の欄におかしな文字',{ab:'<img src=x>'}],['ゲームにない特性',{ab:'levitate'}],['ゲームにない持ち物',{it:'choiceband'}],['ほかの種族のメガストーン',{it:'charizarditex'}],
+    ['同じ技2つ',{mv:[89,89]}],['覚えない技（キノコのほうし）',{mv:[147]}],['HPを上げる性格',{up:0,dn:2}],['上がると下がるの片方だけ',{up:1,dn:-1}],['性格の値がおかしい',{up:9,dn:2}]];
+  for(const [lab,set] of ill){const [st]=await post({body:'x',att:T(set)});ok(st===400,'決まりに反する育成は断る：'+lab+'（'+st+'）')}
+  const fine=[['まだ決めていない育成',{mv:[89]}],['補正なしの性格',{up:3,dn:3,sp:[0,0,0,0,0,0]}],['正しいメガストーン',{it:'garchompite'}]];
+  for(const [lab,set] of fine){const [st]=await post({body:'x',att:T(set)});ok(st===200,'決まりに合う（または未決定の）育成は受け付ける：'+lab+'（'+st+'）')}}
 /* 3. メッセージ：添付だけで送れる・一覧の最後の文・ブロックでは中身を返さない */
 /* 受け取る人が送る人をフォロー（フォローしていない人からはリクエストに入るため） */
 await raw('/api/follow',{method:'POST',auth:TK.bob,body:{handle:'alice'}});await raw('/api/follow',{method:'POST',auth:TK.carol,body:{handle:'alice'}});

@@ -30,6 +30,9 @@ function attPcTeam(d){
     if(s&&s.sp!=null&&!(Array.isArray(s.sp)&&s.sp.length===6&&s.sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)&&s.sp.reduce((a,b)=>a+b,0)<=66)){bad=true;return null}
     const set=s?{ab:attKey(s.ab),it:attKey(s.it),mv:(Array.isArray(s.mv)?s.mv:[]).filter(x=>Number.isInteger(x)&&x>0&&x<10000).slice(0,4),
       sp:Array.isArray(s.sp)&&s.sp.length===6&&s.sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)&&s.sp.reduce((a,b)=>a+b,0)<=66?s.sp:null,up:nat(s.up),dn:nat(s.dn)}:null;
+    /* 合法性の共通の決まり（G07）：決まりに反する育成（ゲームにない特性・持ち物・ほかの種族のメガストーン・同じ技2つ・覚えない技・HPを上げ下げする性格など）は、
+       黙って直さずに添付ごと断る。まだ決めていない項目（incomplete）・確かめる表がない（unknown）は断らない */
+    if(s&&typeof pcLegal==='function'){const L=pcLegal(m.no,{ab:s.ab,it:s.it,mv:Array.isArray(s.mv)?s.mv:[],sp:s.sp,up:s.up??-1,dn:s.dn??-1});if(L.status==='invalid'){bad=true;return null}}
     return {no:m.no,...(set?{set}:{})}}).filter(Boolean);
   return !bad&&mons.length?{name:clean(String(d.name||''),20),mons}:null;
 }
