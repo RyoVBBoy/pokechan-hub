@@ -183,5 +183,37 @@ function hitsHTML(j){
     <div class="adh-tw"><table class="adh-t"><tbody>${x.ps.map(p=>`<tr${p.c?'':' class="adh-zero"'}><td>${esc(name(p.k))}</td><td class="adh-bc"><span class="adh-sb"><i style="width:${pct(p.c,pmx)}%"></i></span></td><td class="num">${n(p.c)}</td><td class="num">${delta(p.c,p.p,cmpOK)}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}
   <div class="sec"><h2>スマホとPC・来た場所</h2></div>
   <p class="adh-note">どちらも、訪問の<b>最初の表示だけ</b>で数えています（そのあと開いた画面は数えません）。</p>
-  <div class="adh-split"><div><h3>端末</h3>${split({sp:'スマホ',pc:'PC'},'d:')}</div><div><h3>来た場所</h3>${split({search:'検索',social:'SNS',direct:'直接・ブックマーク',other:'ほかのサイト'},'r:')}</div></div>`;
+  <div class="adh-split"><div><h3>端末</h3>${split({sp:'スマホ',pc:'PC'},'d:')}</div><div><h3>来た場所</h3>${split({search:'検索',social:'SNS',direct:'直接・ブックマーク',other:'ほかのサイト'},'r:')}</div></div>
+  ${cwvHTML(rows,CUR)}`;
 }
+/* 実際の利用者の速さ（Core Web Vitals、2026/12/02）：訪問ごとに「良い／改善が必要／悪い」のどれだったかの回数だけ（画面・人・言葉は送らない）。
+   75パーセンタイル＝訪問の75%以上が「良い」なら良い、「良い＋改善が必要」が75%以上なら改善が必要、ほかは悪い（Google の決め方と同じ） */
+function cwvHTML(rows,CUR){
+  const M=[['l','LCP（いちばん大きい部分が出るまで）','2.5秒以下','4秒以下'],['i','INP（押してから画面が変わるまで）','0.2秒以下','0.5秒以下'],['c','CLS（画面のずれ）','0.1以下','0.25以下']];
+  const cnt=(m,b)=>rows.reduce((a,r)=>a+(r.k==='w:'+m+':'+b&&CUR.has(r.day)?r.n:0),0);
+  const row=([m,lab,g,ni])=>{const G=cnt(m,'g'),N=cnt(m,'n'),P=cnt(m,'p'),T=G+N+P;if(!T)return `<tr><td>${lab}</td><td colspan="2" class="adh-dl na">まだ記録がありません</td></tr>`;
+    const v=G/T>=.75?['良い','up']:(G+N)/T>=.75?['改善が必要','na']:['悪い','dn'];
+    return `<tr><td>${lab}</td><td><span class="adh-dl ${v[1]}">${v[0]}</span></td><td>良い ${Math.round(G/T*100)}%（${g}）・改善が必要 ${Math.round(N/T*100)}%（${ni}）・悪い ${Math.round(P/T*100)}%（${T}回）</td></tr>`};
+  return `<h3>実際の利用者の速さ（75パーセンタイル）</h3><p class="note">訪問ごとに、3つの段階のどれだったかの回数だけを数えています（画面・利用者・検索した言葉は送りません）。数が少ないうちは目安です。</p>
+  <table class="adh-t"><tbody>${M.map(row).join('')}</tbody></table>`;
+}
+/* 速さの記録を送る（2026/12/02）：LCP・CLS・INP を、画面が隠れたとき（ほかのアプリへ・閉じる）に1回だけ。値は3つの段階のどれかだけ。
+   テスト（navigator.webdriver）・file://・自分の端末では送らない（window.__CWV_SEND があればそちらへ渡す＝テスト用） */
+(function cwvInit(){
+  try{
+    if(!('PerformanceObserver' in window))return;
+    const test=typeof window.__CWV_SEND==='function';
+    if(!test&&(navigator.webdriver||/^file:|\/\/(localhost|127\.)/.test(location.href)||typeof COMM_API==='undefined'||!COMM_API))return;
+    let lcp=0,cls=0,inp=0,sent=false;
+    const ob=(type,f,o={})=>{try{new PerformanceObserver(l=>l.getEntries().forEach(f)).observe({type,buffered:true,...o})}catch(e){}};
+    ob('largest-contentful-paint',e=>{lcp=e.startTime});
+    ob('layout-shift',e=>{if(!e.hadRecentInput)cls+=e.value});
+    ob('event',e=>{if(e.interactionId)inp=Math.max(inp,e.duration)},{durationThreshold:40});
+    const b3=(v,g,n)=>v<=g?'g':v<=n?'n':'p';
+    const send=()=>{if(sent||document.visibilityState!=='hidden')return;sent=true;
+      const w={};if(lcp)w.l=b3(lcp,2500,4000);w.c=b3(cls,.1,.25);if(inp)w.i=b3(inp,200,500);
+      const body=JSON.stringify({w});
+      if(test)window.__CWV_SEND(body);else navigator.sendBeacon(COMM_API+'/api/hit',new Blob([body],{type:'text/plain'}))};
+    document.addEventListener('visibilitychange',send);addEventListener('pagehide',()=>{if(document.visibilityState!=='hidden')return;send()});
+  }catch(e){}
+})();
