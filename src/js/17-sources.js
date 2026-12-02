@@ -1,20 +1,22 @@
 /* ===================== 出典・確認状況 ===================== */
 const LV={official:['公式','#1d9bf0','公式サイト・公式発表で確認したもの'],ingame:['ゲーム内で確認','#00ba7c','実際のゲーム画面で値を確かめたもの'],multi:['複数の出典で一致','#7856ff','互いに独立した出典で同じ値だったもの'],single:['出典1つ','#8b98a5','1か所の出典（またはそれをもとにしたデータ）だけのもの'],unverified:['未確認・推定','#ff7a00','まとめ記事の情報や、このサイトの計算による目安']};
 const SRC={
- stats:{name:'種族値・タイプ',lv:'single',date:'2026/10/18',per:['t','s'],src:[['PokeTools（Champions図鑑）',null],['PokeAPI','https://pokeapi.co/']],
-  note:'2026/10/18 の照合（そのときの収録208匹）ですべての値が一致しましたが、PokeToolsはPokeAPIのデータをもとにしているため、独立した確認にはなりません。Champions独自の調整があっても反映されていない可能性があります。'},
- learn:{name:'覚える技・特性',lv:'multi',date:'2026/10/28',per:['a','m'],src:[['Pokémon Showdown（Champions用データ）','https://github.com/smogon/pokemon-showdown'],['PokeAPI（日本語名）','https://pokeapi.co/']],
-  note:'Pokémon ShowdownのChampions用の習得技リスト（変化技を含む全技）と、収録ポケモン264匹の一覧を使っています。技の性能はゲーム内で書き写した510技と照らし合わせ、504技が一致しました（PPなどが違った5技はゲーム内の値を採用）。効果の説明は当サイトがデータからまとめた文章です。'},
+ stats:{name:'種族値・タイプ',lv:'single',date:'2026/10/18',per:['t','s'],src:[['PokeTools（Champions図鑑）',null],['PokeAPI','https://pokeapi.co/'],['Pokémon Showdown','https://github.com/smogon/pokemon-showdown/blob/fa76963dc18f29769c412915476caec2864aff5a/data/pokedex.ts']],
+  note:'2026/10/18 の照合（そのときの収録208匹）ですべての値が一致しましたが、PokeToolsはPokeAPIのデータをもとにしているため、独立した確認にはなりません。M-Dの追加分はPokémon Showdownの種族値・タイプと既存の図鑑データを照合し、メガシンカはShowdownを参照しています。'},
+ learn:{name:'覚える技・特性',lv:'multi',date:'2026/10/28',per:['a','m'],src:[['Pokémon Showdown（Champions用データ）','https://github.com/smogon/pokemon-showdown/tree/fa76963dc18f29769c412915476caec2864aff5a/data/mods/champions'],['公式：12月2日の更新','https://news.pokemon-home.com/ja/page/882.html'],['PokeAPI（日本語名）','https://pokeapi.co/']],
+  note:'Pokémon ShowdownのChampions用の習得技リスト（変化技を含む全技）を使っています。M-Dの追加分は12月2日のデータと公式更新情報を参照しています。技の性能はゲーム内で書き写した510技と照らし合わせ、504技が一致しました（PPなどが違った5技はゲーム内の値を採用）。効果の説明は当サイトがデータからまとめた文章です。'},
  movedata:{name:'技のタイプ・分類・威力・命中・PP',lv:'ingame',date:'2026/10/19',src:[['ゲーム内の技の説明（510技を書き写し）',null],['PokeAPI（510技に含まれない技のみ）','https://pokeapi.co/']],
   note:'ゲーム画面から書き写した510技の値を使っています。本編シリーズ（PokeAPI）と比べると、威力・命中・タイプが違う技が約20個（例：きりさく 70→80、スターアサルト 150→170、トラバサミ くさ→はがね）、PPは412技で違いました。書き写しの際の入力ミスがあれば、見つけしだい直します。'},
+ mdmoves:{name:'M-Dの追加技データ',lv:'single',date:'2026/12/02',src:[['Pokémon Showdown（技データ）','https://github.com/smogon/pokemon-showdown/blob/fa76963dc18f29769c412915476caec2864aff5a/data/moves.ts'],['公式：12月2日の更新','https://news.pokemon-home.com/ja/page/882.html']],
+  note:'追加技は公開資料で確認しました。威力・命中・PPの実機照合は未実施です。'},
  typechart:{name:'タイプ相性',lv:'single',date:'2026/10/18',src:[['本編シリーズの相性表（第6世代以降・フェアリーを含む）',null]],
   note:'長く変わっていない仕様ですが、Championsで独自の変更がないかは確認していません。'},
  formula:{name:'Lv50の計算式・能力ポイントの上限',lv:'ingame',date:'2026/10/19',src:[['ゲームのチーム画面（6匹分のステータス）',null],['第三者のまとめ記事',null]],
   note:'HP＝種族値＋ポイント＋75、ほか＝（種族値＋ポイント＋20）×能力補正（1.1倍・0.9倍、端数切り捨て。HPには無し）、合計66・1項目32まで。ゲームのステータス画面の6匹・36の数値すべてで、この式と一致しました。'},
- regulation:{name:'レギュレーションの期間',lv:'unverified',date:'2026/10/18',src:[['第三者のまとめ記事',null]],
-  note:'M-A（4月8日〜）、M-B（6月17日〜）、M-C（9月9日〜）。公式の発表では確認していません。'},
+ regulation:{name:'レギュレーションの期間',lv:'official',date:'2026/12/02',src:[['公式：レギュレーションM-D','https://news.pokemon-home.com/ja/page/878.html'],['公式：スタンダードセレクトM-D','https://news.pokemon-home.com/ja/page/883.html']],
+  note:'M-Dは2026年12月2日から2027年3月3日10:59（日本時間）まで。追加されたポケモンはスタンダードセレクトM-Dの公式一覧で確認できます。'},
  ladder:{name:'ラダー集計（よく使われる型・一緒に使われるポケモン）',lv:'single',date:'',src:[['Pokémon Champions Battle Data（非公式）','https://championsbattledata.com/']],
-  note:'非公式の集計サイトのデータを、表示のたびに取得しています。集計の方法は公開されていません。現行レギュレーション（M-C）のデータです。'},
+  note:'非公式の集計サイトのデータを、表示のたびに取得しています。集計の方法は公開されていません。集計対象のレギュレーションを確認できない場合があります。'},
  calc:{name:'このサイトの計算（役割・診断・選出）',lv:'unverified',date:'',src:[['このサイト独自の計算式',null]],
   note:'役割タグのしきい値、パーティ診断の点数、選出アシストの評価は、このサイトで決めた式による目安です。'}
 };

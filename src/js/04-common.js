@@ -59,7 +59,7 @@ const mxBlocks=types=>{const tb=defTable(types);return LAB.map(([v,m,l,c])=>{con
   return g.length?`<div class="mx"><h3 style="color:${c}"><span>${m}</span>${l}<span style="color:var(--mute);font-weight:600">${g.length}</span></h3><div class="chips" style="margin:0">${g.map(x=>chip(x[0])).join('')}</div></div>`:''}).join('')};
 /* ポケモンの名前の表示（公式の画像を使わずに、ひと目で分かるように）：名前を太く大きく＋姿の違いの札＋図鑑番号
    札：メガ（X/Y/Z）・地方の姿（アローラ・ガラル・ヒスイ・パルデア）・そのほか（オス／メス・サイズなど） */
-const FORM_EN={アローラ:'Alola',ガラル:'Galar',ヒスイ:'Hisui','パルデア・コンバット種':'Paldea Combat','パルデア・ブレイズ種':'Paldea Blaze','パルデア・ウォーター種':'Paldea Aqua','パルデア・アクア種':'Paldea Aqua',
+const FORM_EN={そったすがた:"Curly",たれたすがた:"Droopy",のびたすがた:"Stretchy",きずなへんげ:"Battle Bond",アローラ:'Alola',ガラル:'Galar',ヒスイ:'Hisui','パルデア・コンバット種':'Paldea Combat','パルデア・ブレイズ種':'Paldea Blaze','パルデア・ウォーター種':'Paldea Aqua','パルデア・アクア種':'Paldea Aqua',
   オス:'Male',メス:'Female',たそがれ:'Dusk',まよなかのすがた:'Midnight',ハイなすがた:'Amped',ローなすがた:'Low Key',ブルーフェザー:'Blue',イエローフェザー:'Yellow',ホワイトフェザー:'White',えいえんのはな:'Eternal Flower',ちいさいサイズ:'Small',おおきいサイズ:'Large',とくだいサイズ:'Super Size',こだましゅ:'Small',ちゅうだましゅ:'Average',おおだましゅ:'Large',ギガだましゅ:'Super Size',まひるのすがた:'Midday',たそがれのすがた:'Dusk',グリーンフェザー:'Green'};
 function formInfo(p){
   if(p._f)return p._f;

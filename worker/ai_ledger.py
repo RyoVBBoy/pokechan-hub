@@ -18,7 +18,7 @@ FIELDS = {
     'rule': {'sp_cap': dict, 'stat_formula': dict, 'level': int},
     'ruleset': {'period': dict},
 }
-ALLOWED_LINK = re.compile(r'^https://(pokeapi\.co|github\.com/smogon|championsbattledata\.com)(/|$)')
+ALLOWED_LINK = re.compile(r'^https://(pokeapi\.co|github\.com/smogon|championsbattledata\.com|news\.pokemon-home\.com)(/|$)')
 
 
 def _src_manifest(s):
@@ -67,10 +67,18 @@ def build(s, eng, tc, names_date):
         """項目ごとの出典（ai-field-sources.json）。st_type は ingame（VERIFIED_BAKED）か site_estimate（LS_EST）のときだけ上書き"""
         p = pol.get(kind + '.' + field)
         if not p: raise Exception('AI台帳: 出典の表にない項目 ' + kind + '.' + field)
-        sid = p['src']; S = src[sid]; typ = p['type']
+        sid = p['src']
+        # M-Dで加わった技と公式パッチで変更された命中率は、以前の実機照合の対象外。
+        md_moves = {'160', '176', '295', '296', '462', '463', '819', '820', '856', '867'}
+        md_accuracy = {'103', '157', '211', '319', '524'}
+        move_id = ent.removeprefix('mv:')
+        if kind == 'move' and sid == 'movedata' and (move_id in md_moves or field == 'accuracy' and move_id in md_accuracy):
+            sid = 'mdmoves'
+        S = src[sid]
+        typ = 'external_single' if sid == 'mdmoves' else p['type']
         if st_type in ('ingame', 'site_estimate'): typ = st_type
         elif st_type: raise Exception('AI台帳: 上書きできない種別 ' + st_type)
-        if p['type'] == 'ingame' and S['lv'] not in ('ingame', 'official'):
+        if p['type'] == 'ingame' and sid != 'mdmoves' and S['lv'] not in ('ingame', 'official'):
             raise Exception('AI台帳: %s.%s は ingame だが SRC.%s が %s' % (kind, field, sid, S['lv']))
         if typ == 'ingame' and p['type'] != 'ingame' and not (st_type == 'ingame' and p.get('baked') and checked):
             raise Exception('AI台帳: 確認の記録なしに ingame にした ' + ent + '#' + field)
