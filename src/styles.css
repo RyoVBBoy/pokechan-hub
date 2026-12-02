@@ -3869,3 +3869,8 @@ html.zoom-ok,html.zoom-ok body{touch-action:auto}
 .dm-rp{border:0;background:transparent;color:var(--dim);font:inherit;font-size:11px;padding:2px 4px;min-height:24px;cursor:pointer}
 .dm-reqbar{margin:8px 12px;display:flex;flex-direction:column;gap:4px}.dm-reqbar span{font-size:13px;color:var(--dim)}
 .dm-reqb{display:block;margin:6px 16px 0}
+/* 文字が大きい・幅がせまいとき（文字サイズ「とても大きい」、ブラウザの拡大で幅が360px未満）は、「…」で切らずに折り返す（2026/12/01 アクセシビリティ） */
+html[data-fs="3"] .ss-btn,html[data-fs="3"] .su-sum{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+@media (max-width:359px){.ss-btn,.su-sum{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}}
+html[data-fs="3"] .tslots .pill,html[data-fs="3"] .tslots .pill span{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%}
+@media (max-width:359px){.tslots .pill,.tslots .pill span{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%}}

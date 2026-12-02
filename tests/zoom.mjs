@@ -1,5 +1,5 @@
 // ページの拡大（2026/12/01）：切りかえで元に戻せる・はじめはオフ（いままでどおり）・320px の幅で横にはみ出さない
-// 200% の文字（--fsk:2）での崩れは数えて書き出すだけ（合否には使わない。docs/audit/product-audit-ledger.md に記録）
+// 200% の文字（--fsk:2）・幅320px で、横にはみ出さず「…」で切れないか（2026/12/01 から合否に使う）
 import {chromium} from 'playwright';
 import path from 'node:path';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
@@ -40,6 +40,8 @@ for(const r of routes){await pg.evaluate(x=>{document.documentElement.style.setP
   const w=await pg.evaluate(()=>({bw:document.body.scrollWidth,cw:document.documentElement.clientWidth,clip:[...document.querySelectorAll('#view *')].filter(e=>e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflowX==='hidden'&&e.children.length===0).length}));
   big.push(`${r}:${w.bw>w.cw+1?'横にはみ出す':'ok'}・切れる文字${w.clip}`)}
 console.log('（記録）文字200%・幅320px：'+big.join(' / '));
+/* 2026/12/01：10画面とも崩れなくなったので、合否にも使う（崩れたら落ちる） */
+ok(big.every(x=>/:ok・切れる文字0$/.test(x)),'文字200%・幅320pxで横にはみ出さず、文字が切れない '+big.filter(x=>!/:ok・切れる文字0$/.test(x)).join(' / '));
 ok(!errs.length,'エラーなし '+errs.join(' / '));
 await b.close();
 console.log(process.exitCode?'zoom: NG':`zoom: OK（${n}項目）`);
