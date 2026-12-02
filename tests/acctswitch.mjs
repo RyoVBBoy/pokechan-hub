@@ -21,6 +21,7 @@ await pg.evaluate(()=>{
     const d=__delay;if(d)await new Promise(r=>setTimeout(r,d));
     if(p==='/api/push/unsub')return new Response(JSON.stringify({ok:true}),{status:200});
     if(!uid)return new Response(JSON.stringify({error:'login'}),{status:401});
+    if(p==='/api/battles')return new Response(JSON.stringify({battles:uid==='A'?[{id:1,fmt:'single',result:'win',opp:[445],my:[6],opp_sel:[445],my_sel:[6],info:{},created_at:1}]:[]}),{status:200,headers:{'Content-Type':'application/json'}});
     const s=__srv[uid];let out={};
     if(p==='/api/me/teams'){
       if(o&&o.body){const bd=JSON.parse(o.body);s.teams=bd.teams;s.updated_at=bd.updated_at;out={ok:true}}
@@ -114,6 +115,11 @@ await pg.evaluate(()=>{acAuthChanged(__user('B'))});
 ok(await pg.evaluate(()=>window.__p)==='stale','プロフィール：切りかえの途中の答えは捨てる');
 await pg.evaluate(()=>{__delay=0});
 ok(await pg.evaluate(()=>{acAuthChanged(__user('A'));MEDIA_T.abc='tok';acAuthChanged(__user('B'));const a=Object.keys(MEDIA_T).length;return a===0}),'G01 アカウントが変わったら、前の人の画像の札を捨てる');
+/* 振り返り（対戦の記録の一覧）：切りかえの途中の答えを、次の人の画面に出さない・「読み込めませんでした」とも言わない */
+await pg.evaluate(()=>{acAuthChanged(__user('A'));const d=document.createElement('div');d.id='rp-stats';d.textContent='SENTINEL';document.body.appendChild(d);__delay=300;window.__p=rpLoad()});
+await pg.waitForTimeout(60);await pg.evaluate(()=>{acAuthChanged(__user('B'))});await pg.evaluate(()=>window.__p);
+const rp=await pg.evaluate(()=>{const t=document.getElementById('rp-stats').textContent;document.getElementById('rp-stats').remove();__delay=0;return t});
+ok(rp==='SENTINEL','振り返り：切りかえの途中の記録を出さず、失敗とも言わない（'+rp.slice(0,40)+'）');
 ok(errs.length===0,'画面のエラー '+errs.join('|'));
 await b.close();
 console.log(ng?'acctswitch: NG':'acctswitch: OK（'+n+'項目）');process.exit(ng?1:0);

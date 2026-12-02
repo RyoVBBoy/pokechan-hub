@@ -197,7 +197,7 @@ const rpPct=(w,n)=>n?Math.round(w/n*100):null;
 /* 記録から：勝率・よく当たる相手と勝率・苦手な相手・よく選んだ組み合わせ */
 async function rpLoad(){
   const el=document.getElementById('rp-stats');if(!el)return;
-  let bs;try{bs=(await authFetch('/api/battles')).battles}catch(e){if(!document.body.contains(el))return;el.innerHTML=`<div class="bnote" style="margin:16px">記録を読み込めませんでした。${esc(e.message)}<br><button class="btn btn-s" id="rp-reload" style="margin-top:8px">もう一度読み込む</button></div>`;const b=document.getElementById('rp-reload');if(b)b.onclick=()=>{el.innerHTML='<p class="empty">記録を読み込み中…</p>';rpLoad()};return}
+  let bs;try{bs=(await authFetch('/api/battles')).battles}catch(e){if(!document.body.contains(el)||(e&&e.stale))return;el.innerHTML=`<div class="bnote" style="margin:16px">記録を読み込めませんでした。${esc(e.message)}<br><button class="btn btn-s" id="rp-reload" style="margin-top:8px">もう一度読み込む</button></div>`;const b=document.getElementById('rp-reload');if(b)b.onclick=()=>{el.innerHTML='<p class="empty">記録を読み込み中…</p>';rpLoad()};return}
   if(!document.body.contains(el))return;
   if(!Array.isArray(bs)||!bs.length){el.innerHTML='<p class="empty" style="padding:28px 24px">まだ記録がありません。<br>対戦の動画を選ぶか手で記録すると、ここに勝率や苦手な相手が出ます。</p>';return}
   let rf='';try{rf=sessionStorage.getItem('pcrpfmt')||''}catch(e){}
