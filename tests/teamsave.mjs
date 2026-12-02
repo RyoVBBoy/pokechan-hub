@@ -1,4 +1,4 @@
-// G02（T08・T10）：パーティの同時保存（読んだときの版 base のままのときだけ入る）。サーバーだけ。画面なし
+// G02：パーティの同時保存（読んだときの版 base のままのときだけ入る）。サーバーだけ。画面なし
 import path from 'node:path';
 import {makeD1} from './d1mock.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
@@ -26,13 +26,13 @@ const NOW=Date.now();
 let r=await put('ann',L([445],[]),NOW+10,0);ok(r[0]===200,'最初の保存（base 0）が入る '+r[0]);
 const v1=(await get('ann')).updated_at;ok(v1===NOW+10,'版が返る');
 const [x,y]=await Promise.all([put('ann',L([445,6],[]),NOW+20,v1),put('ann',L([445],[149]),NOW+30,v1)]);
-ok([x[0],y[0]].sort().join()==='200,409','T08 同じ版から同時に来た2つは、1つだけ入る（'+x[0]+','+y[0]+'）');
+ok([x[0],y[0]].sort().join()==='200,409','同じ版から同時に来た2つは、1つだけ入る（'+x[0]+','+y[0]+'）');
 let g=await get('ann');
 const winner=x[0]===200?'x':'y';
-ok(JSON.stringify(g.teams.list.map(s=>s.team.map(t=>t.no)))===JSON.stringify(winner==='x'?[[445,6],[],[]]:[[445],[149],[]]),'T08 入ったのは先に来た1つ（もう一方に上書きされない）'+JSON.stringify(g.teams.list.map(s=>s.team.map(t=>t.no))));
-const lose=winner==='x'?y:x;ok(lose[1].newer===true&&lose[1].updated_at===g.updated_at,'T08 断った答えに、いまの版が入っている');
+ok(JSON.stringify(g.teams.list.map(s=>s.team.map(t=>t.no)))===JSON.stringify(winner==='x'?[[445,6],[],[]]:[[445],[149],[]]),'入ったのは先に来た1つ（もう一方に上書きされない）'+JSON.stringify(g.teams.list.map(s=>s.team.map(t=>t.no))));
+const lose=winner==='x'?y:x;ok(lose[1].newer===true&&lose[1].updated_at===g.updated_at,'断った答えに、いまの版が入っている');
 /* 2. 版が新しい（時計が先に進んでいる）側が、別の端末の変更を知らないまま上書きしない（前は時刻が新しければ通っていた） */
-r=await put('ann',L([1],[2]),NOW+99999,v1);ok(r[0]===409,'T08 古い版を読んだまま、時刻だけ新しい保存は通らない（'+r[0]+'）');
+r=await put('ann',L([1],[2]),NOW+99999,v1);ok(r[0]===409,'古い版を読んだまま、時刻だけ新しい保存は通らない（'+r[0]+'）');
 /* 3. 読み直して合わせた版（base＝いまの版）なら入る */
 r=await put('ann',L([445,6],[149]),NOW+100000,g.updated_at);ok(r[0]===200,'読み直した版からの保存は入る');
 /* 4. 前の版の端末（base なし）は前のきまり：いまより古くなければ入る。古ければ409 */

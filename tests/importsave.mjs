@@ -1,4 +1,4 @@
-// G07（T32・T33 の一部）：画像から取り込むとき、いまのパーティを黙って消さない／能力ポイントと性格が一通りに決まらないときは知らせる
+// G07：画像から取り込むとき、いまのパーティを黙って消さない／能力ポイントと性格が一通りに決まらないときは知らせる
 import {chromium} from 'playwright';
 import path from 'node:path';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');

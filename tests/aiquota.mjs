@@ -1,4 +1,4 @@
-// G05（T29〜T31）：外部の AI を呼ぶ前の枠取り（同時に送っても1日の上限・費用の上限を超えない）。AI は本物を呼ばず、にせの返事で数える
+// G05：外部の AI を呼ぶ前の枠取り（同時に送っても1日の上限・費用の上限を超えない）。AI は本物を呼ばず、にせの返事で数える
 import path from 'node:path';
 import {makeD1} from './d1mock.mjs';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
@@ -33,23 +33,23 @@ const c1=async q=>(await db.prepare(q).first()).c;
 aiDelay=30;aiCalls=0;
 let rs=await Promise.all(Array.from({length:20},()=>shot(TK.u1)));
 const okN=rs.filter(r=>r[0]===200).length,ngN=rs.filter(r=>r[0]===429).length;
-ok(okN===5&&ngN===15,'T29 同時の20件のうち通るのは上限の5件だけ（通った '+okN+'・断った '+ngN+'）');
-ok(aiCalls===5,'T29 AI を呼んだ回数も5回だけ（'+aiCalls+'回）');
-ok(await c1(`SELECT COUNT(*) AS c FROM opp_reads WHERE uid='u_u1'`)===5,'T29 成功の記録は5件');
+ok(okN===5&&ngN===15,'同時の20件のうち通るのは上限の5件だけ（通った '+okN+'・断った '+ngN+'）');
+ok(aiCalls===5,'AI を呼んだ回数も5回だけ（'+aiCalls+'回）');
+ok(await c1(`SELECT COUNT(*) AS c FROM opp_reads WHERE uid='u_u1'`)===5,'成功の記録は5件');
 /* 2. 上限を超えた人にも、試した回数が残る（同じ人が断られ続けても、AI は呼ばれない） */
 aiCalls=0;rs=await Promise.all(Array.from({length:3},()=>shot(TK.u1)));
-ok(rs.every(r=>r[0]===429)&&aiCalls===0,'T29 上限のあとは AI を呼ばない');
+ok(rs.every(r=>r[0]===429)&&aiCalls===0,'上限のあとは AI を呼ばない');
 /* 3. AI が失敗したときは成功の枠を戻す。ただし「試した回数」は戻さない（失敗を送り続けて費用をかけさせない） */
 aiMode='fail';aiCalls=0;aiDelay=0;
 let f=await shot(TK.u2);ok(f[0]===503||f[0]===502,'AI が失敗すると失敗を返す（'+f[0]+'）');
-ok(await c1(`SELECT COUNT(*) AS c FROM opp_reads WHERE uid='u_u2'`)===0,'T30 失敗では成功の枠を使わない（戻す）');
-ok(await c1(`SELECT COUNT(*) AS c FROM ext_ai_try WHERE uid='u_u2'`)===1,'T30 試した回数は残る');
+ok(await c1(`SELECT COUNT(*) AS c FROM opp_reads WHERE uid='u_u2'`)===0,'失敗では成功の枠を使わない（戻す）');
+ok(await c1(`SELECT COUNT(*) AS c FROM ext_ai_try WHERE uid='u_u2'`)===1,'試した回数は残る');
 for(let i=0;i<9;i++)await shot(TK.u2);
-ok(await c1(`SELECT COUNT(*) AS c FROM ext_ai_try WHERE uid='u_u2'`)<=8,'T30 試せる回数（8）を超えない（'+await c1(`SELECT COUNT(*) AS c FROM ext_ai_try WHERE uid='u_u2'`)+'）');
-const before=aiCalls;f=await shot(TK.u2);ok(f[0]===429&&aiCalls===before,'T30 失敗を続けても、試せる回数のあとは AI を呼ばない（'+f[0]+'）');
+ok(await c1(`SELECT COUNT(*) AS c FROM ext_ai_try WHERE uid='u_u2'`)<=8,'試せる回数（8）を超えない（'+await c1(`SELECT COUNT(*) AS c FROM ext_ai_try WHERE uid='u_u2'`)+'）');
+const before=aiCalls;f=await shot(TK.u2);ok(f[0]===429&&aiCalls===before,'失敗を続けても、試せる回数のあとは AI を呼ばない（'+f[0]+'）');
 /* 4. 全員の1日の合計（ここでは12に下げる）：u1 の試行8＋u2 の試行8で、すでに16件に達しているので、別の人は断る */
 env.EXT_AI_OPP_GLOBAL='12';aiMode='ok';aiCalls=0;f=await shot(TK.u3);
-ok(f[0]===503&&f[1].busy===true&&aiCalls===0,'T31 全員の1日の合計に達したら、別の人にも AI を呼ばない（'+f[0]+'・busy='+f[1].busy+'）');
+ok(f[0]===503&&f[1].busy===true&&aiCalls===0,'全員の1日の合計に達したら、別の人にも AI を呼ばない（'+f[0]+'・busy='+f[1].busy+'）');
 /* 5. 24時間たてば戻る */
-clock+=25*3600e3;aiCalls=0;f=await shot(TK.u3);ok(f[0]===200&&aiCalls===1,'T31 24時間たつと、また読める（'+f[0]+'）');
+clock+=25*3600e3;aiCalls=0;f=await shot(TK.u3);ok(f[0]===200&&aiCalls===1,'24時間たつと、また読める（'+f[0]+'）');
 console.log(process.exitCode?'aiquota: NG':'aiquota: OK（'+n+'項目）');

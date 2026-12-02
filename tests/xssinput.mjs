@@ -1,4 +1,4 @@
-// G09（T47・T48 の一部）：検索欄・取り込み欄に入れた文字が、画面の部品（HTML）として読まれない
+// G09：検索欄・取り込み欄に入れた文字が、画面の部品（HTML）として読まれない
 import {chromium} from 'playwright';
 import path from 'node:path';
 const ROOT=path.resolve(path.dirname(new URL(import.meta.url).pathname),'..');
