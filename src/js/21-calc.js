@@ -140,8 +140,10 @@ function calcInit(){
 function calcMon(side,X){
   const p=byNo[X.no];
   const m=mkMon(p,side,{ab:X.ab||null,item:X.item||null,moves:X.moves.length?X.moves:chooseSet(p,true).moves,sp:X.sp,up:X.up,dn:X.dn});
+  m.flashFire=!!X.flashFire&&(X.ab==='flash-fire');
   m.stg={atk:0,def:0,spa:0,spd:0,spe:0,...X.stg};
   if(side==='me'&&CS.burn)m.status='brn';
+  else if(side==='me'&&X.ab==='toxic-boost'&&X.toxicBoost)m.status='psn';
   if(side==='op'&&CS.dSt)m.status=CS.dSt;
   const pc=side==='me'?CS.aHP:CS.dHP;if(pc<100)m.hp=Math.max(1,Math.floor(m.max*pc/100));
   return m;
@@ -156,8 +158,8 @@ function calcMoveList(X){
 const calcOpt=()=>({crit:CS.crit,format:FMT,spread:FMT==='double'&&CS.spread,screen:CS.screen,cond:CS.cond,cnt:CS.cnt,hits:CS.hits||0,protean:CS.protean!==false});
 /* 計算に入っていない・確かめていない特性と持ち物（2026/11/13 点検）。選ばれていたら結果の下に出す（入っているように見せない） */
 const CALC_UNVERIFIED={'mega-sol':'メガソーラー（自分の技は天気が「はれ」と同じ）は Pokémon Showdown の champions の実装と同じ計算です。ゲーム内ではまだ確かめていません',dragonize:'ドラゴンスキン（ノーマル技がドラゴン技・1.2倍）は Pokémon Showdown の champions の実装と同じ計算です。ゲーム内ではまだ確かめていません'};
-const CALC_UNIMPL=['piercing-drill','spicy-spray','analytic','supreme-overlord','stakeout','friend-guard','electric-surge','grassy-surge','psychic-surge','seed-sower','forecast','hunger-switch','stamina','trace','rivalry','eelevate'];/* 2026/11/24：順番（はやてのつばさ・はやあし）・相手の特性をうつす（トレース）・性別（とうそうしん）・回避（すながくれ・ゆきがくれ）も計算に入っていないので知らせる */
-const CALC_UNIMPL_IT=['metronome','electricseed','grassyseed','psychicseed','mistyseed','zoomlens','kingsrock','quickclaw'];/* 2026/11/24：フォーカスレンズ（後に動くと1.2倍）・きあいのハチマキ（たまに耐える）を足した */
+const CALC_UNIMPL=['commander','slow-start','download','costar','color-change','stalwart','piercing-drill','spicy-spray','analytic','supreme-overlord','stakeout','friend-guard','electric-surge','grassy-surge','psychic-surge','seed-sower','forecast','hunger-switch','stamina','trace','rivalry','eelevate'];/* 2026/11/24：順番（はやてのつばさ・はやあし）・相手の特性をうつす（トレース）・性別（とうそうしん）・回避（すながくれ・ゆきがくれ）も計算に入っていないので知らせる */
+const CALC_UNIMPL_IT=['adrenalineorb','flameorb','mirrorherb','toxicorb','weaknesspolicy','metronome','electricseed','grassyseed','psychicseed','mistyseed','zoomlens','kingsrock','quickclaw'];/* 2026/11/24：フォーカスレンズ（後に動くと1.2倍）・きあいのハチマキ（たまに耐える）を足した */
 function calcNotes(R){
   const o=[],a=R.a,d=R.d,n=R.n||1,mv=R.mv;
   /* 2026/11/24：先制技を受けない特性。ダメージの数は出すが、当たらないことを書く */
@@ -228,6 +230,9 @@ function calcSide(key,X,isAtk){
   <div class="natr"><span style="width:62px">特性</span><select class="sel" data-c="${key}.ab">${abl.length?abl.map(([k,h])=>`<option value="${k}"${k===X.ab?' selected':''}>${ABN[k]||k}${h?'（隠れ）':''}</option>`).join(''):`<option value="">（なし）</option>`}</select></div>
   <div class="natr"><span style="width:62px">持ち物</span><select class="sel" data-c="${key}.item"><option value="">（なし）</option>${ks.map(k=>`<option value="${k}"${k===X.item?' selected':''}>${ITEMN[k]}</option>`).join('')}</select></div>
   ${megaOf(X.no,X.item)?`<p class="note" style="padding:0 16px 6px;color:var(--acc)">${megaOf(X.no,X.item).n}の姿（特性：${ABN[megaOf(X.no,X.item).ab]||megaOf(X.no,X.item).ab}）で計算します</p>`:''}
+  ${X.ab==='flash-fire'?`<label class="natr"><input type="checkbox" data-c="${key}.flashFire"${X.flashFire?' checked':''}> もらいび発動済み</label>`:''}
+  ${isAtk&&X.ab==='toxic-boost'?`<label class="natr"><input type="checkbox" data-c="${key}.toxicBoost"${X.toxicBoost?' checked':''}> どく状態</label>`:''}
+  ${mg?.ab==='special-order'?'<p class="note">「とくじょう」発動後は、特攻ランクを＋1に設定してください。</p>':''}
   <div style="padding:4px 12px 8px">${natGrid(X.up,X.dn,j=>`data-c="${key}.nat" data-v="${j}"`)}</div>
   <div class="cgrid">${stat.map(i=>`<label><span>${SN[i]} <b>${st[i]}</b></span><input type="number" min="0" max="${SP_CAP}" value="${X.sp[i]}" data-c="${key}.sp${i}" inputmode="numeric"><small>能力ポイント</small></label>`).join('')}
     ${[['atk','攻撃'],['def','防御'],['spa','特攻'],['spd','特防'],['spe','素早さ']].map(([k,n])=>`<label><span>${n}ランク</span><select class="sel" data-c="${key}.stg.${k}">${[6,5,4,3,2,1,0,-1,-2,-3,-4,-5,-6].map(v=>`<option value="${v}"${v===(X.stg[k]||0)?' selected':''}>${v>0?'+'+v:v}</option>`).join('')}</select></label>`).join('')}</div>
@@ -376,6 +381,7 @@ function calcView(){
           else if(k2==='ab'){X.ab=v;X.edited=true}
           else if(k2==='item'){X.item=v;X.form=(megaOf(X.no,v)||{}).no||null;X.edited=true}
           else if(k2==='nat'){const n=NATS[+v];X.up=n[1];X.dn=n[2];X.edited=true}
+          else if(k2==='flashFire'||k2==='toxicBoost')X[k2]=el.checked;
           else if(k2==='stg')X.stg[k3]=+v;
           else if(k2.startsWith('sp')){X.edited=true;const i=+k2.slice(2),others=X.sp.reduce((s,x,j)=>j===i?s:s+x,0);X.sp[i]=Math.max(0,Math.min(+v||0,SP_CAP,SP_TOTAL-others))}
         }

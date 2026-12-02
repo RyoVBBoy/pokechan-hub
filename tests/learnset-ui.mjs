@@ -1,6 +1,6 @@
 // 2026/11/24：覚える技の画面の確かめ。データ（LSD）ではなく、実際に描いた選ぶ欄・図鑑の技の一覧を、覚える技と比べる。
-// ①育成の編集（#/edit）の技の欄：264の元の姿すべてで、選べる技＝覚える技（多すぎも足りないもなし）
-// ②図鑑の技の一覧：346の姿すべて（メガは元の姿の技）
+// ①育成の編集（#/edit）の技の欄：290の元の姿すべてで、選べる技＝覚える技（多すぎも足りないもなし）
+// ②図鑑の技の一覧：378の姿すべて（メガは元の姿の技）
 // ③まもる（182）とみきり（197）は別の技：名前・選べるか・保存して開き直しても残る・計算用の型と保存の形の行き来
 // ④覚えない技を保存した型は「覚えません」と出し、ほかの技に置きかえない ⑤技を登録した型の攻撃技が計算できなくても、提案の技に置きかえない
 import {chromium} from 'playwright';
@@ -55,15 +55,15 @@ const R=await pg.evaluate(()=>{const o={ed:[],dex:[],det:{}};const keep=team.sli
 await pg.goto('file://'+path.join(ROOT,'dist/index.html')+'#/move/197');
 const more=pg.locator('.move-learners-more');
 const blaziken=more.getByText('バシャーモ',{exact:true});
-ok(await more.locator('summary').innerText()==='残り19匹を表示','みきりの詳細で残りの習得ポケモンを表示できる');
+ok(await more.locator('summary').innerText()==='残り21匹を表示','みきりの詳細で残りの習得ポケモンを表示できる');
 ok(!(await blaziken.isVisible()),'展開前は残りの習得ポケモンを折りたたむ');
 await more.locator('summary').click();
-ok(await more.locator('a.row').count()===19&&await blaziken.isVisible(),'展開するとバシャーモを含む残り19匹が表示される');
+ok(await more.locator('a.row').count()===21&&await blaziken.isVisible(),'展開するとバシャーモを含む残り21匹が表示される');
 await b.close();
-ok(R.edN===264&&!R.ed.length,`育成の編集：264の元の姿の技の欄＝覚える技（違う姿 ${R.ed.length}）`,R.ed.slice(0,5));
-ok(R.dexN===346&&!R.dex.length,`図鑑の技の一覧：346の姿＝覚える技（違う姿 ${R.dex.length}）`,R.dex.slice(0,5));
-ok(R.det.n===29&&R.det.megaN===12,'みきりを覚える姿：元の姿29・メガ12',R.det);
-ok(R.det.both===29,'みきりを覚える29匹すべてで、みきりとまもるが別々に選べる',R.det);
+ok(R.edN===290&&!R.ed.length,`育成の編集：290の元の姿の技の欄＝覚える技（違う姿 ${R.ed.length}）`,R.ed.slice(0,5));
+ok(R.dexN===378&&!R.dex.length,`図鑑の技の一覧：378の姿＝覚える技（違う姿 ${R.dex.length}）`,R.dex.slice(0,5));
+ok(R.det.n===31&&R.det.megaN===12,'みきりを覚える姿：元の姿31・メガ12',R.det);
+ok(R.det.both===31,'みきりを覚える31匹すべてで、みきりとまもるが別々に選べる',R.det);
 ok(R.det.val==='197'&&/みきり/.test(R.det.shown)&&!/まもる/.test(R.det.shown),'バシャーモのみきりが「みきり」と出る（まもるにならない）',R.det);
 ok(R.det.name==='みきり'&&R.det.type==='かくとう'&&R.det.pp>0,'みきりの名前・タイプ（かくとう）・PP',R.det);
 ok(R.det.afterProt===182&&R.det.afterDet===197&&R.det.reopen[0]==='197'&&/みきり/.test(R.det.reopen[1]),'保存して開き直してもみきりのまま',R.det);

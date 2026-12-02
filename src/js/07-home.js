@@ -10,7 +10,7 @@ function toolsQuickHTML(){
 function toolsTopHTML(){
   return `
   <section class="hero" style="padding-top:8px">
-    <span class="kicker"><i></i>レギュレーション M-C ／ 2026年9月9日から</span>${srcLine('regulation').replace('srcline','srcline" style="padding:8px 0 0')}
+    <span class="kicker"><i></i>レギュレーション M-D ／ 2026年12月2日から</span>${srcLine('regulation').replace('srcline','srcline" style="padding:8px 0 0')}
     <h2>${P.length}匹の種族値と<br>Lv50ステータス</h2>
     <p>能力ポイント（合計66・1項目32まで）にそのまま対応した計算機つき。</p>
     <div class="btns" style="padding:16px 0 0;flex-wrap:wrap"><button class="btn btn-p" id="h-m">${SVG(I.zap,17)}相性をワンタップで調べる</button></div>
