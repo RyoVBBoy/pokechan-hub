@@ -20,7 +20,7 @@ const WSET={drought:'sun',drizzle:'rain','sand-stream':'sand','snow-warning':'sn
 const WSPD={chlorophyll:'sun','swift-swim':'rain','sand-rush':'sand','slush-rush':'snow'};
 const WNAME={sun:'ひざしが つよい',rain:'あめが ふっている',sand:'すなあらし',snow:'ゆきが ふっている'};
 const ABIMPL=new Set([...Object.keys(ABSORB),...Object.keys(PINCH),...Object.keys(SKIN),...Object.keys(WSET),...Object.keys(WSPD),
- 'transistor','dragons-maw','intimidate','clear-body','white-smoke','hyper-cutter','mirror-armor','defiant','competitive','huge-power','pure-power','hustle','compound-eyes','no-guard','technician','adaptability',
+ 'water-compaction','special-order','battle-bond','toxic-boost','transistor','dragons-maw','intimidate','clear-body','white-smoke','hyper-cutter','mirror-armor','defiant','competitive','huge-power','pure-power','hustle','compound-eyes','no-guard','technician','adaptability',
  'multiscale','solid-rock','filter','tinted-lens','tough-claws','iron-fist','strong-jaw','mega-launcher','sharpness','sand-force','solar-power','fairy-aura','parental-bond','scrappy','mega-sol','levitate','thick-fat','heatproof','water-bubble','fur-coat','sturdy','speed-boost','moxie','stamina','justified','mold-breaker','skill-link','unaware','marvel-scale','sheer-force','compound-eyes','hustle','cloud-nine','air-lock','bulletproof','soundproof','shell-armor','battle-armor','reckless','punk-rock','steely-spirit','fire-mane','purifying-salt','infiltrator','sniper','fluffy','ice-scales','aura-guard','liquid-voice','quick-feet','gale-wings','sand-veil','snow-cloak','long-reach']);
 const stgM=s=>s>=0?(2+s)/2:2/(2-s);
 /* ちからずく（2026/11/24）：追加効果のある技の威力が1.3倍（5325/4096）になり、その追加効果（相手の状態異常・ひるみ・能力の変化・自分の能力が上がる効果など）は起きない。
@@ -332,6 +332,7 @@ function chg(b,k,n,log,why){
 }
 function enter(b,log){
   b.inTurn=B.turn||0;
+  if(b.ab==='special-order')chg(b,'spa',1,log,'とくじょう');
   const k=WSET[b.ab];
   if(k&&!(B.weather&&B.weather.k===k)){B.weather={k,t:5};log(`<span class="ab">${bn(b)}の ${abn(b)}！ ${WNAME[k]}。</span>`)}
   if(b.ab==='intimidate'){
@@ -486,6 +487,8 @@ function bcalc(a,mv,d,o){
   if(!phys&&a.item==='wiseglasses')bm=chM(bm,4505);
   if(a.ab==='tough-claws'&&mfl(mv,'c'))bm=chM(bm,5325);
   if(sfOn(a,mv))bm=chM(bm,5325);
+  // Championsではどくぼうそうの物理技の威力補正は2倍。
+  if(phys&&a.ab==='toxic-boost'&&['psn','tox'].includes(a.status))bm=chM(bm,8192);
   /* すてみ：反動・失敗で自分が傷つく技 1.2倍／パンクロック：音の技 1.3倍／はがねのせいしん：自分のはがね技 1.5倍（味方の分はダブルの未対応）／かんそうはだ：受けるほのお技 1.25倍（2026/11/24、参照の onBasePower） */
   if(a.ab==='reckless'&&(ee.rc||ee.cx))bm=chM(bm,4915);
   if(a.ab==='punk-rock'&&mfl(mv,'o'))bm=chM(bm,5325);
@@ -521,6 +524,7 @@ function bcalc(a,mv,d,o){
   /* こんじょう：状態異常のとき攻撃1.5倍（やけどの半減もしない＝下の burn の行） */
   if(phys&&a.ab==='guts'&&a.status)am=chM(am,6144);
   if(PINCH[a.ab]===t&&a.hp*3<=a.max)am=chM(am,6144);
+  if(a.flashFire&&t==='ほのお'&&(a.ab==='flash-fire'||a.p.mega))am=chM(am,6144);
   if(a.ab==='transistor'&&t==='でんき')am=chM(am,5325);
   if(a.ab==='dragons-maw'&&t==='ドラゴン')am=chM(am,6144);
   if(a.ab==='water-bubble'&&t==='みず')am=chM(am,8192);
@@ -625,6 +629,7 @@ function hitStep(a,mv,d,i,r,cr,o,st){
     if(st.item==='airballoon')ns.item=null;
     ns.hp=st.hp-dmg;
     if(ns.hp>0){
+      if(dmg>0&&d.ab==='water-compaction'&&a.ab!=='mold-breaker'&&hitType(a,m,d)==='みず')ns.stg={...ns.stg,def:Math.min(6,(ns.stg.def||0)+2)};
       if(d.ab==='stamina')ns.stg={...ns.stg,def:Math.min(6,(ns.stg.def||0)+1)};
       if(d.ab==='weak-armor'&&m.cls===0)ns.stg={...ns.stg,def:Math.max(-6,(ns.stg.def||0)-1),spe:Math.min(6,(ns.stg.spe||0)+2)};
     }else ns.dead=true;
@@ -1134,6 +1139,7 @@ const nuOffK=mv=>mv.id===776?'def':mv.cls===0?'atk':'spa';
 function nextUseCould(a,mv,d){const k=mkey(mv),ok=nuOffK(mv);
   if(MB_REP.has(k)||(mv.e&&mv.e.s&&mv.e.s.some(([st,n,c])=>c>=100&&st===ok)))return true;
   if(a.item==='normalgem'&&hitType(a,mv,d)==='ノーマル')return true;
+  if(mv.cls===0&&d.ab==='water-compaction'&&a.ab!=='mold-breaker'&&hitType(a,mv,d)==='みず')return true;
   if((d.ab==='stamina'||d.ab==='weak-armor')&&mv.cls===0&&mv.id!==776)return true;
   if(d.disg)return true;
   if(d.item&&RES_BERRY[d.item]&&(RES_BERRY[d.item]===hitType(a,mv,d)))return true;
@@ -1237,6 +1243,10 @@ function runTurn(){
     let tgs;
     if(mv.tg===1)tgs=foes;else if(mv.tg===2)tgs=[...foes,...(ally?[ally]:[])];
     else{let t=a.tg;if(!t||t.fainted){if(!foes.length)continue;t=foes[0]}tgs=[t]}
+    if(mv.tg===0&&b.ab!=='stalwart'&&b.ab!=='propeller-tail'&&hitType(b,mv,tgs[0])==='みず'){
+      const redirect=[...foes,...(ally?[ally]:[])].filter(t=>t.ab==='storm-drain').sort((x,y)=>effSpd(y)-effSpd(x))[0];
+      if(redirect)tgs=[redirect];
+    }
     if(!tgs.length)continue;
     const mk=mkey(mv);
     if(!wasCharging&&MCHG.has(mk)&&simF(b,mv)<1){b.charging=mv;log(`${bn(b)}の <b>${mv.n}</b>！ ${bn(b)}は 力を ためている！`);if(mk==='meteorbeam'||mk==='electroshot')chg(b,'spa',1,log);continue}
@@ -1272,6 +1282,7 @@ function runTurn(){
         if(t.hp===t.max&&dm>=t.hp){if(t.ab==='sturdy'&&b.ab!=='mold-breaker'){dm=t.hp-1;log(`${bn(t)}は がんじょうで もちこたえた！`)}else if(t.item==='focussash'){dm=t.hp-1;t.item=null;log(`${bn(t)}は きあいのタスキで もちこたえた！`)}}
         const real=Math.min(dm,t.hp);t.hp-=real;tot+=real;n++;
         B.hit.push(t);
+        if(real>0&&t.hp&&t.ab==='water-compaction'&&b.ab!=='mold-breaker'&&hitType(b,mv,t)==='みず')chg(t,'def',2,log,'みずがため');
         if(t.ab==='stamina')chg(t,'def',1,log,'じきゅうりょく');
         if(t.ab==='justified'&&hitType(b,mv)==='あく')chg(t,'atk',1,log,'せいぎのこころ');
         if(!t.hp)t.fainted=true;
@@ -1281,7 +1292,8 @@ function runTurn(){
         const [ty,heal]=ABSORB[abs];
         log(`<span class="ab">${bn(t)}の ${ABN[abs]}！</span> ${hitType(b,mv)}わざを うけない`);
         if(heal&&t.hp<t.max){t.hp=Math.min(t.max,t.hp+Math.floor(t.max/4))}
-        if(abs==='motor-drive')chg(t,'spe',1,log);if(abs==='sap-sipper')chg(t,'atk',1,log);if(abs==='lightning-rod')chg(t,'spa',1,log);
+        if(abs==='motor-drive')chg(t,'spe',1,log);if(abs==='sap-sipper')chg(t,'atk',1,log);if(abs==='lightning-rod'||abs==='storm-drain')chg(t,'spa',1,log);
+        if(abs==='flash-fire')t.flashFire=true;
         continue;
       }
       if(none&&!n){log(`${bn(t)}には 効果が ないようだ…`);continue}
@@ -1293,7 +1305,10 @@ function runTurn(){
       if(!(dsg&&n===1))log(`${txt}${bn(t)}に ${pc}%${n>1?`（${n}回）`:''}${dsg?'（ばけのかわの分を除く技のダメージ）':''}`);
       if(mv.drain>0){const hv=Math.floor(tot*mv.drain/100);b.hp=Math.min(b.max,b.hp+hv)}
       if(mv.drain<0&&!b.fainted){b.hp=Math.max(0,b.hp-Math.floor(tot*-mv.drain/100));if(!b.hp){b.fainted=true;log(`<span class="ko">${bn(b)}は 反動で たおれた！</span>`)}}
-      if(t.fainted){log(`<span class="ko">${bn(t)}は たおれた！</span>`);if(b.ab==='moxie'&&!b.fainted)chg(b,'atk',1,log,'じしんかじょう')}
+      if(t.fainted){log(`<span class="ko">${bn(t)}は たおれた！</span>`);if(b.ab==='moxie'&&!b.fainted)chg(b,'atk',1,log,'じしんかじょう');
+        if(tot>0&&b.ab==='battle-bond'&&!b.fainted&&!b.bondUsed&&t.side!==b.side&&!sideDead(foesOf(b))){
+          b.bondUsed=true;for(const stat of ['atk','spa','spe'])chg(b,stat,1,log,'きずなへんげ');
+        }}
       else if(mv.e&&!sfSup(b,mv)){const e=mv.e;
         if(e.a&&Math.random()*100<e.a[1])inflict(t,e.a[0],log);
         if(e.f&&Math.random()*100<e.f)t.flinch=true;

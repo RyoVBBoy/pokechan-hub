@@ -52,6 +52,31 @@ try {
       const half = bcalc(a, a.moves[0], d, { r: 100 }).dmg;
       return full > half && half > 0 && d.p.no === 10311;
     })()]);
+    const setup = (no, ability, item) => mkMon(byNo[no], 'me', { ab: ability, item, moves: [] });
+    const heatran = setup(485, 'flash-fire', 'heatranite');
+    const dondozo = setup(977, 'oblivious');
+    const fireMove = mvObj(463);
+    const plainFire = bcalc(heatran, fireMove, dondozo, { r: 100 }).dmg;
+    heatran.flashFire = true;
+    results.push(['activated Flash Fire carries over to Mega Heatran',
+      heatran.ab === 'water-compaction' && bcalc(heatran, fireMove, dondozo, { r: 100 }).dmg > plainFire]);
+    results.push(['Mega Heatran takes water damage and its Defense rises after the first hit', (() => {
+      const move = mvObj(453);
+      const result = bhits(dondozo, move, heatran, { r: 100, nHits: 2 });
+      return result.hits.length === 2 && result.hits[0].dmg > result.hits[1].dmg &&
+        result.state.stg.def === 4 &&
+        bhits({ ...dondozo, ab: 'mold-breaker' }, move, heatran, { r: 100 }).state.stg.def === 0;
+    })()]);
+    const zangoose = setup(335, 'toxic-boost');
+    const tackle = mvObj(33);
+    const ordinary = bcalc(zangoose, tackle, dondozo, { r: 100 }).dmg;
+    zangoose.status = 'psn';
+    const boosted = bcalc(zangoose, tackle, dondozo, { r: 100 }).dmg;
+    results.push(['Champions Toxic Boost doubles physical base power',
+      boosted > ordinary && boosted === bcalc({ ...zangoose, status: null, ab: null }, { ...tackle, pow: tackle.pow * 2 }, dondozo, { r: 100 }).dmg]);
+    const tatsugiri = setup(978, 'commander', 'tatsugirinite');
+    enter(tatsugiri, () => {});
+    results.push(['Special Order raises Special Attack on entry', tatsugiri.stg.spa === 1]);
     return results;
   }, { roster, mega });
   for (const [name, result] of checks) assert.ok(result, name);
