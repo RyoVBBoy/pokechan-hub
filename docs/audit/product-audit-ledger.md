@@ -420,7 +420,7 @@
 | 7 管理者の権限と通報の証拠の保護 | BLOCKED（運営者の設定） | コードとテストは済み。本番は共有の合言葉が有効なまま＝Firebase の2段階認証・ADMIN_UIDS・ADMIN_REQUIRE_PERSONAL=1・専用の MEDIA_SIGN_KEY が要る |
 | 8 スマホとパソコンの主な機能が動く | NOT YET VERIFIED（実機） | Chromium の 390px・1280px のテストは合格。iPhone・Android の実機の確かめは依頼主（iphone-acceptance.md） |
 | 9 公開の失敗から安全に戻せる | NOT YET VERIFIED | 手順書・公開の確かめ（deploy-order）はある。本物の公開・戻し・試し公開は未実行（試し公開は運営者の設定で BLOCKED） |
-| 10 最終のコードで既存と追加のテストが通る | （下の 8.4 に最終の SHA の CI の結果を書く） |  |
+| 10 最終のコードで既存と追加のテストが通る | PASS（9fd3584 のコード。CI の3本） | 9fd3584 で「Pre-release regression」「Party check release verification」「Party check integration verification」がすべて success（d1real 38項目＝Miniflare、pipmeasure の実測を含む）。手元の全体の実行（--keep-going）も d1real 以外は合格（手元に Miniflare がないため d1real は未実行）。このあとのコミットは台帳だけで、その SHA の CI も PR に書く |
 
 ### 8.5 まだのもの・調整すること
 - 木の実を連続技の途中で使うタイミング：PR #32 の担当。今回は計算の部品（bcalc・bhits）を変えていない。
@@ -430,4 +430,4 @@
 - 実機：iPhone の Safari・ホーム画面（PiP・通知・オフライン）、Android。
 
 ### 8.6 次にやること（再開用）
-1. 最終の SHA で CI の3本の結果を確かめ、8.4 のゲート10に書く。2. PR #33 の説明を今の状態にする。3. 運営者の設定・実機の確かめの結果が来たら、ゲート6〜9を見直す。
+1. 済：9fd3584 の CI は3本とも成功。2. PR #33 の説明を今の状態にした。3. 運営者の設定・実機の確かめの結果が来たら、ゲート6〜9を見直す。
