@@ -119,14 +119,20 @@ function monCounters(p){
     if(seen.has(M.p.no))return null;seen.add(M.p.no);
     const a=estHit(M,T),b=estHit(T,M);
     /* 計算に入れた前提（2026/11/20）：素早さはこだわりスカーフを1.5倍で入れている。estHit は1回のダメージだけで、きあいのタスキ・がんじょう・ばけのかわは見ていない */
-    return{q:M.p,from:q,my:a.pct,their:b.pct,mv:a.mv&&a.mv.n,tmv:b.mv&&b.mv.n,fast:spd(M)>spd(T),scarf:M.item==='choicescarf',tScarf:T.item==='choicescarf',mHold:brHold(M)}}).filter(Boolean);
+    /* 「上から一撃」は言い切りすぎないよう（G07・2026/12/02）、こちらの乱数がいちばん低いときでも1回で倒せるか（きあいのタスキ・がんじょう・ばけのかわ・マルチスケイル込み＝dgBest の nMin）を確かめた相手だけにする。
+       前は、ふつうの乱数（estHit）で100%以上なら「一撃」としていた。見積もりで一撃だが確定でない相手は「強く出られる」に入れる */
+    const fast=spd(M)>spd(T);let sure=false;
+    if(fast&&a.pct>=100&&typeof dgBest==='function'){try{const x=dgBest(M,T);sure=!!x&&x.nMin===1}catch(e){}}
+    return{q:M.p,from:q,my:a.pct,their:b.pct,mv:a.mv&&a.mv.n,tmv:b.mv&&b.mv.n,fast,sure,scarf:M.item==='choicescarf',tScarf:T.item==='choicescarf',mHold:brHold(M)}}).filter(Boolean);
   const by=(f,s)=>rows.filter(f).sort(s).slice(0,8);
   return{
-    ohko:by(r=>r.fast&&r.my>=100,(x,y)=>y.my-x.my),
-    strong:by(r=>r.my>=50&&r.their<50&&!(r.fast&&r.my>=100),(x,y)=>(y.my-y.their)-(x.my-x.their)),
+    ohko:by(r=>r.fast&&r.my>=100&&r.sure,(x,y)=>y.my-x.my),
+    strong:by(r=>r.my>=50&&r.their<50&&!(r.fast&&r.my>=100&&r.sure),(x,y)=>(y.my-y.their)-(x.my-x.their)),
     wall:by(r=>r.their<35,(x,y)=>x.their-y.their),
     threat:by(r=>r.their>=50&&r.my<30,(x,y)=>(y.their-y.my)-(x.their-x.my)),
-    spd:Math.round(spd(T)),set:set0,kind,note,form:T.p,skipped,tHold:brHold(T)};
+    spd:Math.round(spd(T)),set:set0,kind,note,form:T.p,skipped,tHold:brHold(T),
+    /* 画面・検索向けページに出す前提（G07）：どれも型を決めた見積もりで、実際の対戦で必ずそうなるとは限らない */
+    premise:'どれも、それぞれ使用率の高い型（なければ当サイトが組んだ型）どうしの1対1の見積もりです。相手の育成・持ち物・交代・急所・命中・天気やフィールド・積み技で結果は変わります。'};
 }
 /* ===================== ゲームのデータの添付（2026/12/01、多ゲームの段取り3） =====================
    投稿・メッセージに、パーティの「変えられない写し」を付ける。{game:'pokechamp',kind:'team',v:1,data:{name,mons:[{no,set:{ab,it,mv,sp,up,dn}}]}}

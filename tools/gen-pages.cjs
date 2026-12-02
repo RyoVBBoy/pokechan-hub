@@ -106,9 +106,10 @@ ${ms.map(q=>`<a class="row" href="${R}pokemon/${q.no}/"><span class="av">${stamp
 <div class="gdoc" style="padding-top:0"><p class="note" style="padding:0">計算の前提：${c.form&&c.form!==p?`${p.n}の型はメガストーンを持つので、${c.form.n}の姿で計算しています。`:''}${c.note?esc(c.note):''}${[c.form||p,...[...c.ohko,...c.strong,...c.wall,...c.threat].map(r=>r.q)].some(q=>q&&(q.mega?[q.ab]:(ABD[q.no]||[]).map(a=>a[0])).some(a=>a==='protean'||a==='libero'))?PROTEAN_ASSUME:''}${p.n}は${c.kind?c.kind.t:'当サイトが計算で組んだ型（提案）'}（${esc(setTxt)||'—'}、素早さ${c.spd}）。1人が実際に使った型ではありません。こちらは合計種族値の高いポケモンとメガシンカの姿を、同じ決め方の型で計算しています。乱数・急所・持ち物の違いで結果は変わります。</p></div>
 ${(()=>{try{return `<div class="gdoc">${brStepsHTML(breakSteps(p,c))}</div>`}catch(e){return ''}})()}
 <div class="cta"><a class="btn btn-p" href="${R}#/calc">自分の育成でダメージ計算</a><a class="btn btn-s" href="${R}pokemon/${p.no}/">${p.n}の種族値・覚える技</a></div>
-${sec(`${p.n}を上から一撃で倒せるポケモン`,'素早さで上回り、1回の攻撃で倒せる相手です。',c.ohko,mine)}
+<p class="note">${c.premise||''}</p>
+${sec(`${p.n}を上から一撃で倒せるポケモン`,'素早さで上回り、ダメージの乱数がいちばん低いときでも1回で倒せる相手です（きあいのタスキ・がんじょう・ばけのかわ込み。相手の先制技・命中は入れていません）。',c.ohko,mine)}
 ${sec(`${p.n}に強く出られるポケモン`,`半分以上削れて、${p.n}からは半分未満しか受けない相手です。`,c.strong,mine)}
-${sec(`${p.n}の攻撃を受けられるポケモン`,`${p.n}の攻撃が35%未満しか入らない相手です。`,c.wall,r=>`${p.n}の攻撃は最大${Math.round(r.their)}%・こちらは${pc(r.my)}`)}
+${sec(`${p.n}の攻撃を受けやすいポケモン`,`${p.n}の攻撃が35%未満しか入らない見積もりの相手です（型・持ち物しだいで変わります）。`,c.wall,r=>`${p.n}の攻撃は最大${Math.round(r.their)}%・こちらは${pc(r.my)}`)}
 ${sec(`${p.n}を相手にするとき気をつけたいポケモン`,`${p.n}が有利に戦える相手です（${p.n}から半分以上受けて、こちらは3割未満）。選出で${p.n}を見たら、出すのを考え直しましょう。`,c.threat,r=>`${p.n}の${r.tmv?esc(r.tmv)+'で':''}${r.their>=100?'一撃で倒される':'最大'+Math.round(r.their)+'%'}・こちらは最大${Math.round(r.my)}%`)}
 <div class="sec"><h2>${p.n}の弱点を突けるタイプ</h2></div>${mxBlocks(p.t)}
 <div class="pn">${k>0?`<a href="${R}counter/${P[k-1].no}/">← ${P[k-1].n}の対策</a>`:'<span></span>'}${k<P.length-1?`<a href="${R}counter/${P[k+1].no}/">${P[k+1].n}の対策 →</a>`:''}</div>`;
