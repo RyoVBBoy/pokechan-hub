@@ -164,7 +164,7 @@ const CARDVIS=(a,p='?1')=>`EXISTS(SELECT 1 FROM game_profiles cg WHERE cg.uid=${
 const OFFX=a=>`(${a}.uid='bot:tips' OR COALESCE(${a}.off,0)=1)`;
 const NOTE_COLS=`n.id AS rid,COALESCE(o.id,n.id) AS id,COALESCE(o.body,n.body) AS body,COALESCE(o.created_at,n.created_at) AS created_at,
   COALESCE(o.media,n.media) AS media,COALESCE(o.link,n.link) AS link,COALESCE(o.tool,n.tool) AS tool,COALESCE(o.game,n.game,'pokechamp') AS game,COALESCE(o.att,n.att) AS att,
-  CASE WHEN o.id IS NULL THEN ${OFFX('u')} ELSE ${OFFX('ou')} END AS off,COALESCE(o.media_hidden,n.media_hidden) AS media_hidden,COALESCE(o.likes,n.likes) AS likes,COALESCE(o.replies,n.replies) AS replies,COALESCE(o.reposts,n.reposts) AS reposts,COALESCE(o.reply_to,n.reply_to) AS reply_to,
+  CASE WHEN o.id IS NULL THEN ${OFFX('u')} ELSE ${OFFX('ou')} END AS off,COALESCE(o.media_hidden,n.media_hidden) AS media_hidden,CASE WHEN o.id IS NULL THEN COALESCE(u.private,0) ELSE COALESCE(ou.private,0) END AS pr,COALESCE(o.likes,n.likes) AS likes,COALESCE(o.replies,n.replies) AS replies,COALESCE(o.reposts,n.reposts) AS reposts,COALESCE(o.reply_to,n.reply_to) AS reply_to,
   CASE WHEN o.id IS NULL THEN u.handle ELSE ou.handle END AS handle,CASE WHEN o.id IS NULL THEN u.name ELSE ou.name END AS name,CASE WHEN o.id IS NULL THEN u.avatar ELSE ou.avatar END AS av,
   CASE WHEN o.id IS NULL THEN NULL ELSE u.handle END AS rp_handle,CASE WHEN o.id IS NULL THEN NULL ELSE u.name END AS rp_name,
   (SELECT pu.handle FROM notes pn JOIN users pu ON pu.uid=pn.uid AND pu.banned=0 WHERE pn.id=COALESCE(o.reply_to,n.reply_to) AND pn.hidden=0) AS reply_handle,
@@ -173,7 +173,7 @@ const NOTE_COLS=`n.id AS rid,COALESCE(o.id,n.id) AS id,COALESCE(o.body,n.body) A
   EXISTS(SELECT 1 FROM bookmarks bk WHERE bk.uid=?1 AND bk.note_id=COALESCE(o.id,n.id)) AS saved,
   CASE WHEN o.id IS NULL THEN ${CARDVIS('u')} ELSE ${CARDVIS('ou')} END AS card`;
 const mediaOut=r=>{let m=[];try{m=r.media?JSON.parse(r.media):[]}catch(e){}return Array.isArray(m)?m:[]};
-const noteOut=r=>({id:r.id,body:r.body,link:r.link||null,media:r.media_hidden?[]:mediaOut(r),media_hidden:r.media_hidden?mediaOut(r).length:0,created_at:r.created_at,likes:r.likes||0,replies:r.replies||0,reposts:r.reposts||0,liked:!!r.liked,reposted:!!r.reposted,saved:!!r.saved,mine:!!r.mine,
+const noteOut=r=>({id:r.id,body:r.body,link:r.link||null,media:r.media_hidden?[]:mediaOut(r).map(x=>r.mt?{...x,t:r.mt}:x),media_hidden:r.media_hidden?mediaOut(r).length:0,created_at:r.created_at,likes:r.likes||0,replies:r.replies||0,reposts:r.reposts||0,liked:!!r.liked,reposted:!!r.reposted,saved:!!r.saved,mine:!!r.mine,
   user:{handle:r.handle,name:r.name,av:r.av||null,...(r.off?{off:true}:{}),...(r.card?{card:true}:{})},...(r.tool?{tool:r.tool}:{}),game:r.game==null?'pokechamp':r.game,...(r.att?{att:attOut(r.att)}:{}),reply_to:r.reply_to||null,reply_handle:r.reply_to?(r.reply_handle||''):null,rp:r.rp_handle?{handle:r.rp_handle,name:r.rp_name}:null});
 const pageOut=rows=>({notes:rows.map(noteOut),next:rows.length===PAGE?rows[rows.length-1].rid:null});
 /* 返信・リポストの数を数え直す */
@@ -196,6 +196,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   const meUid=meRow&&!meRow.banned?meRow.uid:'';
   const need=()=>!me?J({error:'ログインしてください。'},401):!meRow?J({error:'先にプロフィールを作ってください。'},403):meRow.banned?J({error:'このアカウントは利用を停止しています。'},403):null;
   const withMine=rows=>rows.map(r=>({...r,mine:meUid&&r.handle===meRow.handle}));
+  /* 非公開アカウントの投稿の画像：見ている人に、短い時間だけ使える署名つきの札をつける（G01。ふつうの <img> でも見られ、ほかの人・あとの時間には使えない） */
+  const signed=async rows=>{if(!meUid)return rows;for(const r of rows)if(r.pr&&r.media&&!r.media_hidden)r.mt=await mediaToken(env,meUid,Date.now());return rows};
 
   /* ミュート・ブロックの一覧（本人だけ） */
   if(path==='/api/me/relations'&&req.method==='GET'){
@@ -231,11 +233,11 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
       const e=need();if(e)return e;
       const r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN}
         WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} AND (n.uid=?1 OR n.uid IN (SELECT dst FROM follows WHERE src=?1 AND ok=1)) ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before).all();
-      return J(pageOut(withMine(r.results)));
+      return J(pageOut(await signed(withMine(r.results))));
     }
     const r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN}
       WHERE n.hidden=0 AND ${NOTE_OK} AND n.id<?2${GQ} ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,before).all();
-    return J(pageOut(withMine(r.results)));
+    return J(pageOut(await signed(withMine(r.results))));
   }
   /* 投稿する */
   if(path==='/api/notes'&&req.method==='POST'){
@@ -279,12 +281,12 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     if(!r)return J({error:'投稿が見つかりません（削除された可能性があります）。'},404);
     /* 返信先の投稿もいっしょに返す */
     const pa=r.reply_to?await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN} WHERE n.id=?2 AND n.hidden=0 AND n.repost_of=0 AND ${NOTE_OK}`).bind(meUid,r.reply_to).first():null;
-    return J({note:noteOut(withMine([r])[0]),parent:pa?noteOut(withMine([pa])[0]):null});
+    return J({note:noteOut((await signed(withMine([r])))[0]),parent:pa?noteOut((await signed(withMine([pa])))[0]):null});
   }
   /* その投稿への返信（新しい順） */
   if((m=path.match(/^\/api\/notes\/(\d+)\/replies$/))&&req.method==='GET'){
     const r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN} WHERE n.reply_to=?3 AND n.hidden=0 AND n.repost_of=0 AND ${NOTE_OK} AND n.id<?2 ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,beforeOf(u),+m[1]).all();
-    return J(pageOut(withMine(r.results)));
+    return J(pageOut(await signed(withMine(r.results))));
   }
   /* 自分の投稿を消す */
   if((m=path.match(/^\/api\/notes\/(\d+)\/delete$/))&&req.method==='POST'){
@@ -304,7 +306,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   if((m=path.match(/^\/api\/notes\/(\d+)\/bookmark$/))&&req.method==='POST'){
     const e=need();if(e)return e;const id=+m[1];
     if(body.on===false){await db.prepare(`DELETE FROM bookmarks WHERE uid=? AND note_id=?`).bind(meUid,id).run();return J({ok:true,saved:false})}
-    const n=await db.prepare(`SELECT id FROM notes WHERE id=? AND hidden=0 AND repost_of=0`).bind(id).first();
+    /* G01：その人が見られる投稿だけ（非公開アカウント・ブロック・ミュートの決まりを投稿の読み出しと同じにする） */
+    const n=await db.prepare(`SELECT n.id FROM notes n ${NOTE_JOIN} WHERE n.id=?2 AND n.hidden=0 AND n.repost_of=0 AND ${NOTE_OK}`).bind(meUid,id).first();
     if(!n)return J({error:'投稿が見つかりません。'},404);
     const c=await db.prepare(`SELECT COUNT(*) AS c FROM bookmarks WHERE uid=?`).bind(meUid).first();
     if(c&&c.c>=2000)return J({error:'ブックマークは2000件までです。いらないものを外してください。'},429);
@@ -316,7 +319,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     const e=need();if(e)return e;
     const r=await db.prepare(`SELECT ${NOTE_COLS},bm.created_at AS bat FROM bookmarks bm JOIN notes n ON n.id=bm.note_id ${NOTE_JOIN}
       WHERE bm.uid=?1 AND bm.created_at<?2 AND n.hidden=0 AND n.repost_of=0 AND ${NOTE_OK} ORDER BY bm.created_at DESC LIMIT ${PAGE}`).bind(meUid,beforeOf(u)).all();
-    const rows=withMine(r.results);
+    const rows=await signed(withMine(r.results));
     return J({notes:rows.map(noteOut),next:rows.length===PAGE?rows[rows.length-1].bat:null});
   }
   /* いいね（on:false で取り消し） */
@@ -370,6 +373,9 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   if((m=path.match(/^\/api\/notes\/(\d+)\/report$/))&&req.method==='POST'){
     const e=need();if(e)return e;const id=+m[1];
     const reason=REASONS.includes(body.reason)?body.reason:'その他',rid='u'+(await sha('note|'+meUid)).slice(0,15);
+    /* G01：見られない投稿は通報できない（存在も教えない）。すでに出した通報の見直しは管理画面から */
+    const seen=await db.prepare(`SELECT n.id FROM notes n ${NOTE_JOIN} WHERE n.id=?2 AND n.hidden=0 AND ${NOTE_OK}`).bind(meUid,id).first();
+    if(!seen)return J({error:'投稿が見つかりません。'},404);
     await db.prepare(`INSERT OR IGNORE INTO reports(kind,target,reason,aid,created_at) VALUES('note',?,?,?,?)`).bind(id,reason,rid,now).run();
     /* 運営の Tips の投稿（2026/11/16）：通報で自動に隠さない（1件で画像・3件で投稿の決まりを使わない）。通報は管理画面の「通報」に並び、運営者が確かめる */
     /* 公式の運営の札のアカウント（2026/11/19）も同じ：通報で自動に隠さず、運営者が確かめる */
@@ -421,7 +427,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     if(pu&&pu.private&&pu.uid!==meUid&&!await db.prepare(`SELECT 1 AS x FROM follows WHERE src=? AND dst=? AND ok=1`).bind(meUid,pu.uid).first())return J({notes:[],next:null,locked:true});
     const r=await db.prepare(`SELECT ${NOTE_COLS} FROM notes n ${NOTE_JOIN}
       WHERE u.handle=?3 COLLATE NOCASE AND n.hidden=0 AND ${NOTE_OK} AND n.id<?2${u.searchParams.get('media')==='1'?" AND n.repost_of=0 AND n.media IS NOT NULL AND n.media<>'' AND n.media<>'[]'":''} ORDER BY n.id DESC LIMIT ${PAGE}`).bind(meUid,beforeOf(u),m[1]).all();
-    return J(pageOut(withMine(r.results)));
+    return J(pageOut(await signed(withMine(r.results))));
   }
   /* フォロー中・フォロワーの一覧（2026/11/11 依頼主）：?kind=following（この人がフォローしている）／followers（この人をフォローしている）。
      許可されたフォロー（ok=1）だけ。非公開アカウントは本人と許可されたフォロワーだけが見られる。新しい順に50人ずつ（?before=フォローした時刻） */
@@ -510,7 +516,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     if(!tag&&before>=9e15){const like='%'+q.replace(/[%_\\]/g,c=>'\\'+c)+'%';
       users=(await db.prepare(`SELECT handle,name,bio,avatar,private,uid=?2 AS me,EXISTS(SELECT 1 FROM follows f WHERE f.src=?2 AND f.dst=users.uid AND f.ok=1) AS followed,${CARDVIS('users','?2')} AS card,${OFFX('users')} AS off FROM users WHERE banned=0 AND NOT EXISTS(SELECT 1 FROM user_rel br WHERE br.kind='block' AND ((br.uid=?2 AND br.target=users.uid) OR (br.uid=users.uid AND br.target=?2))) AND (name LIKE ?1 ESCAPE '\\' OR handle LIKE ?1 ESCAPE '\\') LIMIT 5`).bind(like,meUid).all()).results
         .map(x=>({handle:x.handle,name:x.name,bio:x.private&&!x.followed&&!x.me?'':x.bio||'',av:x.avatar||null,private:!!x.private,...(x.card?{card:true}:{}),...(x.off?{off:true}:{})}))}
-    return J({...pageOut(withMine(r.results)),users});
+    return J({...pageOut(await signed(withMine(r.results))),users});
   }
   /* よく使われているハッシュタグ（この7日間） */
   if(path==='/api/tags/trend'&&req.method==='GET'){

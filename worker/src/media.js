@@ -72,6 +72,32 @@ async function mediaDrop(env,db,where,...args){
   if(env&&env.MEDIA){const r2=r.filter(x=>x.store==='r2').map(x=>x.key);if(r2.length)try{await env.MEDIA.delete(r2)}catch(e){}}
   await db.batch(r.map(x=>db.prepare(`DELETE FROM media WHERE key=?`).bind(x.key)));
 }
+/* G01：非公開アカウントの画像を <img> のまま安全に見せる署名つきの札。
+   札＝「見ている人の uid . 期限 . 署名」。画像の鍵とは別で、その人・短い時間・（鍵のうえで）非公開の画像にしか使えない。
+   署名の鍵はサーバーだけが持つ（MEDIA_SIGN_KEY、なければ ADMIN_TOKEN から作る）。どちらも無ければ、非公開の画像は出さない（閉じたまま） */
+const MEDIA_TOKEN_MS=30*60*1e3;
+async function mediaSigKey(env){
+  const raw=env.MEDIA_SIGN_KEY||(env.ADMIN_TOKEN&&String(env.ADMIN_TOKEN).length>=12?'adm|'+env.ADMIN_TOKEN:'');
+  if(!raw)return null;
+  return crypto.subtle.importKey('raw',new TextEncoder().encode('media-token|'+raw),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+}
+const mhex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function mediaToken(env,uid,nowMs){
+  const k=await mediaSigKey(env);if(!k)return null;
+  const exp=Math.floor((nowMs+MEDIA_TOKEN_MS)/1000),body=encodeURIComponent(uid)+'.'+exp;
+  return body+'.'+mhex(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(body)));
+}
+/* 札を確かめて見ている人の uid を返す（期限切れ・書きかえ・鍵なしは null） */
+async function mediaTokenUid(env,t,nowMs){
+  const k=await mediaSigKey(env);if(!k||typeof t!=='string')return null;
+  const p=t.split('.');if(p.length!==3||!/^[0-9a-f]{64}$/.test(p[2])||!/^\d{1,12}$/.test(p[1]))return null;
+  if(+p[1]*1000<nowMs)return null;
+  const body=p[0]+'.'+p[1];
+  const want=mhex(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(body)));
+  let d=0;for(let i=0;i<64;i++)d|=want.charCodeAt(i)^p[2].charCodeAt(i);
+  if(d)return null;
+  try{return decodeURIComponent(p[0])}catch(e){return null}
+}
 /* 画像を見せる */
 async function mediaGet(req,env,key){
   if(!env.DB||!/^[0-9a-f]{32}$/.test(key))return new Response('見つかりません',{status:404,headers:CORS});
@@ -80,13 +106,34 @@ async function mediaGet(req,env,key){
   const isAdmin=!!env.ADMIN_TOKEN&&String(env.ADMIN_TOKEN).length>=12&&adminTok.length===String(env.ADMIN_TOKEN).length&&await sha(adminTok)===await sha(String(env.ADMIN_TOKEN));
   /* 管理者は、投稿に付いていない画像（シーズンの結果の証拠のスクリーンショットなど）も見られる */
   const r=isAdmin?await db.prepare(`SELECT key,ctype,store,data,0 AS hidden,0 AS media_hidden,0 AS banned FROM media WHERE key=?`).bind(key).first()
-    :await db.prepare(`SELECT m.key,m.ctype,m.store,m.data,n.hidden,n.media_hidden,u.banned FROM media m JOIN notes n ON n.id=m.note_id JOIN users u ON u.uid=n.uid WHERE m.key=?`).bind(key).first()
+    :await db.prepare(`SELECT m.key,m.ctype,m.store,m.data,n.hidden,n.media_hidden,u.banned,u.private AS priv,n.uid AS auid FROM media m JOIN notes n ON n.id=m.note_id JOIN users u ON u.uid=n.uid WHERE m.key=?`).bind(key).first()
       /* プロフィールの写真：いま使っている人が停止中でなければ見せる */
       ||await db.prepare(`SELECT m.key,m.ctype,m.store,m.data,0 AS hidden,0 AS media_hidden,u.banned FROM media m JOIN users u ON u.avatar=m.key AND u.uid=m.uid WHERE m.key=? AND m.note_id=${AV_NOTE}`).bind(key).first();
   if(!r||(!isAdmin&&(r.hidden||r.media_hidden||r.banned)))return new Response('見つかりません',{status:404,headers:{...CORS,'Cache-Control':'no-store'}});
+  /* G01：非公開アカウントの投稿の画像は、本人と許可されたフォロワー（ブロックの関係がない人）だけ。
+     見ている人は、署名つきの札（?t=）か、ログインの Authorization で確かめる。確かめられなければ「見つかりません」（あるかどうかも教えない） */
+  const priv=!isAdmin&&r.priv;
+  if(priv){
+    const nowMs=Date.now();
+    let viewer=await mediaTokenUid(env,new URL(req.url).searchParams.get('t')||'',nowMs);
+    if(!viewer&&fbPid(env)){const me=await authOf(req,env);if(me)viewer=me.uid}
+    let okv=false;
+    if(viewer){
+      const vr=await db.prepare(`SELECT banned FROM users WHERE uid=?`).bind(viewer).first();
+      if(vr&&!vr.banned){
+        if(viewer===r.auid)okv=true;
+        else{
+          const f=await db.prepare(`SELECT 1 AS x FROM follows WHERE src=? AND dst=? AND ok=1`).bind(viewer,r.auid).first();
+          const b=await db.prepare(`SELECT 1 AS x FROM user_rel WHERE kind='block' AND ((uid=?1 AND target=?2) OR (uid=?2 AND target=?1)) LIMIT 1`).bind(viewer,r.auid).first();
+          okv=!!f&&!b;
+        }
+      }
+    }
+    if(!okv)return new Response('見つかりません',{status:404,headers:{...CORS,'Cache-Control':'no-store'}});
+  }
   let body=null;
   if(r.store==='r2'&&env.MEDIA){const o=await env.MEDIA.get(key);if(o)body=o.body}
   else if(r.data!=null)body=r.data instanceof ArrayBuffer||ArrayBuffer.isView(r.data)?r.data:new Uint8Array(r.data);
   if(!body)return new Response('見つかりません',{status:404,headers:CORS});
-  return new Response(body,{headers:{...CORS,'Content-Type':r.ctype,'X-Content-Type-Options':'nosniff','Cache-Control':isAdmin?'no-store':'public, max-age=3600','Content-Disposition':'inline'}});
+  return new Response(body,{headers:{...CORS,'Content-Type':r.ctype,'X-Content-Type-Options':'nosniff','Cache-Control':isAdmin||priv?'private, no-store':'public, max-age=60','Vary':'Authorization','Content-Disposition':'inline'}});
 }

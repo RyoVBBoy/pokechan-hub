@@ -40,10 +40,13 @@ async function avShrink(file){
 const TAG_RE=/[#＃]([\p{L}\p{N}_ー]{1,30})/gu;
 function linkTags(t){let out='',i=0;for(const m of String(t).matchAll(TAG_RE)){out+=esc(t.slice(i,m.index))+`<a class="htag" href="#/search/${encodeURIComponent('#'+m[1])}">${esc(m[0])}</a>`;i=m.index+m[0].length}return out+esc(t.slice(i))}
 /* ---- 画像（サーバーは worker/src/media.js） ---- */
-const mediaUrl=k=>COMM_API+'/m/'+k;
+/* 非公開アカウントの投稿の画像は、サーバーが見ている人ごとに付ける短い時間の札（x.t）が要る（G01）。札はこの画面の中だけに覚える */
+const MEDIA_T={};
+const mediaUrl=k=>COMM_API+'/m/'+k+(MEDIA_T[k]?'?t='+encodeURIComponent(MEDIA_T[k]):'');
 function twMediaHTML(n){
   if(n.media_hidden)return `<div class="tw-mh">画像は確認中です（通報があったため、運営者が確認するまで表示しません）</div>`;
   const m=n.media||[];if(!m.length)return'';
+  m.forEach(x=>{if(x&&x.t)MEDIA_T[x.k]=x.t});
   const ar=m.length===1?Math.max(.6,Math.min(1.9,(m[0].w||4)/(m[0].h||3))):0;
   /* 2枚以上も、スマホ・パソコンとも投稿の中に並べて表示し、押すと大きく見る画面を開く（2026/11/12 依頼主：1枚ずつスワイプする形をやめる） */
   return `<div class="tw-md tw-md--${m.length}" data-mk="${m.map(x=>x.k).join(',')}"${ar?` style="aspect-ratio:${ar.toFixed(3)}"`:''}>${m.map((x,i)=>`<button class="tw-mi" data-mi="${i}" aria-label="画像${i+1}を大きく見る${x.a?'：'+esc(x.a):''}"><img src="${mediaUrl(x.k)}" alt="${esc(x.a||'')}" loading="lazy" decoding="async"></button>`).join('')}</div>`;

@@ -107,4 +107,49 @@ for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{t
   const left=[];for(const t of all){const cols=(await db.prepare(`PRAGMA table_info(${t})`).all()).results.map(r=>r.name);
     for(const col of cols.filter(x=>['uid','src','dst','actor','target','owner'].includes(x))){if(await c(`SELECT COUNT(*) AS c FROM ${t} WHERE ${col}='uD'`))left.push(t+'.'+col)}}
   ok(!left.length,'どの表にも uid が残らない '+left.join(','))}
+
+/* 8. G01：画像・ブックマーク・通報の認可（非公開アカウント・フォロー・ブロック・署名つきの札） */
+{
+  const JPG=new Uint8Array([0xFF,0xD8,0xFF,0xE0,...Array(300).fill(7)]);
+  const up=async t=>{clock+=3e3;const r=await w.fetch(new Request('https://x.dev/api/media?w=4&h=3',{method:'POST',headers:{'content-type':'application/octet-stream','cf-connecting-ip':'10.8.8.'+(++ipN&255),authorization:'Bearer '+t},body:JPG}),env,{waitUntil(){}});return(await r.json()).key};
+  const get=async(k,{auth,t}={})=>{clock+=3e3;const h={'cf-connecting-ip':'10.8.9.'+(++ipN&255)};if(auth)h.authorization='Bearer '+auth;const r=await w.fetch(new Request('https://x.dev/m/'+k+(t?'?t='+encodeURIComponent(t):''),{headers:h}),env,{waitUntil(){}});await r.arrayBuffer();return[r.status,r.headers.get('cache-control')||'']};
+  for(const [id,h] of [['uP','penny'],['uQ','quinn'],['uR','rex'],['uS','sam'],['uT','tess']]){TK[h]=await tok(id);ok((await raw('/api/me',{method:'POST',auth:TK[h],body:{handle:h,name:h,bio:'',agree:true}}))[0]===200,'G01 プロフィール '+h)}
+  const k1=await up(TK.penny);const pn=(await raw('/api/notes',{method:'POST',auth:TK.penny,body:{body:'ペニーの画像つき',media:[k1]}}))[1].id;
+  const [s0,c0]=await get(k1);ok(s0===200&&/public/.test(c0)&&!/max-age=3600/.test(c0),'公開のうちは、ログインなしでも画像が見られる（共有の保存は60秒まで）'+c0);
+  ok((await raw('/api/me/private',{method:'POST',auth:TK.penny,body:{on:true}}))[0]===200,'ペニーを非公開に');
+  ok((await get(k1))[0]===404,'T01 非公開にした直後から、ログインなしでは画像が出ない');
+  ok((await get(k1,{auth:TK.rex}))[0]===404,'T01 フォローしていない人には出ない');
+  await raw('/api/follow',{method:'POST',auth:TK.sam,body:{handle:'penny'}});
+  ok((await get(k1,{auth:TK.sam}))[0]===404,'T01 リクエスト中（許可前）の人には出ない');
+  await raw('/api/follow',{method:'POST',auth:TK.quinn,body:{handle:'penny'}});await raw('/api/follow/answer',{method:'POST',auth:TK.penny,body:{handle:'quinn',ok:true}});
+  const [sq,cq]=await get(k1,{auth:TK.quinn});ok(sq===200&&/no-store/.test(cq)&&!/public/.test(cq),'T02 許可されたフォロワーには出る。共有の保存には入らない（no-store）'+cq);
+  ok((await get(k1,{auth:TK.penny}))[0]===200,'T02 本人には出る');
+  /* 札の鍵がないとき（閉じたまま） */
+  const env2={...env,ADMIN_TOKEN:''};clock+=3e3;{const r=await w.fetch(new Request('https://x.dev/m/'+k1,{headers:{authorization:'Bearer '+TK.penny,'cf-connecting-ip':'10.8.7.2'}}),env2,{waitUntil(){}});await r.arrayBuffer();ok(r.status===200,'本人は、札の鍵がなくても(状態'+r.status+') Authorization で見られる')}
+  const nq=(await raw('/api/notes/'+pn,{auth:TK.quinn}))[1].note;ok(nq&&nq.media[0]&&nq.media[0].t,'T02 許可された人の投稿の読み出しに、署名つきの札がつく');
+  const tq=nq.media[0].t;
+  ok((await get(k1,{t:tq}))[0]===200,'T02 札つきなら <img> のまま（Authorization なし）で見られる');
+  ok((await get(k1,{t:tq.slice(0,-2)+'00'}))[0]===404,'T01 書きかえた札は使えない');
+  const nr=(await raw('/api/notes/'+pn,{auth:TK.rex}));ok(nr[0]===404,'T01 許可されていない人は投稿そのものが 404');
+  const nanon=(await raw('/api/notes/'+pn,{}));ok(nanon[0]===404,'T01 ログインなしも 404');
+  ok(!JSON.stringify((await raw('/api/tl',{auth:TK.rex}))[1]).includes('"t":"'),'T04 許可されていない人の一覧に札が出ない');
+  /* 使えるのは30分まで（時計をすすめる）。 */
+  clock+=31*60*1e3;ok((await get(k1,{t:tq}))[0]===404,'T04 期限の切れた札は使えない');clock-=0;
+  /* ブロック・フォロワーの削除 */
+  await raw('/api/follow',{method:'POST',auth:TK.tess,body:{handle:'penny'}});await raw('/api/follow/answer',{method:'POST',auth:TK.penny,body:{handle:'tess',ok:true}});
+  const tt=(await raw('/api/notes/'+pn,{auth:TK.tess}))[1].note.media[0].t;ok((await get(k1,{t:tt}))[0]===200,'T03 ブロックの前は見られる');
+  ok((await raw('/api/me/relation',{method:'POST',auth:TK.penny,body:{handle:'tess',kind:'block'}}))[0]===200,'ペニーがテスをブロック');
+  ok((await get(k1,{t:tt}))[0]===404&&(await get(k1,{auth:TK.tess}))[0]===404,'T03 ブロックしたら、前にもらった札でも出ない');
+  /* ブックマーク・通報 */
+  ok((await raw('/api/notes/'+pn+'/bookmark',{method:'POST',auth:TK.rex,body:{on:true}}))[0]===404,'T05 見られない投稿はブックマークできない');
+  ok((await raw('/api/notes/'+pn+'/bookmark',{method:'POST',auth:TK.quinn,body:{on:true}}))[0]===200,'T05 許可されたフォロワーはできる');
+  const rc=async()=>(await env.DB.prepare(`SELECT COUNT(*) AS c FROM reports WHERE kind='note' AND target=?`).bind(pn).first()).c;
+  ok((await raw('/api/notes/'+pn+'/report',{method:'POST',auth:TK.rex,body:{reason:'その他'}}))[0]===404&&await rc()===0,'T06 見られない投稿は通報できない（通報の記録も作らない）');
+  ok((await raw('/api/notes/'+pn+'/report',{method:'POST',auth:TK.quinn,body:{reason:'その他'}}))[0]===200&&await rc()===1,'T06 見られる人は通報できる');
+  /* あとで見られなくなっても、前のブックマークは外せる */
+  ok((await raw('/api/me/relation',{method:'POST',auth:TK.penny,body:{handle:'quinn',kind:'block'}}))[0]===200,'ペニーがクインをブロック');
+  ok((await raw('/api/notes/'+pn+'/bookmark',{method:'POST',auth:TK.quinn,body:{on:false}}))[0]===200,'T05 見られなくなったあとも、ブックマークは外せる');
+  /* 管理者は、通報の見直しのために見られる（ふつうの利用者の認可とは別） */
+  clock+=3e3;{const r=await w.fetch(new Request('https://x.dev/m/'+k1,{headers:{'x-admin-token':'admin-secret-123','cf-connecting-ip':'10.8.7.1'}}),env,{waitUntil(){}});await r.arrayBuffer();ok(r.status===200&&/no-store/.test(r.headers.get('cache-control')),'管理者の確認は別の道（no-store）')}
+}
 console.log(process.exitCode?'authz: NG':`authz: OK（${n}項目）`);
