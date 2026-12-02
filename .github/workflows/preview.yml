@@ -1,0 +1,76 @@
+# 分離した試し公開（G10・2026/12/02）：本番の D1・Worker・Pages・合言葉・AI に触れずに、このブランチを試す。
+# 手で「Run workflow」を押したときだけ動く（push や時刻では動かない）。次の安全の決まりを満たさないと、何も公開しない：
+#   ・試し用の D1（vars.PREVIEW_D1_DATABASE_ID）があり、本番の D1（vars.D1_DATABASE_ID）と違う
+#   ・試し用の Worker の名前（vars.PREVIEW_WORKER_NAME）が -preview で終わる
+#   ・試し用の Pages のプロジェクト（vars.PREVIEW_PAGES_PROJECT）が -preview で終わる
+#   ・毎日の処理（cron）を付けない・R2 を付けない・AI の切りかえ（EXT_AI_*）を付けない（Secrets は試し用の Worker に別に入れる。本番の合言葉を写さない）
+name: 試し公開（本番に触れない・手で実行）
+on:
+  workflow_dispatch:
+concurrency:
+  group: preview
+  cancel-in-progress: false
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安全の決まりを確かめる（満たさなければ止める）
+        env:
+          D1_PROD: ${{ vars.D1_DATABASE_ID }}
+          D1_PREV: ${{ vars.PREVIEW_D1_DATABASE_ID }}
+          WK_PREV: ${{ vars.PREVIEW_WORKER_NAME }}
+          PG_PREV: ${{ vars.PREVIEW_PAGES_PROJECT }}
+          WK_PROD: ${{ vars.WORKER_NAME || 'pokechan-tap' }}
+          PG_PROD: ${{ vars.PAGES_PROJECT || 'pokechan-hub' }}
+        run: |
+          [ -n "$D1_PREV" ] || { echo "::error::試し用の D1（PREVIEW_D1_DATABASE_ID）がありません"; exit 1; }
+          [ "$D1_PREV" != "$D1_PROD" ] || { echo "::error::試し用の D1 が本番と同じです"; exit 1; }
+          case "$WK_PREV" in *-preview) ;; *) echo "::error::試し用の Worker の名前は -preview で終わること（$WK_PREV）"; exit 1;; esac
+          case "$PG_PREV" in *-preview) ;; *) echo "::error::試し用の Pages は -preview で終わること（$PG_PREV）"; exit 1;; esac
+          [ "$WK_PREV" != "$WK_PROD" ] && [ "$PG_PREV" != "$PG_PROD" ] || { echo "::error::本番と同じ名前です"; exit 1; }
+      - name: 組み立てとテスト
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium || npx playwright install chromium
+          node tools/build.mjs && python3 worker/build.py
+          node tests/run.mjs
+      - name: 試し用の設定ファイル（cron・R2・AI の切りかえなし）
+        env:
+          WK_PREV: ${{ vars.PREVIEW_WORKER_NAME }}
+          D1_PREV: ${{ vars.PREVIEW_D1_DATABASE_ID }}
+          D1_PREV_NAME: ${{ vars.PREVIEW_D1_DATABASE_NAME || 'pokechan-preview' }}
+        run: |
+          cat > wrangler.toml <<TOML
+          name = "${WK_PREV}"
+          main = "worker/dist/worker.js"
+          compatibility_date = "2025-01-01"
+          keep_vars = true
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "${D1_PREV_NAME}"
+          database_id = "${D1_PREV}"
+          TOML
+          ! grep -qE 'crons|r2_buckets|EXT_AI' wrangler.toml
+      - name: 試し用の Worker を公開
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+      - name: 試し用のサイトを公開（試し用の Worker を向く）
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PG_PREV: ${{ vars.PREVIEW_PAGES_PROJECT }}
+        run: |
+          npx --yes wrangler@3 pages project create "$PG_PREV" --production-branch=main || true
+          npx --yes wrangler@3 pages deploy dist --project-name="$PG_PREV" --branch=preview --commit-dirty=true
+          echo "サイトは https://${PG_PREV}.pages.dev 。試し用の Worker を使うには、そのページで localStorage の pccomm に試し用の Worker のアドレスを入れる"

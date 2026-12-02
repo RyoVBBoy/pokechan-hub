@@ -22,4 +22,9 @@ const wm=(await import(path.join(ROOT,'worker/dist/worker.js'))).default;
 globalThis.caches=globalThis.caches||{default:{match:async()=>null,put:async()=>{}}};
 {const r=await wm.fetch(new Request('https://x.dev/api/version'),{},{waitUntil(){}});const j=await r.json();
   const b=JSON.parse(fs.readFileSync(path.join(ROOT,'worker/dist/build.json'),'utf8'));ok(r.status===200&&j.build===b.build&&j.api===b.api,'G10 /api/version が組み立てた版を返す '+JSON.stringify(j))}
+/* G10：試し公開は本番に触れない（手で実行のみ・本番と違う D1/Worker/Pages・cron/R2/AI の切りかえなし） */
+{const pv=fs.readFileSync(path.join(ROOT,'.github/workflows/preview.yml'),'utf8');
+  ok(/on:\n\s+workflow_dispatch:\n/.test(pv)&&!/\n\s+push:/.test(pv)&&!/schedule:/.test(pv),'G10 試し公開は手で実行したときだけ');
+  ok(pv.includes('"$D1_PREV" != "$D1_PROD"')&&pv.includes('*-preview)')&&pv.includes("grep -qE 'crons|r2_buckets|EXT_AI'"),'G10 試し公開は本番の D1・名前を使わず、cron・R2・AI の切りかえを付けない');
+  ok(!/secrets\.(ADMIN_TOKEN|APP_TOKEN|GEMINI|ANTHROPIC|OPENAI)/.test(pv),'G10 試し公開に本番の合言葉・AI のキーを渡さない')}
 console.log(process.exitCode?'deploy-order: NG':`deploy-order: OK（${n}項目）`);

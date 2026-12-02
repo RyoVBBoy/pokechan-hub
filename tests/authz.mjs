@@ -155,7 +155,7 @@ for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{t
 
 /* 9. G06：管理者の確かめ（個人のログイン・2段階認証・直近のログイン・取り消し・画像の道・通報された DM の本文） */
 {
-  const tokAdm=async(uid,{mfa=true,authAgo=5}={})=>{const h=enc({alg:'RS256',kid:'k1',typ:'JWT'}),nowS=Math.floor(clock/1000),p=enc({iss:'https://securetoken.google.com/'+PID,aud:PID,sub:uid,iat:nowS-10,exp:nowS+3600,auth_time:nowS-authAgo,email:uid+'@example.com',firebase:mfa?{sign_in_provider:'google.com',sign_in_second_factor:'totp'}:{sign_in_provider:'google.com'}});
+  const tokAdm=async(uid,{mfa=true,authAgo=5,expIn=3600}={})=>{const h=enc({alg:'RS256',kid:'k1',typ:'JWT'}),nowS=Math.floor(clock/1000),p=enc({iss:'https://securetoken.google.com/'+PID,aud:PID,sub:uid,iat:nowS-10,exp:nowS+expIn,auth_time:nowS-authAgo,email:uid+'@example.com',firebase:mfa?{sign_in_provider:'google.com',sign_in_second_factor:'totp'}:{sign_in_provider:'google.com'}});
     return h+'.'+p+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',kp.privateKey,new TextEncoder().encode(h+'.'+p))).toString('base64url')};
   const rq=async(e,p,{method='GET',body,auth,admin,ip}={})=>{clock+=3e3;const h={'content-type':'application/json','cf-connecting-ip':ip||'10.9.'+((++ipN>>8)&255)+'.'+(ipN&255),origin:'null'};if(auth)h.authorization='Bearer '+auth;if(admin)h['x-admin-token']=admin;
     const r=await w.fetch(new Request('https://x.dev'+p,{method,headers:h,body:body?JSON.stringify(body):undefined}),e,{waitUntil(){}});return[r.status,await r.json().catch(()=>({}))]};
@@ -170,6 +170,11 @@ for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{t
   const lg=await env.DB.prepare(`SELECT who,action FROM admin_log WHERE action='dismiss' ORDER BY id DESC LIMIT 1`).first();
   ok(lg&&lg.who==='uid:uAdm1','T26 だれが操作したかが記録に残る（'+JSON.stringify(lg)+'）');
   ok((await rq({...eP,ADMIN_UIDS:'uOther'},'/api/admin/reports',{auth:await tokAdm('uAdm1')}))[0]===401,'T25 ADMIN_UIDS から外すとすぐ使えなくなる（取り消し）');
+  /* G06（2026/12/02）：期限切れのログイン・2段階認証の外し方の設定・管理者がだれもいない設定（閉じたまま） */
+  ok((await rq(eP,'/api/admin/reports',{auth:await tokAdm('uAdm1',{expIn:-60})}))[0]===401,'G06 期限の切れたログインでは入れない');
+  ok((await rq({...eP,ADMIN_MFA_REQUIRED:'0'},'/api/admin/reports',{auth:await tokAdm('uAdm1',{mfa:false})}))[0]===403,'G06 設定で2段階認証を外せない');
+  ok((await rq({...env,ADMIN_REQUIRE_PERSONAL:'1'},'/api/admin/reports',{auth:await tokAdm('uAdm1')}))[0]===401&&(await rq({...env,ADMIN_REQUIRE_PERSONAL:'1'},'/api/admin/reports',{admin:'admin-secret-123'}))[0]===401,'G06 個人のログイン必須で ADMIN_UIDS が空なら、だれも入れない（閉じたまま）');
+  ok((await rq({...env,ADMIN_TOKEN:'short'},'/api/admin/reports',{admin:'short'}))[0]===401,'G06 短すぎる合言葉（12文字未満）は使えない');
   const eR={...env,ADMIN_UIDS:'uAdm1',ADMIN_REQUIRE_PERSONAL:'1'};
   ok((await rq(eR,'/api/admin/reports',{admin:'admin-secret-123'}))[0]===401,'T24 個人のログインを必須にすると、共有の合言葉は使えない');
   ok((await rq(eR,'/api/admin/reports',{auth:await tokAdm('uAdm1')}))[0]===200,'T24 個人のログインは使える');

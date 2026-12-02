@@ -65,7 +65,8 @@ async function adminAuth(req,env,db,ip,now,path){
   if(uids.length&&bearer&&typeof authOf==='function'&&fbPid(env)){
     const me=await authOf(req,env);
     if(me&&uids.includes(me.uid)){
-      if(!me.mfa&&env.ADMIN_MFA_REQUIRED!=='0')A.mfaNeeded=true;
+      /* 2段階認証は外せない（G06・2026/12/02：前は ADMIN_MFA_REQUIRED=0 で外せた。設定のまちがいで弱くならないように） */
+      if(!me.mfa)A.mfaNeeded=true;
       else{A.ok=true;A.via='uid';A.who='uid:'+me.uid;A.recent=!!me.authTime&&(now/1000-me.authTime)<=300;return A}
     }
   }
