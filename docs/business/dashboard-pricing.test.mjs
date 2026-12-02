@@ -29,6 +29,22 @@ try{
         assert.equal(await page.locator('#source').textContent(),'未集計');
         assert.match(await page.locator('#error').textContent(),/集計できません/);
       }
+      // Weekly report must remain accessible without page-level horizontal overflow.
+      await page.click('#sample');
+      await page.click('#run');
+      const weekly=page.getByRole('region',{name:'週次レポート表（横スクロール可能）'});
+      assert.ok(await weekly.locator('tbody tr').count()>0);
+      assert.equal(await weekly.getAttribute('tabindex'),'0');
+      assert.equal(await weekly.locator('th[scope="col"]').count(),4);
+      await weekly.focus();
+      assert.equal(await weekly.evaluate(el=>el===document.activeElement),true);
+      if(width===320){
+        assert.equal(await weekly.evaluate(el=>el.scrollWidth>el.clientWidth),true);
+        await weekly.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+        assert.ok(await weekly.evaluate(el=>el.scrollLeft>0));
+      }
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      for(const id of ['sample','run'])assert.ok(await page.locator('#'+id).evaluate(el=>el.getBoundingClientRect().height>=44));
       const rows=page.locator('#sensitivity tr');
       const fmt=n=>n===null?'未確認':n.toLocaleString('ja-JP');
       await page.locator('#members').fill('2500');
