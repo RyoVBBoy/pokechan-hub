@@ -135,6 +135,31 @@ for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{t
   ok(!JSON.stringify((await raw('/api/tl',{auth:TK.rex}))[1]).includes('"t":"'),'T04 許可されていない人の一覧に札が出ない');
   /* 使えるのは30分まで（時計をすすめる）。 */
   clock+=31*60*1e3;ok((await get(k1,{t:tq}))[0]===404,'T04 期限の切れた札は使えない');clock-=0;
+  /* G01（2026/12/02 作り直し）：札はその1枚だけ・アドレスに uid を出さない・フォローを外したら期限の前でも通らない */
+  {const k2=await up(TK.penny),k3=await up(TK.penny);
+    const pn2=(await raw('/api/notes',{method:'POST',auth:TK.penny,body:{body:'2枚の画像',media:[k2,k3]}}))[1].id;
+    const nm=(await raw('/api/notes/'+pn2,{auth:TK.quinn}))[1].note.media;const t2=nm.find(x=>x.k===k2).t,t3=nm.find(x=>x.k===k3).t;
+    ok(t2&&t3&&t2!==t3,'G01 画像ごとに別の札');
+    ok((await get(k2,{t:t2}))[0]===200&&(await get(k3,{t:t2}))[0]===404,'G01 1枚目の札で2枚目は見られない（ほかの画像に使い回せない）');
+    ok(!t2.includes('uQ')&&!decodeURIComponent(t2).includes('uQ')&&!Buffer.from(t2.replace(/-/g,'+').replace(/_/g,'/'),'base64').toString('latin1').includes('uQ'),'G01 札（アドレス）に見ている人の uid が出ない');
+    ok((await get(k2,{t:t2+'A'}))[0]===404&&(await get(k2,{t:'x'.repeat(60)}))[0]===404,'G01 形のおかしい札は使えない');
+    /* フォローを外す（見ている側が外す）→ 期限の前でも通らない */
+    await raw('/api/follow',{method:'POST',auth:TK.quinn,body:{handle:'penny',on:false}});
+    ok((await get(k2,{t:t2}))[0]===404,'G01 フォローを外したら、前にもらった札（期限の前）でも見られない');
+    await raw('/api/follow',{method:'POST',auth:TK.quinn,body:{handle:'penny'}});await raw('/api/follow/answer',{method:'POST',auth:TK.penny,body:{handle:'quinn',ok:true}});
+    ok((await get(k2,{t:t2}))[0]===200,'G01 また許可されれば見られる（その時点の関係で決まる）');
+    /* 公開に戻すと、ログインなしでも見られる（公開の画像はだれでも）。また非公開にするとすぐ見られない */
+    await raw('/api/me/private',{method:'POST',auth:TK.penny,body:{on:false}});
+    const [sp,cp]=await get(k2);ok(sp===200&&/public/.test(cp),'G01 公開に戻すと、ログインなしでも見られる（共有の保存は60秒まで）');
+    await raw('/api/me/private',{method:'POST',auth:TK.penny,body:{on:true}});
+    ok((await get(k2))[0]===404,'G01 また非公開にすると、ログインなしでは見られない（サーバーの答えは、その時点の設定）');
+    /* 公開の画像でも、ログインして見ている人とブロックの関係があれば見せない（投稿の見え方と同じ）。ログインなしは見られる */
+    const kp=await up(TK.rex);const rn=(await raw('/api/notes',{method:'POST',auth:TK.rex,body:{body:'レックスの公開の画像',media:[kp]}}))[1].id;
+    await raw('/api/me/relation',{method:'POST',auth:TK.rex,body:{handle:'sam',kind:'block'}});
+    ok((await raw('/api/notes/'+rn,{auth:TK.sam}))[0]===404,'（前提）ブロックした人の投稿は、ログインして見ると見えない');
+    ok((await get(kp,{auth:TK.sam}))[0]===404,'G01 公開の画像でも、ブロックの関係にある人がログインして見ると出ない');
+    ok((await get(kp))[0]===200,'G01 公開の画像は、ログインなしならだれでも見られる（今までどおり）');
+    await raw('/api/me/relation',{method:'POST',auth:TK.rex,body:{handle:'sam',kind:'none'}})}
   /* ブロック・フォロワーの削除 */
   await raw('/api/follow',{method:'POST',auth:TK.tess,body:{handle:'penny'}});await raw('/api/follow/answer',{method:'POST',auth:TK.penny,body:{handle:'tess',ok:true}});
   const tt=(await raw('/api/notes/'+pn,{auth:TK.tess}))[1].note.media[0].t;ok((await get(k1,{t:tt}))[0]===200,'T03 ブロックの前は見られる');

@@ -124,6 +124,8 @@ function userLocalReset(){
   if(typeof FAV!=='undefined'){const nos=Object.keys(FAV);nos.forEach(k=>delete FAV[k]);favSave();nos.forEach(n=>favPaint(+n))}
   if(typeof MEMO!=='undefined'){MEMO.mon={};MEMO.type={};MEMO.party={};try{localStorage.setItem('pcmemo',JSON.stringify(MEMO))}catch(e){}}
   SYNC.at=0;SYNC.state='';
+  /* 前の人がもらった画像の札（G01）も捨てる */
+  if(typeof MEDIA_T!=='undefined')for(const k of Object.keys(MEDIA_T))delete MEDIA_T[k];
   if(typeof aiReset==='function')aiReset();
   if(keyOf(cur)==='team'&&document.getElementById('slots'))teamRender();
 }

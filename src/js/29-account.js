@@ -27,7 +27,7 @@ async function fbLoad(){
   return AUTH.fb;
 }
 /* ログインしている人が変わった（起動・ログイン・ログアウト・別のアカウント）ときの処理。テストからも直接呼ぶ */
-function acAuthChanged(u){const ch=(AUTH.user&&AUTH.user.uid)!==(u&&u.uid);if(ch&&typeof pushOwnerSet==='function')pushOwnerSet(u?u.uid:'');AUTH.user=u;if(ch){AUTH.gen++;AUTH.profile=u?undefined:null;refreshBrand();if(typeof aiAuthChanged==='function')aiAuthChanged(u&&u.uid)}if(u){if(ch)acOwner(u.uid);try{localStorage.setItem('pcin','1')}catch(e){}if(ch&&typeof teamSync==='function')setTimeout(()=>teamSync(true),0)}else if(ch){try{localStorage.removeItem('pcin')}catch(e){}}AUTH.ready=true;if(ch&&['account'].includes(keyOf(cur)))accountView()}
+function acAuthChanged(u){const ch=(AUTH.user&&AUTH.user.uid)!==(u&&u.uid);if(ch&&typeof pushOwnerSet==='function')pushOwnerSet(u?u.uid:'');if(ch&&typeof MEDIA_T!=='undefined')for(const k of Object.keys(MEDIA_T))delete MEDIA_T[k];AUTH.user=u;if(ch){AUTH.gen++;AUTH.profile=u?undefined:null;refreshBrand();if(typeof aiAuthChanged==='function')aiAuthChanged(u&&u.uid)}if(u){if(ch)acOwner(u.uid);try{localStorage.setItem('pcin','1')}catch(e){}if(ch&&typeof teamSync==='function')setTimeout(()=>teamSync(true),0)}else if(ch){try{localStorage.removeItem('pcin')}catch(e){}}AUTH.ready=true;if(ch&&['account'].includes(keyOf(cur)))accountView()}
 /* この端末のパーティ・お気に入り・戦術メモがだれのものか（localStorage pcowner＝ログインした人の uid。2026/11/12）。
    前と違う人がログインしたら、前の人のデータを新しい人のアカウントに送らないよう、端末の分を消してからサーバーの分を読む。
    まだだれのものでもない（ログインする前に作った）データは、はじめてログインした人のものにする（前と同じ） */

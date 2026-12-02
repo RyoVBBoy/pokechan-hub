@@ -177,7 +177,7 @@ const NOTE_COLS=`n.id AS rid,COALESCE(o.id,n.id) AS id,COALESCE(o.body,n.body) A
   EXISTS(SELECT 1 FROM bookmarks bk WHERE bk.uid=?1 AND bk.note_id=COALESCE(o.id,n.id)) AS saved,
   CASE WHEN o.id IS NULL THEN ${CARDVIS('u')} ELSE ${CARDVIS('ou')} END AS card`;
 const mediaOut=r=>{let m=[];try{m=r.media?JSON.parse(r.media):[]}catch(e){}return Array.isArray(m)?m:[]};
-const noteOut=r=>({id:r.id,body:r.body,link:r.link||null,media:r.media_hidden?[]:mediaOut(r).map(x=>r.mt?{...x,t:r.mt}:x),media_hidden:r.media_hidden?mediaOut(r).length:0,created_at:r.created_at,likes:r.likes||0,replies:r.replies||0,reposts:r.reposts||0,liked:!!r.liked,reposted:!!r.reposted,saved:!!r.saved,mine:!!r.mine,
+const noteOut=r=>({id:r.id,body:r.body,link:r.link||null,media:r.media_hidden?[]:mediaOut(r).map(x=>r.mt&&r.mt[x.k]?{...x,t:r.mt[x.k]}:x),media_hidden:r.media_hidden?mediaOut(r).length:0,created_at:r.created_at,likes:r.likes||0,replies:r.replies||0,reposts:r.reposts||0,liked:!!r.liked,reposted:!!r.reposted,saved:!!r.saved,mine:!!r.mine,
   user:{handle:r.handle,name:r.name,av:r.av||null,...(r.off?{off:true}:{}),...(r.card?{card:true}:{})},...(r.tool?{tool:r.tool}:{}),game:r.game==null?'pokechamp':r.game,...(r.att?{att:attOut(r.att)}:{}),reply_to:r.reply_to||null,reply_handle:r.reply_to?(r.reply_handle||''):null,rp:r.rp_handle?{handle:r.rp_handle,name:r.rp_name}:null});
 const pageOut=rows=>({notes:rows.map(noteOut),next:rows.length===PAGE?rows[rows.length-1].rid:null});
 /* 返信・リポストの数を数え直す */
@@ -201,7 +201,8 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   const need=()=>!me?J({error:'ログインしてください。'},401):!meRow?J({error:'先にプロフィールを作ってください。'},403):meRow.banned?J({error:'このアカウントは利用を停止しています。'},403):req.method==='POST'&&!consentOk(meRow)?consentNeed():null;
   const withMine=rows=>rows.map(r=>({...r,mine:meUid&&r.handle===meRow.handle}));
   /* 非公開アカウントの投稿の画像：見ている人に、短い時間だけ使える署名つきの札をつける（G01。ふつうの <img> でも見られ、ほかの人・あとの時間には使えない） */
-  const signed=async rows=>{if(!meUid)return rows;for(const r of rows)if(r.pr&&r.media&&!r.media_hidden)r.mt=await mediaToken(env,meUid,Date.now());return rows};
+  /* 画像ごとの札（G01：その1枚・その人・30分だけ） */
+  const signed=async rows=>{if(!meUid)return rows;for(const r of rows)if(r.pr&&r.media&&!r.media_hidden){r.mt={};for(const x of mediaOut(r))if(x&&x.k){const t=await mediaToken(env,meUid,Date.now(),x.k);if(t)r.mt[x.k]=t}}return rows};
 
   /* ミュート・ブロックの一覧（本人だけ） */
   if(path==='/api/me/relations'&&req.method==='GET'){

@@ -86,31 +86,31 @@ async function mediaGoneRetry(env,db){
   try{await env.MEDIA.delete(ks)}catch(e){return 0}
   await db.batch(ks.map(k=>db.prepare(`DELETE FROM media_gone WHERE key=?`).bind(k)));return ks.length;
 }
-/* G01：非公開アカウントの画像を <img> のまま安全に見せる署名つきの札。
-   札＝「見ている人の uid . 期限 . 署名」。画像の鍵とは別で、その人・短い時間・（鍵のうえで）非公開の画像にしか使えない。
-   署名の鍵はサーバーだけが持つ（MEDIA_SIGN_KEY、なければ ADMIN_TOKEN から作る）。どちらも無ければ、非公開の画像は出さない（閉じたまま） */
+/* G01：非公開アカウントの画像を <img> のまま安全に見せる札（2026/12/02 作り直し）。
+   札＝暗号化した「期限｜画像の鍵｜見ている人の uid」（AES-GCM）。①アドレスに uid がそのまま出ない ②その1枚の画像にしか使えない
+   （ほかの画像に付けかえても通らない）③30分で切れる ④使うたびに、いまのフォロー・ブロック・停止を確かめ直す（フォローを外された・
+   ブロックされたら、期限の前でも通らない）。鍵はサーバーだけが持つ（MEDIA_SIGN_KEY、なければ ADMIN_TOKEN から作る。どちらも無ければ閉じたまま） */
 const MEDIA_TOKEN_MS=30*60*1e3;
-async function mediaSigKey(env){
+const mB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const mUnB64=s=>Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(String(s).length/4)*4,'=')),c=>c.charCodeAt(0));
+async function mediaEncKey(env){
   const raw=env.MEDIA_SIGN_KEY||(env.ADMIN_TOKEN&&String(env.ADMIN_TOKEN).length>=12?'adm|'+env.ADMIN_TOKEN:'');
   if(!raw)return null;
-  return crypto.subtle.importKey('raw',new TextEncoder().encode('media-token|'+raw),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('media-token-v2|'+raw));
+  return crypto.subtle.importKey('raw',h,{name:'AES-GCM'},false,['encrypt','decrypt']);
 }
-const mhex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
-async function mediaToken(env,uid,nowMs){
-  const k=await mediaSigKey(env);if(!k)return null;
-  const exp=Math.floor((nowMs+MEDIA_TOKEN_MS)/1000),body=encodeURIComponent(uid)+'.'+exp;
-  return body+'.'+mhex(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(body)));
+async function mediaToken(env,uid,nowMs,key){
+  const k=await mediaEncKey(env);if(!k||!/^[0-9a-f]{32}$/.test(String(key||'')))return null;
+  const iv=crypto.getRandomValues(new Uint8Array(12)),exp=Math.floor((nowMs+MEDIA_TOKEN_MS)/1000);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(exp+'|'+key+'|'+uid));
+  const o=new Uint8Array(12+ct.byteLength);o.set(iv);o.set(new Uint8Array(ct),12);return mB64(o);
 }
-/* 札を確かめて見ている人の uid を返す（期限切れ・書きかえ・鍵なしは null） */
-async function mediaTokenUid(env,t,nowMs){
-  const k=await mediaSigKey(env);if(!k||typeof t!=='string')return null;
-  const p=t.split('.');if(p.length!==3||!/^[0-9a-f]{64}$/.test(p[2])||!/^\d{1,12}$/.test(p[1]))return null;
-  if(+p[1]*1000<nowMs)return null;
-  const body=p[0]+'.'+p[1];
-  const want=mhex(await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(body)));
-  let d=0;for(let i=0;i<64;i++)d|=want.charCodeAt(i)^p[2].charCodeAt(i);
-  if(d)return null;
-  try{return decodeURIComponent(p[0])}catch(e){return null}
+/* 札を確かめて、その画像を見ている人の uid を返す（期限切れ・書きかえ・ほかの画像・鍵なしは null） */
+async function mediaTokenUid(env,t,nowMs,key){
+  const k=await mediaEncKey(env);if(!k||typeof t!=='string'||!/^[A-Za-z0-9_-]{40,400}$/.test(t))return null;
+  try{const b=mUnB64(t);const pt=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)));
+    const m=pt.match(/^(\d{1,12})\|([0-9a-f]{32})\|(.{1,128})$/);if(!m)return null;
+    if(+m[1]*1000<nowMs||m[2]!==key)return null;return m[3]}catch(e){return null}
 }
 /* 画像を見せる */
 async function mediaGet(req,env,key){
@@ -129,9 +129,15 @@ async function mediaGet(req,env,key){
   /* G01：非公開アカウントの投稿の画像は、本人と許可されたフォロワー（ブロックの関係がない人）だけ。
      見ている人は、署名つきの札（?t=）か、ログインの Authorization で確かめる。確かめられなければ「見つかりません」（あるかどうかも教えない） */
   const priv=!isAdmin&&r.priv;
+  /* 公開の投稿の画像でも、ログインして見ている人（Authorization）が投稿した人とブロックの関係にあれば見せない（投稿の見え方と同じ）。
+     ログインなしの <img> は、公開の投稿と同じくだれでも見られる（G01） */
+  if(!priv&&!isAdmin&&r.auid&&fbPid(env)&&/^Bearer\s/i.test(req.headers.get('authorization')||'')){
+    const me=await authOf(req,env);
+    if(me&&me.uid!==r.auid){const b=await db.prepare(`SELECT 1 AS x FROM user_rel WHERE kind='block' AND ((uid=?1 AND target=?2) OR (uid=?2 AND target=?1)) LIMIT 1`).bind(me.uid,r.auid).first();
+      if(b)return new Response('見つかりません',{status:404,headers:{...CORS,'Cache-Control':'no-store'}})}}
   if(priv){
     const nowMs=Date.now();
-    let viewer=await mediaTokenUid(env,new URL(req.url).searchParams.get('t')||'',nowMs);
+    let viewer=await mediaTokenUid(env,new URL(req.url).searchParams.get('t')||'',nowMs,key);
     if(!viewer&&fbPid(env)){const me=await authOf(req,env);if(me)viewer=me.uid}
     let okv=false;
     if(viewer){

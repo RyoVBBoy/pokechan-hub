@@ -113,6 +113,7 @@ await pg.waitForTimeout(60);
 await pg.evaluate(()=>{acAuthChanged(__user('B'))});
 ok(await pg.evaluate(()=>window.__p)==='stale','プロフィール：切りかえの途中の答えは捨てる');
 await pg.evaluate(()=>{__delay=0});
+ok(await pg.evaluate(()=>{acAuthChanged(__user('A'));MEDIA_T.abc='tok';acAuthChanged(__user('B'));const a=Object.keys(MEDIA_T).length;return a===0}),'G01 アカウントが変わったら、前の人の画像の札を捨てる');
 ok(errs.length===0,'画面のエラー '+errs.join('|'));
 await b.close();
 console.log(ng?'acctswitch: NG':'acctswitch: OK（'+n+'項目）');process.exit(ng?1:0);
