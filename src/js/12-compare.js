@@ -40,7 +40,7 @@ function cmpView(arg){
   if(arg){const ids=arg.split('-').map(Number).filter(n=>byNo[n]);cmp={a:ids[0]||null,b:ids[1]||null};cur='#/cmp';setUrl('#/cmp')}
   V.innerHTML=`<div id="cmproot"><p class="note" style="padding:16px 16px 0">2匹まで選んで、種族値とタイプ相性を並べて比べます。選んだ枠をタップすると外せます。</p>
   <div class="cmpslots" id="cs"></div>
-  <div class="srch">${SVG(I.search,18)}<input id="cq" value="${cmpQ}" placeholder="ポケモン名で検索（ひらがなでもOK）" autocomplete="off" aria-label="比較するポケモンを検索"></div>
+  <div class="srch">${SVG(I.search,18)}<input id="cq" value="${esc(cmpQ)}" placeholder="ポケモン名で検索（ひらがなでもOK）" autocomplete="off" aria-label="比較するポケモンを検索"></div>
   <div id="csg" style="margin-top:6px"></div><div id="cout"></div></div>`;
   const root=document.getElementById('cmproot'),qi=document.getElementById('cq');
   const draw=()=>{

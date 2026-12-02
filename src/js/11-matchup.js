@@ -73,7 +73,7 @@ function oppResultHTML(){
 
 function matchMount(host,ctx){
   host.innerHTML=`<div class="mq">
-    <div class="srch">${SVG(I.search,18)}<input data-q value="${oppQ}" placeholder="相手のポケモン名（ひらがなでもOK）" autocomplete="off" aria-label="相手のポケモン名"></div>
+    <div class="srch">${SVG(I.search,18)}<input data-q value="${esc(oppQ)}" placeholder="相手のポケモン名（ひらがなでもOK）" autocomplete="off" aria-label="相手のポケモン名"></div>
     <div data-sugg style="margin-top:6px"></div>
     <div class="recent" data-recent></div>
     <p class="cap2">または、相手のタイプをタップ（2つまで）</p>

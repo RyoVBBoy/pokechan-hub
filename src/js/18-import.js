@@ -198,12 +198,12 @@ function imCard(sl,i){
   const st=sl.vals?(sl.solve?(sl.fixed!=null?`<span class="imng">1か所を計算で補正</span>`:`<span class="imok">種族値と一致</span>`):`<span class="imng">数値が合いません</span>`):'<span class="imng">ステータス画面なし</span>';
   const sup=m=>m&&m.id?(PROT_IDS.has(m.id)||MV[m.id]||MVX[m.id]?'':'<em>ダメージ計算では使いません</em>'):'';
   return `<div class="imc" data-i="${i}">
-   <div class="imh"><span class="av">${p?stamp(p):''}</span><div style="flex:1;min-width:0"><input class="imi${p?w(sl.nameConf):' bad'}" data-f="name" list="dl-mon" value="${p?p.n:sl.nameRaw.replace(/\s/g,'')}" aria-label="ポケモン名">
+   <div class="imh"><span class="av">${p?stamp(p):''}</span><div style="flex:1;min-width:0"><input class="imi${p?w(sl.nameConf):' bad'}" data-f="name" list="dl-mon" value="${p?p.n:esc(sl.nameRaw.replace(/\s/g,''))}" aria-label="ポケモン名">
    <div class="chips">${p?p.t.map(chip).join(''):''}${p&&p.ext?'<span class="rt">図鑑に未収録（取り込みのみ対応）</span>':''}</div></div>${st}</div>
    ${sl.guess?`<div class="imgs"><b>予測</b> ${L('名前だけでは決まらないため、','Name alone was not enough — guessed from ')}${esc(sl.guess.why.join('・'))}${L('から予測しました（ニックネーム・フォルム違いなど）。',' (nickname, form, etc.).')}${sl.guess.alts.length?`<span>${L('ほかの候補','Other candidates')}：</span>${sl.guess.alts.map(n=>`<button class="pill" data-alt="${n}">${esc(byNo[n].n)}</button>`).join('')}`:''}</div>`:''}
-   ${sl.ab?`<div class="imr"><span>特性</span><input class="imi${w(sl.ab.c)}" data-f="ab" list="dl-ab" value="${sl.ab.n}"></div>`:''}
-   ${sl.it?`<div class="imr"><span>持ち物</span><input class="imi${sl.it.k?w(sl.it.c):' bad'}" data-f="it" list="dl-it" value="${sl.it.n}" placeholder="読めませんでした（持ち物を選んでください）">${sl.it.k&&!ITEMN[sl.it.k]?'<em>ダメージ計算では効果なし</em>':''}</div>`:''}
-   ${sl.mv?sl.mv.map((m,k)=>`<div class="imr"><span>技${k+1}</span><input class="imi${m.id?w(m.c):' bad'}" data-f="mv${k}" list="dl-mv" value="${m.n}" placeholder="読めませんでした（技を選んでください）">${m.id?`<div class="imtag">${tagHTML(m.id)}</div>`:''}${sup(m)}</div>`).join(''):''}
+   ${sl.ab?`<div class="imr"><span>特性</span><input class="imi${w(sl.ab.c)}" data-f="ab" list="dl-ab" value="${esc(sl.ab.n)}"></div>`:''}
+   ${sl.it?`<div class="imr"><span>持ち物</span><input class="imi${sl.it.k?w(sl.it.c):' bad'}" data-f="it" list="dl-it" value="${esc(sl.it.n)}" placeholder="読めませんでした（持ち物を選んでください）">${sl.it.k&&!ITEMN[sl.it.k]?'<em>ダメージ計算では効果なし</em>':''}</div>`:''}
+   ${sl.mv?sl.mv.map((m,k)=>`<div class="imr"><span>技${k+1}</span><input class="imi${m.id?w(m.c):' bad'}" data-f="mv${k}" list="dl-mv" value="${esc(m.n)}" placeholder="読めませんでした（技を選んでください）">${m.id?`<div class="imtag">${tagHTML(m.id)}</div>`:''}${sup(m)}</div>`).join(''):''}
    ${sl.vals?`<div class="imst">${sl.vals.map((v,k)=>`<div${sl.fixed===k?' class="fx" title="読み取れなかったため計算で補いました"':''}><em>${SN[k]}</em><b>${v??'?'}</b><small>${sl.solve?`${sl.solve.sp[k]}pt${sl.solve.up===k?' ↑':sl.solve.dn===k?' ↓':''}`:(sl.spr[k]??'?')+'pt'}</small></div>`).join('')}</div>`:''}
   </div>`;
 }
