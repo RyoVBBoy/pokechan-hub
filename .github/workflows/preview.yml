@@ -1,0 +1,121 @@
+# 分離した試し公開（G10・2026/12/02、2026/12/02 最終点検で作りかえ）：本番の D1・Worker・Pages・Firebase・合言葉・AI に触れずに、このブランチを試す。
+# 手で「Run workflow」を押したときだけ動く（push や時刻では動かない）。GitHub の Environment「preview」の設定だけを使い、本番の Secrets・Variables は使わない。
+# 試し用の組み立ては BUILD_TARGET=preview / WORKER_TARGET=preview（tools/target.mjs の決まりを満たさなければ組み立てを止める）：
+#   ・サイト：試し用の Firebase・試し用の Worker の API・それに合わせた CSP とログインの窓口（本番の config/public.json は読まない）
+#   ・Worker：本番のサイト・本番の Firebase の利用者を受けない・AI/通知/毎日の処理/外への通信を組み立ての段階で止める
+#   ・組み立てたあと、本番の資源の文字が残っていないか調べ（scanDir）、tests/preview-isolation.mjs でブラウザの通信も確かめる
+# Environment「preview」に要るもの（持ち主の設定。済んでいなければ止まる）：
+#   Variables：PREVIEW_API_URL・PREVIEW_WORKER_NAME・PREVIEW_PAGES_PROJECT・PREVIEW_D1_DATABASE_ID・PREVIEW_FIREBASE_API_KEY/AUTH_DOMAIN/PROJECT_ID/APP_ID（-preview の名前）
+#   Secrets：PREVIEW_CLOUDFLARE_API_TOKEN・PREVIEW_CLOUDFLARE_ACCOUNT_ID（試し用の資源だけに権限を絞ったもの）
+name: 試し公開（本番に触れない・手で実行）
+on:
+  workflow_dispatch:
+concurrency:
+  group: preview
+  cancel-in-progress: false
+env:
+  MINIFLARE_DIR: /tmp/mf
+  BUILD_TARGET: preview
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    environment: preview
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 安全の決まりを確かめる（満たさなければ止める）
+        env:
+          D1_PROD: ${{ vars.D1_DATABASE_ID }}
+          FB_PREV: ${{ vars.PREVIEW_FIREBASE_PROJECT_ID }}
+          D1_PREV: ${{ vars.PREVIEW_D1_DATABASE_ID }}
+          WK_PREV: ${{ vars.PREVIEW_WORKER_NAME }}
+          PG_PREV: ${{ vars.PREVIEW_PAGES_PROJECT }}
+          WK_PROD: ${{ vars.WORKER_NAME || 'pokechan-tap' }}
+          PG_PROD: ${{ vars.PAGES_PROJECT || 'pokechan-hub' }}
+        run: |
+          [ -n "$D1_PREV" ] || { echo "::error::試し用の D1（PREVIEW_D1_DATABASE_ID）がありません"; exit 1; }
+          [ "$D1_PREV" != "$D1_PROD" ] || { echo "::error::試し用の D1 が本番と同じです"; exit 1; }
+          case "$WK_PREV" in *-preview) ;; *) echo "::error::試し用の Worker の名前は -preview で終わること（$WK_PREV）"; exit 1;; esac
+          case "$PG_PREV" in *-preview) ;; *) echo "::error::試し用の Pages は -preview で終わること（$PG_PREV）"; exit 1;; esac
+          case "$FB_PREV" in *-preview) ;; *) echo "::error::試し用の Firebase プロジェクトは -preview で終わること（$FB_PREV）"; exit 1;; esac
+          [ "$FB_PREV" != "pokechan-hub" ] || { echo "::error::試し用の Firebase が本番と同じです"; exit 1; }
+          [ -n "${{ secrets.PREVIEW_CLOUDFLARE_API_TOKEN }}" ] && [ -n "${{ secrets.PREVIEW_CLOUDFLARE_ACCOUNT_ID }}" ] || { echo "::error::試し用の Cloudflare の鍵（PREVIEW_CLOUDFLARE_*）がありません"; exit 1; }
+          [ "$WK_PREV" != "$WK_PROD" ] && [ "$PG_PREV" != "$PG_PROD" ] || { echo "::error::本番と同じ名前です"; exit 1; }
+      - name: D1 互換の実行環境（Miniflare）を別の場所に入れる（tests/d1real.mjs 用。package.json には入れない）
+        if: ${{ !cancelled() }}
+        run: mkdir -p /tmp/mf && cd /tmp/mf && npm init -y >/dev/null && npm i miniflare@4.20260730.0 --no-audit --no-fund
+      - name: 組み立てとテスト（まず通常の組み立て＝本番用の確かめ。試し用はその後）
+        env:
+          BUILD_TARGET: production
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium || npx playwright install chromium
+          node tools/build.mjs && python3 worker/build.py
+          node tests/run.mjs
+      - name: 試し用の組み立て（本番の設定を読まない・本番の資源が残っていれば止める）
+        env:
+          BUILD_DIST: dist-preview
+          WORKER_TARGET: preview
+          WORKER_OUT: worker/dist-preview
+          PREVIEW_API_URL: ${{ vars.PREVIEW_API_URL }}
+          PREVIEW_WORKER_NAME: ${{ vars.PREVIEW_WORKER_NAME }}
+          PREVIEW_PAGES_PROJECT: ${{ vars.PREVIEW_PAGES_PROJECT }}
+          PREVIEW_FIREBASE_API_KEY: ${{ vars.PREVIEW_FIREBASE_API_KEY }}
+          PREVIEW_FIREBASE_AUTH_DOMAIN: ${{ vars.PREVIEW_FIREBASE_AUTH_DOMAIN }}
+          PREVIEW_FIREBASE_PROJECT_ID: ${{ vars.PREVIEW_FIREBASE_PROJECT_ID }}
+          PREVIEW_FIREBASE_APP_ID: ${{ vars.PREVIEW_FIREBASE_APP_ID }}
+        run: |
+          node tools/build.mjs
+          python3 worker/build.py
+          node tools/preview-package.mjs
+          node tests/preview-isolation.mjs
+      - name: 試し用の設定ファイル（cron・R2・AI の切りかえなし・本番の変数を引きつがない）
+        env:
+          WK_PREV: ${{ vars.PREVIEW_WORKER_NAME }}
+          PG_PREV: ${{ vars.PREVIEW_PAGES_PROJECT }}
+          FB_PREV: ${{ vars.PREVIEW_FIREBASE_PROJECT_ID }}
+          D1_PREV: ${{ vars.PREVIEW_D1_DATABASE_ID }}
+          D1_PREV_NAME: ${{ vars.PREVIEW_D1_DATABASE_NAME || 'pokechan-preview' }}
+        run: |
+          cat > wrangler.toml <<TOML
+          name = "${WK_PREV}"
+          main = "worker/dist-preview/worker.js"
+          compatibility_date = "2025-01-01"
+          keep_vars = false
+          [vars]
+          ALLOWED_ORIGINS = "https://${PG_PREV}.pages.dev,https://preview.${PG_PREV}.pages.dev"
+          FIREBASE_PROJECT_ID = "${FB_PREV}"
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "${D1_PREV_NAME}"
+          database_id = "${D1_PREV}"
+          TOML
+          ! grep -qE 'crons|r2_buckets|EXT_AI|AI_ENABLED|AI_B1' wrangler.toml
+          ! grep -q 'keep_vars = true' wrangler.toml
+      - name: 試し用の Worker を公開（試し用の鍵）
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.PREVIEW_CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.PREVIEW_CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+      - name: 試し用のサイトを公開（組み立てた一式＝試し用の設定・functions）
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PREVIEW_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PREVIEW_CLOUDFLARE_ACCOUNT_ID }}
+          PG_PREV: ${{ vars.PREVIEW_PAGES_PROJECT }}
+        run: |
+          npx --yes wrangler@3 pages project create "$PG_PREV" --production-branch=main || true
+          cd out/preview-pkg && npx --yes wrangler@3 pages deploy dist --project-name="$PG_PREV" --branch=preview --commit-dirty=true
+      - name: 公開した Worker が試し公開であることを確かめる（そうでなければ失敗）
+        env:
+          API: ${{ vars.PREVIEW_API_URL }}
+        run: |
+          sleep 10
+          curl -fsS "$API/api/version" | tee /tmp/v.json
+          grep -q '"target":"preview"' /tmp/v.json

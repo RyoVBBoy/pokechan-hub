@@ -11,12 +11,13 @@ let FAV_T=null;
 const favOn=no=>!!(FAV[no]&&FAV[no].on&&byNo[no]);
 /* 登録した順（新しい順）。消えた番号（データの入れかえ等）は出さない */
 const favList=()=>Object.entries(FAV).filter(([no,e])=>e&&e.on&&byNo[no]).sort((a,b)=>(b[1].at||0)-(a[1].at||0)).map(([no])=>+no);
-function favSave(){try{localStorage.setItem('pcfavs',JSON.stringify(FAV))}catch(e){}}
+function favSave(){try{localStorage.setItem('pcfavs',JSON.stringify(FAV));return true}catch(e){storeWarn();return false}}
 function favSet(no,on){
   no=+no;if(!byNo[no])return;
   if(favOn(no)===!!on)return;
-  FAV[no]={on:on?1:0,at:Date.now()};favSave();favPaint(no);favSyncSoon();
+  FAV[no]={on:on?1:0,at:Date.now()};const saved=favSave();favPaint(no);favSyncSoon();
   try{document.dispatchEvent(new CustomEvent('pcfav',{detail:{no,on:!!on}}))}catch(e){}
+  return saved;
 }
 /* ☆ の部品。tag は置く場所に合わせる（リンク・ボタンの中では span＋role=button） */
 function favBtn(no,opt={}){
@@ -33,10 +34,11 @@ function favPaint(no){
     const sz=+(b.querySelector('svg')||{getAttribute:()=>22}).getAttribute('width')||22;b.innerHTML=favIc(on,sz)});
 }
 function favToggle(b){
-  const no=+b.dataset.fav,on=!favOn(no);favSet(no,on);
+  const no=+b.dataset.fav,on=!favOn(no),saved=favSet(no,on);
   if(typeof haptic==='function')haptic();
   if(!reduceMotion)try{b.animate([{transform:'scale(.75)'},{transform:'scale(1.18)'},{transform:'scale(1)'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'})}catch(e){}
-  toast(on?'お気に入りに登録しました':'お気に入りから外しました');
+  /* 端末に保存できなかったときは、storeWarn の知らせを消さない（登録できたと出さない） */
+  if(saved!==false)toast(on?'お気に入りに登録しました':'お気に入りから外しました');
 }
 /* ☆ はリンク（図鑑の一覧の行）やボタン（選ぶ画面の行）の中にもあるので、先に受けて行のほうの動き（移動・選ぶ）を止める */
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fav]');if(!b)return;

@@ -59,21 +59,59 @@ async function messagesView(){
   if(seg[0]&&/^[A-Za-z0-9_]{3,15}$/.test(seg[0]))return dmTalkView({handle:seg[0]});
   return dmListView();
 }
-const dmKind=()=>{try{return sessionStorage.getItem('pcdmk')==='group'?'group':'dm'}catch(e){return 'dm'}};
+const dmKind=()=>{try{const k=sessionStorage.getItem('pcdmk');return k==='group'||k==='req'?k:'dm'}catch(e){return 'dm'}};
 function dmNeedLogin(prof){
   if(prof)return false;
   V.innerHTML=`<div class="dm-empty">${SVG(I.mail,40)}<b>メッセージ</b><span>ログインしてプロフィールを作ると、ほかのトレーナーと1対1やグループでメッセージをやりとりできます。</span>
     <a class="btn btn-p" href="#/account">${typeof AUTH!=='undefined'&&AUTH.user?'プロフィールを作る':'ログインする'}</a></div>`;
   return true;
 }
+/* メッセージの検索（2026/12/01）：言葉・送った人・日付。自分が入っている会話だけ（サーバーで確かめる）。押すとその会話のそのメッセージへ */
+function dmSearchBind(){
+  const q=document.getElementById('dm-q'),f=document.getElementById('dm-qf'),ds=document.getElementById('dm-qs'),du=document.getElementById('dm-qu'),res=document.getElementById('dm-res'),list=document.getElementById('dm-list');
+  if(!q)return;let t=null,seq=0;
+  const day=(v,end)=>{if(!v)return '';const d=new Date(v+'T00:00:00');if(isNaN(d))return '';return String(d.getTime()+(end?864e5:0))};
+  const run=async()=>{const k=q.value.trim(),fh=f.value.trim().replace(/^@/,'');
+    if(!k&&!fh){res.hidden=true;res.innerHTML='';list.hidden=false;return}
+    const my=++seq;res.hidden=false;list.hidden=true;res.innerHTML='<p class="empty">検索中…</p>';
+    const p=new URLSearchParams({q:k,from:fh});if(day(ds.value))p.set('since',day(ds.value));if(day(du.value,1))p.set('until',day(du.value,1));
+    try{const j=await authFetch('/api/dm/search?'+p);if(my!==seq)return;
+      res.innerHTML=j.results.length?`<p class="note" style="padding:8px 16px 0">${j.results.length}${j.next?'件以上':'件'}見つかりました</p>`+j.results.map(x=>{
+        const where=x.kind==='group'?esc(x.title):'@'+esc(x.with||'');
+        const href=x.kind==='group'?'#/messages/g/'+x.conv:'#/messages/'+esc(x.with||'');
+        return `<a class="row dm-row" href="${href}" data-jump="${x.id}" data-jk="${x.kind==='group'?'g'+x.conv:esc((x.with||'').toLowerCase())}"><div class="row-m"><div class="dm-l1"><b data-notr>${x.mine?'あなた':esc(x.user?x.user.name:'')}</b><span class="tw-t" data-notr>${where}</span><span class="dm-at">${dmAgo(x.created_at)}</span></div>
+          <div class="dm-l2" data-notr>${dmHl(x.body,k)}</div></div></a>`}).join('')
+        :'<div class="dm-empty"><b>見つかりませんでした</b><span>言葉を変えるか、しぼりこみを外してください。</span></div>'}
+    catch(e){if(my===seq)res.innerHTML=`<div class="bnote" style="margin:16px">${esc(e.message)}</div>`}};
+  const soon=()=>{clearTimeout(t);t=setTimeout(run,300)};
+  [q,f].forEach(x=>x.oninput=soon);[ds,du].forEach(x=>x.onchange=run);
+  res.onclick=e=>{const a=e.target.closest('[data-jump]');if(!a)return;try{sessionStorage.setItem('pcdmjump',JSON.stringify({k:a.dataset.jk,id:+a.dataset.jump}))}catch(err){}};
+}
+/* 見つけた言葉に印（本文は esc してから） */
+function dmHl(body,k){const t=esc(body);if(!k)return t;const e=esc(k);const i=t.toLowerCase().indexOf(e.toLowerCase());return i<0?t:t.slice(0,i)+'<mark>'+t.slice(i,i+e.length)+'</mark>'+t.slice(i+e.length)}
+/* 書きかけのメッセージ（2026/12/01）：会話ごとに端末に残す（localStorage pcdmdraft、ログインしている人ごと・30日）。送れたら消す。アカウントを変えると消す */
+const DMD_KEY='pcdmdraft';
+function dmDraftAll(){try{return JSON.parse(localStorage.getItem(DMD_KEY)||'{}')||{}}catch(e){return {}}}
+function dmDraftRaw(k){const me=typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';const a=dmDraftAll()[me];const d=a&&a[k];return d&&Date.now()-d.at<30*864e5?d:null}
+function dmDraftGet(k){const d=dmDraftRaw(k);return d?d.t:''}
+/* cid＝その文を送ろうとしたときの番号。返事が届かないまま読み直しても、同じ文なら同じ番号で送り直す（届いていれば二重にならない） */
+function dmDraftSet(k,t,cid){const me=typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';if(!me)return;const all=dmDraftAll();const a=all[me]=all[me]||{};
+  if(t){const old=a[k];a[k]={t:String(t).slice(0,600),at:Date.now(),...(cid?{cid}:old&&old.cid&&old.t===String(t).slice(0,600)?{cid:old.cid}:{})}}else delete a[k];try{localStorage.setItem(DMD_KEY,JSON.stringify(all))}catch(e){storeWarn()}}
 async function dmListView(){
   dmStop();setHeader('メッセージ');
   const kind=dmKind();
   V.innerHTML=`<div class="dm-top"><div class="dm-seg" role="tablist" aria-label="会話の種類">
       <button role="tab" data-dmk="dm" aria-selected="${kind==='dm'}">${SVG(I.user,16)}個人</button><button role="tab" data-dmk="group" aria-selected="${kind==='group'}">${SVG(I.grid,16)}グループ</button></div>
     <a class="btn btn-p dm-new" href="#/messages/new" aria-label="新しいメッセージ">${SVG(I.mail,17)}<span>新しいメッセージ</span></a></div>
+    <div class="dm-sch"><div class="srch">${SVG(I.search,18)}<input id="dm-q" type="search" placeholder="メッセージを検索" aria-label="メッセージを検索" autocomplete="off" maxlength="40"></div>
+      <details class="dm-sopt"><summary>しぼりこみ</summary><label>送った人のID <input id="dm-qf" placeholder="例：ren" maxlength="16" autocomplete="off"></label>
+        <label>この日から <input id="dm-qs" type="date"></label><label>この日まで <input id="dm-qu" type="date"></label></details></div>
+    <div id="dm-res" hidden></div>
+    <button class="bback dm-reqb" id="dm-reqb" hidden></button>
+    ${kind==='req'?'<p class="note" style="padding:4px 16px 0">あなたがフォローしていない人からの最初のメッセージです。許可するまで、相手にはあなたが読んだかは伝わらず、通知に名前も中身も出ません。</p>':''}
     <div id="dm-push" class="dm-push"></div><div id="dm-list"><p class="empty">読み込み中…</p></div>`;
   V.querySelectorAll('[data-dmk]').forEach(b=>b.onclick=()=>{if(b.dataset.dmk===dmKind())return;try{sessionStorage.setItem('pcdmk',b.dataset.dmk)}catch(e){}haptic();dmListView()});
+  {const rb=document.getElementById('dm-reqb');if(rb)rb.onclick=()=>{try{sessionStorage.setItem('pcdmk',dmKind()==='req'?'dm':'req')}catch(e){}dmListView()}}
   const prof=await twAuth();if(keyOf(cur)!=='messages')return;
   const box=document.getElementById('dm-list');if(!box)return;
   if(!prof){V.querySelector('.dm-top').remove();dmNeedLogin(prof);return}
@@ -83,6 +121,8 @@ async function dmListView(){
   const here=cur;let last='';
   const fill=async()=>{
     const j=await authFetch('/api/dm?kind='+kind);if(cur!==here||!document.getElementById('dm-list'))return;
+    /* メッセージのリクエスト（知らない人からの最初のメッセージ）：数があるときだけ入口を出す */
+    {const rb=document.getElementById('dm-reqb');if(rb){rb.hidden=!(j.requests>0)&&kind!=='req';rb.textContent=kind==='req'?'← メッセージに戻る':`メッセージのリクエスト（${j.requests}件）`}}
     const sig=JSON.stringify(j.convs);if(sig===last)return;last=sig;
     box.innerHTML=j.convs.length?j.convs.map(c=>{
       const u=c.members[0]||{handle:'',name:'（退会したユーザー）'};
@@ -96,6 +136,7 @@ async function dmListView(){
         <span>${kind==='group'?'「新しいメッセージ」から、メンバーを選んでグループを作れます。':'トレーナーのプロフィールの ✉ か「新しいメッセージ」から送れます。'}</span></div>`;
     dmBadgeRefresh();
   };
+  dmSearchBind();
   try{await fill()}catch(e){box.innerHTML=`<div class="bnote" style="margin:16px">${esc(e.message)}</div>`;return}
   DM.timer=setInterval(()=>{if(cur!==here){dmStop();return}if(!document.hidden)fill().catch(()=>{})},5e3);
   DM.vis=()=>{if(!document.hidden)fill().catch(()=>{})};document.addEventListener('visibilitychange',DM.vis);
@@ -152,9 +193,26 @@ function dmBubbles(msgs,group,prevAt){
     const d=dmDay(m.created_at);if(d!==pd){out+=`<div class="dm-day"><span>${d}</span></div>`;pd=d}
     const g=group&&!m.mine;
     out+=`<div class="dm-m${m.mine?' me':''}${g?' dm-g':''}" data-id="${m.id}"${g?` data-u="${esc(m.user?m.user.handle:'')}"`:''}>${g?dmHead(m):''}
-      <div class="dm-b" data-notr>${esc(m.body).replace(/\n/g,'<br>')}</div><div class="dm-tm">${dmTime(m.created_at)}</div></div>`;
+      ${m.quote&&!m.hid?`<button class="dm-q" data-qid="${m.quote.id}">${m.quote.gone?'（消えたメッセージ）':`<b data-notr>${esc(m.quote.name)}</b><span data-notr>${m.quote.hid?'（表示できないメッセージ）':esc(m.quote.body)}</span>`}</button>`:''}
+      ${m.hid?dmHidHTML(m):`${m.body?`<div class="dm-b" data-notr>${esc(m.body).replace(/\n/g,'<br>')}</div>`:''}${m.att&&typeof attHTML==='function'?attHTML(m.att):''}`}<div class="dm-tm">${dmTime(m.created_at)}${m.hid?'':` <button class="dm-rp" data-rp="${m.id}" data-rpn="${esc(m.mine?'あなた':m.user?m.user.name:'')}" data-rpb="${esc(String(m.body||'').slice(0,60))}" aria-label="このメッセージに返信">返信</button>`}</div></div>`;
   }
   return out;
+}
+/* ブロックの関係にある人のメッセージ（2026/12/01）：本文はサーバーが送らない。自分がブロックした人のものだけ「表示する」で1件ずつ読める・通報できる */
+function dmHidHTML(m){
+  return m.hid==='mine'?`<div class="dm-b dm-hid"><span>ブロックしているユーザーのメッセージです。</span><span class="dm-hid-b"><button class="bback" data-dmrev="${m.id}">表示する</button><button class="bback" data-dmrep="${m.id}">通報</button></span></div>`
+    :`<div class="dm-b dm-hid"><span>このメッセージは表示できません。</span></div>`;
+}
+function dmHidBind(log,conv){
+  if(!log||log.__hidB)return;log.__hidB=1;
+  log.addEventListener('click',async e=>{
+    const rv=e.target.closest('[data-dmrev]'),rp=e.target.closest('[data-dmrep]');if(!rv&&!rp)return;
+    const c=typeof conv==='function'?conv():conv;if(!c)return;
+    if(rv){rv.disabled=true;try{const j=await authFetch(`/api/dm/${c}/msg/${rv.dataset.dmrev}`);const b=rv.closest('.dm-b');
+        b.classList.remove('dm-hid');b.setAttribute('data-notr','');b.innerHTML=esc(j.msg.body).replace(/\n/g,'<br>')+`<span class="dm-hid-b"><button class="bback" data-dmrep="${j.msg.id}">通報</button></span>`}
+      catch(err){toast(err.message);rv.disabled=false}return}
+    const reason=await pickSheet('通報の理由を選んでください',REPORT_REASONS,'運営者がメッセージの本文を確かめます。');if(!reason)return;
+    try{await authFetch(`/api/dm/${c}/msg/${rp.dataset.dmrep}/report`,{reason});toast('通報しました。ご協力ありがとうございます')}catch(err){toast(err.message)}});
 }
 function dmRuns(log){if(!log)return;
   log.querySelectorAll('.dm-m.dm-g').forEach(el=>{const p=el.previousElementSibling;
@@ -166,7 +224,10 @@ async function dmTalkView(o){
   if(dmNeedLogin(prof))return;
   if(o.handle&&o.handle.toLowerCase()===prof.handle.toLowerCase()){V.innerHTML='<p class="empty">自分にはメッセージを送れません。</p>';return}
   let j;
-  try{j=await authFetch(o.conv?'/api/dm/'+o.conv:'/api/dm/with/'+o.handle)}catch(e){if(cur===here)V.innerHTML=`<div class="bnote" style="margin:16px">${esc(e.message)}</div>`;return}
+  /* 検索から来たとき：そのメッセージまでを読む（続きはふだんの読み取りで下に足される） */
+  const dk=o.conv?'g'+o.conv:String(o.handle||'').toLowerCase();let jump=0;
+  try{const jp=JSON.parse(sessionStorage.getItem('pcdmjump')||'null');sessionStorage.removeItem('pcdmjump');if(jp&&jp.k===dk)jump=+jp.id||0}catch(e){}
+  try{j=await authFetch((o.conv?'/api/dm/'+o.conv:'/api/dm/with/'+o.handle)+(jump?'?before='+(jump+1):''))}catch(e){if(cur===here)V.innerHTML=`<div class="bnote" style="margin:16px">${esc(e.message)}</div>`;return}
   if(cur!==here)return;
   const group=!!j.conv&&typeof j.conv==='object';
   const u=j.user,conv=group?j.conv.id:j.conv;
@@ -186,21 +247,62 @@ async function dmTalkView(o){
       <button class="dm-send" id="dm-send" aria-label="送信" disabled>${SVG('<path d="M4 12 20 4l-6.5 16-2.6-6.9z"/><path d="m10.9 13.1 4.6-4.6"/>',20)}</button></div>
       <div class="dm-warn" id="dm-warn" role="status"></div></div></div>`;
   const log=document.getElementById('dm-log'),ta=document.getElementById('dm-t'),sb=document.getElementById('dm-send'),warn=document.getElementById('dm-warn');
-  dmRuns(log);
+  dmRuns(log);dmHidBind(log,()=>convId);
+  /* メッセージのリクエスト：許可する・消す・ブロック */
+  if(j.request&&!group){const rb=document.createElement('div');rb.className='bnote dm-reqbar';rb.innerHTML=`<b>${esc(u.name)}さんからのメッセージのリクエストです</b><span>許可すると、ふつうのメッセージの一覧に入ります。</span><div class="btns"><button class="btn btn-p" data-rq="accept">許可する</button><button class="btn btn-s" data-rq="decline">削除</button><button class="btn btn-s" data-rq="block">ブロック</button></div>`;
+    log.before(rb);rb.onclick=async e=>{const b=e.target.closest('[data-rq]');if(!b)return;
+      if(b.dataset.rq==='block'){relMenu(u.handle,{},()=>nav('#/messages'));return}
+      try{await authFetch(`/api/dm/${convId}/${b.dataset.rq}`,{});if(b.dataset.rq==='accept'){rb.remove();toast('メッセージを許可しました')}else{toast('リクエストを削除しました');nav('#/messages')}}catch(err){toast(err.message)}}}
+  /* 返信の引用：「返信」を押すと入力欄の上に札。送ると reply_to。引用を押すとそのメッセージへ */
+  let rq=null;
+  const rqBox=()=>{let el=document.getElementById('dm-rq');if(!el){el=document.createElement('div');el.id='dm-rq';ta.closest('.dm-in').before(el)}
+    el.innerHTML=rq?`<span class="twc-attc">返信先：<b data-notr>${esc(rq.n)}</b><span data-notr>${esc(rq.b)}</span><button aria-label="返信をやめる" data-rqx>${SVG(I.x,13)}</button></span>`:'';
+    const x=el.querySelector('[data-rqx]');if(x)x.onclick=()=>{rq=null;rqBox()}};
+  log.addEventListener('click',e=>{const r=e.target.closest('[data-rp]');if(r){rq={id:+r.dataset.rp,n:r.dataset.rpn,b:r.dataset.rpb};rqBox();ta.focus();return}
+    const q=e.target.closest('[data-qid]');if(q){const t=log.querySelector(`.dm-m[data-id="${q.dataset.qid}"]`);if(t){t.scrollIntoView({block:'center',behavior:reduceMotion?'auto':'smooth'});t.classList.add('dm-hit');setTimeout(()=>t.classList.remove('dm-hit'),1600)}else toast('前のメッセージを読むと表示できます')}});
+  if(jump){const el=log.querySelector(`[data-id="${jump}"]`);if(el){el.classList.add('dm-hit');requestAnimationFrame(()=>el.scrollIntoView({block:'center'}))}}
+  /* 送信の状態：サーバーが受け取った＝「送信済み」、2人とも既読を見せる設定なら相手が読んだ＝「既読」。分からないことは書かない */
+  let seen=typeof j.seen==='number'?j.seen:null;
+  const mark=()=>{log.querySelectorAll('.dm-st').forEach(x=>x.remove());const mine=[...log.querySelectorAll('.dm-m.me[data-id]')];const last=mine[mine.length-1];if(!last)return;
+    const id=+last.dataset.id;last.insertAdjacentHTML('beforeend',`<div class="dm-st" role="status">${seen!==null&&seen>=id?'既読':'送信済み'}</div>`)};
   const toBottom=()=>scrTo(0,SCROLLER.scrollHeight);
-  requestAnimationFrame(toBottom);
+  if(!jump)requestAnimationFrame(toBottom);
+  /* 送ろうとしているゲームのデータ（パーティの「Game Kid/s で共有」→「メッセージで送る」から。この会話で送るまで残す） */
+  let datt=null;try{datt=JSON.parse(sessionStorage.getItem('pcdmatt')||'null')}catch(e){}
+  const dattBox=()=>{let el=document.getElementById('dm-att');if(!el){el=document.createElement('div');el.id='dm-att';ta.closest('.dm-in').before(el)}
+    el.innerHTML=datt&&!lock?`<span class="twc-attc">${SVG(I.grid,14)}添付：${esc(typeof attLabel==='function'?attLabel(datt):'ゲームのデータ')}<button aria-label="添付を外す" data-dattrm>${SVG(I.x,13)}</button></span>`:'';
+    const r=el.querySelector('[data-dattrm]');if(r)r.onclick=()=>{datt=null;try{sessionStorage.removeItem('pcdmatt')}catch(e){}dattBox();check()}};
   const check=()=>{const v=ta.value.trim(),w=v?dmOutsideC(v):null;warn.textContent=w?w+'（このサイトの中でやりとりしてください）':[...ta.value].length>450?`あと${500-[...ta.value].length}文字`:'';
-    warn.classList.toggle('bad',!!w);sb.disabled=lock||!v||!!w;
+    warn.classList.toggle('bad',!!w);sb.disabled=lock||(!v&&!datt)||!!w;
     ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,140)+'px'};
-  ta.oninput=check;
+  ta.oninput=()=>{check();dmDraftSet(dk,ta.value.trim()?ta.value:'')};
+  /* 書きかけを戻す */
+  {const d=dmDraftGet(dk);if(d&&!lock){ta.value=d;check()}}
+  dattBox();check();
+  mark();
   ta.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();sb.click()}};
-  const add=msgs=>{if(!msgs.length)return;const f=log.querySelector('.dm-first');if(f)f.remove();
+  /* polled＝読み取りで見た最後の番号。送ったメッセージの番号では進めない（2026/12/01 監査：
+     相手のメッセージがこちらの送信の直前に届いていると、送信の番号まで進めてしまい、その1件を読み飛ばしていた） */
+  const add=(msgs,fromSend)=>{if(!msgs.length)return;const f=log.querySelector('.dm-first');if(f)f.remove();
     const near=SCROLLER.scrollHeight-scrY()-SCROLLER.clientHeight<160;
     log.insertAdjacentHTML('beforeend',dmBubbles(msgs.filter(m=>!log.querySelector(`[data-id="${m.id}"]`)),group,lastAt));
-    dmRuns(log);lastId=Math.max(lastId,...msgs.map(m=>m.id));lastAt=msgs[msgs.length-1].created_at;if(near)toBottom()};
-  sb.onclick=async()=>{const v=ta.value.trim();if(!v||sb.disabled)return;sb.disabled=true;
-    try{const r=await authFetch('/api/dm/send',convId?{conv:convId,body:v}:{to:u.handle,body:v});convId=r.conv;ta.value='';check();add([r.msg]);toBottom();haptic()}
-    catch(e){if(e.status===403&&e.message===DM_LOCKED_T){dmTalkView(o);return}warn.textContent=e.message;warn.classList.add('bad');sb.disabled=false}};
+    dmRuns(log);if(!fromSend)lastId=Math.max(lastId,...msgs.map(m=>m.id));lastAt=msgs[msgs.length-1].created_at;if(near)toBottom()};
+  /* 送信の番号 cid：返事が届かずにもう一度押しても、同じ文なら同じ番号で送るので二重にならない（サーバーが前の1件を返す） */
+  let pend=null;
+  const newCid=()=>{try{return [...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,12)}};
+  sb.onclick=async()=>{const v=ta.value.trim();if((!v&&!datt)||sb.disabled)return;sb.disabled=true;
+    const pk=v+(datt?'|att':'');
+    if(!pend||pend.v!==pk){const d=dmDraftRaw(dk);pend={v:pk,cid:d&&d.cid&&d.t.trim()===v&&!datt?d.cid:newCid()}}
+    dmDraftSet(dk,ta.value,pend.cid);
+    warn.textContent='送信中…';warn.classList.remove('bad');
+    try{const r=await authFetch('/api/dm/send',{...(convId?{conv:convId}:{to:u.handle}),body:v,cid:pend.cid,...(datt?{att:datt}:{}),...(rq&&convId?{reply_to:rq.id}:{})});convId=r.conv;pend=null;rq=null;rqBox();
+      {const rbar=document.querySelector('.dm-reqbar');if(rbar)rbar.remove()}
+      if(datt){datt=null;try{sessionStorage.removeItem('pcdmatt')}catch(e){}dattBox()}
+      /* 送っている間に書きかえた文は消さない */
+      if(ta.value.trim()===v){ta.value='';dmDraftSet(dk,'')}check();add([r.msg],true);mark();toBottom();haptic()}
+    catch(e){if(e.status===403&&e.message===DM_LOCKED_T){dmTalkView(o);return}
+      /* 書いた文は残す。もう一度押すと同じ番号で送り直す（届いていれば二重にならない） */
+      warn.textContent=e.message+(e.status&&e.status<500&&e.status!==429?'':'（もう一度押すと送り直します）');warn.classList.add('bad');sb.disabled=false}};
   const ol=document.getElementById('dm-older');
   if(ol)ol.onclick=async()=>{const first=log.querySelector('.dm-m');const b=first?+first.dataset.id:0;ol.disabled=true;
     try{const r=await authFetch((group?'/api/dm/'+conv:'/api/dm/with/'+u.handle)+'?before='+b);const h0=SCROLLER.scrollHeight,y0=scrY();
@@ -211,7 +313,7 @@ async function dmTalkView(o){
   /* 新しいメッセージを2秒ごとに読む（この画面を開いて見ている間だけ。2026/11/11 依頼主「リアルタイムで」、前は4秒）。ほかのアプリから戻ったときはすぐ読む */
   let busy=false;
   const poll=async()=>{if(cur!==here){dmStop();return}if(document.hidden||!convId||busy)return;busy=true;
-    try{const r=await authFetch((group?'/api/dm/'+conv:'/api/dm/with/'+u.handle)+'?after='+lastId);if(cur===here)add(r.msgs)}catch(e){}finally{busy=false}};
+    try{const r=await authFetch((group?'/api/dm/'+conv:'/api/dm/with/'+u.handle)+'?after='+lastId);if(cur===here){add(r.msgs);if(typeof r.seen==='number'&&r.seen!==seen){seen=r.seen;mark()}}}catch(e){}finally{busy=false}};
   DM.timer=setInterval(poll,2e3);DM.vis=()=>{if(!document.hidden)poll()};document.addEventListener('visibilitychange',DM.vis);
   dmBadgeRefresh();
 }

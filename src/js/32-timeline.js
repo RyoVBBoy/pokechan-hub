@@ -40,21 +40,25 @@ async function avShrink(file){
 const TAG_RE=/[#＃]([\p{L}\p{N}_ー]{1,30})/gu;
 function linkTags(t){let out='',i=0;for(const m of String(t).matchAll(TAG_RE)){out+=esc(t.slice(i,m.index))+`<a class="htag" href="#/search/${encodeURIComponent('#'+m[1])}">${esc(m[0])}</a>`;i=m.index+m[0].length}return out+esc(t.slice(i))}
 /* ---- 画像（サーバーは worker/src/media.js） ---- */
-const mediaUrl=k=>COMM_API+'/m/'+k;
+/* 非公開アカウントの投稿の画像は、サーバーが見ている人ごとに付ける短い時間の札（x.t）が要る（G01）。札はこの画面の中だけに覚える */
+const MEDIA_T={};
+const mediaUrl=k=>COMM_API+'/m/'+k+(MEDIA_T[k]?'?t='+encodeURIComponent(MEDIA_T[k]):'');
 function twMediaHTML(n){
   if(n.media_hidden)return `<div class="tw-mh">画像は確認中です（通報があったため、運営者が確認するまで表示しません）</div>`;
   const m=n.media||[];if(!m.length)return'';
+  m.forEach(x=>{if(x&&x.t)MEDIA_T[x.k]=x.t});
   const ar=m.length===1?Math.max(.6,Math.min(1.9,(m[0].w||4)/(m[0].h||3))):0;
   /* 2枚以上も、スマホ・パソコンとも投稿の中に並べて表示し、押すと大きく見る画面を開く（2026/11/12 依頼主：1枚ずつスワイプする形をやめる） */
-  return `<div class="tw-md tw-md--${m.length}" data-mk="${m.map(x=>x.k).join(',')}"${ar?` style="aspect-ratio:${ar.toFixed(3)}"`:''}>${m.map((x,i)=>`<button class="tw-mi" data-mi="${i}" aria-label="画像${i+1}を大きく見る"><img src="${mediaUrl(x.k)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`;
+  return `<div class="tw-md tw-md--${m.length}" data-mk="${m.map(x=>x.k).join(',')}"${ar?` style="aspect-ratio:${ar.toFixed(3)}"`:''}>${m.map((x,i)=>`<button class="tw-mi" data-mi="${i}" aria-label="画像${i+1}を大きく見る${x.a?'：'+esc(x.a):''}"><img src="${mediaUrl(x.k)}" alt="${esc(x.a||'')}" loading="lazy" decoding="async"></button>`).join('')}</div>`;
 }
 /* 画像を画面いっぱいに見る：左右にスワイプ（スマホ）・矢印・キーで切りかえ、背景か ✕ で閉じる。
    画像は横に並べて、指の動きにそのまま付いてくるスクロール（scroll-snap）で切りかえる＝なめらか。
    2026/11/12 依頼主：上か下にスワイプしても閉じる（X と同じ）。指に付いて画像が動き、後ろがだんだん透け、
    少し（画面の高さの13%か速く動かす）で閉じ、足りなければ元の位置に戻る */
-function twViewer(keys,i){
+/* alts：画像ごとの説明（投稿の画像の alt。無ければ空） */
+function twViewer(keys,i,alts=[]){
   const o=document.createElement('div');o.className='tw-view';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');
-  o.innerHTML=`<div class="tw-vt">${keys.map(k=>`<div class="tw-vs"><img alt="" src="${mediaUrl(k)}" decoding="async"></div>`).join('')}</div><button class="tw-vx" aria-label="閉じる">${SVG(I.x,22)}</button>${keys.length>1?`<button class="tw-vp" aria-label="前の画像"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button><button class="tw-vn" aria-label="次の画像"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button><span class="tw-vc"></span>`:''}`;
+  o.innerHTML=`<div class="tw-vt">${keys.map((k,j)=>`<div class="tw-vs"><img alt="${esc(alts[j]||'')}" src="${mediaUrl(k)}" decoding="async"></div>`).join('')}</div><button class="tw-vx" aria-label="閉じる">${SVG(I.x,22)}</button>${keys.length>1?`<button class="tw-vp" aria-label="前の画像"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button><button class="tw-vn" aria-label="次の画像"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button><span class="tw-vc"></span>`:''}`;
   const tr=o.querySelector('.tw-vt'),cnt=o.querySelector('.tw-vc');
   const cur_=()=>Math.round(tr.scrollLeft/(tr.clientWidth||1));
   const show=()=>{if(cnt)cnt.textContent=`${cur_()+1} / ${keys.length}`};
@@ -164,7 +168,7 @@ function twHtml(n,big){
     <div class="tw-m">${n.rp?`<div class="tw-rp">${SVG(I.repost,14)}<a href="#/u/${esc(n.rp.handle)}" data-notr>${esc(n.rp.name)}</a><span>さんがリポスト</span></div>`:''}<div class="tw-h"><a href="#/u/${esc(n.user.handle)}" class="tw-who" data-notr><b>${esc(n.user.name)}</b>${typeof tipsBadge==='function'?tipsBadge(n.user):''}<span>@${esc(n.user.handle)}</span></a>${big?'':`<time class="tw-t" datetime="${twIso(n.created_at)}" title="${esc(twDate(n.created_at))}">· ${ago(n.created_at)}</time>`}
       <button class="tw-more" data-more aria-label="そのほかの操作">${SVG(I.more,18)}</button></div>
       ${n.reply_to?`<div class="tw-re">返信先：${n.reply_handle?`<a href="#/u/${esc(n.reply_handle)}" data-notr>@${esc(n.reply_handle)}</a>`:'<span>削除された投稿</span>'}</div>`:''}
-      <div class="tw-b" data-notr>${linkTags(n.body)}</div>${twMediaHTML(n)}${n.link&&/^https:\/\//.test(n.link)?`<a class="tw-link" href="${esc(twInApp(n.link)||n.link)}"${twInApp(n.link)?'':' target="_blank" rel="noopener nofollow"'}><b>${/(^|\.)pokechan-hub\.pages\.dev$/.test((()=>{try{return new URL(n.link).hostname}catch(e){return ''}})())||(()=>{try{return new URL(n.link).host===location.host}catch(e){return false}})()?'くわしく見る':'公式サイトで読む'}</b><small>${esc((()=>{try{return new URL(n.link).hostname}catch(e){return ''}})())}</small></a>`:''}
+      <div class="tw-b" data-notr>${linkTags(n.body)}</div>${twMediaHTML(n)}${n.att&&typeof attHTML==='function'?attHTML(n.att):''}${n.link&&/^https:\/\//.test(n.link)?`<a class="tw-link" href="${esc(twInApp(n.link)||n.link)}"${twInApp(n.link)?'':' target="_blank" rel="noopener nofollow"'}><b>${/(^|\.)pokechan-hub\.pages\.dev$/.test((()=>{try{return new URL(n.link).hostname}catch(e){return ''}})())||(()=>{try{return new URL(n.link).host===location.host}catch(e){return false}})()?'くわしく見る':'公式サイトで読む'}</b><small>${esc((()=>{try{return new URL(n.link).hostname}catch(e){return ''}})())}</small></a>`:''}
       ${typeof tipsToolBtn==='function'?tipsToolBtn(n):''}
       ${big?`<div class="tw-dt"><time datetime="${twIso(n.created_at)}">${esc(twDate(n.created_at))}</time></div>`:''}
       <div class="tw-a"><button class="tw-like tw-rep" data-reply aria-label="返信">${SVG(TW_IC.reply,18)}<span>${n.replies||''}</span></button><button class="tw-like tw-rpb" data-rp aria-pressed="${!!n.reposted}" aria-label="リポスト">${SVG(TW_IC.repost,18)}<span>${n.reposts||''}</span></button><button class="tw-like" data-like aria-pressed="${n.liked}" aria-label="いいね">${SVG(TW_IC.heart,18)}<span>${n.likes||''}</span></button><button class="tw-like tw-bm" data-bm aria-pressed="${!!n.saved}" aria-label="${n.saved?'ブックマークから外す':'ブックマーク'}">${SVG(TW_IC.bookmark,18)}</button><button class="tw-like tw-sh" data-share aria-label="共有">${SVG(TW_IC.share,18)}</button></div>
@@ -204,7 +208,7 @@ function twBind(root,reload){
       if(e.metaKey||e.ctrlKey){twOpenTab();return}
       nav('#/n/'+id)};
     el.onauxclick=e=>{if(e.button!==1||el.classList.contains('tw--big')||twSkip(e.target))return;e.preventDefault();twOpenTab()};
-    el.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>twViewer(b.closest('.tw-md').dataset.mk.split(','),+b.dataset.mi));
+    el.querySelectorAll('[data-mi]').forEach(b=>b.onclick=()=>twViewer(b.closest('.tw-md').dataset.mk.split(','),+b.dataset.mi,[...b.closest('.tw-md').querySelectorAll('img')].map(x=>x.alt)));
     el.querySelector('[data-reply]').onclick=()=>{if(!AUTH.profile){toast(AUTH.user?'先にプロフィールを作ってください':'返信するにはログインしてください');nav('#/account');return}
       twReplySheet(el,id,()=>{const sp=el.querySelector('[data-reply] span');sp.textContent=(+sp.textContent||0)+1;if(keyOf(cur)==='n')noteView(cur.split('/')[2])})};
     el.querySelector('[data-rp]').onclick=async e=>{
@@ -224,7 +228,7 @@ function twBind(root,reload){
     el.querySelector('[data-share]').onclick=()=>twShare(el,id);
     el.querySelector('[data-more]').onclick=async()=>{
       const h=el.dataset.h,mine=el.dataset.mine==='1';
-      const opts=mine?['この投稿を削除する']:['この投稿を通報する',`@${h} の投稿を表示しない`];
+      const opts=mine?['この投稿を削除する']:['この投稿を通報する',`@${h} をミュート・ブロック`];
       const c=await pickSheet(mine?'あなたの投稿':`@${h} の投稿`,opts);if(!c)return;
       if(c===opts[0]&&mine){if(!await askConfirm({title:'ポストを削除しますか？',text:'この操作は取り消せません。プロフィール、あなたをフォローしているアカウントのタイムライン、検索結果からポストが削除されます。',ok:'削除'}))return;
         try{await authFetch(`/api/notes/${id}/delete`,{});toast('削除しました');el.remove()}catch(err){toast(err.message)}}
@@ -232,13 +236,13 @@ function twBind(root,reload){
         if(!AUTH.profile){toast('通報するにはログインしてください');return}
         const reason=await pickSheet('通報の理由を選んでください',REPORT_REASONS,'3人から通報されると自動的に非表示になり、運営者が確認します。');if(!reason)return;
         try{await authFetch(`/api/notes/${id}/report`,{reason});toast('通報しました。ご協力ありがとうございます')}catch(err){toast(err.message)}}
-      else{const s=muted();s.add(h.toLowerCase());lsW('pcmute',[...s].slice(-500));toast(`@${h} の投稿を、あなたの画面では表示しません`);reload&&reload()}
+      else relMenu(h,{},()=>reload&&reload());
     };
   });
 }
 /* 下までスクロールすると続きを読み込む一覧。path は ?before= を付けて呼ぶAPI */
 function twFeed(el,path,emptyMsg,o={}){
-  let next=null,busy=false,done=false,io=null;
+  let next=null,busy=false,done=false,io=null,skip=0;
   const mu=muted();
   const more=async first=>{
     if(busy||done)return;busy=true;
@@ -247,6 +251,8 @@ function twFeed(el,path,emptyMsg,o={}){
       const j=await authFetch(path+(path.includes('?')?'&':'?')+(next?'before='+next:''));
       if(!document.body.contains(el))return;
       const list=j.notes.filter(n=>!mu.has(n.user.handle.toLowerCase()));
+      /* 1ページ分がすべて端末のミュートで消えたとき、「まだ投稿がありません」と出さずに続きを読む（5ページまで。2026/12/01 監査） */
+      if(first&&!list.length&&j.next&&skip<5){skip++;next=j.next;busy=false;return await more(true)}
       if(first)el.innerHTML='';
       el.querySelector('.tw-sent')?.remove();
       el.insertAdjacentHTML('beforeend',list.map(n=>twHtml(n)).join(''));  /* map(twHtml) だと2つ目の引数（big）に番号が入り、2件目からが詳しい画面の大きさになっていた（2026/11/12） */
@@ -264,6 +270,16 @@ function twFeed(el,path,emptyMsg,o={}){
   return more(true);
 }
 /* 投稿する欄 */
+function twDraftAll(){try{return JSON.parse(localStorage.getItem('pctwdraft')||'{}')||{}}catch(e){return {}}}
+const twMe=()=>typeof AUTH!=='undefined'&&AUTH.user?AUTH.user.uid:'';
+function twDraft(){const d=twDraftAll()[twMe()];return d&&d.t&&Date.now()-d.at<7*864e5?d:null}
+function twDraftSet(t,cid){const me=twMe();if(!me)return;const a=twDraftAll();
+  if(t&&t.trim()){const o=a[me];a[me]={t:String(t).slice(0,400),at:Date.now(),...(cid?{cid}:o&&o.cid&&o.t===t?{cid:o.cid}:{})}}else delete a[me];
+  try{localStorage.setItem('pctwdraft',JSON.stringify(a))}catch(e){storeWarn()}}
+/* この文を送るときの番号：同じ文なら前に作った番号（返事が届かなかった送信の送り直しを1件にする） */
+function twDraftCid(t){const d=twDraft();if(d&&d.cid&&d.t===t)return d.cid;
+  const c=twRid();twDraftSet(t,c);return c}
+function twRid(){try{return [...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,12)}}
 function twComposer(prof,onDone){
   return{html:`<div class="twc">${twAv(prof)}<div class="twc-m">
       <textarea id="twc-t" rows="2" maxlength="${TW_MAX*2}" placeholder="いまどうしてる？（#タグ を付けると、みんなが探しやすくなります）"></textarea>
@@ -271,20 +287,31 @@ function twComposer(prof,onDone){
       <div class="twc-f"><label class="twc-img" aria-label="画像を付ける（4枚まで）">${SVG(I.image,20)}<input type="file" id="twc-f" accept="image/*" multiple hidden></label><span class="twc-n" id="twc-n"></span><button class="btn btn-p twc-b" id="twc-b" disabled>投稿する</button></div></div></div>`,
     bind(){
       const t=document.getElementById('twc-t'),b=document.getElementById('twc-b'),c=document.getElementById('twc-n'),fi=document.getElementById('twc-f'),pv=document.getElementById('twc-pv');
-      let imgs=[];
-      const upd=()=>{const n=[...t.value.trim()].length,left=TW_MAX-[...t.value].length;c.textContent=left<=20?left:'';c.classList.toggle('over',left<0);b.disabled=(n<1&&!imgs.length)||left<0;t.style.height='auto';t.style.height=t.scrollHeight+'px'};
-      const drawPv=()=>{pv.innerHTML=imgs.map((x,i)=>`<span class="twc-th"><img src="${x.url}" alt=""><button data-rm="${i}" aria-label="この画像を外す">${SVG(I.x,14)}</button></span>`).join('');
-        pv.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{URL.revokeObjectURL(imgs[+x.dataset.rm].url);imgs.splice(+x.dataset.rm,1);drawPv();upd()})};
+      let imgs=[],att=null;
+      const upd=()=>{const n=[...t.value.trim()].length,left=TW_MAX-[...t.value].length;c.textContent=left<=20?left:'';c.classList.toggle('over',left<0);b.disabled=(n<1&&!imgs.length&&!att)||left<0;t.style.height='auto';t.style.height=t.scrollHeight+'px'};
+      /* 画像の説明（alt、2026/12/01 監査）：画面を読み上げる人のために。押して書く（200字まで・投稿と同じNGワードの確かめ） */
+      const drawPv=()=>{pv.innerHTML=imgs.map((x,i)=>`<span class="twc-th"><img src="${x.url}" alt="${esc(x.alt||'')}"><button data-rm="${i}" aria-label="この画像を外す">${SVG(I.x,14)}</button><button class="twc-alt${x.alt?' on':''}" data-alt="${i}" aria-label="画像${i+1}の説明を${x.alt?'直す':'書く'}">${x.alt?'説明あり':'説明'}</button></span>`).join('');
+        pv.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{URL.revokeObjectURL(imgs[+x.dataset.rm].url);imgs.splice(+x.dataset.rm,1);drawPv();upd()});
+        pv.querySelectorAll('[data-alt]').forEach(x=>x.onclick=async()=>{const i=+x.dataset.alt;const v=await askText('画像の説明（読み上げ用）','どんな画像かを短く（200字まで）',{type:'text',value:imgs[i].alt||'',max:200});if(v===null)return;imgs[i].alt=v.slice(0,200);drawPv()})};
       fi.onchange=async()=>{const fs=[...fi.files].slice(0,4-imgs.length);fi.value='';if(!fs.length){toast('画像は4枚までです');return}
         for(const f of fs){try{const x=await twShrink(f);x.url=URL.createObjectURL(x.blob);imgs.push(x)}catch(err){toast(err.message)}}drawPv();upd()};
-      t.oninput=upd;
+      /* 書きかけ（2026/12/01 監査）：文は端末に残す（pctwdraft、ログインしている人ごと・7日。画像は残せない）。送り直しは同じ番号 cid */
+      const twd=twDraft();if(twd&&!t.value&&!(typeof TWC_PRE!=='undefined'&&TWC_PRE)){t.value=twd.t;upd()}
+      t.oninput=()=>{upd();twDraftSet(t.value)};
       /* ほかの画面から文と画像を入れて開く（78-strategy.js の「この戦い方を投稿する」） */
+      /* ゲームのデータの添付（パーティの写し）：投稿欄の上に札。✕ で外す */
+      const attBox=()=>{let el=document.getElementById('twc-att');if(!el){el=document.createElement('div');el.id='twc-att';pv.before(el)}
+        el.innerHTML=att?`<span class="twc-attc">${SVG(I.grid,14)}添付：${esc(typeof attLabel==='function'?attLabel(att):'ゲームのデータ')}<button aria-label="添付を外す" data-attrm>${SVG(I.x,13)}</button></span>`:'';
+        const r=el.querySelector('[data-attrm]');if(r)r.onclick=()=>{att=null;attBox();upd()}};
+      if(typeof TWC_PRE!=='undefined'&&TWC_PRE&&TWC_PRE.att){att=TWC_PRE.att;attBox()}
       if(typeof TWC_PRE!=='undefined'&&TWC_PRE){const pre=TWC_PRE;TWC_PRE=null;t.value=pre.text||'';upd();
         (async()=>{for(const bl of pre.blobs||[]){try{const x=await twShrink(new File([bl],'card.png',{type:bl.type||'image/png'}));x.url=URL.createObjectURL(x.blob);imgs.push(x)}catch(err){}}drawPv();upd()})()}
       b.onclick=async()=>{b.disabled=true;
-        try{const media=[];for(let i=0;i<imgs.length;i++){b.textContent=`画像を送信中 ${i+1}/${imgs.length}`;media.push(await twUpload(imgs[i]))}
-          b.textContent='投稿する';await authFetch('/api/notes',{body:t.value,media});
-          t.value='';imgs.forEach(x=>URL.revokeObjectURL(x.url));imgs=[];drawPv();upd();toast('投稿しました');onDone()}
+        try{const media=[];for(let i=0;i<imgs.length;i++){b.textContent=`画像を送信中 ${i+1}/${imgs.length}`;if(!imgs[i].key)imgs[i].key=await twUpload(imgs[i]);media.push(imgs[i].key)}
+          const alts={};imgs.forEach(x=>{if(x.alt&&x.key)alts[x.key]=x.alt});
+          b.textContent='投稿する';const cid=twDraftCid(t.value);
+          await authFetch('/api/notes',{body:t.value,media,alts,cid,...(att?{att}:{}),game:typeof curGame==='function'&&curGame()?curGame().id:'pokechamp'});
+          t.value='';twDraftSet('');att=null;if(document.getElementById('twc-att'))document.getElementById('twc-att').innerHTML='';imgs.forEach(x=>URL.revokeObjectURL(x.url));imgs=[];drawPv();upd();toast('投稿しました');onDone()}
         catch(err){b.textContent='投稿する';toast(err.message);upd()}};
     }};
 }
@@ -301,15 +328,21 @@ async function tlView(a,home){
   const comp=prof?twComposer(prof,()=>{postSheetClose();tlShow(tlTab,true)}):null;
   V.innerHTML=`<div class="seg" id="tl-seg">${tabs.map(([k,l])=>`<button role="tab" data-tab="${k}">${l}</button>`).join('')}<span class="seg-i" style="width:50%"></span></div>
     ${comp?comp.html:`<div class="bnote" style="margin:12px 16px">${AUTH.user?'投稿するには、<a href="#/account" style="color:var(--acc)">プロフィールを作って</a>ください。':'<a href="#/account" style="color:var(--acc)">ログイン</a>すると、投稿・いいね・フォローができます。見るだけならログインは不要です。'}</div>`}
+    ${typeof readyGames==='function'&&readyGames().length>1?`<label class="tl-gonly"><input type="checkbox" id="tl-gonly"${tlGameOnly()?' checked':''}>${esc(typeof gameName==='function'?gameName(curGame()):curGame().name)}の投稿だけ</label>`:''}
     <div id="tl-list" class="tl-list"></div>`;
   V.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tlShow(b.dataset.tab));
+  {const g=document.getElementById('tl-gonly');if(g)g.onchange=()=>{try{localStorage.setItem('pctlgame',g.checked?'1':'0')}catch(e){}tlShow(tlTab,true)}}
   if(comp)comp.bind();
   tlShow(tlTab,true);
 }
 /* タブを切りかえる（一覧だけ入れかえて、横にすべらせる） */
 const TL_EMPTY=tab=>tab==='following'?'フォローしている人の投稿がここに出ます。<br>「みんな」から気になるトレーナーを探してフォローしてみましょう。':'まだ投稿がありません。最初の投稿をしてみましょう。';
 /* 引っぱって更新（46-ptr.js）：いまのタブの投稿を読み直す */
-function tlReload(){const el=document.getElementById('tl-list');return el?twFeed(el,'/api/tl?tab='+tlTab,TL_EMPTY(tlTab),{keep:true}):Promise.resolve()}
+/* ゲームごとのタイムライン（2026/12/01、多ゲームの段取り4）：対応しているゲームが2つ以上のときだけ「このゲームの投稿だけ」。
+   はじめは全部（いままでどおり）。選んだかは端末に覚える（pctlgame）。サーバーは ?game= でしぼる */
+const tlGameOnly=()=>{try{return localStorage.getItem('pctlgame')==='1'&&typeof readyGames==='function'&&readyGames().length>1}catch(e){return false}};
+const tlPath=tab=>'/api/tl?tab='+tab+(tlGameOnly()&&typeof curGame==='function'?'&game='+encodeURIComponent(curGame().id):'');
+function tlReload(){const el=document.getElementById('tl-list');return el?twFeed(el,tlPath(tlTab),TL_EMPTY(tlTab),{keep:true}):Promise.resolve()}
 function tlShow(tab,first){
   if(tab==='following'&&!TLP){toast('フォロー中を見るにはログインしてください');return false}
   const dir=tab==='following'?1:-1,changed=tab!==tlTab;tlTab=tab;
@@ -319,7 +352,7 @@ function tlShow(tab,first){
   if(keyOf(cur)==='tl'){const h='#/tl/'+tab;if(cur!==h){cur=h;setUrl(h)}}
   const el=document.getElementById('tl-list');if(!el)return false;
   if(changed&&!first&&!reduceMotion){el.animate([{transform:`translateX(${dir*40}px)`,opacity:.2},{transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
-  twFeed(el,'/api/tl?tab='+tab,TL_EMPTY(tab));
+  twFeed(el,tlPath(tab),TL_EMPTY(tab));
   return true;
 }
 /* プロフィール（userView）は 53-profile.js（トレーナーカード） */
@@ -337,7 +370,9 @@ function twReplySheet(el,id,onDone){
   const close=()=>{o.classList.remove('on');setTimeout(()=>o.remove(),180)};
   o.querySelector('.psheet-bg').onclick=close;o.querySelector('.psheet-x').onclick=close;
   t.oninput=()=>{const left=TW_MAX-[...t.value].length;c.textContent=left<=20?left:'';c.classList.toggle('over',left<0);b.disabled=!t.value.trim()||left<0};
-  b.onclick=async()=>{b.disabled=true;try{await authFetch('/api/notes',{body:t.value,reply_to:id});toast('返信しました');close();onDone&&onDone()}catch(err){toast(err.message);b.disabled=false}};
+  let rcid=null,rv=null;
+  b.onclick=async()=>{b.disabled=true;if(rv!==t.value){rv=t.value;rcid=twRid()}
+    try{await authFetch('/api/notes',{body:t.value,reply_to:id,cid:rcid});toast('返信しました');close();onDone&&onDone()}catch(err){toast(err.message);b.disabled=false}};
   setTimeout(()=>t.focus(),60);
 }
 /* 1件の投稿：返信先（あれば）→ 投稿 → 返信を書く欄 → 返信の一覧 */

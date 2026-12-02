@@ -117,7 +117,7 @@ async function loseFromRecords(entries=team,fmt=FMT){
   if(hard){
     const name=formInfo(byNo[hard.n]).base;
     out.push({ph:'選出',w:2,t:`相手の6匹に${name}がいた試合の勝率 ${pct(hard.w,hard.c)}%（${hard.c}戦）`,
-      d:`相手の6匹に${name}が含まれた${hard.c}戦は${hard.w}勝でした。実際に場に出たかは対戦記録で確認できます。`,
+      d:`相手の6匹に${name}が含まれた${hard.c}戦は${hard.w}勝でした。実際に場に出たかは対戦記録で確認できます。勝率が低いことと、${name}が負けの原因であることは別です（ほかの相手や流れが原因のこともあります）。`,
       how:`${name}を倒す役を決めてから選出しましょう。答えがパーティにいなければ、入れかえも考えます。`,act:[[`#/p/${hard.n}/break`,`${name}の対策を見る`],['#/replay','対戦の記録を見る']]});
   }
   return out;
@@ -174,7 +174,7 @@ async function loseFill(entries){
     el.querySelectorAll('[data-ls-memo]').forEach(b=>b.onclick=()=>{const r=top[+b.dataset.lsMemo];if(!r||typeof MEMO==='undefined')return;
       const k=mpKey(),e=MEMO.party[k]||{s:{}},cur0=(e.s&&e.s.lose)||'';
       if(cur0.split('\n').includes(r.t)){toast('もう書いてあります');return}
-      MEMO.party[k]={...e,s:{...(e.s||{}),lose:(cur0?cur0+'\n':'')+r.t},at:Date.now(),sig:mpSig()};memoSave();
+      MEMO.party[k]={...e,s:{...(e.s||{}),lose:(cur0?cur0+'\n':'')+r.t},at:Date.now(),sig:mpSig()};if(!memoSave()){toast(memoFailMsg());return}
       toast('戦術メモに残しました');b.textContent='書きました';b.disabled=true})};
   draw(R,[]);
   try{const more=await loseFromRecords(entries,fmt);if(more?.rec)draw(R,more)}catch(e){}

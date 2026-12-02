@@ -1,43 +1,52 @@
 /* ===================== 当サイトの使用率（worker/src/usage.js の集計を読む） =====================
    選出画面の読み取り・対戦の記録で見た相手の6匹と、利用者が保存した育成から集計したもの。
    流行の画面に「当サイトの集計」、ポケモンの解説に「当サイトの利用者の育成」と、それをもとにした型を出す */
-const USAGE={single:null,double:null,st:{}};
+const USAGE={single:null,double:null,st:{},at:{}};
+/* 読み込み（G08・2026/12/02）：前は1回失敗するとこの画面のあいだ二度と読まず、一部が失敗した集計も6時間覚えていた。
+   いまは、失敗したら1分たってから読み直す・一部だけの集計（partial）は覚えない・前の集計を返されたとき（stale）はそう出す。
+   形式ごとに別に読み、別の形式の答えが遅れて届いても、いまの形式の表示を置きかえない（届いた答えはその形式の箱にだけ入る） */
 function usageGet(fmt,cb){
-  if(USAGE[fmt]||USAGE.st[fmt])return;
-  const c=lsGet('pcusage2_'+fmt,6*36e5);if(c&&c.v===2){USAGE[fmt]=c;return}
-  if(typeof COMM_API==='undefined'||!COMM_API||/^file:/.test(location.href))return;
-  USAGE.st[fmt]='loading';
-  fetch(COMM_API+'/api/usage?fmt='+fmt).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.fmt){USAGE[fmt]=d;lsSet('pcusage2_'+fmt,d);cb&&cb()}}).catch(()=>{}).finally(()=>{USAGE.st[fmt]='done'});
+  if(USAGE[fmt]&&!USAGE[fmt].stale)return;
+  if(USAGE.st[fmt]==='loading')return;
+  if(USAGE.st[fmt]==='err'&&Date.now()-(USAGE.at[fmt]||0)<60e3)return;
+  const c=lsGet('pcusage3_'+fmt,6*36e5);if(c&&c.v===3&&!c.partial&&!c.stale){USAGE[fmt]=c;return}
+  if(typeof COMM_API==='undefined'||!COMM_API||(/^file:/.test(location.href)&&!window.__usageNet))return;
+  USAGE.st[fmt]='loading';USAGE.at[fmt]=Date.now();
+  fetch(COMM_API+'/api/usage?fmt='+fmt).then(r=>r.ok?r.json():null).then(d=>{
+    if(!d||d.fmt!==fmt||d.v!==3){USAGE.st[fmt]='err';return}
+    USAGE[fmt]=d;USAGE.st[fmt]='done';if(!d.partial&&!d.stale)lsSet('pcusage3_'+fmt,d);cb&&cb()})
+    .catch(()=>{USAGE.st[fmt]='err'});
 }
-/* 解説で使う：そのポケモンの育成の集計（5件以上のときだけ）。2026/11/18 から builds は「保存したパーティ」だけ
-   （上位パーティ・対戦の記録は usage.js で別の集計 ranked_builds・battle_builds に分けた。前の形〔v なし〕は使わない） */
-const usageBuildOf=(no,fmt)=>{const d=USAGE[fmt];if(!d||d.v!==2)return null;const b=d.builds&&d.builds[no];return b&&b.n>=5?b:null};
+/* 保存したパーティの育成の集計（5件以上のときだけ）。保存したパーティには形式がないので、シングル・ダブルの区別なし（G08） */
+const usageBuildOf=no=>{const d=USAGE.single||USAGE.double;if(!d||d.v!==3)return null;const b=(d.saved_builds||{})[no];return b&&b.n>=5?{...b,fmt:'unspecified'}:null};
+const usageNat=k=>k==='neutral'?[-1,-1]:String(k).split('-').map(Number);
 /* 集計から型を1つ組む（いちばん多い持ち物・特性・技4つ・性格・能力ポイント） */
 function usageSet(p,b){
   const ls=LSD[p.no]?LSD[p.no][1]:[];
   const abs=(ABD[p.no]||[]).map(a=>a[0]),ab=(b.ab.find(([k])=>abs.includes(k))||[])[0]||null;
   const it=(b.it.find(([k])=>ITEMN[k])||[])[0]||null;
   const mv=b.mv.map(x=>x[0]).filter(id=>ls.includes(id)&&(MV[id]||MD[id])).slice(0,4);
-  const nat=b.nat[0]?b.nat[0][0].split('-').map(Number):[-1,-1];
+  const nat=b.nat[0]?usageNat(b.nat[0][0]):[-1,-1];
   const sp=b.sp[0]?b.sp[0][0].split('-').map(Number):null;
   if(mv.length<2||!sp)return null;
-  return{title:'Game Kid/s 利用者の保存した育成でよく使われている型',why:`Game Kid/s の利用者が保存したパーティの育成${b.n}件（順位の結果ではありません）で、それぞれいちばん多い持ち物・特性・技・性格・能力ポイントを組み合わせたものです。`,ab,item:it,up:nat[0],dn:nat[1],sp,moves:mv,k:/^choice|lifeorb|focussash|expertbelt/.test(it||'')?'attacker':it==='leftovers'?'bulky':'attacker',usage:true};
+  return{title:'Game Kid/s 利用者の保存した育成でよく使われている型（形式の区別なし）',fmtUnknown:true,why:`Game Kid/s の利用者が保存したパーティの育成${b.n}件（${b.users||'3'}人以上。順位の結果ではありません。保存したパーティにはシングル・ダブルの区別がないため、形式を分けていません）で、それぞれいちばん多い持ち物・特性・技・性格・能力ポイントを組み合わせたものです。`,ab,item:it,up:nat[0],dn:nat[1],sp,moves:mv,k:/^choice|lifeorb|focussash|expertbelt/.test(it||'')?'attacker':it==='leftovers'?'bulky':'attacker',usage:true};
 }
 function usageGuideHTML(p,fmt,lk){
-  const b=usageBuildOf(p.no,fmt);if(!b)return '';
+  const b=usageBuildOf(p.no);if(!b)return '';
   const row=(t,a,f)=>a.length?`<div class="gus"><b>${t}</b><div>${a.map(([k,v])=>`<span>${f(k)} <i>${v}%</i></span>`).join('')}</div></div>`:'';
-  return `<div class="sec"><h2>Game Kid/s 利用者の保存した育成の傾向</h2><span style="font-size:12px;color:var(--dim)">${fmt==='double'?'ダブル':'シングル'}・${b.n}件</span></div>
-    <div class="gdoc" style="padding-top:0">${row('持ち物',b.it,k=>`<a href="${lk('#/item/'+k)}" style="color:var(--acc)">${esc(ITEMN[k]||k)}</a>`)}${row('特性',b.ab,k=>esc(ABN[k]||k))}${row('技',b.mv.slice(0,8),id=>`<a href="${lk('#/move/'+id)}" style="color:var(--acc)">${esc(mName(id))}</a>`)}${row('性格',b.nat,k=>{const [u,d]=k.split('-').map(Number);return esc(natName(u,d)||'—')})}</div>
-    <p class="note" style="padding-top:0;color:var(--mute)">ログインした利用者が保存したパーティだけから集計しています（シーズンの順位の結果・対戦の記録は入れていません。だれの育成かは出しません）。</p>`;
+  return `<div class="sec"><h2>Game Kid/s 利用者の保存した育成の傾向</h2><span style="font-size:12px;color:var(--dim)">形式の区別なし・${b.n}件（${b.users||3}人以上）</span></div>
+    <div class="gdoc" style="padding-top:0">${row('持ち物',b.it,k=>`<a href="${lk('#/item/'+k)}" style="color:var(--acc)">${esc(ITEMN[k]||k)}</a>`)}${row('特性',b.ab,k=>esc(ABN[k]||k))}${row('技',b.mv.slice(0,8),id=>`<a href="${lk('#/move/'+id)}" style="color:var(--acc)">${esc(mName(id))}</a>`)}${row('性格'+(b.nat_n!=null?`（分かった${b.nat_n}件のうち）`:''),b.nat,k=>{const [u,d]=usageNat(k);return esc(k==='neutral'?'補正なし':(natName(u,d)||'—'))})}</div>
+    <p class="note" style="padding-top:0;color:var(--mute)">ログインした利用者が保存したパーティだけから集計しています（直近90日に保存されたもの・3人以上が使った育成だけ。シーズンの順位の結果・対戦の記録は入れていません。だれの育成かは出しません）。保存したパーティにはシングル・ダブルの区別がありません。割合は件数に対するもので、1人が何匹保存しても1件ずつ数えます。メガストーンは元の姿の持ち物として数えています。</p>`;
 }
 function usageMetaHTML(){
   const d=USAGE[FMT];
-  if(!d)return '';
-  const top=d.seen.slice(0,20);
-  return `<div class="sec"><h2>Game Kid/s 利用者の選出画面・対戦記録で見た相手の傾向</h2><span style="font-size:13px;color:var(--dim)">直近${d.days}日・選出画面${d.previews}件</span></div>
-    ${top.length&&d.previews>=20?top.map((x,i)=>byNo[x[0]]?`<a class="row" href="#/p/${x[0]}"><span class="rk">${i+1}</span><span class="av">${stamp(byNo[x[0]])}</span><div class="row-m"><div class="row-t">${byNo[x[0]].n}</div><div class="row-s">相手の選出画面の ${x[2]}% に登場</div></div><span class="chev">${SVG(I.chev,18)}</span></a>`:'').join('')
-      :`<div class="bnote" style="margin:8px 16px">まだ数が少ないため、集計中です。選出アシストの「スクショから読む」や「対戦の振り返り」を使うと、相手のポケモンがこの集計に入ります（だれが見たかは出しません）。</div>`}
-    <p class="note" style="color:var(--mute)">Game Kid/s の利用者が読み取った選出画面と、記録した対戦で見た相手だけの集計です。ゲーム全体の使用率ではありません。</p>`;
+  if(!d){const e=USAGE.st[FMT]==='err';return e?`<div class="sec"><h2>Game Kid/s 利用者の選出画面・対戦記録で見た相手の傾向</h2></div><div class="bnote" style="margin:8px 16px">集計を読めませんでした。少し時間をおいて開き直すと、もう一度読みます。</div>`:''}
+  const top=(d.seen||[]).slice(0,20),ud=d.user_days||d.previews;
+  const old=d.stale?`<div class="bnote" style="margin:8px 16px">新しい集計を作れなかったため、${new Date(d.stale_at||d.at).toLocaleString('ja-JP')}の集計を出しています。</div>`:d.partial?'<div class="bnote" style="margin:8px 16px">集計の一部を読めませんでした。数字は一部の記録だけのものです。</div>':'';
+  return `<div class="sec"><h2>Game Kid/s 利用者の選出画面・対戦記録で見た相手の傾向</h2><span style="font-size:13px;color:var(--dim)">${FMT==='double'?'ダブル':'シングル'}・直近${d.days}日・${d.users||0}人・のべ${ud}人日</span></div>${old}
+    ${top.length&&ud>=20?top.map((x,i)=>byNo[x[0]]?`<a class="row" href="#/p/${x[0]}"><span class="rk">${i+1}</span><span class="av">${stamp(byNo[x[0]])}</span><div class="row-m"><div class="row-t">${byNo[x[0]].n}</div><div class="row-s">人日の ${x[2]}%（${x[1]}人日・${x[3]||'3'}人以上）で相手の6匹に登場</div></div><span class="chev">${SVG(I.chev,18)}</span></a>`:'').join('')
+      :`<div class="bnote" style="margin:8px 16px">まだ数が少ないため、集計中です（いまのべ${ud}人日。20人日から出します）。選出アシストの「スクショから読む」や「対戦の振り返り」を使うと、相手のポケモンがこの集計に入ります（だれが見たかは出しません）。</div>`}
+    <p class="note" style="color:var(--mute)">Game Kid/s の利用者が読み取った選出画面と、記録した対戦で見た相手だけの集計です。ゲーム全体の使用率ではありません。1人が同じ日に何回記録しても、1匹は1回（1人日）と数えます。3人以上が見たポケモンだけを出します。姿の違い・メガシンカは、読み取った姿のまま数えています。相手の6匹に入っていたかであり、実際に選出されたかではありません。</p>`;
 }
 /* ===================== アクセス解析（worker/src/hits.js） =====================
    画面が開かれるたびに「どの画面か」だけを送る。クッキー・利用者の番号は使わない。
@@ -46,6 +55,8 @@ function hitSend(k){
   try{
     if(navigator.webdriver||/^file:|\/\/(localhost|127\.)/.test(location.href)||k==='admin'||typeof COMM_API==='undefined'||!COMM_API)return;
     const b={k:String(k||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)};
+    /* どのゲームの画面か（2026/12/01、多ゲームの段取り4）。ポケモンチャンピオンズの数え方は前と同じ（p:画面）で、ゲームごとの合計 g:ゲーム を足す */
+    if(typeof curGame==='function'&&curGame())b.g=curGame().id;
     let first=false;try{first=!sessionStorage.getItem('pcvis');sessionStorage.setItem('pcvis','1')}catch(e){}
     if(first){b.v=1;b.d=matchMedia('(min-width:700px)').matches?'pc':'sp';
       let h='';try{h=document.referrer?new URL(document.referrer).hostname:''}catch(e){}
@@ -181,5 +192,37 @@ function hitsHTML(j){
     <div class="adh-tw"><table class="adh-t"><tbody>${x.ps.map(p=>`<tr${p.c?'':' class="adh-zero"'}><td>${esc(name(p.k))}</td><td class="adh-bc"><span class="adh-sb"><i style="width:${pct(p.c,pmx)}%"></i></span></td><td class="num">${n(p.c)}</td><td class="num">${delta(p.c,p.p,cmpOK)}</td></tr>`).join('')}</tbody></table></div></details>`).join('')}
   <div class="sec"><h2>スマホとPC・来た場所</h2></div>
   <p class="adh-note">どちらも、訪問の<b>最初の表示だけ</b>で数えています（そのあと開いた画面は数えません）。</p>
-  <div class="adh-split"><div><h3>端末</h3>${split({sp:'スマホ',pc:'PC'},'d:')}</div><div><h3>来た場所</h3>${split({search:'検索',social:'SNS',direct:'直接・ブックマーク',other:'ほかのサイト'},'r:')}</div></div>`;
+  <div class="adh-split"><div><h3>端末</h3>${split({sp:'スマホ',pc:'PC'},'d:')}</div><div><h3>来た場所</h3>${split({search:'検索',social:'SNS',direct:'直接・ブックマーク',other:'ほかのサイト'},'r:')}</div></div>
+  ${cwvHTML(rows,CUR)}`;
 }
+/* 実際の利用者の速さ（Core Web Vitals、2026/12/02）：訪問ごとに「良い／改善が必要／悪い」のどれだったかの回数だけ（画面・人・言葉は送らない）。
+   75パーセンタイル＝訪問の75%以上が「良い」なら良い、「良い＋改善が必要」が75%以上なら改善が必要、ほかは悪い（Google の決め方と同じ） */
+function cwvHTML(rows,CUR){
+  const M=[['l','LCP（いちばん大きい部分が出るまで）','2.5秒以下','4秒以下'],['i','INP（押してから画面が変わるまで）','0.2秒以下','0.5秒以下'],['c','CLS（画面のずれ）','0.1以下','0.25以下']];
+  const cnt=(m,b)=>rows.reduce((a,r)=>a+(r.k==='w:'+m+':'+b&&CUR.has(r.day)?r.n:0),0);
+  const row=([m,lab,g,ni])=>{const G=cnt(m,'g'),N=cnt(m,'n'),P=cnt(m,'p'),T=G+N+P;if(!T)return `<tr><td>${lab}</td><td colspan="2" class="adh-dl na">まだ記録がありません</td></tr>`;
+    const v=G/T>=.75?['良い','up']:(G+N)/T>=.75?['改善が必要','na']:['悪い','dn'];
+    return `<tr><td>${lab}</td><td><span class="adh-dl ${v[1]}">${v[0]}</span></td><td>良い ${Math.round(G/T*100)}%（${g}）・改善が必要 ${Math.round(N/T*100)}%（${ni}）・悪い ${Math.round(P/T*100)}%（${T}回）</td></tr>`};
+  return `<h3>実際の利用者の速さ（75パーセンタイル）</h3><p class="note">訪問ごとに、3つの段階のどれだったかの回数だけを数えています（画面・利用者・検索した言葉は送りません）。数が少ないうちは目安です。</p>
+  <table class="adh-t"><tbody>${M.map(row).join('')}</tbody></table>`;
+}
+/* 速さの記録を送る（2026/12/02）：LCP・CLS・INP を、画面が隠れたとき（ほかのアプリへ・閉じる）に1回だけ。値は3つの段階のどれかだけ。
+   テスト（navigator.webdriver）・file://・自分の端末では送らない（window.__CWV_SEND があればそちらへ渡す＝テスト用） */
+(function cwvInit(){
+  try{
+    if(!('PerformanceObserver' in window))return;
+    const test=typeof window.__CWV_SEND==='function';
+    if(!test&&(navigator.webdriver||/^file:|\/\/(localhost|127\.)/.test(location.href)||typeof COMM_API==='undefined'||!COMM_API))return;
+    let lcp=0,cls=0,inp=0,sent=false;
+    const ob=(type,f,o={})=>{try{new PerformanceObserver(l=>l.getEntries().forEach(f)).observe({type,buffered:true,...o})}catch(e){}};
+    ob('largest-contentful-paint',e=>{lcp=e.startTime});
+    ob('layout-shift',e=>{if(!e.hadRecentInput)cls+=e.value});
+    ob('event',e=>{if(e.interactionId)inp=Math.max(inp,e.duration)},{durationThreshold:40});
+    const b3=(v,g,n)=>v<=g?'g':v<=n?'n':'p';
+    const send=()=>{if(sent||document.visibilityState!=='hidden')return;sent=true;
+      const w={};if(lcp)w.l=b3(lcp,2500,4000);w.c=b3(cls,.1,.25);if(inp)w.i=b3(inp,200,500);
+      const body=JSON.stringify({w});
+      if(test)window.__CWV_SEND(body);else navigator.sendBeacon(COMM_API+'/api/hit',new Blob([body],{type:'text/plain'}))};
+    document.addEventListener('visibilitychange',send);addEventListener('pagehide',()=>{if(document.visibilityState!=='hidden')return;send()});
+  }catch(e){}
+})();

@@ -175,9 +175,10 @@ function breakHTML(p){
   return `<div class="gdoc"><h2>${esc(n)}の崩し方</h2><p>${B.lead}</p>
     ${brStepsHTML(B)}
     <p class="note" style="padding:8px 0 0">計算の前提：${F!==p?`${esc(p.n)}の型はメガストーンを持つので、${esc(n)}の姿で計算しています。`:''}${c.note?esc(c.note):''}${[B.form,...[...c.ohko,...c.strong,...c.wall,...c.threat].map(r=>r.q)].some(q=>q&&[...(q.mega?[q.ab]:(ABD[q.no]||[]).map(a=>a[0]))].some(a=>a==='protean'||a==='libero'))?PROTEAN_ASSUME:''}${esc(n)}は${esc(B.kind.t)}（${esc(setTxt)||'—'}）。1人が実際に使った型ではありません。こちらは合計種族値の高いポケモンとメガシンカの姿を、それぞれ同じ決め方の型（集計があれば集計から組み合わせた推定、なければ当サイトの提案）で計算しています。乱数・急所・育成の違いで結果は変わります。</p></div>
-  ${sec('上から一撃で倒せる','先に動けて、1回の攻撃で倒せる相手です。',c.ohko,r=>brWhy(p,r,F,c.tHold))}
+  <p class="note" style="padding-top:0">${esc(c.premise||'')}</p>
+  ${sec('上から一撃で倒せる','先に動けて、ダメージの乱数がいちばん低いときでも1回で倒せる相手です（きあいのタスキ・がんじょう・ばけのかわ込み。相手の先制技・命中は入れていません）。',c.ohko,r=>brWhy(p,r,F,c.tHold))}
   ${sec('強く出られる',`半分以上削れて、${esc(n)}からは半分未満しか受けない相手です。`,c.strong,r=>brWhy(p,r,F,c.tHold))}
-  ${sec('受けてから返せる',`${esc(n)}の攻撃が35%未満しか入らないので、交代で受けてから反撃できる相手です。`,c.wall,r=>`${esc(n)}の攻撃は最大${Math.round(r.their)}%${r.tmv?'（'+esc(r.tmv)+'）':''}。こちらの${r.mv?'「'+esc(r.mv)+'」':'攻撃'}は${r.my>=100?'一撃で倒せる':'最大'+Math.round(r.my)+'%'}。`)}
+  ${sec('受けてから返せる',`${esc(n)}の攻撃が35%未満しか入らない見積もりなので、交代で受けてから反撃しやすい相手です（半減・無効のちがいは、上の弱点の欄で確かめてください）。`,c.wall,r=>`${esc(n)}の攻撃は最大${Math.round(r.their)}%${r.tmv?'（'+esc(r.tmv)+'）':''}。こちらの${r.mv?'「'+esc(r.mv)+'」':'攻撃'}は${r.my>=100?'一撃で倒せる':'最大'+Math.round(r.my)+'%'}。`)}
   ${sec('出すと危ない',`${esc(n)}から半分以上受けて、こちらは3割未満しか削れない相手です。${esc(n)}が見えたら、出すのを考え直しましょう。`,c.threat,r=>`${esc(n)}の${r.tmv?'「'+esc(r.tmv)+'」で':''}${r.their>=100?'一撃で倒される'+(r.mHold&&r.mHold.length?`（こちらの型は${r.mHold.join('・')}を持つので、HPが満タンなら1回は耐えられる。この計算には入れていない）`:''):'最大'+Math.round(r.their)+'%'}。こちらは最大${Math.round(r.my)}%。`)}
   ${jointHTML}
   <div class="btns" style="flex-wrap:wrap"><a class="btn btn-s" href="#/calc">自分の育成でダメージ計算</a><a class="btn btn-s" href="#/memo/${p.base||p.no}">戦術メモに書く</a></div>

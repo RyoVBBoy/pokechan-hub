@@ -11,10 +11,14 @@ on:
   schedule:
     - cron: '7 20 * * *'
 
+# 2026/12/02（G10）：公開は途中で止めない。前は新しい push や毎朝の作り直しが、公開の途中（サーバーは新しい・サイトは前の版）の
+# 実行を打ち切れた。待たせるだけにする（待っているものが複数あれば最新の1つだけ残り、古い待ちは取り消される）
 concurrency:
   group: deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
+env:
+  MINIFLARE_DIR: /tmp/mf
 jobs:
   deploy:
     runs-on: ubuntu-24.04
@@ -48,6 +52,9 @@ jobs:
           python3 worker/build.py
           node tools/gen-pages.cjs
 
+      - name: D1 互換の実行環境（Miniflare）を別の場所に入れる（tests/d1real.mjs 用。package.json には入れない）
+        if: ${{ !cancelled() }}
+        run: mkdir -p /tmp/mf && cd /tmp/mf && npm init -y >/dev/null && npm i miniflare@4.20260730.0 --no-audit --no-fund
       - name: テスト
         run: node tests/run.mjs
 
@@ -63,16 +70,6 @@ jobs:
           [ -z "$D1_DATABASE_ID" ] && miss="$miss D1_DATABASE_ID"
           if [ -n "$miss" ]; then echo "::error::GitHub の Settings で次の設定が足りません:$miss（README の手順2を見てください）"; exit 1; fi
 
-      # サイトは Cloudflare Pages（無料で公開の回数に実質上限なし）。アドレスは https://<PAGES_PROJECT>.pages.dev
-      # 初回だけプロジェクトを作る（すでにあれば何もしない）。合言葉（API トークン）に「Cloudflare Pages：編集」の権限が必要
-      - name: サイトを公開（Cloudflare Pages）
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PAGES_PROJECT: ${{ vars.PAGES_PROJECT || 'pokechan-hub' }}
-        run: |
-          npx --yes wrangler@3 pages project create "$PAGES_PROJECT" --production-branch=main || echo "（プロジェクトはすでにあります）"
-          npx --yes wrangler@3 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true --commit-message="GitHub ${{ github.sha }}"
       # 画像つき投稿の画像の置き場。Cloudflare で R2 が使えるなら R2、使えなければサーバーの D1 に保存する（どちらでも動く）
       - name: 画像の置き場（R2）を確かめる（失敗しても公開は止めない）
         continue-on-error: true
@@ -126,3 +123,50 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+
+      # 2026/12/02：サーバーを先に、サイトをあとに公開する。新しいサーバーは前の版のサイトとも動く（tests/reaudit.mjs の前の版の確かめ）が、
+      # 新しいサイトが前の版のサーバーにつながると、添付・送信の番号・速さの記録を黙って落とすため
+      # サイトは Cloudflare Pages（無料で公開の回数に実質上限なし）。アドレスは https://<PAGES_PROJECT>.pages.dev
+      # 初回だけプロジェクトを作る（すでにあれば何もしない）。合言葉（API トークン）に「Cloudflare Pages：編集」の権限が必要
+      - name: サイトを公開（Cloudflare Pages）
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT || 'pokechan-hub' }}
+        run: |
+          npx --yes wrangler@3 pages project create "$PAGES_PROJECT" --production-branch=main || echo "（プロジェクトはすでにあります）"
+          npx --yes wrangler@3 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true --commit-message="GitHub ${{ github.sha }}"
+      # 公開の確かめ：組み立てただけでは「公開できた」としない。公開したサイトがこの版の app.js を出しているか・サーバーが答えるかを見る
+      - name: 公開の確かめ（サイトの版・サーバーの版・API の段階）
+        env:
+          PAGES_PROJECT: ${{ vars.PAGES_PROJECT || 'pokechan-hub' }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          WORKER_URL: ${{ vars.WORKER_URL || 'https://pokechan-tap.pokechan.workers.dev' }}
+        run: |
+          # G10（2026/12/02）：HTTP 200 だけでは、どの版が動いているか分からない。
+          # ①サーバーの /api/version の build が、この版で組み立てた worker/dist/build.json と同じか
+          # ②サイトのページが、この版の app.js と app.css の両方を指し、どちらも読めるか
+          # ③サイトが要る API の段階（dist/version.json の api_min）を、サーバー（api）が満たすか。どの値も空なら失敗
+          want_build=$(node -e "console.log(require('./worker/dist/build.json').build||'')")
+          want_js=$(node -e "console.log(require('./dist/version.json').js||'')")
+          want_css=$(node -e "console.log(require('./dist/version.json').css||'')")
+          api_min=$(node -e "console.log(require('./dist/version.json').api_min||'')")
+          [ -n "$want_build" ] && [ -n "$want_js" ] && [ -n "$want_css" ] && [ -n "$api_min" ] || { echo "::error::版の印が空です（build=$want_build js=$want_js css=$want_css api_min=$api_min）"; exit 1; }
+          base="${SITE_URL:-https://${PAGES_PROJECT}.pages.dev}"
+          ok=0
+          for i in 1 2 3 4 5 6 7 8; do
+            v=$(curl -fsS "$WORKER_URL/api/version" 2>/dev/null || true)
+            got_build=$(printf '%s' "$v" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).build||'')}catch(e){console.log('')}})")
+            got_api=$(printf '%s' "$v" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).api||0)}catch(e){console.log(0)}})")
+            page=$(curl -fsS "$base/" 2>/dev/null || true)
+            got_js=$(printf '%s' "$page" | grep -o 'assets/app\.[0-9a-f]*\.js' | head -1 || true)
+            got_css=$(printf '%s' "$page" | grep -o 'assets/app\.[0-9a-f]*\.css' | head -1 || true)
+            if [ "$got_build" = "$want_build" ] && [ "$got_js" = "$want_js" ] && [ "$got_css" = "$want_css" ]; then ok=1; break; fi
+            echo "まだ前の版です（サーバー $got_build／待つのは $want_build、サイト $got_js $got_css／待つのは $want_js $want_css）。20秒待ちます"; sleep 20
+          done
+          [ "$ok" = "1" ] || { echo "::error::公開したサーバー・サイトが、この版になっていません"; exit 1; }
+          [ "$got_api" -ge "$api_min" ] || { echo "::error::サーバーの API の段階（$got_api）が、サイトが要る段階（$api_min）より低い"; exit 1; }
+          for f in "$want_js" "$want_css"; do code=$(curl -s -o /dev/null -w '%{http_code}' "$base/$f"); [ "$code" = "200" ] || { echo "::error::$f が読めません（$code）"; exit 1; }; done
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$WORKER_URL/api/tags/trend")
+          [ "$code" = "200" ] || { echo "::error::サーバーが答えません（$WORKER_URL/api/tags/trend → $code）"; exit 1; }
+          echo "公開を確かめました：サーバー $got_build（API $got_api）・サイト $want_js $want_css"

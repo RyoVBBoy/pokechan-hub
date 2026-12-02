@@ -181,7 +181,7 @@ function pipUI(){
   b.textContent=PIP.state==='building'?L('カードを準備中…','Preparing cards…'):PIP.state==='fail'?L('この端末では作れませんでした','Not supported on this device'):L('PiPで表示','Show in PiP');
   if(m&&PIP.state==='fail')m.textContent='動画を作れませんでした：'+(PIP.err||'')+'。iOS 16.4以降のSafari、またはパソコンのChromeでお試しください。';
 }
-async function pipEncodeWC(){
+async function pipEncodeWC(g=PIP.gen){
   if(!window.VideoEncoder||!window.VideoFrame)throw new Error('VideoEncoder非対応');
   if(!window.Mp4Muxer)await loadScript(PIP_CFG.mux);
   const W=PIP_W,H=PIP_H,fps=2;let pick=null;
@@ -192,22 +192,29 @@ async function pipEncodeWC(){
   let err=null;const enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>{err=e}});
   enc.configure({codec:pick.codec,width:W,height:H,bitrate:800000,framerate:fps});
   const per=SEG_()*fps,dt=1e6/fps;
-  for(let k=0;k<PIP.pages.length;k++){PIP.page=k;pipDraw();
+  for(let k=0;k<PIP.pages.length;k++){pipStaleCheck(g);PIP.page=k;pipDraw();
     for(let f=0;f<per;f++){const fr=new VideoFrame(PIP.cv,{timestamp:Math.round((k*per+f)*dt),duration:Math.round(dt)});enc.encode(fr,{keyFrame:f===0});fr.close()}}
   await enc.flush();if(err)throw err;muxer.finalize();
   return{blob:new Blob([muxer.target.buffer],{type:'video/mp4'}),rate:1};
 }
-async function pipEncodeRec(){
+async function pipEncodeRec(g=PIP.gen){
   if(!window.MediaRecorder||!PIP.cv.captureStream)throw new Error('録画非対応');
   const type=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));if(!type)throw new Error('録画形式なし');
   const st=PIP.cv.captureStream(10),rec=new MediaRecorder(st,{mimeType:type}),chunks=[];
   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
   const done=new Promise(r=>rec.onstop=r);rec.start(200);
-  for(let k=0;k<PIP.pages.length;k++){PIP.page=k;for(let i=0;i<10;i++){pipDraw();await new Promise(r=>setTimeout(r,100))}}
-  rec.stop();await done;st.getTracks().forEach(t=>t.stop());
+  try{for(let k=0;k<PIP.pages.length;k++){pipStaleCheck(g);PIP.page=k;for(let i=0;i<10;i++){pipDraw();await new Promise(r=>setTimeout(r,100))}}}
+  finally{rec.stop();await done;st.getTracks().forEach(t=>t.stop())}
   return{blob:new Blob(chunks,{type:type.split(';')[0]}),rate:1/SEG_()};
 }
+/* iPhone・iPad のホーム画面から開いたとき（G09・T51）：WebKit の不具合（https://bugs.webkit.org/show_bug.cgi?id=303885、2026/12/02 に確かめた時点で未解決＝NEW）で、
+   requestPictureInPicture() が失敗するのに pictureInPictureEnabled は true と答える。試すのは止めないが、前もって理由と代わり（Safari のタブで開く・下の動画をそのまま再生）を書く */
+const PIP_IOS_PWA=(()=>{try{return IOS_WK&&(navigator.standalone===true||!!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches))}catch(e){return false}})();
+const PIP_IOS_PWA_TXT=()=>L('ホーム画面から開いた iPhone・iPad では、iOS の不具合で PiP が開かないことがあります（2026年12月時点で Apple 側で未解決）。開かないときは、Safari のタブでこのサイトを開いて使うか、下の動画をそのまま再生してください。','On iPhone/iPad Home Screen apps, PiP may not open because of an iOS bug (unresolved as of Dec 2026). Open this site in a Safari tab, or play the video below.');
 let pipT=null;
+/* 作り直しの世代（G09・T49）：新しい作り直しが始まったら、古い作り直しは途中で止め、結果も書かない */
+const pipStaleCheck=g=>{if(g!==PIP.gen)throw Object.assign(new Error('stale'),{stale:true})};
+const PIP_LOAD_MS=8000;
 function pipSchedule(){clearTimeout(pipT);pipT=setTimeout(pipBuild,500)}
 function pipBattleKey(){
   const ns=[...opp6,...team.map(x=>x.no)];
@@ -218,35 +225,61 @@ async function pipBuild(){
   if(PIP.mode==='battle'&&!opp6.length&&keyOf(cur)!=='pip')return;
   const sig=PIP.mode==='build'?JSON.stringify(['build',PIP.bidx,PIP.ball,team,PIP.cfg.sec]):pipBattleKey();
   if(PIP.sig===sig&&(PIP.state==='ready'||PIP.state==='building'))return;
-  PIP.sig=sig;PIP.state='building';pipUI();
+  /* 世代を進め、前の作り直しが終わるまで待つ（同じキャンバス・ページ番号を2つの作り直しで取り合わない）。待っている間にもっと新しいものが来たら、これはやめる */
+  const g=PIP.gen=(PIP.gen||0)+1,prev=PIP.lock;
+  PIP.sig=sig;PIP.state='building';PIP.err='';pipUI();
+  let release;PIP.lock=new Promise(r=>release=r);
   try{
-    await pipIcons();PIP.pages=pipData();
+    if(prev)await prev;
+    pipStaleCheck(g);
+    await pipIcons();pipStaleCheck(g);PIP.pages=pipData();
     if(!PIP.cv){PIP.cv=document.createElement('canvas');PIP.cv.width=PIP_W;PIP.cv.height=PIP_H}
-    let r=null;try{r=await pipEncodeWC()}catch(e){PIP.err=e.message||String(e)}
-    if(!r)r=await pipEncodeRec();
-    if(PIP.sig!==sig)return;
+    let r=null;try{r=await pipEncodeWC(g)}catch(e){if(e.stale)throw e;PIP.err=e.message||String(e)}
+    if(!r)r=await pipEncodeRec(g);
+    pipStaleCheck(g);
     if(PIP.url)URL.revokeObjectURL(PIP.url);PIP.url=URL.createObjectURL(r.blob);
     if(!PIP.vid){const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');v.controls=true;v.preload='auto';v.className='pipv';PIP.vid=v}
     const v=PIP.vid;v.src=PIP.url;v.defaultPlaybackRate=r.rate;v.playbackRate=r.rate;
-    await new Promise(res=>{if(v.readyState>=1)res();else{v.onloadedmetadata=()=>res();setTimeout(res,3000)}});
-    v.playbackRate=r.rate;
+    /* 準備ができたかは、動画の合図（loadedmetadata）で確かめる。前は3秒たてば合図がなくても「準備できました」にしていた（G09・T50）。
+       エラー・時間切れは失敗として出す */
+    const ok=await new Promise(res=>{if(v.readyState>=1)return res(true);
+      const t=setTimeout(()=>res(false),PIP_LOAD_MS);
+      v.onloadedmetadata=()=>{clearTimeout(t);res(true)};v.onerror=()=>{clearTimeout(t);res(false)}});
+    pipStaleCheck(g);
+    if(!ok)throw new Error(L('動画を読み込めませんでした（この端末で再生できる形式ではないか、時間がかかりすぎました）','The video could not be loaded'));
+    v.playbackRate=r.rate;PIP.rate=r.rate;PIP.path=r.rate===1?'wc':'rec';
     const box=document.getElementById('pip-box');if(box&&!box.contains(v)){box.innerHTML='';box.appendChild(v)}
     PIP.state='ready';
-  }catch(e){PIP.state='fail';PIP.err=e.message||String(e)}
-  pipUI();
+  }catch(e){
+    if(e&&e.stale)return;   /* 新しい作り直しが状態を書く */
+    if(g===PIP.gen){PIP.state='fail';PIP.err=e.message||String(e);PIP.sig=''}
+  }finally{release()}
+  if(g===PIP.gen)pipUI();
 }
 /* ボタンを押した瞬間に PiP を頼む（待ち時間を挟むとiPhoneが許可しないため） */
 function pipStart(){
   const msg=t=>{const el=document.getElementById('pip-msg');if(el)el.textContent=t};
   if(PIP.state!=='ready'){pipBuild();return}
-  const v=PIP.vid;const p=v.play();if(p&&p.catch)p.catch(()=>{});
+  const v=PIP.vid;
+  /* 2026/12/01 監査：前は頼んだだけで「PiPで表示中です」と出していた（iPhone の webkitSetPresentationMode は失敗しても何も言わない）。
+     いまは端末の合図（enterpictureinpicture・webkitpresentationmodechanged）で開いた・閉じたを確かめてから書く。PIP.on＝いま開いているか */
+  const onMsg=()=>msg(L(`PiPで表示中です。再生中は${SEG_()}秒ごとに次のカード、一時停止でそのカードに止まります。ホームやゲームに切り替えても残ります。`,`Showing in PiP. While playing it moves to the next card every ${SEG_()}s; pause to hold a card. It stays when you switch to the game.`));
+  if(!v.__pipL){v.__pipL=1;
+    const set=on=>{if(PIP.on===on)return;PIP.on=on;if(on)onMsg();else msg(L('PiPを閉じました。もう一度「PiPで表示」を押すと開きます。','PiP closed. Press the button again to reopen it.'))};
+    v.addEventListener('enterpictureinpicture',()=>set(true));v.addEventListener('leavepictureinpicture',()=>set(false));
+    v.addEventListener('webkitpresentationmodechanged',()=>set(v.webkitPresentationMode==='picture-in-picture'))}
+  const p=v.play();if(p&&p.catch)p.catch(()=>{});
+  const failMsg=e=>msg(L('PiPを開けませんでした（','Could not open PiP (')+(e&&(e.name||e.message)||e||'')+L('）。下の動画の右上にある「PiP」アイコンを押して開いてください。','). Use the PiP icon on the video below.')+(PIP_IOS_PWA?' '+PIP_IOS_PWA_TXT():''));
+  /* 合図が来なければ、開いたと書かない */
+  const verify=()=>setTimeout(()=>{if(!PIP.on&&!(document.pictureInPictureElement===v)&&v.webkitPresentationMode!=='picture-in-picture')msg(L('PiPが開いたか確かめられませんでした。開いていなければ、下の動画の右上にある「PiP」アイコンを押してください。','Could not confirm that PiP opened. If it did not, use the PiP icon on the video below.'))},1500);
   try{
-    if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')&&!v.requestPictureInPicture){v.webkitSetPresentationMode('picture-in-picture');msg(L(`PiPで表示中です。再生中は${SEG_()}秒ごとに次のカード、一時停止でそのカードに止まります。`,`Showing in PiP. While playing it moves to the next card every ${SEG_()}s; pause to hold a card.`));return}
-    if(v.requestPictureInPicture){v.requestPictureInPicture().then(()=>msg(L(`PiPで表示中です。再生中は${SEG_()}秒ごとに次のカード、一時停止でそのカードに止まります。ホームやゲームに切り替えても残ります。`,`Showing in PiP. While playing it moves to the next card every ${SEG_()}s; pause to hold a card. It stays when you switch to the game.`))).catch(e=>{
-      if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){try{v.webkitSetPresentationMode('picture-in-picture');return}catch(_){}}
-      msg(L('PiPを開けませんでした（','Could not open PiP (')+(e.name||e.message||e)+L('）。下の動画の右上にある「PiP」アイコンを押して開いてください。','). Use the PiP icon on the video below.'))});return}
+    msg(L('PiPを開いています…','Opening PiP…'));
+    if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')&&!v.requestPictureInPicture){v.webkitSetPresentationMode('picture-in-picture');verify();return}
+    if(v.requestPictureInPicture){v.requestPictureInPicture().then(()=>{PIP.on=true;onMsg()}).catch(e=>{
+      if(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode('picture-in-picture')){try{v.webkitSetPresentationMode('picture-in-picture');verify();return}catch(_){}}
+      failMsg(e)});return}
     msg(L('このブラウザはPiPに対応していません。下の動画を再生して使ってください。','This browser does not support PiP. Play the video below instead.'));
-  }catch(e){msg(L('PiPを開けませんでした（','Could not open PiP (')+(e.message||e)+L('）。下の動画の「PiP」アイコンからも開けます。','). You can also use the PiP icon on the video below.'))}
+  }catch(e){failMsg(e)}
 }
 
 
@@ -308,7 +341,7 @@ function pipBuildPanel(){
   <div class="pills" style="padding:0 0 10px"><button class="pill" data-pball="0" aria-pressed="${!PIP.ball}">${L('この1匹','This Pokémon')}</button><button class="pill" data-pball="1" aria-pressed="${PIP.ball}">${L('パーティ全員','Whole team')}</button></div>
   ${pipSecHTML()}
   <div class="btns" style="padding:0 0 8px"><button class="btn btn-a" id="ed-pip" disabled>${L('カードを準備中…','Preparing cards…')}</button></div>
-  <div id="pip-box"></div><p class="vcap" id="pip-msg"></p></div>`;
+  <div id="pip-box"></div><p class="vcap" id="pip-msg"></p>${PIP_IOS_PWA?`<p class="note" id="pip-ios">${PIP_IOS_PWA_TXT()}</p>`:''}</div>`;
 }
 function pipBuildBind(idx){
   PIP.mode='build';PIP.bidx=idx;
@@ -347,7 +380,7 @@ function pipView(){
     <div class="pipset"><div class="mx2" style="margin-bottom:6px">${L('表示するカード（押した順に並びます）','Cards')}</div><div class="pills pcards" style="padding:0 0 10px;flex-wrap:wrap" id="pip-cards"></div>
     ${pipSecHTML()}</div>
     <div class="btns" style="padding:0 0 8px"><button class="btn btn-a" id="as-pip" disabled>${L('カードを準備中…','Preparing cards…')}</button></div>`}
-  <div id="pip-box"></div><p class="vcap" id="pip-msg"></p></div>`;
+  <div id="pip-box"></div><p class="vcap" id="pip-msg"></p>${PIP_IOS_PWA?`<p class="note" id="pip-ios">${PIP_IOS_PWA_TXT()}</p>`:''}</div>`;
   V.querySelectorAll('[data-pv]').forEach(b=>b.onclick=()=>{PIPV=b.dataset.pv;try{sessionStorage.setItem('pcpipv',PIPV)}catch(e){}PIP.sig=null;PIP.state='idle';pipView()});
   const w=document.getElementById('pipv-w');
   {const bx=document.getElementById('pip-box');if(bx&&PIP.vid&&!bx.contains(PIP.vid))bx.appendChild(PIP.vid)}

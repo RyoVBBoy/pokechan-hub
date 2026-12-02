@@ -72,7 +72,8 @@ ok(await pg.$eval('.tb[data-k="messages"] .tb-badge',e=>+e.textContent).catch(()
 await pg.click('.tb[data-k="messages"]');await pg.waitForTimeout(900);
 ok(await pg.evaluate(()=>location.hash)==='#/messages','タブで #/messages');
 ok(await pg.$eval('.tb[data-k="messages"]',e=>e.getAttribute('aria-current')==='page'),'タブが選ばれている');
-ok((await pg.$$('.dm-row')).length===2,'個人の会話が2つ');
+ok((await pg.$$('.dm-row')).length===1,'個人の会話が1つ（フォローしていない人からの最初のメッセージはリクエストへ、2026/12/01）');
+ok(await pg.$eval('#dm-reqb',e=>!e.hidden&&e.textContent.includes('1件')),'メッセージのリクエストの入口（1件）');
 ok(await pg.$eval('[data-dmk=dm]',e=>e.getAttribute('aria-selected')==='true')&&!!await pg.$('.dm-new'),'個人・グループの切りかえと新しいメッセージ');
 await shot(pg,'m-list');
 await pg.click('[data-dmk=group]');await pg.waitForTimeout(700);

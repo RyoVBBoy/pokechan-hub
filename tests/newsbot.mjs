@@ -14,7 +14,7 @@ globalThis.fetch=async u=>{u=String(u);
   if(u.endsWith('/assets/tier.json')){TIER_CALLS++;return new Response('',{status:404})}
   return new Response('',{status:404})};
 const w=(await import(path.join(ROOT,'worker/dist/worker.js'))).default;
-const DB=makeD1();const env={DB,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123',GEMINI_API_KEY:'test-key'};
+const DB=makeD1();const env={DB,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123',/* G05：AI の切りかえ（はじめは止まっている）を、このテストでは入れる。AI の会社にはつながず、fetch をまねる */EXT_AI_CONTRACT_OK:'1',EXT_AI_OPP:'1',EXT_AI_REPLAY:'1',EXT_AI_OPERATOR:'1',EXT_AI_DAY_CALLS:'100000',EXT_AI_MONTH_CALLS:'100000',EXT_AI_CONCURRENCY:'50',GEMINI_API_KEY:'test-key'};
 /* 本番と同じく、表（users など）を先に作っておく（サイトへの最初のアクセスで作られる） */
 await w.fetch(new Request('https://x.dev/api/tl',{headers:{'cf-connecting-ip':'10.0.0.1'}}),env,{waitUntil(){}});
 let bad=0,n=0;const ok=(c,m,i)=>{n++;if(!c){bad++;console.error('NG',m,i===undefined?'':JSON.stringify(i))}};

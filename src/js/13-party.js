@@ -5,7 +5,26 @@ const NO_MOVED={670:10061};
 /* パーティは3つまで保存できる（pcteams：{cur:いま選んでいる番号, list:[{name,team}]}）。
    いま選んでいるパーティが team（ほかの画面はすべて team を使う）。pcteam は前の版との互換のために同じ中身を入れておく */
 const TEAM_N=3;
-const cleanTeam=a=>(Array.isArray(a)?a:[]).map(x=>x&&NO_MOVED[x.no]?{...x,no:NO_MOVED[x.no]}:x).filter(x=>x&&(byNo[x.no]||ensureMon(x.no)));
+/* 端末・サーバー・共有から入ってくる育成の形を確かめる（G07）。決まりに合わない能力ポイント（6つ・1つ32まで・合計66まで）・おかしな技の並びは、
+   計算に使わないよう外す（前は形を確かめずに入れていたので、合計66を超える値や5つ以上の技がそのまま計算・診断に使われた）。ほかの項目はそのまま */
+function cleanSetShape(s){
+  if(!s||typeof s!=='object'||Array.isArray(s))return undefined;
+  const o={...s};
+  /* 決まりに合わない能力ポイントは計算に使わないが、消さずに held に残す（G07：見直し・移し替えのため。編集の画面に出す） */
+  if(o.sp!==undefined&&o.sp!==null){const sp=o.sp;if(!(Array.isArray(sp)&&sp.length===6&&sp.every(v=>Number.isInteger(v)&&v>=0&&v<=32)&&sp.reduce((a,b)=>a+b,0)<=66)){o.held={...(o.held||{}),sp:o.sp,vals:o.vals,up:o.up,dn:o.dn};delete o.sp;delete o.vals;delete o.up;delete o.dn}}
+  if(o.mv!==undefined){o.mv=Array.isArray(o.mv)?o.mv.filter(m=>m&&Number.isInteger(m.id)).slice(0,4):[]}
+  return o;
+}
+const cleanTeam=a=>(Array.isArray(a)?a:[]).slice(0,12).map(x=>x&&NO_MOVED[x.no]?{...x,no:NO_MOVED[x.no]}:x).filter(x=>x&&(byNo[x.no]||ensureMon(x.no))).slice(0,6).map(x=>x.set===undefined?x:{...x,set:cleanSetShape(x.set)});
+/* 合法性の状態の1行（G07）：編集・取り込みの画面に出す。'valid' のときは出さない */
+function legalLineHTML(no,set){
+  if(typeof pcLegal!=='function')return '';const L=pcLegal(no,set);
+  const held=set&&set.held&&set.held.sp?`<div class="imgs"><b>前に保存した値</b> 決まりに合わない能力ポイント（${esc(JSON.stringify(set.held.sp))}）は計算に使っていません。入れ直してください。</div>`:'';
+  if(L.status==='valid')return held;
+  if(L.status==='invalid')return held+`<div class="imgs legal-bad" data-legal="invalid"><b>決まりに合わない</b> ${L.issues.map(i=>esc(i.m)).join('／')}</div>`;
+  if(L.status==='unknown')return held+`<div class="imgs" data-legal="unknown"><b>未確認</b> 確かめる表がないため、決まりに合うか確かめていません。</div>`;
+  return held+`<div class="note" data-legal="incomplete" style="padding:4px 0">まだ決めていない項目：${L.missing.map(k=>({item:'持ち物',ability:'特性','ability-premega':'メガシンカ前の特性（メガシンカ後の特性が入っています）',moves:'技（4つ）',sp:'能力ポイント'})[k]||k).join('・')}</div>`;
+}
 let TEAMS=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem('pcteams')||'null')}catch(e){}
   if(!o||!Array.isArray(o.list)){let old=[];try{old=JSON.parse(localStorage.getItem('pcteam')||'[]')}catch(e){}o={cur:0,list:[{name:'',team:old}]}}
   while(o.list.length<TEAM_N)o.list.push({name:'',team:[]});o.list=o.list.slice(0,TEAM_N);if(!(o.cur>=0&&o.cur<TEAM_N))o.cur=0;
@@ -24,7 +43,11 @@ const saveTeam=fromServer=>{TEAMS.list[TEAMS.cur].team=team;
   TEAMS.list.forEach((s,i)=>{const g=slotSig(s);if(g===TEAM_SIG[i])return;TEAM_SIG[i]=g;if(fromServer!==true){s.at=teamNow();ch=true}});
   if(ch){TEAMS.updated=Math.max(TEAMS.updated||0,...TEAMS.list.map(s=>s.at||0));if(typeof teamSyncSoon==='function')teamSyncSoon()}
   /* 端末に保存できたら true（2026/11/12、育成の画面の保存の表示に使う。前は失敗しても何も返さなかった） */
-  try{localStorage.setItem('pcteams',JSON.stringify(TEAMS));localStorage.setItem('pcteam',JSON.stringify(team));return true}catch(e){return false}};
+  try{localStorage.setItem('pcteams',JSON.stringify(TEAMS));localStorage.setItem('pcteam',JSON.stringify(team));return true}catch(e){if(typeof storeWarn==='function')storeWarn();return false}};
+/* 保存して「〜しました」と出す（G02・2026/12/02）。端末に保存できなかったときは、成功の知らせを出さず、そのことを知らせる。
+   変えた中身は画面（と、ログイン中ならサーバーへの同期）には残る。前は保存の失敗のすぐあとに「保存しました」と出していた */
+const TEAM_FAIL_MSG=()=>typeof AUTH!=='undefined'&&AUTH.user?'変更しましたが、この端末に保存できませんでした。ログイン中なのでサーバーには送ります':'変更しましたが、この端末に保存できませんでした（空き容量が足りないか、保存が止められています）。ページを読み直すと元に戻ります';
+function teamSaveToast(msg){const ok=saveTeam()!==false;toast(ok?msg:TEAM_FAIL_MSG());return ok}
 function switchTeam(i){if(i===TEAMS.cur||!TEAMS.list[i])return;saveTeam();TEAMS.cur=i;team=TEAMS.list[i].team.map(x=>({...x}));saveTeam()}
 /* 同じブラウザのほかのタブでパーティを変えたら、このタブの中身も読み直す（2026/11/12。前は古い中身のまま保存して、ほかのタブの変更を消していた）。
    選んでいる枠はタブごとのまま */
@@ -102,7 +125,7 @@ function teamView(arg){
   <a class="row" href="#/pair" style="border-top:1px solid var(--line);margin-top:12px"><div class="row-m"><div class="row-t">相性のいい仲間を探す</div><div class="row-s">いまのパーティに合うポケモンを、理由つきで順番に出します。1匹から組むときにも</div></div><span class="row-n" aria-hidden="true">›</span></a>
   <a class="row" href="#/import"><div class="row-m"><div class="row-t">画像から取り込む</div><div class="row-s">ゲームのチーム画面のスクリーンショットから、技・持ち物・能力ポイントまで読み取る</div></div><span class="chev">${SVG(I.chev,18)}</span></a>
   <div class="btns">
-    <button class="btn btn-p" id="shr-img">${SVG(I.share,17)}画像で共有</button><button class="btn btn-s" id="shr">URLをコピー</button>
+    <button class="btn btn-p" id="shr-img">${SVG(I.share,17)}画像で共有</button><button class="btn btn-s" id="shr">URLをコピー</button><button class="btn btn-s" id="shr-app">Game Kid/s で共有</button>
     <button class="btn btn-s" id="clr" style="flex:none;padding:0 20px">クリア</button></div>
   <div class="btns" style="padding-top:0"><button class="btn btn-s" id="tren">${SVG(I.list,16)}このパーティの名前を変える</button></div>
   </div>
@@ -123,7 +146,7 @@ function teamView(arg){
     if(box)requestAnimationFrame(()=>setTimeout(()=>{if(TTAB===k&&document.getElementById('tout'))teamRender()},40));else teamRender()};
   V.querySelectorAll('[data-tt]').forEach(b=>b.onclick=()=>ttGo(b.dataset.tt));
   segSwipe(V.querySelector('#tt-pages'),{n:TTABS.length,idx:ttIdx,ind,go:(j,d)=>ttGo(TTABS[j][0],d)});
-  document.getElementById('shr').onclick=shareTeam;document.getElementById('shr-img').onclick=shareTeamImage;
+  document.getElementById('shr').onclick=shareTeam;document.getElementById('shr-img').onclick=shareTeamImage;{const sa=document.getElementById('shr-app');if(sa)sa.onclick=shareTeamInApp}
   document.getElementById('clr').onclick=async()=>{if(team.length&&!await askConfirm({title:'パーティをクリアしますか？',text:`「${teamName(TEAMS.cur)}」のポケモンと育成をすべて外します。この操作は取り消せません。`,ok:'クリア'}))return;team=[];saveTeam();teamRender()};
   document.getElementById('tren').onclick=()=>{const v=prompt('パーティの名前（20文字まで）',TEAMS.list[TEAMS.cur].name||teamName(TEAMS.cur));if(v==null)return;TEAMS.list[TEAMS.cur].name=v.trim().slice(0,20);saveTeam();teamRender()};
   document.getElementById('tslots').onclick=e=>{const b=e.target.closest('[data-tslot]');if(!b)return;switchTeam(+b.dataset.tslot);toast(`「${teamName(TEAMS.cur)}」に切り替えました`);teamRender()};
@@ -263,10 +286,10 @@ function teamRender(){
   out.querySelectorAll('[data-psw]').forEach(b=>b.onclick=async()=>{
     if(!b.isConnected||!teamActionCurrent(swapStamp))return;
     const [i,v]=b.dataset.psw.split(':'),o=team[+i];if(!o)return;
-    if(v[0]==='x'){const n=team[+v.slice(1)];if(!n)return;n.sel=o.sel;o.sel=false;saveTeam();toast(`${byNo[o.no].n} → ${byNo[n.no].n}（選出を付けかえました）`);teamRender();return}
+    if(v[0]==='x'){const n=team[+v.slice(1)];if(!n)return;n.sel=o.sel;o.sel=false;teamSaveToast(`${byNo[o.no].n} → ${byNo[n.no].n}（選出を付けかえました）`);teamRender();return}
     const q=byNo[+v],st=PC_SWSET[+v];if(!q||!await askConfirm({title:`${byNo[o.no].n}を${q.n}に入れかえますか？`,text:`${byNo[o.no].n}の育成は消えます。${st?`${q.n}は、計算に使った育成で入ります（あとで変えられます）。`:''}`,ok:'入れかえる',danger:false}))return;
     if(!teamActionCurrent(swapStamp)||!b.isConnected)return;
-    team[+i]={no:q.no,sel:o.sel,...(st?{set:JSON.parse(JSON.stringify(st))}:{})};saveTeam();toast(`${byNo[o.no].n} → ${q.n}に入れかえました`);teamRender()});
+    team[+i]={no:q.no,sel:o.sel,...(st?{set:JSON.parse(JSON.stringify(st))}:{})};teamSaveToast(`${byNo[o.no].n} → ${q.n}に入れかえました`);teamRender()});
 }
 /* パーティの画面のタブを切りかえて、中の場所（id）まで送る（2026/11/10 UI改善 第7段階：TTAB を変えて描き直すだけでは中身が隠れたままだったので、タブのボタンと同じ切りかえを使う） */
 /* くわしい分析（たたんだ枠）の中へ移動するときは開く */
@@ -293,12 +316,12 @@ function teamActionCurrent(stamp){
 function planBind(pl){
   pl.querySelectorAll('[data-psub]').forEach(b=>b.onclick=()=>psubGo(pl,b.dataset.psub));
   const fb=pl.querySelector('[data-bdfill]');if(fb)fb.onclick=()=>bdFill();
-  pl.querySelectorAll('[data-axis-pick]').forEach(b=>b.onclick=()=>{const i=+b.dataset.axisPick,on=!team[i].axis;team.forEach(x=>delete x.axis);if(on)team[i].axis=true;saveTeam();toast(on?`${byNo[team[i].no].n}を軸にしました`:'軸を外しました');teamRender()});
+  pl.querySelectorAll('[data-axis-pick]').forEach(b=>b.onclick=()=>{const i=+b.dataset.axisPick,on=!team[i].axis;team.forEach(x=>delete x.axis);if(on)team[i].axis=true;teamSaveToast(on?`${byNo[team[i].no].n}を軸にしました`:'軸を外しました');teamRender()});
   const stamp=teamActionStamp();
-  const pb=pl.querySelector('[data-plan]');if(pb)pb.onclick=()=>{if(!pb.isConnected||!teamActionCurrent(stamp))return;const b=pb.dataset.plan.split(',').map(Number);team.forEach((x,i)=>x.sel=b.includes(i));saveTeam();toast('基本選出を選出にしました');teamRender()};
+  const pb=pl.querySelector('[data-plan]');if(pb)pb.onclick=()=>{if(!pb.isConnected||!teamActionCurrent(stamp))return;const b=pb.dataset.plan.split(',').map(Number);team.forEach((x,i)=>x.sel=b.includes(i));teamSaveToast('基本選出を選出にしました');teamRender()};
   /* 関連画面（2026/11/10 UI改善 第7段階）：かんたんな計算の注意から、チェックタブのくわしい計算へ */
   pl.querySelectorAll('[data-go-check]').forEach(b=>b.onclick=()=>ttJump('check',b.dataset.goCheck));
-  pl.querySelectorAll('[data-plsw]').forEach(b=>b.onclick=()=>{if(!b.isConnected||!teamActionCurrent(stamp))return;const [o,i]=b.dataset.plsw.split(':').map(Number);const base=b.closest('[data-base]').dataset.base.split(',').map(Number);team.forEach((x,k)=>x.sel=base.includes(k)&&k!==o||k===i);saveTeam();toast(`${byNo[team[o].no].n} → ${byNo[team[i].no].n}を選出に入れました`);teamRender()});
+  pl.querySelectorAll('[data-plsw]').forEach(b=>b.onclick=()=>{if(!b.isConnected||!teamActionCurrent(stamp))return;const [o,i]=b.dataset.plsw.split(':').map(Number);const base=b.closest('[data-base]').dataset.base.split(',').map(Number);team.forEach((x,k)=>x.sel=base.includes(k)&&k!==o||k===i);teamSaveToast(`${byNo[team[o].no].n} → ${byNo[team[i].no].n}を選出に入れました`);teamRender()});
 }
 /* 「構築」タブ（2026/11/12）：中を「構築｜選出アシスト」の小さなタブに分ける。中身は planHTML0 のまま（<!--B--> と <!--S--> で分けるだけ） */
 function planHTML(entries){

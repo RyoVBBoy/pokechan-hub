@@ -1911,7 +1911,7 @@ body::before{inset:0;background:
 .dx-cond{font-size:12.5px;color:var(--dim);line-height:1.5}
 .dx-src{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-radius:10px;background:var(--acc-t)}
 .dx-src-k{font-size:12px;font-weight:700;color:var(--dim)}
-.srcb-l{white-space:normal;text-align:left;min-height:32px;background:var(--bg)}
+.srcb-l{white-space:normal;max-width:100%;flex-wrap:wrap;text-align:left;min-height:32px;background:var(--bg)}
 .srcb-l b{font-weight:700}.srcb-l em{font-style:normal;color:var(--dim);margin-left:2px}
 /* 右下の雷のボタン：スマホでも名前（相性）を見せる。投稿のときは今までどおり */
 .fab:not([data-mode=post]){flex-direction:column;gap:0}
@@ -3815,3 +3815,62 @@ body.gkcm-on{overflow:hidden}
 .cv-mine .cv-src{color:var(--acc)}
 .mp-mine-s{font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mp-mine-k{flex:none;margin-left:auto;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;color:var(--acc);background:var(--acc-t,rgba(var(--acc-rgb),.12))}
+
+/* ポケモン比較のレーダーと凡例（2026/12/01 監査：明るい表示でも見える色。Bは破線） */
+:root{--cmp-a:var(--fg);--cmp-b:#e8b33f}
+:root[data-theme=light]{--cmp-b:#a86b00}
+.cmp-pa{fill:var(--cmp-a);fill-opacity:.14;stroke:var(--cmp-a);stroke-width:2.2;stroke-linejoin:round}
+.cmp-pb{fill:var(--cmp-b);fill-opacity:.16;stroke:var(--cmp-b);stroke-width:2.2;stroke-linejoin:round;stroke-dasharray:5 3}
+.lg .cmp-la{background:var(--cmp-a)}.lg .cmp-lb{background:var(--cmp-b)}
+.cmp-sc{font-size:9px}
+
+/* ブロックの関係にある人のメッセージ（2026/12/01） */
+.dm-b.dm-hid{color:var(--dim);font-style:italic;display:flex;flex-direction:column;gap:4px}
+.dm-hid-b{display:flex;gap:12px;font-style:normal}
+.dm-hid-b .bback{padding:6px 0;min-height:32px}
+
+/* メッセージの検索・送信の状態（2026/12/01） */
+.dm-sch{padding:8px 12px 0}.dm-sch .srch{margin:0}
+.dm-sopt{font-size:13px;color:var(--dim);padding:6px 4px}.dm-sopt summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
+.dm-sopt label{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:4px 0}
+.dm-sopt input{font-size:16px;background:var(--bg2,transparent);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;max-width:60%}
+#dm-res mark{background:var(--acc-t);color:inherit;border-radius:3px;padding:0 1px}
+.dm-m.dm-hit .dm-b{outline:2px solid var(--acc);outline-offset:2px}
+.dm-st{font-size:11px;color:var(--dim);text-align:right;margin-top:2px;width:100%}
+
+/* ページの拡大を使うとき（00-start.js の ZOOM_OK） */
+html.zoom-ok,html.zoom-ok body{touch-action:auto}
+/* 文字を大きくしたとき、タイプのボタンの名前（フェアリー等）が横にはみ出さないよう折り返す（2026/12/01 監査） */
+.tkb--6 .tk{height:auto!important;min-height:56px;padding:4px 2px}
+.tkb--6 .tk small{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.1;text-align:center}
+
+/* 画像の説明（alt）のボタン（投稿欄のサムネイルの下） */
+.twc-th{position:relative}
+.twc-alt{position:absolute;left:4px;bottom:4px;font:600 11px var(--ff);padding:2px 7px;border-radius:9px;border:0;background:rgba(0,0,0,.72);color:#fff;min-height:22px}
+.twc-alt.on{background:var(--accf);color:var(--onacc)}
+
+/* ゲームのデータの添付（パーティの写し）の表示（2026/12/01） */
+.att{margin:8px 0 2px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--glass,transparent)}
+.att-h{display:flex;align-items:center;gap:6px;font-size:13px}.att-h span{color:var(--dim)}
+.att-mons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:8px 0}
+.att-m{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}.att-m .av{width:34px;height:34px}
+.att-m small{font-size:10px;color:var(--dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-b{display:flex;gap:8px;flex-wrap:wrap}.att-b .btn{min-height:36px}
+.att-x{font-size:13px;color:var(--dim)}
+.twc-attc{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px solid var(--line);border-radius:12px;padding:4px 8px;margin:4px 0}
+.twc-attc button{border:0;background:transparent;color:var(--dim);display:grid;place-items:center;min-width:28px;min-height:28px}
+
+/* オフラインの知らせ（2026/12/01） */
+#offline-bar{position:sticky;top:0;z-index:60;background:var(--acc-t);color:var(--fg);font-size:13px;line-height:1.5;padding:8px 16px;border-bottom:1px solid var(--line)}
+
+/* メッセージの引用・リクエスト（2026/12/01） */
+.dm-q{display:block;max-width:100%;text-align:left;border:0;border-left:3px solid var(--acc);background:var(--acc-t);color:var(--fg);font:inherit;font-size:12px;border-radius:8px;padding:4px 8px;margin:2px 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.dm-q b{margin-right:6px}.dm-q span{color:var(--dim)}
+.dm-rp{border:0;background:transparent;color:var(--dim);font:inherit;font-size:11px;padding:2px 4px;min-height:24px;cursor:pointer}
+.dm-reqbar{margin:8px 12px;display:flex;flex-direction:column;gap:4px}.dm-reqbar span{font-size:13px;color:var(--dim)}
+.dm-reqb{display:block;margin:6px 16px 0}
+/* 文字が大きい・幅がせまいとき（文字サイズ「とても大きい」、ブラウザの拡大で幅が360px未満）は、「…」で切らずに折り返す（2026/12/01 アクセシビリティ） */
+html[data-fs="3"] .ss-btn,html[data-fs="3"] .su-sum{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+@media (max-width:359px){.ss-btn,.su-sum{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}}
+html[data-fs="3"] .tslots .pill,html[data-fs="3"] .tslots .pill span{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%}
+@media (max-width:359px){.tslots .pill,.tslots .pill span{white-space:normal;overflow:visible;text-overflow:clip;max-width:100%}}

@@ -99,19 +99,38 @@ async function readShot(im,onp){
 }
 /* ---- 実数値から能力ポイントと性格を逆算（種族値との検算つき） ---- */
 function solveStats(p,vals,spr){
+  /* 実数値に合う（能力ポイント・性格）の組み合わせを全部数える（G07・T37）。前は点のいちばん高い1つだけを返し、補正なしの性格を1点下げていた。
+     同じ点の答えが複数あれば amb（組み合わせの数）と cands（性格ごとの候補。能力ポイントは各能力でいちばん小さい値、幅があれば range）を返し、
+     画面は「一通りに決まっていない」と出して選び直せるようにする。読めた能力ポイント（spr）と合う値があれば、その値にしぼる（証拠で絞りこむ） */
   if(!p||vals.some(v=>!(v>0)))return null;
-  const b=p.s;let best=null;
+  const b=p.s;let top=-1,list=[];
   const hsp=vals[0]-b[0]-75;if(hsp<0||hsp>32)return null;
   for(let up=-1;up<=5;up++)for(let dn=-1;dn<=5;dn++){
     if((up===-1)!==(dn===-1)||(up!==-1&&(up===dn||up===0||dn===0)))continue;
-    const sp=[hsp];let ok=true,hit=spr&&spr[0]===hsp?1:0;
-    for(let i=1;i<6&&ok;i++){const m=i===up?1.1:i===dn?.9:1;let pick=null;
-      for(let s=0;s<=32;s++)if(Math.floor((b[i]+s+20)*m)===vals[i]){if(pick===null||(spr&&spr[i]===s))pick=s}
-      if(pick===null)ok=false;else{sp.push(pick);if(spr&&spr[i]===pick)hit++}}
-    if(!ok)continue;const tot=sp.reduce((x,y)=>x+y,0);if(tot>66)continue;
-    const sc=hit*10-(up===-1?1:0);if(!best||sc>best.sc)best={sp,up,dn,sc,tot};
+    const opts=[[hsp]];let ok=true,hit=spr&&spr[0]===hsp?1:0;
+    for(let i=1;i<6&&ok;i++){const m=i===up?1.1:i===dn?.9:1;let o=[];
+      for(let s=0;s<=32;s++)if(Math.floor((b[i]+s+20)*m)===vals[i])o.push(s);
+      if(!o.length){ok=false;break}
+      if(spr&&o.includes(spr[i])){o=[spr[i]];hit++}
+      opts.push(o)}
+    if(!ok)continue;
+    /* 合計66までの組み合わせの数（各能力の候補から1つずつ） */
+    let dp=new Map([[0,1]]);for(const o of opts){const nx=new Map();for(const [t,c] of dp)for(const v of o){const u=t+v;if(u<=66)nx.set(u,(nx.get(u)||0)+c)}dp=nx}
+    const n=[...dp.values()].reduce((x,y)=>x+y,0);if(!n)continue;
+    const sp=opts.map(o=>o[0]),tot=sp.reduce((x,y)=>x+y,0);
+    const sc=hit*10,c={sp,up,dn,sc,tot,n,range:opts.map(o=>[o[0],o[o.length-1]])};
+    if(sc>top){top=sc;list=[c]}else if(sc===top)list.push(c);
   }
-  return best;
+  if(!list.length)return null;
+  const amb=Math.min(9999,list.reduce((x,c)=>x+c.n,0)),best=list[0];
+  return{sp:best.sp,up:best.up,dn:best.dn,sc:best.sc,tot:best.tot,amb,cands:list.slice(0,12)};
+}
+/* 候補を選ぶボタン（取り込みの欄と、編集の「実数値から入れる」で同じもの） */
+const NAT_TXT=(up,dn)=>up===dn?'補正なし':`${SN[up]}↑${SN[dn]}↓`;
+function solveCandsHTML(r,attr){
+  if(!r||!r.cands||r.amb<=1)return '';
+  return `<div class="solve-c" role="group" aria-label="能力ポイントと性格の候補"><div class="note" style="padding:4px 0">実数値に合う組み合わせが${r.amb}通りあります（下は性格ごとの候補。能力ポイントは各能力でいちばん小さい値で、幅のあるものは「〜」）。画面の印・ゲームの表示と見比べて選んでください：</div>
+    ${r.cands.map((c,j)=>`<button class="btn btn-s" ${attr(j)} style="margin:2px">${esc(NAT_TXT(c.up,c.dn))}：${c.range.map((x,i)=>SN[i]+(x[0]===x[1]?x[0]:x[0]+'〜'+x[1])).join(' ')}${c.n>1?`（${c.n}通り）`:''}</button>`).join('')}</div>`;
 }
 function solveRobust(p,sl){
   let r=solveStats(p,sl.vals,sl.spr);
@@ -198,31 +217,45 @@ function imCard(sl,i){
   const st=sl.vals?(sl.solve?(sl.fixed!=null?`<span class="imng">1か所を計算で補正</span>`:`<span class="imok">種族値と一致</span>`):`<span class="imng">数値が合いません</span>`):'<span class="imng">ステータス画面なし</span>';
   const sup=m=>m&&m.id?(PROT_IDS.has(m.id)||MV[m.id]||MVX[m.id]?'':'<em>ダメージ計算では使いません</em>'):'';
   return `<div class="imc" data-i="${i}">
-   <div class="imh"><span class="av">${p?stamp(p):''}</span><div style="flex:1;min-width:0"><input class="imi${p?w(sl.nameConf):' bad'}" data-f="name" list="dl-mon" value="${p?p.n:sl.nameRaw.replace(/\s/g,'')}" aria-label="ポケモン名">
+   <div class="imh"><span class="av">${p?stamp(p):''}</span><div style="flex:1;min-width:0"><input class="imi${p?w(sl.nameConf):' bad'}" data-f="name" list="dl-mon" value="${p?p.n:esc(sl.nameRaw.replace(/\s/g,''))}" aria-label="ポケモン名">
    <div class="chips">${p?p.t.map(chip).join(''):''}${p&&p.ext?'<span class="rt">図鑑に未収録（取り込みのみ対応）</span>':''}</div></div>${st}</div>
    ${sl.guess?`<div class="imgs"><b>予測</b> ${L('名前だけでは決まらないため、','Name alone was not enough — guessed from ')}${esc(sl.guess.why.join('・'))}${L('から予測しました（ニックネーム・フォルム違いなど）。',' (nickname, form, etc.).')}${sl.guess.alts.length?`<span>${L('ほかの候補','Other candidates')}：</span>${sl.guess.alts.map(n=>`<button class="pill" data-alt="${n}">${esc(byNo[n].n)}</button>`).join('')}`:''}</div>`:''}
-   ${sl.ab?`<div class="imr"><span>特性</span><input class="imi${w(sl.ab.c)}" data-f="ab" list="dl-ab" value="${sl.ab.n}"></div>`:''}
-   ${sl.it?`<div class="imr"><span>持ち物</span><input class="imi${sl.it.k?w(sl.it.c):' bad'}" data-f="it" list="dl-it" value="${sl.it.n}" placeholder="読めませんでした（持ち物を選んでください）">${sl.it.k&&!ITEMN[sl.it.k]?'<em>ダメージ計算では効果なし</em>':''}</div>`:''}
-   ${sl.mv?sl.mv.map((m,k)=>`<div class="imr"><span>技${k+1}</span><input class="imi${m.id?w(m.c):' bad'}" data-f="mv${k}" list="dl-mv" value="${m.n}" placeholder="読めませんでした（技を選んでください）">${m.id?`<div class="imtag">${tagHTML(m.id)}</div>`:''}${sup(m)}</div>`).join(''):''}
+   ${sl.ab?`<div class="imr"><span>特性</span><input class="imi${w(sl.ab.c)}" data-f="ab" list="dl-ab" value="${esc(sl.ab.n)}"></div>`:''}
+   ${sl.it?`<div class="imr"><span>持ち物</span><input class="imi${sl.it.k?w(sl.it.c):' bad'}" data-f="it" list="dl-it" value="${esc(sl.it.n)}" placeholder="読めませんでした（持ち物を選んでください）">${sl.it.k&&!ITEMN[sl.it.k]?'<em>ダメージ計算では効果なし</em>':''}</div>`:''}
+   ${sl.mv?sl.mv.map((m,k)=>`<div class="imr"><span>技${k+1}</span><input class="imi${m.id?w(m.c):' bad'}" data-f="mv${k}" list="dl-mv" value="${esc(m.n)}" placeholder="読めませんでした（技を選んでください）">${m.id?`<div class="imtag">${tagHTML(m.id)}</div>`:''}${sup(m)}</div>`).join(''):''}
+   ${sl.solve&&sl.solve.amb>1?`<div class="imgs"><b>確認</b> 数値に合う能力ポイントと性格の組み合わせが${sl.solve.amb}通りあります。いま選んでいるのは「${esc(NAT_TXT(sl.solve.up,sl.solve.dn))}」です（読めた値から推定したもので、確定ではありません）。${solveCandsHTML(sl.solve,j=>`data-cand="${j}"`)}</div>`:''}
    ${sl.vals?`<div class="imst">${sl.vals.map((v,k)=>`<div${sl.fixed===k?' class="fx" title="読み取れなかったため計算で補いました"':''}><em>${SN[k]}</em><b>${v??'?'}</b><small>${sl.solve?`${sl.solve.sp[k]}pt${sl.solve.up===k?' ↑':sl.solve.dn===k?' ↓':''}`:(sl.spr[k]??'?')+'pt'}</small></div>`).join('')}</div>`:''}
   </div>`;
 }
+/* 2枚の画像（能力・ステータス）が同じパーティか（G07・T36）。前は何匹目かだけで合わせていたので、別のパーティの画像でも黙って混ざった。
+   同じ位置で読んだ名前が、①どちらもはっきりポケモンに決まって違う種族 ②文字がほとんど似ていない（ニックネームや読み違いで決められない）なら、食い違いとして返す */
+function imMixCheck(slots){
+  const sp=v=>{const q=byNo[v];return q?(q.mega?q.base:q.no):v};
+  const res=n=>{const z=fuzzy(n,MON_C());return z&&z.sc>=.6?sp(z.val):null};
+  return slots.filter(sl=>sl.nm&&sl.nm.stat&&sl.nm.ab).map(sl=>{const a=sl.nm.ab,b=sl.nm.stat;
+    if(a.replace(/\s/g,'')===b.replace(/\s/g,''))return null;
+    const ra=res(a),rb=res(b);if(ra&&rb)return ra!==rb?{pos:sl.pos,a,b,sure:true}:null;
+    const z=fuzzy(a,[[b,1]]);return z&&z.sc>=.5?null:{pos:sl.pos,a,b,sure:false}}).filter(Boolean);
+}
 function imDraw(){
   const el=document.getElementById('im-res');if(!el||!IM)return;
-  const ok=IM.slots.filter(s=>s.no).length;
+  const ok=IM.slots.filter(s=>s.no).length,mix=IM.mix||[];
   el.innerHTML=`<div class="sec"><h2>読み取り結果</h2><span style="font-size:13px;color:var(--dim)">${IM.kinds.join('・')}</span></div>
+  ${mix.length?`<div class="imgs" id="im-mix" role="alert"><b>別のパーティの画像かもしれません</b> 2枚の画像で、同じ位置のポケモンの名前が違います：${mix.map(m=>`${m.pos+1}匹目（能力画面「${esc(m.a)}」／ステータス画面「${esc(m.b)}」）`).join('、')}。同じパーティの能力画面とステータス画面を選んでください。</div>`:''}
+  ${IM.dupKind?`<div class="imgs" id="im-dup"><b>同じ種類の画面が2枚</b> あとの画像の内容で上書きしています。能力画面とステータス画面を1枚ずつ選んでください。</div>`:''}
   <p class="note" style="padding-top:0">オレンジの欄は自信の低い読み取りです。違っていたら直してください（候補から選べます）。</p>
   ${IM.slots.map(imCard).join('')}
   <div class="btns"><button class="btn btn-p" id="im-save" ${ok?'':'disabled'}>このパーティを保存（${ok}匹）</button></div>
-  <p class="note" style="color:var(--dim)">保存すると、いま選んでいるパーティ（${esc(teamName(TEAMS.cur))}）と入れ替わります。ほかのパーティに入れたいときは、先にパーティの画面で切り替えてください。取り込んだ技・特性・持ち物・能力ポイント・性格は、ダメージ計算・選出アシスト・パーティのチェックに使われます。</p>`;
+  <p class="note" style="color:var(--dim)">保存すると、空いているパーティの枠に入れます（空きがなければ、いま選んでいるパーティ「${esc(teamName(TEAMS.cur))}」と入れかえてよいか確かめます）。ほかのパーティに入れたいときは、先にパーティの画面で切り替えてください。取り込んだ技・特性・持ち物・能力ポイント・性格は、ダメージ計算・選出アシスト・パーティのチェックに使われます。</p>`;
 }
 /* シーズンの登録などから来たときは、保存したあとそこへ戻る（41-seasons.js） */
 let IMPORT_NEXT=null;
-function imSave(){
-  const v=getVer(),back=IMPORT_NEXT;IMPORT_NEXT=null;
-  /* 戻り先があるときは、空いているパーティの枠に入れる（いまのパーティを消さない） */
-  if(back){const e=TEAMS.list.findIndex((x,i)=>i!==TEAMS.cur&&!x.team.length);if(team.length&&e>=0)switchTeam(e)}
-  team=IM.slots.filter(s=>s.no).slice(0,6).map((s,i)=>{
+async function imSave(){
+  const v=getVer(),back=IMPORT_NEXT;
+  /* 2枚の画像の名前が食い違うときは、同じパーティとしてよいか確かめる（G07・T36） */
+  const mix=(IM&&IM.mix)||[];
+  if(mix.length&&!await askConfirm({title:'同じパーティの画像ですか？',text:mix.map(m=>`${m.pos+1}匹目：能力画面「${m.a}」／ステータス画面「${m.b}」`).join('\n')+'\n\n別のパーティの画像を合わせると、特性・技と能力が違うポケモンのものになります。同じパーティとして保存しますか？',ok:'同じパーティとして保存'}))return;
+  const next=IM.slots.filter(s=>s.no).slice(0,6).map((s,i)=>{
     const set={src:'import'};
     if(s.ab)set.ab={n:s.ab.n,k:s.ab.k};if(s.it)set.it={n:s.it.n,k:s.it.k};
     if(s.mv)set.mv=s.mv.filter(m=>m&&m.id).map(m=>({n:m.n,id:m.id}));
@@ -231,7 +264,18 @@ function imSave(){
       if(!byNo[s.no].ext){const o=v[s.no]||{};o.s=1;o.d=new Date().toISOString().slice(0,10);o.src='screenshot';v[s.no]=o}}
     return{no:s.no,sel:i<PICK(),set};
   });
-  setVer(v);saveTeam();toast('パーティを保存しました');
+  /* 合法性の共通の決まり（G07）：決まりに合わない育成は保存しない（どこが合わないかを出して、直してもらう） */
+  const bad=next.map(x=>({x,L:pcLegal(x.no,x.set)})).filter(o=>o.L.status==='invalid');
+  if(bad.length){toast('決まりに合わない項目があります：'+bad.map(o=>byNo[o.x.no].n+'（'+o.L.issues.map(i=>i.m).join('、')+'）').join('／'));return}
+  /* 取り込み先（G07）：いまの枠にパーティがあるときは、黙って上書きしない。戻り先があるとき・空いている枠があるときは、そこに入れる。
+     空きがなければ、上書きしてよいか確かめる（やめれば何も変えない）。前は確かめずに、いまのパーティを取り込んだもので置きかえていた */
+  const empty=TEAMS.list.findIndex((x,i)=>i!==TEAMS.cur&&!x.team.length);
+  if(team.length){
+    if(empty>=0){switchTeam(empty)}
+    else if(!await askConfirm({title:'いまのパーティを置きかえますか？',text:'空いている枠がないため、いま開いているパーティ（'+team.length+'匹）を、取り込んだものに置きかえます。元に戻すことはできません。',ok:'置きかえる',danger:true}))return;
+  }
+  IMPORT_NEXT=null;team=next;
+  setVer(v);teamSaveToast('パーティを保存しました');
   if(back){SEAS.formSlot=TEAMS.cur;nav(back);return}
   nav('#/team');
 }
@@ -247,12 +291,13 @@ async function imRun(files){
       URL.revokeObjectURL(u);
       if(!r.kind){say('この画像はチーム画面（能力／ステータス）として読み取れませんでした。ゲームのチーム確認画面をそのままスクリーンショットしてください。');continue}
       IM.kinds.push(r.kind==='stat'?'ステータス画面':'能力画面');
-      r.cards.forEach(c=>{const sl=IM.slots[c.pos];if(!sl.nameRaw||c.name.length>sl.nameRaw.length)sl.nameRaw=c.name;
+      if(IM.kinds.filter(k=>k===(r.kind==='stat'?'ステータス画面':'能力画面')).length>1)IM.dupKind=true;
+      r.cards.forEach(c=>{const sl=IM.slots[c.pos];if(!sl.nameRaw||c.name.length>sl.nameRaw.length)sl.nameRaw=c.name;sl.nm=sl.nm||{};if(c.name)sl.nm[r.kind]=c.name;
         if(r.kind==='stat'){sl.vals=c.vals;sl.spr=c.spr;sl.alt=c.alt;sl.spalt=c.spalt}else{sl.abRaw=c.ab;sl.itRaw=c.it;sl.mvRaw=c.mv}});
     }
     /* 操作の回数（2026/11/12）：選んだ画像を読み取れたか（画像そのものは送らない） */
     if(!IM.kinds.length){IM=null;if(typeof evCount==='function')evCount('import_ng');return}
-    IM.slots.forEach(imResolve);pr.innerHTML='';imDraw();if(typeof evCount==='function')evCount('import_ok');
+    IM.slots.forEach(imResolve);IM.mix=imMixCheck(IM.slots);pr.innerHTML='';imDraw();if(typeof evCount==='function')evCount('import_ok');
   }catch(e){if(typeof evCount==='function')evCount('import_ng');say('読み取りに失敗しました：'+esc(String(e.message||e))+'<br>はじめて使うときは文字を読む部品を通信で読み込むので、通信できる環境でもう一度お試しください。<b>パーティの画面の「追加する」から手で入れることもできます。</b>')}
 }
 function importView(){
@@ -278,6 +323,7 @@ function importView(){
     imDraw();
   });
   root.addEventListener('click',e=>{if(e.target.closest('#im-save'))imSave();
+    const cb=e.target.closest('[data-cand]');if(cb&&IM){const sl=IM.slots[+cb.closest('.imc').dataset.i],c=sl.solve&&sl.solve.cands[+cb.dataset.cand];if(c){sl.solve={...sl.solve,sp:[...c.sp],up:c.up,dn:c.dn,picked:true};imDraw()}return}
     const a=e.target.closest('[data-alt]');if(a&&IM){const sl=IM.slots[+a.closest('.imc').dataset.i];sl.noFix=+a.dataset.alt;sl.ab=null;imResolve(sl);imDraw()}});
   if(IM)imDraw();
 }

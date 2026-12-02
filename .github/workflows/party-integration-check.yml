@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+env:
+  MINIFLARE_DIR: /tmp/mf
 jobs:
   regression:
     runs-on: ubuntu-24.04
@@ -40,6 +42,9 @@ jobs:
       - name: Performance (4x CPU)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: node tests/real-data-audit.mjs performance
+      - name: D1 互換の実行環境（Miniflare）を別の場所に入れる（tests/d1real.mjs 用。package.json には入れない）
+        if: ${{ !cancelled() }}
+        run: mkdir -p /tmp/mf && cd /tmp/mf && npm init -y >/dev/null && npm i miniflare@4.20260730.0 --no-audit --no-fund
       - name: All regression tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:

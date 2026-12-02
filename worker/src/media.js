@@ -32,10 +32,11 @@ const mediaKey=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toSt
 async function mediaUpload(req,env,db,now){
   await mediaInit(db);
   const me=fbPid(env)?await authOf(req,env):null;
-  const row=me?await db.prepare(`SELECT uid,banned FROM users WHERE uid=?`).bind(me.uid).first():null;
+  const row=me?await db.prepare(`SELECT uid,banned,agree_ver FROM users WHERE uid=?`).bind(me.uid).first():null;
   if(!me)return J({error:'ログインしてください。'},401);
   if(!row)return J({error:'先にプロフィールを作ってください。'},403);
   if(row.banned)return J({error:'このアカウントは利用を停止しています。'},403);
+  if(!consentOk(row))return consentNeed();
   return mediaSave(req,env,db,row.uid,now);
 }
 /* 受け取った画像を確かめて保存する（2026/11/16：運営の Tips の画像〔tips.js〕も同じ決まりで受け取るため、利用者の画像の処理から分けた。中身は前と同じ）
@@ -69,24 +70,92 @@ async function mediaAttach(db,uid,keys,noteId){
 async function mediaDrop(env,db,where,...args){
   const r=(await db.prepare(`SELECT key,store FROM media WHERE ${where}`).bind(...args).all()).results;
   if(!r.length)return;
-  if(env&&env.MEDIA){const r2=r.filter(x=>x.store==='r2').map(x=>x.key);if(r2.length)try{await env.MEDIA.delete(r2)}catch(e){}}
+  /* G02（2026/12/02）：R2 から消せなかった画像は、表の行を消す前に media_gone に残し、掃除（mediaGoneRetry）で消し直す。
+     前は R2 の失敗を黙って無視し、行だけ消していた＝画像は見えなくなるが、保存先には残り続けた */
+  const r2=r.filter(x=>x.store==='r2').map(x=>x.key);
+  if(r2.length){let done=false;if(env&&env.MEDIA){try{await env.MEDIA.delete(r2);done=true}catch(e){}}
+    if(!done){await mediaGoneInit(db);await db.batch(r2.map(k=>db.prepare(`INSERT OR IGNORE INTO media_gone(key,at) VALUES(?,?)`).bind(k,Date.now())))}}
   await db.batch(r.map(x=>db.prepare(`DELETE FROM media WHERE key=?`).bind(x.key)));
+}
+async function mediaGoneInit(db){await db.prepare(`CREATE TABLE IF NOT EXISTS media_gone(key TEXT PRIMARY KEY,at INTEGER)`).run()}
+/* 消し損ねた R2 の画像を消し直す（毎日の掃除から。1回に100件まで） */
+async function mediaGoneRetry(env,db){
+  if(!env||!env.MEDIA)return 0;await mediaGoneInit(db);
+  const ks=(await db.prepare(`SELECT key FROM media_gone ORDER BY at LIMIT 100`).all()).results.map(x=>x.key);
+  if(!ks.length)return 0;
+  try{await env.MEDIA.delete(ks)}catch(e){return 0}
+  await db.batch(ks.map(k=>db.prepare(`DELETE FROM media_gone WHERE key=?`).bind(k)));return ks.length;
+}
+/* G01：非公開アカウントの画像を <img> のまま安全に見せる札（2026/12/02 作り直し）。
+   札＝暗号化した「期限｜画像の鍵｜見ている人の uid」（AES-GCM）。①アドレスに uid がそのまま出ない ②その1枚の画像にしか使えない
+   （ほかの画像に付けかえても通らない）③30分で切れる ④使うたびに、いまのフォロー・ブロック・停止を確かめ直す（フォローを外された・
+   ブロックされたら、期限の前でも通らない）。鍵はサーバーだけが持つ（MEDIA_SIGN_KEY、なければ ADMIN_TOKEN から作る。どちらも無ければ閉じたまま） */
+const MEDIA_TOKEN_MS=30*60*1e3;
+const mB64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const mUnB64=s=>Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(String(s).length/4)*4,'=')),c=>c.charCodeAt(0));
+async function mediaEncKey(env){
+  const raw=env.MEDIA_SIGN_KEY||(env.ADMIN_TOKEN&&String(env.ADMIN_TOKEN).length>=12?'adm|'+env.ADMIN_TOKEN:'');
+  if(!raw)return null;
+  const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('media-token-v2|'+raw));
+  return crypto.subtle.importKey('raw',h,{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+async function mediaToken(env,uid,nowMs,key){
+  const k=await mediaEncKey(env);if(!k||!/^[0-9a-f]{32}$/.test(String(key||'')))return null;
+  const iv=crypto.getRandomValues(new Uint8Array(12)),exp=Math.floor((nowMs+MEDIA_TOKEN_MS)/1000);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(exp+'|'+key+'|'+uid));
+  const o=new Uint8Array(12+ct.byteLength);o.set(iv);o.set(new Uint8Array(ct),12);return mB64(o);
+}
+/* 札を確かめて、その画像を見ている人の uid を返す（期限切れ・書きかえ・ほかの画像・鍵なしは null） */
+async function mediaTokenUid(env,t,nowMs,key){
+  const k=await mediaEncKey(env);if(!k||typeof t!=='string'||!/^[A-Za-z0-9_-]{40,400}$/.test(t))return null;
+  try{const b=mUnB64(t);const pt=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},k,b.slice(12)));
+    const m=pt.match(/^(\d{1,12})\|([0-9a-f]{32})\|(.{1,128})$/);if(!m)return null;
+    if(+m[1]*1000<nowMs||m[2]!==key)return null;return m[3]}catch(e){return null}
 }
 /* 画像を見せる */
 async function mediaGet(req,env,key){
   if(!env.DB||!/^[0-9a-f]{32}$/.test(key))return new Response('見つかりません',{status:404,headers:CORS});
   const db=env.DB;await mediaInit(db);await socialInit(db);
-  const adminTok=req.headers.get('x-admin-token')||'';
-  const isAdmin=!!env.ADMIN_TOKEN&&String(env.ADMIN_TOKEN).length>=12&&adminTok.length===String(env.ADMIN_TOKEN).length&&await sha(adminTok)===await sha(String(env.ADMIN_TOKEN));
+  /* G06：管理者の確かめは、管理用の API と同じ関数（同じ総当たり止め・個人のログイン）を通る */
+  const A=await adminAuth(req,env,db,req.headers.get('cf-connecting-ip')||'0.0.0.0',Date.now(),'/m/');
+  const isAdmin=A.ok;
+  if(isAdmin)await admLog(db,A,Date.now(),'media_view',0,key.slice(0,8));
   /* 管理者は、投稿に付いていない画像（シーズンの結果の証拠のスクリーンショットなど）も見られる */
   const r=isAdmin?await db.prepare(`SELECT key,ctype,store,data,0 AS hidden,0 AS media_hidden,0 AS banned FROM media WHERE key=?`).bind(key).first()
-    :await db.prepare(`SELECT m.key,m.ctype,m.store,m.data,n.hidden,n.media_hidden,u.banned FROM media m JOIN notes n ON n.id=m.note_id JOIN users u ON u.uid=n.uid WHERE m.key=?`).bind(key).first()
+    :await db.prepare(`SELECT m.key,m.ctype,m.store,m.data,n.hidden,n.media_hidden,u.banned,u.private AS priv,n.uid AS auid FROM media m JOIN notes n ON n.id=m.note_id JOIN users u ON u.uid=n.uid WHERE m.key=?`).bind(key).first()
       /* プロフィールの写真：いま使っている人が停止中でなければ見せる */
       ||await db.prepare(`SELECT m.key,m.ctype,m.store,m.data,0 AS hidden,0 AS media_hidden,u.banned FROM media m JOIN users u ON u.avatar=m.key AND u.uid=m.uid WHERE m.key=? AND m.note_id=${AV_NOTE}`).bind(key).first();
   if(!r||(!isAdmin&&(r.hidden||r.media_hidden||r.banned)))return new Response('見つかりません',{status:404,headers:{...CORS,'Cache-Control':'no-store'}});
+  /* G01：非公開アカウントの投稿の画像は、本人と許可されたフォロワー（ブロックの関係がない人）だけ。
+     見ている人は、署名つきの札（?t=）か、ログインの Authorization で確かめる。確かめられなければ「見つかりません」（あるかどうかも教えない） */
+  const priv=!isAdmin&&r.priv;
+  /* 公開の投稿の画像でも、ログインして見ている人（Authorization）が投稿した人とブロックの関係にあれば見せない（投稿の見え方と同じ）。
+     ログインなしの <img> は、公開の投稿と同じくだれでも見られる（G01） */
+  if(!priv&&!isAdmin&&r.auid&&fbPid(env)&&/^Bearer\s/i.test(req.headers.get('authorization')||'')){
+    const me=await authOf(req,env);
+    if(me&&me.uid!==r.auid){const b=await db.prepare(`SELECT 1 AS x FROM user_rel WHERE kind='block' AND ((uid=?1 AND target=?2) OR (uid=?2 AND target=?1)) LIMIT 1`).bind(me.uid,r.auid).first();
+      if(b)return new Response('見つかりません',{status:404,headers:{...CORS,'Cache-Control':'no-store'}})}}
+  if(priv){
+    const nowMs=Date.now();
+    let viewer=await mediaTokenUid(env,new URL(req.url).searchParams.get('t')||'',nowMs,key);
+    if(!viewer&&fbPid(env)){const me=await authOf(req,env);if(me)viewer=me.uid}
+    let okv=false;
+    if(viewer){
+      const vr=await db.prepare(`SELECT banned FROM users WHERE uid=?`).bind(viewer).first();
+      if(vr&&!vr.banned){
+        if(viewer===r.auid)okv=true;
+        else{
+          const f=await db.prepare(`SELECT 1 AS x FROM follows WHERE src=? AND dst=? AND ok=1`).bind(viewer,r.auid).first();
+          const b=await db.prepare(`SELECT 1 AS x FROM user_rel WHERE kind='block' AND ((uid=?1 AND target=?2) OR (uid=?2 AND target=?1)) LIMIT 1`).bind(viewer,r.auid).first();
+          okv=!!f&&!b;
+        }
+      }
+    }
+    if(!okv)return new Response('見つかりません',{status:404,headers:{...CORS,'Cache-Control':'no-store'}});
+  }
   let body=null;
   if(r.store==='r2'&&env.MEDIA){const o=await env.MEDIA.get(key);if(o)body=o.body}
   else if(r.data!=null)body=r.data instanceof ArrayBuffer||ArrayBuffer.isView(r.data)?r.data:new Uint8Array(r.data);
   if(!body)return new Response('見つかりません',{status:404,headers:CORS});
-  return new Response(body,{headers:{...CORS,'Content-Type':r.ctype,'X-Content-Type-Options':'nosniff','Cache-Control':isAdmin?'no-store':'public, max-age=3600','Content-Disposition':'inline'}});
+  return new Response(body,{headers:{...CORS,'Content-Type':r.ctype,'X-Content-Type-Options':'nosniff','Cache-Control':isAdmin||priv?'private, no-store':'public, max-age=60','Vary':'Authorization','Content-Disposition':'inline'}});
 }

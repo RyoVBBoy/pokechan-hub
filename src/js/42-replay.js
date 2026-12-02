@@ -178,39 +178,51 @@ function rpEdit(){
   };
 }
 /* 記録から数える（2026/11/13）：当たった回数は全部の対戦、勝率は勝ち負けが分かっている対戦だけ（わからないは入れない） */
-function rpStats(bs){
+/* 記録のまとめ（G08・2026/12/02）：形式（シングル／ダブル）を混ぜない（fmt を渡す）。相手のポケモンは
+   「相手の6匹にいた（見せ合い）」と「実際に出された（選出）」を分けて数える。勝ち負けが分からない対戦は勝率に入れない */
+function rpStats(bs0,fmt){
+  const byFmt={single:bs0.filter(b=>b.fmt!=='double').length,double:bs0.filter(b=>b.fmt==='double').length};
+  const bs=fmt?bs0.filter(b=>(b.fmt==='double'?'double':'single')===fmt):bs0;
   const kn=b=>b.result==='win'||b.result==='lose',known=bs.filter(kn),win=known.filter(b=>b.result==='win').length;
   const agg=key=>{const m={};bs.forEach(b=>[...new Set(b[key]||[])].forEach(n=>{if(!byNo[n])return;const o=m[n]=m[n]||{n:+n,c:0,k:0,w:0};o.c++;if(kn(b)){o.k++;if(b.result==='win')o.w++}}));return Object.values(m)};
   const seen=agg('opp').sort((a,b)=>b.c-a.c||b.k-a.k);
   const hard=seen.filter(o=>o.k>=3&&o.w/o.k<.45).sort((a,b)=>a.w/a.k-b.w/b.k||b.k-a.k).slice(0,5);
   const picked=agg('opp_sel').sort((a,b)=>b.c-a.c).slice(0,6);
+  const hardSel=agg('opp_sel').filter(o=>o.k>=3&&o.w/o.k<.45).sort((a,b)=>a.w/a.k-b.w/b.k||b.k-a.k).slice(0,5);
   const sets={};bs.filter(b=>(b.my_sel||[]).length).forEach(b=>{const k=[...new Set(b.my_sel)].filter(n=>byNo[n]).sort((x,y)=>x-y).join('-');if(!k)return;const o=sets[k]=sets[k]||{k,c:0,kn:0,w:0};o.c++;if(kn(b)){o.kn++;if(b.result==='win')o.w++}});
   const mine=Object.values(sets).sort((a,b)=>b.c-a.c).slice(0,5);
-  return{total:bs.length,known:known.length,win,lose:known.length-win,unknown:bs.length-known.length,seen,hard,picked,mine};
+  return{fmt:fmt||null,byFmt,total:bs.length,known:known.length,win,lose:known.length-win,unknown:bs.length-known.length,seen,hard,hardSel,picked,mine};
 }
 const rpPct=(w,n)=>n?Math.round(w/n*100):null;
 /* 記録から：勝率・よく当たる相手と勝率・苦手な相手・よく選んだ組み合わせ */
 async function rpLoad(){
   const el=document.getElementById('rp-stats');if(!el)return;
-  let bs;try{bs=(await authFetch('/api/battles')).battles}catch(e){if(!document.body.contains(el))return;el.innerHTML=`<div class="bnote" style="margin:16px">記録を読み込めませんでした。${esc(e.message)}<br><button class="btn btn-s" id="rp-reload" style="margin-top:8px">もう一度読み込む</button></div>`;const b=document.getElementById('rp-reload');if(b)b.onclick=()=>{el.innerHTML='<p class="empty">記録を読み込み中…</p>';rpLoad()};return}
+  let bs;try{bs=(await authFetch('/api/battles')).battles}catch(e){if(!document.body.contains(el)||(e&&e.stale))return;el.innerHTML=`<div class="bnote" style="margin:16px">記録を読み込めませんでした。${esc(e.message)}<br><button class="btn btn-s" id="rp-reload" style="margin-top:8px">もう一度読み込む</button></div>`;const b=document.getElementById('rp-reload');if(b)b.onclick=()=>{el.innerHTML='<p class="empty">記録を読み込み中…</p>';rpLoad()};return}
   if(!document.body.contains(el))return;
   if(!Array.isArray(bs)||!bs.length){el.innerHTML='<p class="empty" style="padding:28px 24px">まだ記録がありません。<br>対戦の動画を選ぶか手で記録すると、ここに勝率や苦手な相手が出ます。</p>';return}
-  const S=rpStats(bs),pctT=(w,n)=>{const p=rpPct(w,n);return p===null?'—':p+'%'};
+  let rf='';try{rf=sessionStorage.getItem('pcrpfmt')||''}catch(e){}
+  const fmt=rf==='double'||rf==='single'?rf:(typeof FMT!=='undefined'&&FMT==='double'?'double':'single');
+  const S=rpStats(bs,fmt),pctT=(w,n)=>{const p=rpPct(w,n);return p===null?'—':p+'%'};
+  const fsw=`<div class="pills" style="margin:8px 16px 0">${[['single','シングル'],['double','ダブル']].map(([k,t])=>`<button class="pill${k===fmt?' on':''}" data-rpfmt="${k}">${t}（${S.byFmt[k]}戦）</button>`).join('')}</div>`;
   const few=n=>n<RP_FEW?`<span style="font-size:11px;color:var(--mute)">（${n}戦だけなので目安）</span>`:'';
   const rec=o=>!o.k?`${o.c}戦（勝ち負けは不明）`:o.k<o.c?`${o.c}戦（勝ち負けがわかる${o.k}戦：${o.w}勝 ${o.k-o.w}敗）`:`${o.c}戦 ${o.w}勝 ${o.k-o.w}敗`;
   const mrow=o=>`<a class="row" href="#/p/${o.n}"><span class="av">${stamp(byNo[o.n])}</span><div class="row-m"><div class="row-t">${nm(byNo[o.n])}</div><div class="row-s">${rec(o)}</div></div><div class="row-n"><b>${pctT(o.w,o.k)}</b><span>勝率</span></div></a>`;
-  el.innerHTML=`<div class="sec"><h2>これまでの記録</h2></div>
+  el.innerHTML=`<div class="sec"><h2>これまでの記録</h2></div>${fsw}
+    ${!S.total?`<p class="empty" style="padding:20px 24px">${fmt==='double'?'ダブル':'シングル'}の記録はまだありません。</p>`:''}
     <div class="prof"><div><b>${S.total}</b><span>対戦</span></div><div><b>${S.win}-${S.lose}</b><span>勝ち-負け</span></div><div><b>${pctT(S.win,S.known)}</b><span>勝率</span></div></div>
     ${S.unknown?`<p class="vcap" style="margin:4px 16px 0">勝ち負けがわからない対戦が${S.unknown}件あります（勝率には入れていません）。</p>`:''}
     ${S.known&&S.known<RP_FEW?`<p class="vcap" style="margin:4px 16px 0">勝ち負けがわかる対戦がまだ${S.known}件なので、勝率は目安です。</p>`:''}
-    ${S.hard.length?`<div class="sec"><h2>苦手な相手</h2><span style="font-size:12px;color:var(--dim)">勝ち負けがわかる対戦で3回以上当たり、勝率45%未満</span></div>${S.hard.map(mrow).join('')}
+    ${S.hard.length||S.hardSel.length?`<p class="vcap" style="margin:8px 16px 0">勝率が低い相手でも、その相手が負けの原因とは限りません（記録の数が少ないとき・ほかの相手や流れが原因のこともあります）。</p>`:''}
+    ${S.hardSel.length?`<div class="sec"><h2>実際に出されて勝率が低い相手</h2><span style="font-size:12px;color:var(--dim)">相手が選出した対戦（勝ち負けがわかるもの）で3回以上・勝率45%未満</span></div>${S.hardSel.map(mrow).join('')}`:''}
+    ${S.hard.length?`<div class="sec"><h2>相手の6匹にいると勝率が低い相手</h2><span style="font-size:12px;color:var(--dim)">相手の6匹にいた対戦（出されたとは限らない）で3回以上・勝率45%未満</span></div>${S.hard.map(mrow).join('')}
       <div class="btns"><button class="btn btn-s" id="rp-hard">苦手な相手を選出アシストに入れる</button></div>`:''}
-    <div class="sec"><h2>よく当たる相手</h2><span style="font-size:12px;color:var(--dim)">相手の6匹にいた回数</span></div>${S.seen.slice(0,8).map(mrow).join('')}
-    ${S.picked.length?`<div class="sec"><h2>相手によく出されたポケモン</h2></div>${S.picked.map(mrow).join('')}`:''}
+    <div class="sec"><h2>よく当たる相手</h2><span style="font-size:12px;color:var(--dim)">相手の6匹にいた回数（出されたとは限らない）</span></div>${S.seen.slice(0,8).map(mrow).join('')}
+    ${S.picked.length?`<div class="sec"><h2>相手によく出されたポケモン</h2><span style="font-size:12px;color:var(--dim)">相手が選出した回数</span></div>${S.picked.map(mrow).join('')}`:''}
     ${S.mine.length?`<div class="sec"><h2>自分の選出ごとの勝率</h2></div>${S.mine.map(o=>`<div class="row"><div class="row-m"><div class="row-t" style="font-size:14px">${o.k.split('-').map(n=>byNo[n]?esc(byNo[n].n):'').join('・')}</div><div class="row-s">${!o.kn?`${o.c}戦（勝ち負けは不明）`:o.kn<o.c?`${o.c}戦（勝ち負けがわかる${o.kn}戦：${o.w}勝）`:`${o.c}戦 ${o.w}勝`} ${few(o.kn)}</div></div><div class="row-n"><b>${pctT(o.w,o.kn)}</b><span>勝率</span></div></div>`).join('')}`:''}
     <div class="sec"><h2>最近の対戦</h2></div>${bs.slice(0,20).map(b=>`<div class="row"><div class="row-m"><div class="row-t" style="font-size:14px">${b.result==='win'?'<b style="color:#00a36c">勝ち</b>':b.result==='lose'?'<b style="color:var(--w2)">負け</b>':'<span style="color:var(--dim)">勝敗不明</span>'}　${b.fmt==='double'?'ダブル':'シングル'}　${new Date(b.at).toLocaleDateString('ja-JP')}</div><div class="row-s">相手：${(b.opp||[]).map(n=>byNo[n]?esc(byNo[n].n):'').filter(Boolean).join('・')||'—'}</div></div><button class="bback" data-rpdel="${+b.id}" style="color:var(--w2)">消す</button></div>`).join('')}
     <p class="note" style="color:var(--mute)">勝率は「勝ち・負け」が分かっている対戦だけで計算しています（新しい300件まで）。記録はあなただけが見られます。</p>`;
   const h=document.getElementById('rp-hard');if(h)h.onclick=()=>{opp6=S.hard.map(o=>o.n).slice(0,6);saveOpp6();nav('#/assist')};
+  el.querySelectorAll('[data-rpfmt]').forEach(b=>b.onclick=()=>{try{sessionStorage.setItem('pcrpfmt',b.dataset.rpfmt)}catch(e){}rpLoad()});
   el.querySelectorAll('[data-rpdel]').forEach(b=>b.onclick=async()=>{if(b.disabled)return;if(!await askConfirm({title:'記録を削除しますか？',text:'この対戦の記録を消します。この操作は取り消せません。',ok:'削除'}))return;b.disabled=true;
     try{await authFetch(`/api/battles/${b.dataset.rpdel}/delete`,{});toast('記録を削除しました');rpLoad()}catch(e){b.disabled=false;toast(e.status===404?e.message:'削除できませんでした。'+rpErrText(e));if(e.status===404)rpLoad()}});
 }

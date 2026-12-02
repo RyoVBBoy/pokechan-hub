@@ -145,7 +145,7 @@ async function archUse(a,nos,sets){
     if(e>=0)i=e;else if(!await askConfirm({title:'パーティを入れかえますか？',text:`パーティの枠がいっぱいです。「${teamName(TEAMS.cur)}」を、${a[1]}の例に入れかえます。`,ok:'入れかえる',danger:false}))return}
   if(i!==TEAMS.cur)switchTeam(i);
   team=nos.map((no,k)=>{const x={no,sel:k<PICK()},sv=sets&&toSaved(sets[k]);if(sv)x.set=sv;return x});if(!TEAMS.list[i].name)TEAMS.list[i].name=a[1].slice(0,20);
-  saveTeam();toast(`「${teamName(i)}」に入れました`);nav('#/team');
+  teamSaveToast(`「${teamName(i)}」に入れました`);nav('#/team');
 }
 const teamMons=()=>(typeof team!=='undefined'?team:[]).map(x=>byNo[x.no]).filter(Boolean);
 function learnBuildsHTML(){

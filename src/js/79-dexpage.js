@@ -185,7 +185,7 @@ async function dpToParty(p,s){
   if(i>=0){
     if(!s){nav('#/edit/'+i);return}
     if(team[i].set&&!(await askConfirm({title:`${name}の育成を置きかえますか？`,text:`いまのパーティ（${typeof teamName==='function'?teamName(TEAMS.cur):''}）にいる${name}の技・持ち物などが、この型に置きかわります。`,ok:'置きかえる',danger:true})))return;
-    team[i].set=sv;saveTeam();toast(`${name}の育成をこの型にしました`);return}
+    team[i].set=sv;teamSaveToast(`${name}の育成をこの型にしました`);return}
   if(team.length>=6){toast('パーティが6匹そろっています。入れかえる匹を外してから入れてください');return}
   team.push({no,sel:team.filter(x=>x.sel).length<PICK(),...(sv?{set:sv}:{})});saveTeam();
   if(!s){nav('#/edit/'+(team.length-1));return}

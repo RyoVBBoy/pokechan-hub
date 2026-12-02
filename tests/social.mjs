@@ -41,7 +41,7 @@ globalThis.fetch=async(u,o)=>{u=String(u);
   return new Response('',{status:404})};
 let TIERJ={at:Date.now(),live:true,fmt:'single',rows:[{no:445,name:'ガブリアス',tier:'S',u:1},{no:149,name:'カイリュー',tier:'A',u:2},{no:887,name:'ドラパルト',tier:'B',u:3}]};
 const w=(await import(path.join(ROOT,'worker/dist/worker.js'))).default;
-const env={DB:makeD1(),FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123',GEMINI_API_KEY:'test-key'};
+const env={DB:makeD1(),FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123',/* G05：AI の切りかえ（はじめは止まっている）を、このテストでは入れる。AI の会社にはつながず、fetch をまねる */EXT_AI_CONTRACT_OK:'1',EXT_AI_OPP:'1',EXT_AI_REPLAY:'1',EXT_AI_OPERATOR:'1',EXT_AI_DAY_CALLS:'100000',EXT_AI_MONTH_CALLS:'100000',EXT_AI_CONCURRENCY:'50',GEMINI_API_KEY:'test-key'};
 let ipN=0;
 const call=async(p,{method='GET',tok,body,ip,admin}={})=>{const h={'content-type':'application/json','cf-connecting-ip':ip||('10.0.0.'+(++ipN%250))};if(tok)h.authorization='Bearer '+tok;if(admin)h['x-admin-token']=admin;
   const r=await w.fetch(new Request('https://x.dev'+p,{method,headers:h,body:body?JSON.stringify(body):undefined}),env,{waitUntil(){}});return[r.status,await r.json().catch(()=>({}))]};
@@ -341,7 +341,7 @@ for(const u of ['us1','us2','us3']){const t=await tok(u);await call('/api/me/tea
 r=await call('/api/usage?fmt=single',{});const g=r[1].seen.find(x=>x[0]===445);
 expect('使用率：3人が見た相手が集計に出る',r[0]===200&&r[1].previews>=3&&g&&g[2]>0,r[1]);
 const b=r[1].builds[445];expect('使用率：育成の集計（写した型は数えない）',b&&b.it[0][0]==='choicescarf'&&b.mv[0][0]===89&&!r[1].builds[6],r[1].builds);
-expect('使用率：3つの集計を分ける（v2・出どころの印）',r[1].v===2&&r[1].basis.builds==='saved_teams'&&r[1].basis.ranked_builds==='verified_ranks'&&r[1].basis.battle_builds==='battle_records',r[1].basis);
+expect('使用率：3つの集計を分ける（v3・出どころの印。保存したパーティは形式が分からないと明記＝G08）',r[1].v===3&&r[1].basis.builds==='saved_teams_unspecified_format'&&r[1].saved_fmt==='unspecified'&&r[1].basis.ranked_builds==='verified_ranks'&&r[1].basis.battle_builds==='battle_records',r[1].basis);
 expect('使用率：対戦の記録は保存したパーティの集計に混ぜない',b.n===3&&r[1].battle_builds[445]&&r[1].battle_builds[445].n===3,[b&&b.n,r[1].battle_builds]);
 expect('使用率：上位パーティは確認済みだけ（シーズン1の確認済みは消したので0件）',r[1].ranked_verified===0&&Object.keys(r[1].ranked_builds).length===0,r[1].ranked_builds);
 r=await call('/api/usage?fmt=double',{});expect('使用率：形式ごとに分かれる',r[1].previews===0,r[1]);}

@@ -7,9 +7,10 @@ const PCF=(window.PC_CONFIG&&window.PC_CONFIG.firebase&&window.PC_CONFIG.firebas
 const FB_VER='10.14.1';
 const AUTH_MOBILE=/iP(hone|ad|od)|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 /* ログインの窓口をサイトの中に置けるアドレス（functions/__ が動く Cloudflare Pages。2026/11/09 独自ドメイン game-kids.app を追加） */
-const AUTH_HOSTS=['game-kids.app','www.game-kids.app','pokechan-hub.pages.dev'];
+const AUTH_HOSTS=(window.PC_CONFIG&&Array.isArray(window.PC_CONFIG.authHosts)&&window.PC_CONFIG.authHosts)||['game-kids.app','www.game-kids.app','pokechan-hub.pages.dev'];   /* 試し公開は、組み立てで渡された試し用のアドレスだけ */
 const AUTH_SAMEORIGIN=AUTH_MOBILE&&AUTH_HOSTS.includes(location.hostname);
-const AUTH={fb:null,user:null,profile:undefined,ready:false,wait:null};
+/* gen＝ログインしている人が変わるたびに増える番号（G02）。通信の前後で変わっていたら、その答えは前の人のものとして捨てる */
+const AUTH={fb:null,user:null,profile:undefined,ready:false,wait:null,gen:0};
 async function fbLoad(){
   if(AUTH.fb)return AUTH.fb;
   if(!PCF)throw new Error('ログインは準備中です');
@@ -22,9 +23,11 @@ async function fbLoad(){
   const a=app.initializeApp(cfg);const auth=au.getAuth(a);auth.languageCode='ja';
   AUTH.redir=AUTH_SAMEORIGIN&&au.getRedirectResult?au.getRedirectResult(auth).catch(e=>{AUTH.redirectErr=e}):Promise.resolve();
   AUTH.fb={au,auth};
-  AUTH.wait=new Promise(res=>au.onAuthStateChanged(auth,u=>{const ch=(AUTH.user&&AUTH.user.uid)!==(u&&u.uid);AUTH.user=u;if(ch){AUTH.profile=u?undefined:null;refreshBrand();if(typeof aiAuthChanged==='function')aiAuthChanged(u&&u.uid)}if(u){if(ch)acOwner(u.uid);try{localStorage.setItem('pcin','1')}catch(e){}if(ch&&typeof teamSync==='function')setTimeout(()=>teamSync(true),0)}else if(ch){try{localStorage.removeItem('pcin')}catch(e){}}AUTH.ready=true;res();if(ch&&['account'].includes(keyOf(cur)))accountView()}));
+  AUTH.wait=new Promise(res=>au.onAuthStateChanged(auth,u=>{acAuthChanged(u);res()}));
   return AUTH.fb;
 }
+/* ログインしている人が変わった（起動・ログイン・ログアウト・別のアカウント）ときの処理。テストからも直接呼ぶ */
+function acAuthChanged(u){const ch=(AUTH.user&&AUTH.user.uid)!==(u&&u.uid);if(ch&&typeof pushOwnerSet==='function')pushOwnerSet(u?u.uid:'');if(ch&&typeof MEDIA_T!=='undefined')for(const k of Object.keys(MEDIA_T))delete MEDIA_T[k];AUTH.user=u;if(ch){AUTH.gen++;AUTH.profile=u?undefined:null;refreshBrand();if(typeof aiAuthChanged==='function')aiAuthChanged(u&&u.uid)}if(u){if(ch)acOwner(u.uid);try{localStorage.setItem('pcin','1')}catch(e){}if(ch&&typeof teamSync==='function')setTimeout(()=>teamSync(true),0)}else if(ch){try{localStorage.removeItem('pcin')}catch(e){}}AUTH.ready=true;if(ch&&['account'].includes(keyOf(cur)))accountView()}
 /* この端末のパーティ・お気に入り・戦術メモがだれのものか（localStorage pcowner＝ログインした人の uid。2026/11/12）。
    前と違う人がログインしたら、前の人のデータを新しい人のアカウントに送らないよう、端末の分を消してからサーバーの分を読む。
    まだだれのものでもない（ログインする前に作った）データは、はじめてログインした人のものにする（前と同じ） */
@@ -37,6 +40,7 @@ function acOwner(uid){
 async function acSignOut(){
   const ok=typeof userFlush==='function'?await userFlush():true;
   if(!ok&&!await askConfirm({title:'まだ保存できていない変更があります',text:'サーバーにつながりませんでした。このままログアウトすると、この端末で最後に変えたパーティ・お気に入り・戦術メモが消えることがあります。電波のよいところでもう一度お試しください。',ok:'ログアウトする'}))return false;
+  if(typeof pushDetach==='function')await Promise.race([pushDetach(),new Promise(r=>setTimeout(r,4000))]);
   const {au,auth}=AUTH.fb;await au.signOut(auth);
   acForget();
   return true;
@@ -48,15 +52,34 @@ function acForget(){
   try{localStorage.removeItem('pcowner');localStorage.removeItem('pcin')}catch(e){}
 }
 async function authFetch(path,body){
+  /* 呼んだ時点の人（user・gen）で最後まで通す。途中でログイン中の人が変わったら、答えは捨てる（stale）＝前の人のデータを今の人の画面・端末に入れない */
+  const g=AUTH.gen,u=AUTH.user;
+  const stale=()=>Object.assign(new Error('アカウントが切りかわりました'),{stale:true,status:0});
   const h={'Content-Type':'application/json'};
-  if(AUTH.user)h.Authorization='Bearer '+await AUTH.user.getIdToken();
+  if(u)h.Authorization='Bearer '+await u.getIdToken();
+  if(AUTH.gen!==g)throw stale();
   let r;try{r=await fetch(COMM_API+path,body?{method:'POST',headers:h,body:JSON.stringify(body)}:{headers:h})}catch(e){throw new Error('通信できませんでした。電波のよいところでもう一度試してください。')}
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'通信エラー'),{status:r.status});return j;
+  const j=await r.json().catch(()=>({}));
+  if(AUTH.gen!==g)throw stale();
+  if(!r.ok){if(r.status===403&&j.consent&&AUTH.profile){AUTH.profile.need_consent=true;setTimeout(()=>acConsent(),0)}throw Object.assign(new Error(j.error||'通信エラー'),{status:r.status,consent:!!j.consent})}return j;
+}
+/* 新しい版の利用規約・プライバシーポリシーへの同意（G10）。同意しないあいだは、見ることはできるが書きこめない（サーバーが断る） */
+let AC_CONSENT_OPEN=false;
+async function acConsent(){
+  if(AC_CONSENT_OPEN||!AUTH.user||!AUTH.profile||!AUTH.profile.need_consent)return false;AC_CONSENT_OPEN=true;
+  try{const yes=await askConfirm({title:'利用規約・プライバシーポリシーが新しくなりました',text:'変更点：AI による読み取りを、運営者が外部の会社の利用条件を確かめるまで止めていること、メッセージ・通知・運営者の操作の記録の扱い、保存の期間などを書き足しました。内容は「利用規約」「プライバシーポリシー」の画面で読めます。同意すると、投稿・メッセージなどを続けて使えます（同意しなくても、見ることはできます）。',ok:'同意する',danger:false});
+    if(!yes)return false;
+    const j=await authFetch('/api/me/consent',{ver:LEGAL_VER});AUTH.profile=j.user||AUTH.profile;toast('同意しました');return true}
+  catch(e){toast(e.message||'同意を送れませんでした');return false}finally{AC_CONSENT_OPEN=false}
 }
 async function loadProfile(force){
   if(!AUTH.user){AUTH.profile=null;refreshBrand();return null}
   if(AUTH.profile!==undefined&&!force)return AUTH.profile;
-  const j=await authFetch('/api/me');AUTH.profile=j.user||null;AUTH.email=j.email||AUTH.user.email;refreshBrand();return AUTH.profile;
+  const j=await authFetch('/api/me');AUTH.profile=j.user||null;AUTH.email=j.email||AUTH.user.email;AUTH.deleted=!!j.deleted;
+  /* 前にアカウントを削除した（サイトのデータは消えた）が、ログインの記録だけ残っている人に知らせる（G02） */
+  if(j.user&&j.user.need_consent)setTimeout(()=>acConsent(),0);
+  if(j.deleted&&!AUTH.delNoted){AUTH.delNoted=true;toast('このアカウントのデータは削除済みです。ログインの記録だけが残っています。続けて使うときは、プロフィールを作り直してください')}
+  refreshBrand();return AUTH.profile;
 }
 const authErr=e=>{const c=e&&e.code||'';return({
   'auth/popup-closed-by-user':'ログインの画面が閉じられました。','auth/cancelled-popup-request':'ログインの画面が閉じられました。',
@@ -77,9 +100,10 @@ async function finishEmailLink(){
   history.replaceState(null,'',location.pathname+'#/account');
   return true;
 }
-function askText(title,label){
+/* o：{type,value,max}（はじめはメールの欄＝前と同じ） */
+function askText(title,label,o2={}){
   return new Promise(res=>{const o=document.createElement('div');o.className='psheet';
-    o.innerHTML=`<div class="psheet-bg"></div><div class="psheet-p" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="cform" style="padding:0"><label>${esc(label)}<input type="email" id="ask-v" autocomplete="email"></label></div><button class="psheet-o" id="ask-ok">決定</button><button class="psheet-x">やめる</button></div>`;
+    o.innerHTML=`<div class="psheet-bg"></div><div class="psheet-p" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="cform" style="padding:0"><label>${esc(label)}${o2.type==='text'?`<input type="text" id="ask-v" autocomplete="off" maxlength="${o2.max||200}" value="${esc(o2.value||'')}">`:'<input type="email" id="ask-v" autocomplete="email">'}</label></div><button class="psheet-o" id="ask-ok">決定</button><button class="psheet-x">やめる</button></div>`;
     document.body.appendChild(o);requestAnimationFrame(()=>o.classList.add('on'));
     const done=v=>{o.classList.remove('on');setTimeout(()=>o.remove(),180);res(v)};
     o.querySelector('.psheet-bg').onclick=()=>done(null);o.querySelector('.psheet-x').onclick=()=>done(null);
@@ -152,7 +176,10 @@ async function accountView(){
     <section class="sm-sec ac2-sec" aria-label="プライバシーと安全"><h3 class="sm-sh">プライバシーと安全</h3>
       <label class="dr-row pv-row ac2-pv">${drRowIn(I.lock,'アカウントを非公開にする（鍵垢）','許可したユーザーのみに投稿とメッセージを公開します',`<input type="checkbox" class="pv-sw" data-priv${prof.private?' checked':''} role="switch" aria-checked="${!!prof.private}" aria-label="アカウントを非公開にする">`)}</label>
       <button class="dr-row" data-ac2="dm">${drRowIn(I.mail,'メッセージ設定','',`<span class="dr-rv" id="ac2-dmv">${acDmTxt()}</span>${drChev()}`)}</button>
-      ${drLink('#/requests',I.user,'フォローのリクエスト')}</section>
+      <label class="dr-row pv-row ac2-pp">${drRowIn(I.bell||I.mail,'通知にメッセージの中身を出す','オフにすると、スマホの通知は「メッセージが届きました」だけになります（ロック画面で見えないように）',`<input type="checkbox" class="pv-sw" data-ppv${prof.push_preview!==false?' checked':''} role="switch" aria-checked="${prof.push_preview!==false}" aria-label="通知にメッセージの中身を出す">`)}</label>
+      <label class="dr-row pv-row ac2-rc">${drRowIn(I.mail,'既読を表示する','オンにした人どうしの1対1のメッセージで、相手が読んだかを表示します',`<input type="checkbox" class="pv-sw" data-rcpt${prof.dm_receipts?' checked':''} role="switch" aria-checked="${!!prof.dm_receipts}" aria-label="既読を表示する">`)}</label>
+      ${drLink('#/requests',I.user,'フォローのリクエスト')}
+      ${drLink('#/relations',I.user,'ミュートとブロック')}</section>
     <section class="sm-sec ac2-sec" aria-label="表示"><h3 class="sm-sh">表示</h3>
       <button class="dr-row" data-ac2="disp">${drRowIn(I.palette,'表示・テーマ','',`<span class="dr-rv" id="ac2-dsv">${acDispTxt()}</span>${drChev()}`)}</button></section>
     <section class="sm-sec ac2-sec ac2-end" aria-label="ログアウト">
@@ -170,6 +197,16 @@ async function accountView(){
     try{await authFetch('/api/me/private',{on});if(AUTH.profile)AUTH.profile.private=on;if(typeof haptic==='function')haptic();
       pv.setAttribute('aria-checked',String(on));document.getElementById('ac2-lk').hidden=!on;toast(on?'アカウントを非公開にしました':'アカウントを公開しました')}
     catch(e){pv.checked=!on;toast(e.message)}finally{pv.disabled=false}};
+  /* 通知に中身を出す（2026/12/01） */
+  const pp=V.querySelector('.ac2-pp [data-ppv]');
+  if(pp)pp.onchange=async()=>{const on=pp.checked;pp.disabled=true;
+    try{await authFetch('/api/me/pushpreview',{on});if(AUTH.profile)AUTH.profile.push_preview=on;pp.setAttribute('aria-checked',String(on));toast(on?'通知にメッセージの中身を出します':'通知にメッセージの中身を出しません')}
+    catch(e){pp.checked=!on;toast(e.message)}finally{pp.disabled=false}};
+  /* 既読を表示する（2026/12/01）：はじめはオフ。オフなら相手の既読も見えない */
+  const rc=V.querySelector('.ac2-rc [data-rcpt]');
+  if(rc)rc.onchange=async()=>{const on=rc.checked;rc.disabled=true;
+    try{await authFetch('/api/me/dmreceipts',{on});if(AUTH.profile)AUTH.profile.dm_receipts=on;rc.setAttribute('aria-checked',String(on));toast(on?'既読を表示します':'既読を表示しません')}
+    catch(e){rc.checked=!on;toast(e.message)}finally{rc.disabled=false}};
   document.getElementById('ac-out').onclick=async()=>{if(!await askConfirm({title:'ログアウトしますか？',text:'もう一度ログインすれば、パーティや投稿はそのまま使えます。',ok:'ログアウト'}))return;if(await acSignOut())toast('ログアウトしました')};
   document.getElementById('ac-del').onclick=async()=>{
     const v=await askText(`削除すると元に戻せません。確認のため、ユーザーID（${prof.handle}）を入れてください`,'ユーザーID');

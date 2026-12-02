@@ -1,4 +1,8 @@
 /* ===================== 共通パーツ ===================== */
+/* 端末に保存できなかったとき（空き容量が足りない・プライベートブラウズ等、2026/12/01 監査）：黙って失敗しないよう知らせる（30秒に1回まで） */
+let STORE_WARN_AT=0;
+function storeWarn(){const t=Date.now();if(t-STORE_WARN_AT<3e4)return;STORE_WARN_AT=t;
+  try{toast('この端末に保存できませんでした（空き容量が足りないか、保存が止められています）。ログインしていればサーバーには保存されます')}catch(e){}}
 const AXO=[0,1,2,5,4,3];
 const polar=(k,r)=>{const a=-Math.PI/2+k*Math.PI/3;return[Math.cos(a)*r,Math.sin(a)*r]};
 let _u=0;

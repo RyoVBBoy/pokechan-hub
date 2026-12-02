@@ -13,8 +13,10 @@ function adminView(){
   /* 管理用の合言葉は、画面（タブ）を閉じると消える場所に置く（2026/11/05 セキュリティ対策：端末にずっと残さない）。前の保存場所からは移して消す */
   const tok=(()=>{try{const old=localStorage.getItem('pcadmin');if(old){sessionStorage.setItem('pcadmin',old);localStorage.removeItem('pcadmin')}return sessionStorage.getItem('pcadmin')||''}catch(e){return''}})();
   const kindJa={post:'書き込み',note:'タイムライン',thread:'スレッド',lobby:'対戦募集'};
-  const aget=async path=>{const r=await fetch(COMM_API+path,{headers:{'X-Admin-Token':tok}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'通信エラー');return j};
-  const apost=async(path,body)=>{const r=await fetch(COMM_API+path,{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Token':tok},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'通信エラー');return j};
+  /* 個人のログイン（ADMIN_UIDS＋2段階認証）が使えるときは、ログイン中の ID トークンも送る（G06）。合言葉は、あれば前のとおり */
+  const aHead=async(h={})=>{const o={...h};if(tok)o['X-Admin-Token']=tok;try{if(typeof AUTH!=='undefined'&&AUTH.user)o.Authorization='Bearer '+await AUTH.user.getIdToken()}catch(e){}return o};
+  const aget=async path=>{const r=await fetch(COMM_API+path,{headers:await aHead()});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'通信エラー');return j};
+  const apost=async(path,body)=>{const r=await fetch(COMM_API+path,{method:'POST',headers:await aHead({'Content-Type':'application/json'}),body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'通信エラー');return j};
   V.innerHTML=`<div id="adm-root">
   <p class="note" style="padding-top:14px">通報された書き込みの確認と削除ができます。サーバーに設定した<b>管理用の合言葉（ADMIN_TOKEN）</b>を入れてください。アプリや背面タップ用の合言葉（APP_TOKEN）では入れません。合言葉はこの端末にだけ保存されます。</p>
   <div class="cform" style="padding:0 16px"><label>管理用の合言葉<input type="password" id="adm-tok" value="${esc(tok)}" autocomplete="off"></label></div>
@@ -45,7 +47,7 @@ function adminView(){
         const j=await aget('/api/admin/reports');
         el.innerHTML=j.reports.length?j.reports.map(r=>`<div class="lcard">
           <div class="lcard-h"><span class="atag ${r.n>=3?'on':''}">${kindJa[r.kind]||r.kind}</span><b>通報 ${r.n}件</b><span class="lt">${ago(r.last)}</span></div>
-          <div class="lcm" style="white-space:pre-wrap">${r.content==null?'（見つかりません）':esc(r.content)}</div>${admMedia(r.media)}
+          <div class="lcm" style="white-space:pre-wrap" id="ev-${r.kind}-${r.target}">${r.content==null?'（見つかりません）':esc(r.content)}</div>${r.kind==='dm'?`<div class="btns" style="padding:4px 0 0"><button class="btn btn-s" data-ev="${r.target}">本文を開く（記録が残ります）</button></div>`:''}${admMedia(r.media)}
           ${r.media_hidden?'<div class="lmeta"><b style="color:var(--w2)">画像は確認待ち（「問題なし」か「元に戻す」で表示に戻ります）</b></div>':''}
           <div class="lmeta">理由：${esc(r.reasons||'')}　ID:${esc(r.aid||'')}　${r.hidden?'<b style="color:var(--w2)">非表示中</b>':'表示中'}</div>
           <div class="btns" style="padding:8px 0 0;flex-wrap:wrap">
@@ -207,6 +209,7 @@ function adminView(){
       el.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.res.split(':');act(()=>apost('/api/admin/delete',{kind:k,id:+i,restore:true}),'元に戻しました')});
       el.querySelectorAll('[data-ban]').forEach(b=>b.onclick=async()=>{const h=b.dataset.ban;if(await askConfirm({title:`@${h} を停止しますか？`,text:'投稿とプロフィールが表示されなくなり、書き込みもできなくなります。あとで解除できます。',ok:'停止する'}))act(()=>apost('/api/admin/ban',{handle:h}),'停止しました')});
       el.querySelectorAll('[data-unban]').forEach(b=>b.onclick=()=>act(()=>apost('/api/admin/ban',{handle:b.dataset.unban,on:false}),'停止を解除しました'));
+      el.querySelectorAll('[data-ev]').forEach(b=>b.onclick=async()=>{b.disabled=true;try{const j=await aget('/api/admin/reports/evidence?target='+encodeURIComponent(b.dataset.ev));const box=document.getElementById('ev-dm-'+b.dataset.ev);if(j&&j.message&&box)box.textContent=(j.message.from?j.message.from+'：':'')+j.message.body;else toast('本文を開けませんでした')}catch(e){toast('本文を開けませんでした')}b.disabled=false});
       el.querySelectorAll('[data-dis]').forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.dis.split(':');act(()=>apost('/api/admin/dismiss',{kind:k,id:+i}),'通報を消しました')});
     }catch(e){el.innerHTML=`<div class="bnote" style="margin:12px 16px">${esc(e.message)}</div>`}
   };

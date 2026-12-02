@@ -95,7 +95,7 @@ async function ladderApi(req,env,db,path,u,body,now,isAdmin){
     return J({seasons:r.results});
   }
   const me=fbPid(env)?await authOf(req,env).catch(()=>null):null;
-  const meRow=me?await db.prepare(`SELECT uid,handle,name,banned FROM users WHERE uid=?`).bind(me.uid).first():null;
+  const meRow=me?await db.prepare(`SELECT uid,handle,name,banned,agree_ver FROM users WHERE uid=?`).bind(me.uid).first():null;
   const meUid=meRow&&!meRow.banned?meRow.uid:'';
   /* そのシーズンのパーティと、よく使われたポケモン */
   if((m=path.match(/^\/api\/seasons\/(\d+)\/teams$/))&&req.method==='GET'){
@@ -125,6 +125,7 @@ async function ladderApi(req,env,db,path,u,body,now,isAdmin){
     if(!me)return J({error:'ログインしてください。'},401);
     if(!meRow)return J({error:'先にプロフィールを作ってください。'},403);
     if(meRow.banned)return J({error:'このアカウントは利用を停止しています。'},403);
+    if(!consentOk(meRow))return consentNeed();
     const s=await db.prepare(`SELECT id FROM seasons WHERE id=?`).bind(+m[1]).first();if(!s)return J({error:'シーズンが見つかりません。'},404);
     const fmt=body.fmt==='double'?'double':'single',team=ladderTeam(body.team);
     if(!team)return J({error:'パーティ（1〜6匹）を選んでください。'},400);

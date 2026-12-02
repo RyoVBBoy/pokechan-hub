@@ -52,23 +52,62 @@ async function cleanup(db){
   ]);
 }
 const J=(o,st=200)=>new Response(JSON.stringify(o),{status:st,headers:{...CORS,'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
+/* ===== 管理者の確かめ（G06） =====
+   ・個人のログイン：Firebase の ID トークン（1時間）の uid が ADMIN_UIDS（カンマ区切り）にあり、2段階認証つき（sign_in_second_factor）のとき。
+     ADMIN_UIDS から外せば、すぐに使えなくなる（取り消し）。重い操作は直近5分以内のログイン（auth_time）が要る
+   ・共有の合言葉（ADMIN_TOKEN、12文字以上）：前からの方法。ADMIN_REQUIRE_PERSONAL=1 にすると使えなくなる（本番で個人のログインが整ったら）
+   ・間違いの総当たり止め：同じ接続元から共有の合言葉を1時間に8回まちがえると、その接続元だけ1時間止める（個人のログインは止めない＝ほかの人に管理者が締め出されない）
+   ・どの道でも、管理者の操作は admin_log に「だれが・いつ・何を」だけ残す（本文・画像は残さない） */
+async function adminAuth(req,env,db,ip,now,path){
+  const A={ok:false,blocked:false,mfaNeeded:false,via:'',who:'',recent:false};
+  const uids=String(env.ADMIN_UIDS||'').split(',').map(x=>x.trim()).filter(Boolean);
+  const bearer=/^Bearer\s/i.test(req.headers.get('authorization')||'');
+  if(uids.length&&bearer&&typeof authOf==='function'&&fbPid(env)){
+    const me=await authOf(req,env);
+    if(me&&uids.includes(me.uid)){
+      /* 2段階認証は外せない（G06・2026/12/02：前は ADMIN_MFA_REQUIRED=0 で外せた。設定のまちがいで弱くならないように） */
+      if(!me.mfa)A.mfaNeeded=true;
+      else{A.ok=true;A.via='uid';A.who='uid:'+me.uid;A.recent=!!me.authTime&&(now/1000-me.authTime)<=300;return A}
+    }
+  }
+  const adminTok=req.headers.get('x-admin-token')||'';
+  if(env.ADMIN_REQUIRE_PERSONAL==='1'||(!adminTok&&!path.startsWith('/api/admin')))return A;
+  const who=(await sha(ip+'|adm|'+(env.ADMIN_TOKEN||'')+'|'+(env.APP_TOKEN||''))).slice(0,24);
+  await db.prepare(`CREATE TABLE IF NOT EXISTS sec_fail(who TEXT,at INTEGER)`).run();
+  const f=await db.prepare(`SELECT COUNT(*) AS n FROM sec_fail WHERE who=? AND at>?`).bind(who,now-3600e3).first();
+  if(f&&f.n>=8){A.blocked=true;return A}
+  const good=!!env.ADMIN_TOKEN&&String(env.ADMIN_TOKEN).length>=12&&adminTok.length===String(env.ADMIN_TOKEN).length&&await sha(adminTok)===await sha(String(env.ADMIN_TOKEN));
+  if(good){A.ok=true;A.via='legacy';A.who=who.slice(0,16);return A}
+  if(adminTok){await db.prepare(`INSERT INTO sec_fail(who,at) VALUES(?,?)`).bind(who,now).run();
+    if(Math.random()<.05)await db.prepare(`DELETE FROM sec_fail WHERE at<?`).bind(now-864e5).run()}
+  return A;
+}
+async function admLog(db,A,now,action,target,detail){
+  try{await tipsInit(db);await db.prepare(`INSERT INTO admin_log(at,action,target,detail,who) VALUES(?,?,?,?,?)`).bind(now,String(action).slice(0,60),target||0,String(detail||'').slice(0,200),A.who||'?').run()}catch(e){}
+}
+
+/* サーバーの版（G10）：build は worker/build.py が中身から作る印、api はこの版の API の段階（サイトの API_MIN 以上が要る） */
+const WORKER_BUILD='__WORKER_BUILD__',WORKER_API=3;
 async function api(req,env,u,ctx){
   const path=u.pathname.replace(/\/+$/,'');
+  if(path==='/api/version'&&req.method==='GET')return J({build:WORKER_BUILD,api:WORKER_API,target:WORKER_TARGET});
   if(path===AI_ADMIN_PREVIEW_PATH&&!AI_ADMIN_PREVIEW_ORIGINS.has(req.headers.get('origin')))return AE(403,'origin_forbidden');
   if(!env.DB)return J({error:'掲示板はまだ準備中です。'},503);
   const db=env.DB;await dbInit(db);await socialInit(db);await mediaInit(db);
   const ip=req.headers.get('cf-connecting-ip')||'0.0.0.0',now=Date.now();
-  /* 管理者は ADMIN_TOKEN（利用者に配る APP_TOKEN とは別）。未設定なら管理機能は使えない */
-  const adminTok=req.headers.get('x-admin-token')||'';
-  let isAdmin=!!env.ADMIN_TOKEN&&String(env.ADMIN_TOKEN).length>=12&&adminTok.length===String(env.ADMIN_TOKEN).length&&await sha(adminTok)===await sha(String(env.ADMIN_TOKEN));
-  /* 管理用の合言葉の総当たりを止める（2026/11/05 セキュリティ対策）：同じ接続元から1時間に8回まちがえると、1時間は正しい合言葉でも管理機能を使えない */
-  if(adminTok||path.startsWith('/api/admin')){
-    const who=(await sha(ip+'|adm|'+(env.ADMIN_TOKEN||'')+'|'+(env.APP_TOKEN||''))).slice(0,24);
-    await db.prepare(`CREATE TABLE IF NOT EXISTS sec_fail(who TEXT,at INTEGER)`).run();
-    const f=await db.prepare(`SELECT COUNT(*) AS n FROM sec_fail WHERE who=? AND at>?`).bind(who,now-3600e3).first();
-    if(f&&f.n>=8){if(path.startsWith('/api/admin'))return J({error:'管理用の合言葉を何度もまちがえたため、1時間止めています。'},429);isAdmin=false}
-    else if(adminTok&&!isAdmin){await db.prepare(`INSERT INTO sec_fail(who,at) VALUES(?,?)`).bind(who,now).run();
-      if(Math.random()<.05)await db.prepare(`DELETE FROM sec_fail WHERE at<?`).bind(now-864e5).run()}
+  /* 管理者の確かめ（G06）：画像（/m/）も同じ関数を通る。個人のログイン（ADMIN_UIDS＋2段階認証）か、共有の合言葉（ADMIN_TOKEN。ADMIN_REQUIRE_PERSONAL=1 なら使えない） */
+  const A=await adminAuth(req,env,db,ip,now,path);
+  let isAdmin=A.ok;
+  if(path.startsWith('/api/admin')){
+    if(A.blocked)return J({error:'管理用の合言葉を何度もまちがえたため、1時間止めています。'},429);
+    if(A.mfaNeeded)return J({error:'管理者のログインには2段階認証が必要です。Firebase でこのアカウントの2段階認証を有効にして、入りなおしてください。',mfa:true},403);
+    if(isAdmin){
+      /* 重い操作（POST）は、個人のログインでは直近5分以内のログインのときだけ。共有の合言葉で通したことも記録に残る */
+      if(req.method==='POST'&&A.via==='uid'&&!A.recent)return J({error:'重要な操作です。もう一度ログインしなおしてください。',reauth:true},401);
+      if(req.method==='POST'&&env.ADMIN_REQUIRE_PERSONAL==='1'&&A.via!=='uid')return J({error:'個人の管理者ログインが必要です。'},401);
+      if(req.method==='POST'&&!/^\/api\/admin\/tips/.test(path))await admLog(db,A,now,path.replace(/^\/api\/admin\//,''),0,'')}
+  /* 管理者の操作（記事の集め直し・お知らせの確認など）で AI を呼ぶときも、1回の操作ごとに数える（G05） */
+  if(isAdmin)env=aiCtx(env,'operator');
   }
   if(path===AI_ADMIN_PREVIEW_PATH)return aiAdminPreview(req,db,env,isAdmin);
   /* 画像は JSON ではなく中身そのものを受け取るので、先に分ける（media.js） */
@@ -182,14 +221,29 @@ async function api(req,env,u,ctx){
   if(path==='/api/reasons')return J({reasons:REASONS});
   if(path==='/api/admin/reports'&&req.method==='GET'){
     if(!isAdmin)return J({error:!env.ADMIN_TOKEN?'管理用の合言葉（ADMIN_TOKEN）がサーバーに設定されていません。':String(env.ADMIN_TOKEN).length<12?'サーバーの ADMIN_TOKEN を12文字以上にしてください。':'管理用の合言葉が違います。'},401);
+    await dmInit(db); /* 通報されたメッセージの本文を読むため、表があることを確かめる */
     const r=await db.prepare(`SELECT r.kind,r.target,COUNT(*) AS n,MAX(r.created_at) AS last,GROUP_CONCAT(r.reason,' / ') AS reasons,
-      CASE r.kind WHEN 'post' THEN (SELECT body FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT body FROM notes WHERE id=r.target) WHEN 'thread' THEN (SELECT title FROM threads WHERE id=r.target) ELSE (SELECT COALESCE(comment,'')||'（あいことば '||pass||'）' FROM lobby WHERE id=r.target) END AS content,
+      CASE r.kind WHEN 'post' THEN (SELECT body FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT body FROM notes WHERE id=r.target) WHEN 'dm' THEN (SELECT '［通報されたメッセージ１件。本文は「本文を開く」で見られます（開くと記録が残ります）］' FROM dm_msgs WHERE id=r.target) WHEN 'thread' THEN (SELECT title FROM threads WHERE id=r.target) ELSE (SELECT COALESCE(comment,'')||'（あいことば '||pass||'）' FROM lobby WHERE id=r.target) END AS content,
       CASE r.kind WHEN 'post' THEN (SELECT hidden FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT hidden FROM notes WHERE id=r.target) WHEN 'thread' THEN (SELECT hidden FROM threads WHERE id=r.target) ELSE (SELECT hidden FROM lobby WHERE id=r.target) END AS hidden,
       CASE r.kind WHEN 'note' THEN (SELECT media FROM notes WHERE id=r.target) ELSE NULL END AS media,CASE r.kind WHEN 'note' THEN (SELECT media_hidden FROM notes WHERE id=r.target) ELSE 0 END AS media_hidden,
       CASE r.kind WHEN 'post' THEN (SELECT thread_id FROM posts WHERE id=r.target) WHEN 'thread' THEN r.target ELSE NULL END AS thread_id,
-      CASE r.kind WHEN 'post' THEN (SELECT aid FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT '@'||u.handle FROM notes n JOIN users u ON u.uid=n.uid WHERE n.id=r.target) WHEN 'thread' THEN (SELECT aid FROM threads WHERE id=r.target) ELSE (SELECT aid FROM lobby WHERE id=r.target) END AS aid
+      CASE r.kind WHEN 'post' THEN (SELECT aid FROM posts WHERE id=r.target) WHEN 'note' THEN (SELECT '@'||u.handle FROM notes n JOIN users u ON u.uid=n.uid WHERE n.id=r.target) WHEN 'dm' THEN (SELECT '@'||u.handle FROM dm_msgs x JOIN users u ON u.uid=x.uid WHERE x.id=r.target) WHEN 'thread' THEN (SELECT aid FROM threads WHERE id=r.target) ELSE (SELECT aid FROM lobby WHERE id=r.target) END AS aid
       FROM reports r GROUP BY r.kind,r.target ORDER BY last DESC LIMIT 100`).all();
     return J({reports:r.results});
+  }
+  /* 通報されたメッセージの本文（G06）：通報が出ている1件だけ。ふつうのメッセージは、ここから読めない。開いたことは admin_log に残す（本文は残さない） */
+  if(path==='/api/admin/reports/evidence'&&req.method==='GET'){
+    if(!isAdmin)return J({error:'管理用の合言葉が違います。'},401);
+    await dmInit(db);
+    const id=+(u.searchParams.get('target')||0);
+    const rep=id&&await db.prepare(`SELECT COUNT(*) AS n FROM reports WHERE kind='dm' AND target=?`).bind(id).first();
+    if(!rep||!rep.n)return J({error:'通報されたメッセージが見つかりません。'},404);
+    let m=await db.prepare(`SELECT x.id,x.conv_id,x.body,x.created_at,x.att,u.handle FROM dm_msgs x LEFT JOIN users u ON u.uid=x.uid WHERE x.id=?`).bind(id).first();
+    /* 送った人が消していたら、通報のときに残した写し（90日）から（G03） */
+    if(!m){await dmEvidenceInit(db);const e=await db.prepare(`SELECT msg_id AS id,conv_id,body,created_at,att,handle FROM dm_evidence WHERE msg_id=?`).bind(id).first();if(e)m={...e,kept:true}}
+    if(!m)return J({error:'このメッセージはもう消えています。'},404);
+    await admLog(db,A,now,'dm_evidence',id,'conv '+m.conv_id);
+    return J({message:{id:m.id,body:m.body,created_at:m.created_at,from:'@'+(m.handle||'?'),att:!!m.att,...(m.kept?{kept:true}:{})}});
   }
   if(path==='/api/admin/recent'&&req.method==='GET'){
     if(!isAdmin)return J({error:!env.ADMIN_TOKEN?'管理用の合言葉（ADMIN_TOKEN）がサーバーに設定されていません。':String(env.ADMIN_TOKEN).length<12?'サーバーの ADMIN_TOKEN を12文字以上にしてください。':'管理用の合言葉が違います。'},401);
@@ -201,6 +255,8 @@ async function api(req,env,u,ctx){
   if(path==='/api/admin/dismiss'&&req.method==='POST'){
     if(!isAdmin)return J({error:!env.ADMIN_TOKEN?'管理用の合言葉（ADMIN_TOKEN）がサーバーに設定されていません。':String(env.ADMIN_TOKEN).length<12?'サーバーの ADMIN_TOKEN を12文字以上にしてください。':'管理用の合言葉が違います。'},401);
     await db.prepare(`DELETE FROM reports WHERE kind=? AND target=?`).bind(String(body.kind),+body.id).run();
+    /* 通報を片づけたら、残した写しも消す（G03） */
+    if(String(body.kind)==='dm'){try{await db.prepare(`DELETE FROM dm_evidence WHERE msg_id=?`).bind(+body.id).run()}catch(e){}}
     if(body.kind==='note')await db.prepare(`UPDATE notes SET media_hidden=0 WHERE id=?`).bind(+body.id).run();
     return J({ok:true});
   }

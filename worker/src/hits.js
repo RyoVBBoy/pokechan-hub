@@ -26,8 +26,18 @@ async function hitsApi(req,env,db,path,now,isAdmin){
       await db.prepare(`INSERT INTO page_hits(day,k,n) VALUES(?,?,1) ON CONFLICT(day,k) DO UPDATE SET n=n+1`).bind(hitDay(now),'e:'+b.e).run();
       return new Response(null,{status:204});
     }
+    /* 実際の利用者の速さ（2026/12/02）：{w:{l,i,c}} の3つの段階（g・n・p）だけ。ほかの項目つき・知らない値は400。人・画面は数えない */
+    if(b&&b.w!==undefined){
+      const w=b.w,ks=w&&typeof w==='object'&&!Array.isArray(w)?Object.keys(w):null;
+      if(!ks||!ks.length||Object.keys(b).length!==1||ks.some(x=>!['l','i','c'].includes(x)||!['g','n','p'].includes(w[x])))return new Response(null,{status:400});
+      await hitsInit(db);
+      await db.batch(ks.map(x=>db.prepare(`INSERT INTO page_hits(day,k,n) VALUES(?,?,1) ON CONFLICT(day,k) DO UPDATE SET n=n+1`).bind(hitDay(now),'w:'+x+':'+w[x])));
+      return new Response(null,{status:204});
+    }
     const k=String(b.k||'').slice(0,24);if(!/^[a-z0-9_-]{0,24}$/.test(k))return new Response(null,{status:204});
     await hitsInit(db);const day=hitDay(now),keys=['p:'+(k||'home')];
+    /* ゲームごとの表示の合計（2026/12/01）：知っているゲームだけ。前の数え方（p:画面）は変えない */
+    if(typeof b.g==='string'&&(b.g==='pokechamp'||(env&&env.GK_TEST_GAME==='1'&&b.g==='testgame')))keys.push('g:'+b.g);
     if(b.v){keys.push('_visit');if(b.d==='pc'||b.d==='sp')keys.push('d:'+b.d);if(['search','social','direct','other'].includes(b.r))keys.push('r:'+b.r)}
     await db.batch(keys.map(x=>db.prepare(`INSERT INTO page_hits(day,k,n) VALUES(?,?,1) ON CONFLICT(day,k) DO UPDATE SET n=n+1`).bind(day,x)));
     return new Response(null,{status:204});
