@@ -108,3 +108,15 @@ export function requiredMonthlyGrowth(options={},annualTarget=10000000){
   }
   return null;
 }
+
+// Hypothetical AI cost sensitivity at fixed membership and price; not a usage forecast.
+export function aiCostSensitivity(options={},costs=[0,30,60,120,240],annualTarget=10000000){
+  if(!Array.isArray(costs)||costs.length===0||costs.length>20||new Set(costs).size!==costs.length||!costs.every(v=>Number.isFinite(v)&&v>=0))throw new RangeError('Invalid AI cost grid');
+  if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
+  scenario(options);
+  return costs.map(aiPerMember=>{
+    const opts={...options,aiPerMember};
+    const result=scenario(opts);
+    return {aiPerMember,monthlyProfit:result.monthlyProfit,annualizedProfit:result.annualizedProfit,breakEvenMembers:requiredMembers(opts,0),targetMembers:requiredMembers(opts,annualTarget),targetMonthlyGrowth:requiredMonthlyGrowth(opts,annualTarget)};
+  });
+}
