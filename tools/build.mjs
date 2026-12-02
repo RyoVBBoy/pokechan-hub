@@ -60,7 +60,7 @@ if (fs.existsSync(ST)) for (const f of fs.readdirSync(ST)) fs.copyFileSync(path.
     const ver = hash(jsName + cssName + fs.readFileSync(path.join(DIST, 'index.html'), 'utf8'));
     const t = fs.readFileSync(swp, 'utf8');
     if (!t.includes('__SW_VER__') || !t.includes('__SW_SHELL__')) throw new Error('sw.js に __SW_VER__ / __SW_SHELL__ がありません');
-    fs.writeFileSync(swp, t.replace('__SW_VER__', ver).replace('__SW_SHELL__', JSON.stringify(shellFiles)));
+    fs.writeFileSync(swp, t.replaceAll('__SW_VER__', ver).replaceAll('__SW_SHELL__', JSON.stringify(shellFiles)));
   }}
 
 // _headers（Cloudflare Pages）：キャッシュ＋セキュリティの決まり（2026/11/05 セキュリティ対策）

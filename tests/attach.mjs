@@ -48,6 +48,8 @@ for(const [lab,a] of bad){const [s]=await post({body:'x',att:a});ok(s===400,'だ
   const [s,j]=await post({body:'余計なもの',att:extra});const a=(await raw('/api/notes/'+j.id,{}))[1].note.att;
   ok(s===200&&!JSON.stringify(a).includes('script')&&!JSON.stringify(a).includes('hack')&&a.data.mons[0].set.ab===null,'知らない項目・おかしな文字は捨てる '+JSON.stringify(a))}
 /* 3. メッセージ：添付だけで送れる・一覧の最後の文・ブロックでは中身を返さない */
+/* 受け取る人が送る人をフォロー（フォローしていない人からはリクエストに入るため） */
+await raw('/api/follow',{method:'POST',auth:TK.bob,body:{handle:'alice'}});await raw('/api/follow',{method:'POST',auth:TK.carol,body:{handle:'alice'}});
 {const [s,j]=await raw('/api/dm/send',{method:'POST',auth:TK.alice,body:{to:'bob',body:'',att:team}});ok(s===200&&j.msg.att&&j.msg.att.kind==='team','添付だけのメッセージ');
   const m=(await raw('/api/dm/with/alice',{auth:TK.bob}))[1].msgs.find(x=>x.id===j.msg.id);ok(m&&JSON.stringify(m.att)===JSON.stringify(team),'相手に添付が届く');
   const c=(await raw('/api/dm?kind=dm',{auth:TK.bob}))[1].convs[0];ok(c.last==='（ゲームのデータを送りました）','一覧の最後の文 '+c.last);

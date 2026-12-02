@@ -4,7 +4,7 @@
    ・名前に版の印が入った部品（assets/app.<印>.js 等）は保存を先に使う（中身が変わらないため）
    ・API（サーバー）・画像（/m/）・ほかのサイト・ログイン（/__/）は保存しない（送り先の確かめ・個人の中身を端末に残さない）
    ・新しい版を入れたら、前の版の保存を消す
-   __SW_VER__・__SW_SHELL__ は tools/build.mjs が入れる */
+   版の印と部品の一覧は tools/build.mjs が下の2つの印に入れる */
 const SW_VER='__SW_VER__',SW_SHELL=__SW_SHELL__,SW_CACHE='gk-shell-'+SW_VER;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SW_CACHE).then(c=>c.addAll(SW_SHELL)).catch(()=>{}).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('gk-shell-')&&k!==SW_CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

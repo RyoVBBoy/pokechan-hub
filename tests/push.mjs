@@ -64,6 +64,8 @@ r=await call('/api/me/push/test',{method:'POST',tok:A,body:{}});expect('通知�
 /* メッセージの通知（2026/12/01）：中身を出す・出さない設定、ミュート・ブロックでは送らない */
 {const dec=m=>{try{return JSON.parse(ece.decrypt(Buffer.from(m.o.body),{version:'aes128gcm',privateKey:ua,authSecret}).toString())}catch(e){return null}};
   await call('/api/me/push',{method:'POST',tok:A,body:sub});
+  /* アリスがボブをフォロー（フォローしていない人からの最初のメッセージはリクエストになり、通知に中身を出さないため。2026/12/01） */
+  await call('/api/follow',{method:'POST',tok:A,body:{handle:'bob'}});
   let k=sent.length;await call('/api/dm/send',{method:'POST',tok:B,body:{to:'alice',body:'ひみつのメッセージです'}});
   let p=sent.length>k&&dec(sent[sent.length-1]);expect('メッセージの通知（はじめは中身を出す）',p&&p.body.includes('ひみつ')&&p.title.includes('ボブ'),p);
   r=await call('/api/me/pushpreview',{method:'POST',tok:A,body:{on:false}});expect('中身を出さない設定',r[0]===200&&r[1].push_preview===false,r);
