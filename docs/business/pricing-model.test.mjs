@@ -92,3 +92,13 @@ for(const price of [300,390,480,500])for(const members of [0,100,2500]){
 assert.equal(requiredMonthlyGrowth({members:10000}),0);
 assert.equal(requiredMonthlyGrowth({price:300,aiPerMember:300}),null);
 assert.throws(()=>requiredMonthlyGrowth({},-1),RangeError);
+
+// Price comparisons distinguish cumulative first-year growth from annualized membership.
+for(const row of grid){
+  const opts={...gridOptions,price:row.price};
+  assert.equal(row.targetMonthlyGrowth,requiredMonthlyGrowth(opts));
+  const total=g=>annualTrajectory(Array.from({length:12},(_,i)=>({...opts,members:opts.members+i*g}))).cumulativeProfit;
+  assert.ok(total(row.targetMonthlyGrowth)>=10000000);
+  if(row.targetMonthlyGrowth>0)assert.ok(total(row.targetMonthlyGrowth-1)<10000000);
+}
+assert.equal(priceSensitivity({aiPerMember:500},[300])[0].targetMonthlyGrowth,null);
