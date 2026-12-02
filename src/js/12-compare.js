@@ -33,7 +33,7 @@ function cmpOut(){
     <p><span>${B.n}のタイプ一致技 → ${A.n}：<b>${effLabel(r.def)}</b>（×${fmt(r.def)}）</span></p>
     <p><span>素早さ種族値：${A.n} ${A.s[5]}／${B.n} ${B.s[5]}。技構成・持ち物・性格で変わります。</span></p>
   </div>
-  <div class="btns"><button class="btn btn-s" id="cshare">${SVG(I.share,17)}URLをコピー</button></div>`;
+  <div class="btns"><button class="btn btn-s" id="cshare">${SVG(I.share,17)}URLをコピー</button><button class="btn btn-s" id="cshare-app">Game Kid/s で共有</button></div>`;
 }
 function cmpView(arg){
   setHeader('ポケモン比較','#/dex');

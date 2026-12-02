@@ -33,7 +33,18 @@ function attPcTeam(d){
     return {no:m.no,...(set?{set}:{})}}).filter(Boolean);
   return !bad&&mons.length?{name:clean(String(d.name||''),20),mons}:null;
 }
-const ATT_KINDS={pokechamp:{team:{v:[1],clean:attPcTeam}}};
+/* 1匹の育成（2026/12/02）：team と同じ確かめを1匹で */
+const attPcBuild=d=>{const t=d&&typeof d==='object'?attPcTeam({mons:[d.mon],name:d.name}):null;return t?{name:t.name,mon:t.mons[0]}:null};
+/* 2匹の比べ（2026/12/02） */
+const attPcCmp=d=>{if(!d||typeof d!=='object')return null;const ok=x=>Number.isInteger(x)&&x>0&&x<100000&&(typeof byNo==='undefined'||!!byNo[x]);return ok(d.a)&&ok(d.b)?{a:d.a,b:d.b}:null};
+/* ダメージ計算の結果（2026/12/02）：攻撃側・受ける側の育成、技、形式、送った時点の結果（％と言葉）。開き直すと今の計算で計算し直す */
+const attPcCalc=d=>{if(!d||typeof d!=='object')return null;
+  const a=attPcBuild({mon:d.a}),b=attPcBuild({mon:d.d});if(!a||!b)return null;
+  if(!Number.isInteger(d.mv)||d.mv<1||d.mv>10000)return null;
+  const r=d.res&&typeof d.res==='object'?d.res:null,num=x=>typeof x==='number'&&isFinite(x)&&x>=0&&x<=10000;
+  if(!r||!num(r.lo)||!num(r.hi)||r.lo>r.hi)return null;
+  return{a:a.mon,d:b.mon,mv:d.mv,fmt:d.fmt==='double'?'double':'single',res:{lo:Math.round(r.lo*10)/10,hi:Math.round(r.hi*10)/10,ko:clean(String(r.ko||''),40)}}};
+const ATT_KINDS={pokechamp:{team:{v:[1],clean:attPcTeam},build:{v:[1],clean:attPcBuild},cmp:{v:[1],clean:attPcCmp},calc:{v:[1],clean:attPcCalc}}};
 /* テスト用のゲーム（本番では使わない）：環境の変数 GK_TEST_GAME='1' のときだけ。共通の部品がゲームに結びついていないかを確かめる */
 function attTestGame(env){
   if(!env||env.GK_TEST_GAME!=='1')return;

@@ -371,5 +371,28 @@ const reopen=async(pg,h)=>{await pg.evaluate(()=>{location.hash='#/tools'});awai
   await rp.goto(URL0+'#/messages/sakura');await rp.waitForSelector('#dm-log .att-team',{timeout:8000});
   ok(true,'メッセージにもパーティの札');
   ok(!rp.errs.length,'受け取った側の画面のエラーなし '+rp.errs.join(' / '))}
+/* 20. ダメージ計算の結果・比較を共有し、受け取った人が開く（2026/12/02） */
+{clock+=16e3;const pg=await page('sakura');
+  await pg.goto(URL0+'#/calc');await pg.waitForSelector('#c-share',{timeout:10000});
+  const before=await pg.evaluate(()=>({a:CS.a.no,d:CS.d.no,mv:CS.mv}));
+  await pg.click('#c-share');await pg.waitForSelector('.psheet button');await pg.click('.psheet button:has-text("タイムラインに投稿する")');
+  await pg.waitForSelector('#twc-att .twc-attc',{timeout:10000});ok(await pg.$eval('#twc-att',e=>e.textContent.includes('計算：')),'投稿欄に計算の札');
+  await pg.waitForFunction(()=>!document.querySelector('#twc-b').disabled,null,{timeout:5000}).catch(()=>{});await pg.click('#twc-b');
+  await pg.waitForFunction(()=>!document.querySelector('#twc-att .twc-attc'),null,{timeout:8000}).catch(()=>{});
+  const nt=(await call('/api/tl',TK.ren))[1].notes.find(x=>x.att&&x.att.kind==='calc');ok(nt&&nt.att.data.a.no===before.a&&nt.att.data.d.no===before.d&&nt.att.data.mv===before.mv,'計算の写しが保存された '+JSON.stringify(nt&&nt.att.data));
+  await pg.evaluate(()=>{cmp={a:445,b:149};location.hash='#/cmp/445-149'});await pg.waitForSelector('#cshare-app');await pg.click('#cshare-app');
+  await pg.waitForSelector('.psheet button');await pg.click('.psheet button:has-text("タイムラインに投稿する")');
+  await pg.waitForSelector('#twc-att .twc-attc',{timeout:10000});await pg.waitForTimeout(16000);clock+=16e3;
+  await pg.waitForFunction(()=>!document.querySelector('#twc-b').disabled,null,{timeout:5000}).catch(()=>{});await pg.click('#twc-b');await pg.waitForTimeout(1200);
+  ok(!pg.errs.length,'送った側の画面のエラーなし '+pg.errs.join(' / '));
+  const rp=await page('ren');await rp.goto(URL0+'#/tl');await rp.waitForSelector('.tw .att-calc',{timeout:10000});
+  ok(await rp.$eval('.tw .att-calc',e=>e.textContent.includes('送った時点の計算')),'計算の札に「送った時点」と書く');
+  await rp.click('.tw .att-calc [data-attact="calc"]');await rp.waitForFunction(()=>location.hash==='#/calc',null,{timeout:8000});
+  const got=await rp.evaluate(()=>({a:CS.a.no,d:CS.d.no,mv:CS.mv,src:CS.a.src,lab:calcSrcLabel(CS.a)}));
+  ok(got.a===before.a&&got.d===before.d&&got.mv===before.mv&&got.src==='shared'&&got.lab.includes('共有された育成'),'受け取った人が開くと同じ2匹・同じ技で計算（出どころは「共有された育成」） '+JSON.stringify(got));
+  ok(await rp.evaluate(()=>team.every(x=>x.no!==-1)),'受け取った人のパーティは変えない');
+  await rp.goto(URL0+'#/tl');await rp.waitForSelector('.tw .att-cmp',{timeout:10000});
+  ok(await rp.$eval('.tw .att-cmp a',e=>e.getAttribute('href'))==='#/cmp/445-149','比較の札から同じ比較を開ける');
+  ok(!rp.errs.length,'受け取った側の画面のエラーなし '+rp.errs.join(' / '))}
 await b.close();
 console.log(process.exitCode?'relations: NG':`relations: OK（${n}項目）`);

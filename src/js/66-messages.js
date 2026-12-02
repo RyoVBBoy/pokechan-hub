@@ -270,7 +270,7 @@ async function dmTalkView(o){
   /* 送ろうとしているゲームのデータ（パーティの「Game Kid/s で共有」→「メッセージで送る」から。この会話で送るまで残す） */
   let datt=null;try{datt=JSON.parse(sessionStorage.getItem('pcdmatt')||'null')}catch(e){}
   const dattBox=()=>{let el=document.getElementById('dm-att');if(!el){el=document.createElement('div');el.id='dm-att';ta.closest('.dm-in').before(el)}
-    el.innerHTML=datt&&!lock?`<span class="twc-attc">${SVG(I.grid,14)}添付：${esc(datt.data&&datt.data.name||'パーティ')}（${(datt.data&&datt.data.mons||[]).length}匹）<button aria-label="添付を外す" data-dattrm>${SVG(I.x,13)}</button></span>`:'';
+    el.innerHTML=datt&&!lock?`<span class="twc-attc">${SVG(I.grid,14)}添付：${esc(typeof attLabel==='function'?attLabel(datt):'ゲームのデータ')}<button aria-label="添付を外す" data-dattrm>${SVG(I.x,13)}</button></span>`:'';
     const r=el.querySelector('[data-dattrm]');if(r)r.onclick=()=>{datt=null;try{sessionStorage.removeItem('pcdmatt')}catch(e){}dattBox();check()}};
   const check=()=>{const v=ta.value.trim(),w=v?dmOutsideC(v):null;warn.textContent=w?w+'（このサイトの中でやりとりしてください）':[...ta.value].length>450?`あと${500-[...ta.value].length}文字`:'';
     warn.classList.toggle('bad',!!w);sb.disabled=lock||(!v&&!datt)||!!w;

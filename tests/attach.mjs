@@ -68,4 +68,18 @@ await raw('/api/follow',{method:'POST',auth:TK.bob,body:{handle:'alice'}});await
   ok(!pc.some(x=>x.game==='testgame')&&t2.length>0&&t2.every(x=>x.game==='testgame'),'ゲームごとのタイムラインは混ざらない');
   const d=await raw('/api/dm/send',{method:'POST',auth:TK.alice,body:{to:'carol',body:'',att:tg}});ok(d[0]===200&&d[1].msg.att.game==='testgame','メッセージは共通（どのゲームの添付も）');
   delete env.GK_TEST_GAME}
+/* 5. 1匹の育成・比較・ダメージ計算の結果（2026/12/02） */
+{const mon={no:445,set:{ab:'rough-skin',it:'choicescarf',mv:[89,200],sp:[2,32,0,0,0,32],up:1,dn:3}};
+  const calc={a:mon,d:{no:149},mv:89,fmt:'single',res:{lo:61.2,hi:72.4,ko:'確定2発'}};
+  for(const [lab,att] of [['育成',{game:'pokechamp',kind:'build',v:1,data:{mon}}],['比較',{game:'pokechamp',kind:'cmp',v:1,data:{a:445,b:149}}],['計算',{game:'pokechamp',kind:'calc',v:1,data:calc}]]){
+    const [s,j]=await post({body:lab+'を共有',att});ok(s===200,lab+'を付けて投稿');
+    const got=(await raw('/api/notes/'+j.id,{}))[1].note.att;ok(got&&got.kind===att.kind&&got.v===1,lab+'がそのまま返る '+JSON.stringify(got))}
+  const g=(await raw('/api/tl',{}))[1].notes.find(x=>x.att&&x.att.kind==='calc').att.data;
+  ok(g.res.lo===61.2&&g.res.hi===72.4&&g.res.ko==='確定2発'&&g.mv===89&&g.fmt==='single','計算の結果の写し（送った時点の数）');
+  const bad=[['計算：最小が最大より大きい',{kind:'calc',data:{...calc,res:{lo:80,hi:20}}}],['計算：技なし',{kind:'calc',data:{...calc,mv:'89'}}],['計算：受ける側なし',{kind:'calc',data:{...calc,d:null}}],
+    ['計算：％が数でない',{kind:'calc',data:{...calc,res:{lo:'a',hi:2}}}],['比較：図鑑にない',{kind:'cmp',data:{a:445,b:99999}}],['比較：番号が文字',{kind:'cmp',data:{a:'445',b:149}}],
+    ['育成：1つ33の能力ポイント',{kind:'build',data:{mon:{no:445,set:{sp:[33,0,0,0,0,0]}}}}],['育成：中身なし',{kind:'build',data:{}}]];
+  for(const [lab,x] of bad){const [s]=await post({body:'x',att:{game:'pokechamp',v:1,...x}});ok(s===400,'だめな添付は断る：'+lab+'（'+s+'）')}
+  const [s2,j2]=await post({body:'計算のずれ',att:{game:'pokechamp',kind:'calc',v:1,data:{...calc,fmt:'triple',res:{lo:1.23456,hi:2.98765,ko:'x'.repeat(100)}}}});
+  const c2=(await raw('/api/notes/'+j2.id,{}))[1].note.att.data;ok(c2.fmt==='single'&&c2.res.lo===1.2&&c2.res.hi===3&&c2.res.ko.length<=40,'知らない形式はシングル、数は小数1けた、言葉は40字まで '+JSON.stringify(c2.res))}
 console.log(process.exitCode?'attach: NG':`attach: OK（${n}項目）`);

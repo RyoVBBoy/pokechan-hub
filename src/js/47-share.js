@@ -132,18 +132,41 @@ function monCounters(p){
    投稿・メッセージに、パーティの「変えられない写し」を付ける。{game:'pokechamp',kind:'team',v:1,data:{name,mons:[{no,set:{ab,it,mv,sp,up,dn}}]}}
    サーバー（social.js の ATT_KINDS）が形を確かめて、そのまま残す。あとで自分のパーティを変えても、付けた写しは変わらない。
    表示はゲームごとの ATT_VIEW（知らないゲーム・版は「表示できません」）。受け取った人は「パーティを見る」「自分のパーティに入れる」 */
+/* パーティの1匹（{no,set}）→ 写しの1匹 */
+function attMon(x){const s=x.set,o={no:x.no};
+  if(s)o.set={ab:s.ab&&s.ab.k||null,it:s.it&&s.it.k||null,mv:(s.mv||[]).map(m=>m&&+m.id).filter(Boolean).slice(0,4),sp:Array.isArray(s.sp)&&s.sp.length===6?s.sp:null,up:Number.isInteger(s.up)?s.up:-1,dn:Number.isInteger(s.dn)?s.dn:-1};
+  return o}
 function attTeamFrom(list,name){
-  return{game:'pokechamp',kind:'team',v:1,data:{name:String(name||'').slice(0,20),mons:list.filter(x=>byNo[x.no]).slice(0,6).map(x=>{const s=x.set,o={no:x.no};
-    if(s)o.set={ab:s.ab&&s.ab.k||null,it:s.it&&s.it.k||null,mv:(s.mv||[]).map(m=>m&&+m.id).filter(Boolean).slice(0,4),sp:Array.isArray(s.sp)&&s.sp.length===6?s.sp:null,up:Number.isInteger(s.up)?s.up:-1,dn:Number.isInteger(s.dn)?s.dn:-1};
-    return o})}};
+  return{game:'pokechamp',kind:'team',v:1,data:{name:String(name||'').slice(0,20),mons:list.filter(x=>byNo[x.no]).slice(0,6).map(attMon)}};
 }
+/* 写しの1匹 → パーティの形 */
+const attMonEntry=m=>({no:m.no,set:m.set?{ab:m.set.ab?{k:m.set.ab}:null,it:m.set.it?{k:m.set.it}:null,mv:(m.set.mv||[]).map(id=>({id})),sp:m.set.sp,up:m.set.up,dn:m.set.dn}:null});
+/* ダメージ計算の画面の1匹（CS.a・CS.d）→ 写しの1匹 */
+const attCalcMon=X=>({no:X.no,set:{ab:X.ab||null,it:X.item||null,mv:(X.moves||[]).map(m=>m&&+m.id).filter(Boolean).slice(0,4),sp:Array.isArray(X.sp)?X.sp:null,up:Number.isInteger(X.up)?X.up:-1,dn:Number.isInteger(X.dn)?X.dn:-1}});
+/* 添付の短い名前（投稿欄・メッセージの札） */
+function attLabel(a){const d=a&&a.data||{},n=no=>byNo[no]?byNo[no].n:'';
+  return a.kind==='team'?`パーティ：${d.name||'パーティ'}（${(d.mons||[]).length}匹）`:a.kind==='build'?`育成：${n(d.mon&&d.mon.no)}`:a.kind==='cmp'?`比較：${n(d.a)}と${n(d.b)}`:a.kind==='calc'?`計算：${n(d.a&&d.a.no)}→${n(d.d&&d.d.no)}`:'ゲームのデータ'}
 /* 写し → パーティの形（cleanSet が、その匹が覚えない技・持てない特性を外す） */
-const attTeamList=d=>(d&&d.mons||[]).filter(m=>byNo[m.no]).map(m=>({no:m.no,set:m.set?{ab:m.set.ab?{k:m.set.ab}:null,it:m.set.it?{k:m.set.it}:null,mv:(m.set.mv||[]).map(id=>({id})),sp:m.set.sp,up:m.set.up,dn:m.set.dn}:null}));
+const attTeamList=d=>(d&&d.mons||[]).filter(m=>byNo[m.no]).map(attMonEntry);
 const ATT_VIEW={pokechamp:{team:(d,raw)=>{
   const ms=(d.mons||[]).filter(m=>byNo[m.no]);if(!ms.length)return '';
   return `<div class="att att-team" data-attj="${esc(raw)}"><div class="att-h">${SVG(I.team||I.grid,15)}<b data-notr>${esc(d.name||'パーティ')}</b><span>${ms.length}匹</span></div>
     <div class="att-mons">${ms.map(m=>`<span class="att-m"><span class="av">${stamp(byNo[m.no])}</span><small data-notr>${esc(byNo[m.no].n)}</small></span>`).join('')}</div>
-    <div class="att-b"><button class="btn btn-s" data-attact="view">パーティを見る</button><button class="btn btn-s" data-attact="use">自分のパーティに入れる</button></div></div>`}}};
+    <div class="att-b"><button class="btn btn-s" data-attact="view">パーティを見る</button><button class="btn btn-s" data-attact="use">自分のパーティに入れる</button></div></div>`},
+  build:(d,raw)=>{const m=d.mon,p=m&&byNo[m.no];if(!p)return '';const s=m.set||{};
+    const sub=[s.it&&ITEMN[s.it],...(s.mv||[]).map(id=>mName(id))].filter(Boolean).map(esc).join('・');
+    return `<div class="att att-build" data-attj="${esc(raw)}"><div class="att-h">${SVG(I.edit||I.grid,15)}<b>育成</b></div>
+      <div class="row" style="border:0;padding:6px 0"><span class="av">${stamp(p)}</span><div class="row-m"><div class="row-t" data-notr>${nm(p)}</div><div class="att-sub" data-notr>${sub}</div></div></div>
+      <div class="att-b"><button class="btn btn-s" data-attact="add">パーティに入れる</button><button class="btn btn-s" data-attact="calcA">ダメージ計算で使う</button></div></div>`},
+  cmp:(d)=>{const a=byNo[d.a],b=byNo[d.b];if(!a||!b)return '';
+    return `<div class="att att-cmp"><div class="att-h">${SVG(I.chart||I.grid,15)}<b>ポケモンの比較</b></div>
+      <div class="att-mons" style="grid-template-columns:1fr 1fr">${[a,b].map(p=>`<span class="att-m"><span class="av">${stamp(p)}</span><small data-notr>${esc(p.n)}</small></span>`).join('')}</div>
+      <div class="att-b"><a class="btn btn-s" href="#/cmp/${a.no}-${b.no}">比べる</a></div></div>`},
+  calc:(d,raw)=>{const a=byNo[d.a&&d.a.no],b=byNo[d.d&&d.d.no];if(!a||!b)return '';const r=d.res||{};
+    return `<div class="att att-calc" data-attj="${esc(raw)}"><div class="att-h">${SVG(I.calc||I.grid,15)}<b>ダメージ計算</b><span>${d.fmt==='double'?'ダブル':'シングル'}</span></div>
+      <p class="att-calc-r" data-notr><b>${esc(a.n)}</b>の${esc(mName(d.mv)||'')} → <b>${esc(b.n)}</b>：<b>${r.lo}〜${r.hi}%</b>${r.ko?`（${esc(r.ko)}）`:''}</p>
+      <p class="att-sub">送った時点の計算です。開くと、いまのサイトの計算で計算し直します（数が変わることがあります）。</p>
+      <div class="att-b"><button class="btn btn-s" data-attact="calc">計算を開く</button></div></div>`}}};
 function attHTML(a){
   if(!a||typeof a!=='object')return '';
   const f=ATT_VIEW[a.game]&&ATT_VIEW[a.game][a.kind];
@@ -156,15 +179,46 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   const d=a&&a.data||{};
   if(b.dataset.attact==='view'){nav('#/share/'+(d.mons||[]).filter(m=>byNo[m.no]).map(m=>m.no).join('-'));return}
   if(b.dataset.attact==='use'){await useTeam(d.name||'もらったパーティ',attTeamList(d));toast('パーティに入れました');nav('#/team')}
+  /* 1匹の育成：いまのパーティの空いている所へ（6匹いれば入れない）。覚えない技などは cleanSet で外す */
+  if(b.dataset.attact==='add'){if(team.length>=6){toast('パーティが6匹そろっています。1匹外してから入れてください');return}
+    const e=attMonEntry(d.mon),s=cleanSet(e.set,e.no);team.push({no:e.no,sel:false,...(s&&(s.sp||s.mv.length)?{set:{...s,src:'copy'}}:{})});saveTeam();toast('パーティに入れました');nav('#/team')}
+  /* ダメージ計算：送られた育成で開き直す（いまの計算で計算する） */
+  if(b.dataset.attact==='calcA'||b.dataset.attact==='calc'){
+    const mk=m=>{const e=attMonEntry(m),s=cleanSet(e.set,e.no);return calcFromSet(e.no,s)};
+    if(!CS)calcInit();
+    if(b.dataset.attact==='calcA'){const X=mk(d.mon);if(X)CS.a=X}
+    else{const A=mk(d.a),D=mk(d.d);if(A)CS.a=A;if(D)CS.d=D;if(a.data.fmt&&a.data.fmt!==FMT&&typeof setFmt==='function')setFmt(a.data.fmt);
+      const mv=CS.a&&CS.a.moves.find(m=>+m.id===+d.mv);CS.mv=mv?mv.id:null}
+    nav('#/calc')}
 },true);
 /* パーティの画面の「Game Kid/s で共有」：タイムラインに投稿／メッセージで送る（パーティの写しを付ける） */
 async function shareTeamInApp(){
   if(!team.length){toast('パーティが空です');return}
-  const att=attTeamFrom(team,teamName(TEAMS.cur));
-  const c=await pickSheet('Game Kid/s で共有',['タイムラインに投稿する','メッセージで送る'],'いまのパーティ（ポケモン・持ち物・技・能力ポイント・性格）の写しを付けます。あとでパーティを変えても、送った写しは変わりません。');
+  return shareAttInApp(attTeamFrom(team,teamName(TEAMS.cur)),'いまのパーティ（ポケモン・持ち物・技・能力ポイント・性格）の写しを付けます。あとでパーティを変えても、送った写しは変わりません。');
+}
+/* ゲームのデータを付けて、タイムラインに投稿／メッセージで送る（パーティ・育成・比較・計算で共通） */
+async function shareAttInApp(att,sub){
+  const c=await pickSheet('Game Kid/s で共有',['タイムラインに投稿する','メッセージで送る'],sub);
   if(!c)return;
-  if(!(typeof AUTH!=='undefined'&&AUTH.profile)){toast('ログインしてプロフィールを作ると共有できます');nav('#/account');return}
+  /* ログインの確かめは、プロフィールを読み終えてから（開いてすぐ押すと、ログインしているのにアカウントの画面へ送っていた。2026/12/02） */
+  const prof=typeof twAuth==='function'?await twAuth():(typeof AUTH!=='undefined'&&AUTH.profile);
+  if(!prof){toast('ログインしてプロフィールを作ると共有できます');nav('#/account');return}
   if(c==='メッセージで送る'){try{sessionStorage.setItem('pcdmatt',JSON.stringify(att))}catch(err){}toast('送る相手を選んでください');nav('#/messages/new');return}
   TWC_PRE={text:'',att};nav('#/');let n=0;
   const wait=()=>{if(keyOf(cur)!=='')return;if(document.querySelector('#view .twc')){fabPost();return}if(++n>40){TWC_PRE=null;return}setTimeout(wait,100)};setTimeout(wait,100);
 }
+/* ダメージ計算の「結果を共有」（2026/12/02）：攻撃側・受ける側の育成・技・形式と、送った時点の％と言葉 */
+document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('#c-share'))return;
+  const R=typeof calcResult==='function'?calcResult():null;if(!R||!CS){toast('計算の結果がありません');return}
+  const lo=R.r.hitCounts&&R.r.dist?R.r.dist[0][0]:Math.min(...R.r),hi=R.r.hitCounts&&R.r.dist?R.r.dist[R.r.dist.length-1][0]:Math.max(...R.r);
+  const ko=(document.querySelector('#calc-root .cv-kb')||{}).textContent||'';
+  const att={game:'pokechamp',kind:'calc',v:1,data:{a:attCalcMon(CS.a),d:attCalcMon(CS.d),mv:+CS.mv,fmt:FMT,res:{lo:+(lo/R.d.max*100).toFixed(1),hi:+(hi/R.d.max*100).toFixed(1),ko:ko.trim().slice(0,40)}}};
+  shareAttInApp(att,'攻撃側と受ける側の育成・技と、いまの計算の結果（％）を付けます。受け取った人が開くと、その時点のサイトの計算で計算し直します。')});
+/* ポケモン比較の「Game Kid/s で共有」 */
+document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('#cshare-app'))return;
+  if(!cmp||!cmp.a||!cmp.b){toast('比べたい2匹を選んでください');return}
+  shareAttInApp({game:'pokechamp',kind:'cmp',v:1,data:{a:cmp.a,b:cmp.b}},'選んだ2匹の比較を付けます。受け取った人は「比べる」で同じ画面を開けます。')});
+/* 育成の画面の「この育成を共有」 */
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#ed-share');if(!b)return;
+  const x=team[+b.dataset.i];if(!x){toast('育成が見つかりません');return}
+  shareAttInApp({game:'pokechamp',kind:'build',v:1,data:{mon:attMon(x)}},'この1匹の育成（特性・持ち物・技・能力ポイント・性格）の写しを付けます。あとで育成を変えても、送った写しは変わりません。')});

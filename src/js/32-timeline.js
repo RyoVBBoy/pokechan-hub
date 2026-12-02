@@ -298,7 +298,7 @@ function twComposer(prof,onDone){
       /* ほかの画面から文と画像を入れて開く（78-strategy.js の「この戦い方を投稿する」） */
       /* ゲームのデータの添付（パーティの写し）：投稿欄の上に札。✕ で外す */
       const attBox=()=>{let el=document.getElementById('twc-att');if(!el){el=document.createElement('div');el.id='twc-att';pv.before(el)}
-        el.innerHTML=att?`<span class="twc-attc">${SVG(I.grid,14)}添付：${esc(att.data&&att.data.name||'パーティ')}（${(att.data&&att.data.mons||[]).length}匹）<button aria-label="添付を外す" data-attrm>${SVG(I.x,13)}</button></span>`:'';
+        el.innerHTML=att?`<span class="twc-attc">${SVG(I.grid,14)}添付：${esc(typeof attLabel==='function'?attLabel(att):'ゲームのデータ')}<button aria-label="添付を外す" data-attrm>${SVG(I.x,13)}</button></span>`:'';
         const r=el.querySelector('[data-attrm]');if(r)r.onclick=()=>{att=null;attBox();upd()}};
       if(typeof TWC_PRE!=='undefined'&&TWC_PRE&&TWC_PRE.att){att=TWC_PRE.att;attBox()}
       if(typeof TWC_PRE!=='undefined'&&TWC_PRE){const pre=TWC_PRE;TWC_PRE=null;t.value=pre.text||'';upd();

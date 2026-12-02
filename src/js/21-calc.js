@@ -113,12 +113,19 @@ function calcX(no,src,o={}){
   return{no,src:ref?'mine':'common',ref,form:q.mega?q.no:null,ab:c.ab||'',item:c.item||'',sp:[...sv.sp],up:sv.up,dn:sv.dn,
     moves:(c.moves||[]).filter(m=>!m.prot&&m.pow>0),stg:{atk:0,def:0,spa:0,spd:0,spe:0}};
 }
+/* 送られた育成（ゲームのデータの添付、2026/12/02）から計算の1匹を作る。保存したパーティには書かない */
+function calcFromSet(no,s){
+  const p=byNo[no];if(!p)return null;const c=savedToCalc(no,s||{})||chooseSet(p,true);
+  const q=megaOf(no,c.item)||p,sv=setToSaved(q,c);
+  return{no,src:'shared',ref:null,form:q.mega?q.no:null,ab:c.ab||'',item:c.item||'',sp:[...sv.sp],up:sv.up,dn:sv.dn,moves:(c.moves||[]).filter(m=>!m.prot&&m.pow>0),stg:{atk:0,def:0,spa:0,spd:0,spe:0}};
+}
 /* 作り直す（形式の切りかえ・集計が届いたとき）：同じ出どころ・同じ姿のまま */
-const calcRe=X=>calcX(X.no,X.src,{ref:X.ref,form:X.form});
+const calcRe=X=>X.src==='shared'?X:calcX(X.no,X.src,{ref:X.ref,form:X.form});
 /* 出どころの言い方（あなたの育成とどのパーティか／推定の型の種類） */
 function calcSrcLabel(X){
   /* この画面で変えたら「この画面だけの変更」（保存した育成は変わらない） */
   if(X.src==='mine'){const t=X.ref?X.ref.t:TEAMS.cur;return L(`あなたの育成（${teamName(t)}）${X.edited?'・この画面だけの変更':''}`,`Your set (${teamName(t)})${X.edited?' · edited here only':''}`)}
+  if(X.src==='shared')return L(`共有された育成${X.edited?'・この画面だけの変更':''}`,'Shared set');
   const f=byNo[X.form]||byNo[X.no];return f?formSet(f).kind.s:'推定の型';
 }
 /* マイポケモンの行（ポケモンを選ぶ画面の「マイポケモン」） */
@@ -321,6 +328,7 @@ function calcView(){
       <div class="cv-raw num" data-notr>${ls?L('技のダメージ','Move damage'):L('ダメージ','Damage')} ${lo}–${hi}${ls?`<span aria-hidden="true">／</span>${L('ばけのかわ','Disguise')} −${ls}`:''}<span aria-hidden="true">／</span>HP ${R.d.max}${R.d.hp<R.d.max?`<span aria-hidden="true">／</span>${L('いまのHP','current HP')} ${R.d.hp}`:''}</div>`}
       ${(()=>{const t=[mvNote(R),...calcNotes(R)].filter(Boolean).join('。');return t?`<div class="cres-n">${esc(t)}</div>`:''})()}
     </div>
+    ${R?`<div class="btns" style="padding:4px 16px 0"><button class="btn btn-s" id="c-share">${SVG(I.share,16)}結果を共有</button></div>`:''}
     ${O&&O.rows.length?`<div class="sec"><h2>技ごとのダメージ</h2><span style="font-size:12px;color:var(--dim)">押すと上に出ます</span></div>
     <div class="cv-mvs">${O.rows.map(x=>`<button class="cv-mv${x.m.id===R.mv.id?' on':''}" data-mvpick="${x.m.id}"><span class="cv-mn" data-notr>${esc(mvNm(x.m))}<small>${x.m.t}・${['物理','特殊','変化'][x.m.cls]}</small></span>
       <span class="cv-mb"><i style="width:${Math.min(100,x.hi)}%;background:${x.eff===0?'var(--line)':x.hi>=100?'#f4212e':x.hi>=50?'#ffb020':'var(--acc)'}"></i></span>
