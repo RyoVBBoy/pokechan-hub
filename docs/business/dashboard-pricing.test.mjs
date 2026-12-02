@@ -51,7 +51,7 @@ try{
       await page.locator('#ai').fill('60');
       await page.locator('#fixed').fill('150000');
       await page.click('#calc');
-      const expected=priceSensitivity({price:480,members:2500,aiPerMember:60,fixed:150000}).map(r=>[fmt(r.price)+'円',fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers)]);
+      const expected=priceSensitivity({price:480,members:2500,aiPerMember:60,fixed:150000}).map(r=>[fmt(r.price)+'円',fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
       assert.equal(await rows.count(),4);
       for(let i=0;i<4;i++)assert.deepEqual(await rows.nth(i).locator('td').allTextContents(),expected[i]);
       const opts={price:480,members:2500,aiPerMember:60,fixed:150000};
