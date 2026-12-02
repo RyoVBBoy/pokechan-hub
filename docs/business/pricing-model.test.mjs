@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {scenario,requiredMembers,aiCostCeiling,annualTrajectory,plannedAiCalls,priceSensitivity} from './pricing-model.mjs';
+import {scenario,requiredMembers,aiCostCeiling,annualTrajectory,plannedAiCalls,priceSensitivity,requiredMonthlyGrowth} from './pricing-model.mjs';
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7);
 const v=scenario({price:480,members:2500,aiPerMember:60,freeAiCost:50000,fixed:100000});
 near(v.gross,1200000); near(v.net,1200000/1.1);
@@ -80,3 +80,15 @@ for(const row of grid){
 assert.equal(priceSensitivity({aiPerMember:500},[300])[0].targetMembers,null);
 for(const prices of [[],[300,300],[501],['300'],null])assert.throws(()=>priceSensitivity({},prices),RangeError);
 assert.throws(()=>priceSensitivity({},[300],-1),RangeError);
+
+for(const price of [300,390,480,500])for(const members of [0,100,2500]){
+  const opts={price,members,aiPerMember:60,fixed:150000};
+  const total=g=>annualTrajectory(Array.from({length:12},(_,i)=>({...opts,members:members+i*g}))).cumulativeProfit;
+  const n=requiredMonthlyGrowth(opts);
+  assert.ok(Number.isSafeInteger(n)&&n>=0);
+  assert.ok(total(n)>=10000000);
+  if(n>0)assert.ok(total(n-1)<10000000);
+}
+assert.equal(requiredMonthlyGrowth({members:10000}),0);
+assert.equal(requiredMonthlyGrowth({price:300,aiPerMember:300}),null);
+assert.throws(()=>requiredMonthlyGrowth({},-1),RangeError);
