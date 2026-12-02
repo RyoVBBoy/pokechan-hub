@@ -70,15 +70,20 @@ try{
         const result=await page.evaluate(()=>{
           const panel=document.querySelector('[role=tabpanel]:not([hidden])');
           const active=document.querySelector('#seg [aria-selected=true]');
+          const seg=document.getElementById('seg');
+          const viewport=seg.getBoundingClientRect(), current=active.getBoundingClientRect();
+          const tabs=[...seg.querySelectorAll('[role=tab]')];
           const controls=[...document.querySelectorAll('#seg button,#dp-pages [data-dpgo]')].filter(el=>el.getClientRects().length);
           return {
             association:panel.id===active.getAttribute('aria-controls')&&active.id===panel.getAttribute('aria-labelledby'),
+            oneRow:tabs.every(tab=>tab.offsetTop===tabs[0].offsetTop),
+            selectedVisible:current.left>=viewport.left-1&&current.right<=viewport.right+1,
             singleTabStop:document.querySelectorAll('#seg [tabindex="0"]').length===1,
             overflow:document.body.scrollWidth>innerWidth+1||panel.scrollWidth>panel.clientWidth+1,
             clipped:controls.filter(el=>el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1||el.offsetHeight<44).map(el=>el.textContent)
           };
         });
-        assert.deepEqual(result,{association:true,singleTabStop:true,overflow:false,clipped:[]},
+        assert.deepEqual(result,{association:true,oneRow:true,selectedVisible:true,singleTabStop:true,overflow:false,clipped:[]},
           width+'px at '+scale+'%, tab '+i);
       }
       await tab(0).click();
@@ -91,6 +96,21 @@ try{
 
   await page.evaluate(()=>document.documentElement.style.removeProperty('--fsk'));
   await page.setViewportSize({width:320,height:700});
+  await tab(4).tap();
+  const input=await page.context().newCDPSession(page);
+  const swipe=async (x0,x1)=>{
+    const y=Math.ceil((await page.locator('#seg').boundingBox()).y+(await page.locator('#seg').boundingBox()).height)+55;
+    await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x0,y}]});
+    for(let i=1;i<=4;i++)await input.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x0+(x1-x0)*i/4,y}]});
+    await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  await swipe(255,50);
+  assert.equal(await selected(),'5','left content swipe selects the next tab');
+  assert.ok(await tab(5).evaluate(tab=>tab.getBoundingClientRect().right<=tab.parentElement.getBoundingClientRect().right+1));
+  await swipe(50,255);
+  assert.equal(await selected(),'4','right content swipe selects the previous tab');
+  await input.detach();
+
   for(const index of [4,5,2,3,1]){
     await tab(index).tap();
     assert.equal(await selected(),String(index));
@@ -139,10 +159,22 @@ try{
     await page.waitForFunction(no=>curNo===no,no);
     await tab(0).click();
     const supplied=await page.evaluate(no=>byNo[no].s,no);
-    assert.deepEqual(await overview.locator('meter').evaluateAll(meters=>meters.map(m=>[m.min,m.max,m.value])),
+    assert.deepEqual(await overview.locator('.dp-base-stats meter').evaluateAll(meters=>meters.map(m=>[m.min,m.max,m.value])),
       supplied.map(value=>[0,255,value]));
     assert.match(await overview.locator('.dp-lead').innerText(),mechanic,String(no));
     assert.doesNotMatch(await overview.locator('.dp-lead').innerText(),/最も高い種族値/);
+    if(no===184||no===681||no===279){
+      const feature=overview.locator('.dp-feature'), options=feature.getByRole('radio');
+      await options.last().focus();
+      await page.keyboard.press('ArrowLeft');
+      assert.equal(await options.first().isChecked(),true);
+      if(no===184)assert.equal(await feature.locator('.dp-state:visible meter').getAttribute('value'),'224');
+      if(no===681)assert.equal(await feature.locator('.dp-state:visible meter').first().getAttribute('value'),'50');
+      if(no===279)assert.match(await feature.locator('.dp-state:visible').innerText(),/すいすい.*発動しない/);
+      await feature.locator('label').last().tap();
+      assert.equal(await options.last().isChecked(),true);
+      if(no===184)assert.equal(await feature.locator('.dp-state:visible meter').getAttribute('value'),'896');
+    }
     if(screenshots&&[184,279,10309].includes(no)){
       await page.setViewportSize({width:390,height:844});
       await page.evaluate(()=>SCROLLER.scrollTop=0);

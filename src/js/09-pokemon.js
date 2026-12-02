@@ -1,5 +1,5 @@
 /* ===================== ポケモン詳細 ===================== */
-let dpDockObserver;
+let dpDockObserver,dpTabsObserver;
 let st={sp:[0,0,0,0,0,0],up:-1,dn:-1},curNo=null;
 function detail(no){
   /* 「〇〇の対策を見る」（2026/11/10 依頼主：サイトの外の対策ページから戻れない）：#/p/番号/break なら図鑑の「対策」タブで開く。左上の←で前の画面に戻れる */
@@ -27,7 +27,7 @@ function detail(no){
   ${fam.length?`<div class="pills fam-pills">${fam.map(q=>`<a class="pill" href="#/p/${q.no}" aria-pressed="${q.no===p.no}">${q.base?esc(formInfo(q).tag||'メガ'):'元の姿'}</a>`).join('')}</div>`:''}
   ${FORM_SWITCH[p.no]?`<div class="dp-fsw">${aegisSwitchHTML(p)}</div>`:''}
   <div class="seg dp-seg" id="seg" role="tablist" aria-label="図鑑の項目">
-    ${DP_TABS.map((l,i)=>`<button type="button" role="tab" id="dp-tab-${i}" aria-controls="${i===0?'ovpanel':i===4?'bdpanel':'dp-panel-'+i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}" data-i="${i}">${l.replace('・','・<wbr>')}</button>`).join('')}
+    ${DP_TABS.map((l,i)=>`<button type="button" role="tab" id="dp-tab-${i}" aria-controls="${i===0?'ovpanel':i===4?'bdpanel':'dp-panel-'+i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}" data-i="${i}">${l}</button>`).join('')}
   </div>
 
   <div class="tt-pages" id="dp-pages">
@@ -108,12 +108,29 @@ function detail(no){
   const filled=new Set();
   const fillTab=i=>{if(filled.has(i))return;
     const g=getG();
-    if(i===0){const el=document.getElementById('ovpanel');if(el){el.innerHTML=g?dpOverviewHTML(p,g):'<p class="empty">まとめられませんでした。</p>'}}
+    if(i===0){
+      const el=panels[0];
+      const active=el.querySelector('.dp-switch input:checked'), focused=el.querySelector('.dp-switch input:focus');
+      const wasOpen=el.querySelector('.dp-evidence')?.open;
+      el.innerHTML=g?dpOverviewHTML(p,g):'<p class="empty">まとめられませんでした。</p>';
+      if(active){const radio=el.querySelector(`.dp-switch input[value="${active.value}"]`);if(radio)radio.checked=true}
+      if(wasOpen&&g)el.querySelector('.dp-evidence').open=true;
+      if(focused)el.querySelector(`.dp-switch input[value="${focused.value}"]`)?.focus({preventScroll:true});
+    }
     if(i===2){const el=document.getElementById('dp-off');if(el)el.innerHTML=g?dpOffenseHTML(p,g):''}
     if(i===3){const el=document.getElementById('dp-mvrec');if(el)el.innerHTML=g?dpMovesHTML(p,g):'';movesPanel(p)}
     if(i===4){const el=document.getElementById('bdpanel');if(el){el.innerHTML=g?dpBuildsHTML(p,g):'<p class="empty">型を作れませんでした。</p>';dpBuildsBind(el,p,g)}}
     if(i===5){const el=document.getElementById('brpanel');if(el&&!el.innerHTML)el.innerHTML=breakHTML(p)}
     filled.add(i)};
+  const revealTab=tab=>{
+    const outer=seg.getBoundingClientRect(), box=tab.getBoundingClientRect(), gap=8;
+    if(box.left<outer.left+gap)seg.scrollLeft+=box.left-outer.left-gap;
+    else if(box.right>outer.right-gap)seg.scrollLeft+=box.right-outer.right+gap;
+  };
+  dpTabsObserver?.disconnect();
+  dpTabsObserver=new ResizeObserver(()=>{if(seg.isConnected)revealTab(tabs.includes(document.activeElement)?document.activeElement:tabs[dpI])});
+  dpTabsObserver.observe(seg);
+  tabs.forEach(tab=>dpTabsObserver.observe(tab));
   const dpGo=(i,dir)=>{
     const from=dpI;dpI=i;
     /* 技のページから戻る場合だけ、技・特性のタブを覚えておく */
@@ -125,6 +142,7 @@ function detail(no){
     });
     if(i!==from)segSlideIn(panels[i],dir||(i>from?1:-1));
     fillTab(i);
+    revealTab(tabs[i]);
   };
   const reveal=target=>{
     const inset=Math.max(0,parseFloat(getComputedStyle(seg).top)||0)+seg.offsetHeight+8;
@@ -145,7 +163,8 @@ function detail(no){
     e.preventDefault();
     tabs[i].tabIndex=-1;
     tabs[next].tabIndex=0;
-    tabs[next].focus();
+    tabs[next].focus({preventScroll:true});
+    revealTab(tabs[next]);
   };
   seg.onfocusout=e=>{
     if(!seg.contains(e.relatedTarget))tabs.forEach((tab,i)=>tab.tabIndex=i===dpI?0:-1);
