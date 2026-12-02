@@ -1,5 +1,5 @@
 /* ===================== 出典・確認状況 ===================== */
-const LV={official:['公式','#1d9bf0','公式サイト・公式発表で確認したもの'],ingame:['ゲーム内で確認','#00ba7c','実際のゲーム画面で値を確かめたもの'],multi:['複数の出典で一致','#7856ff','互いに独立した出典で同じ値だったもの'],single:['出典1つ','#8b98a5','1か所の出典（またはそれをもとにしたデータ）だけのもの'],unverified:['未確認・推定','#ff7a00','まとめ記事の情報や、このサイトの計算による目安']};
+const LV={official:[L('公式','Official'),'#1d9bf0','公式サイト・公式発表で確認したもの'],ingame:['ゲーム内で確認','#00ba7c','実際のゲーム画面で値を確かめたもの'],multi:['複数の出典で一致','#7856ff','互いに独立した出典で同じ値だったもの'],single:['出典1つ','#8b98a5','1か所の出典（またはそれをもとにしたデータ）だけのもの'],unverified:['未確認・推定','#ff7a00','まとめ記事の情報や、このサイトの計算による目安']};
 const SRC={
  stats:{name:'種族値・タイプ',lv:'single',date:'2026/10/18',per:['t','s'],src:[['PokeTools（Champions図鑑）',null],['PokeAPI','https://pokeapi.co/'],['Pokémon Showdown','https://github.com/smogon/pokemon-showdown/blob/fa76963dc18f29769c412915476caec2864aff5a/data/pokedex.ts']],
   note:'2026/10/18 の照合（そのときの収録208匹）ですべての値が一致しましたが、PokeToolsはPokeAPIのデータをもとにしているため、独立した確認にはなりません。M-Dの追加分はPokémon Showdownの種族値・タイプと既存の図鑑データを照合し、メガシンカはShowdownを参照しています。'},
