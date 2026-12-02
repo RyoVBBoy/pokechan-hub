@@ -232,11 +232,15 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     if(rt&&rt.d>=300)return J({error:'1日に送れる数（300件）を超えました。'},429);
     if(!conv){
       const pair=[uid,others[0]].sort().join('|');
-      await db.prepare(`INSERT OR IGNORE INTO dm_convs(kind,pair,owner,created_at,last_at) VALUES('dm',?,?,?,0)`).bind(pair,uid,now).run();
-      conv=(await db.prepare(`SELECT id FROM dm_convs WHERE pair=?`).bind(pair).first()).id;
       /* 相手がこちらをフォローしていなければ、相手の側はリクエスト（ok=0） */
       /* 非公開アカウントは、許可したフォロワーかフォローしている人からしか届かないので、許可したフォロワーもリクエストにしない */
       const fw=await db.prepare(`SELECT 1 AS x FROM follows WHERE (src=?1 AND dst=?2 AND ok=1) OR (src=?2 AND dst=?1 AND ok=1 AND EXISTS(SELECT 1 FROM users WHERE uid=?1 AND private=1)) LIMIT 1`).bind(others[0],uid).first();
+      /* 知らない人への最初のメッセージ（リクエスト）は1日20人まで（2026/12/02 再点検：大勢に送りつけるのを防ぐ）。フォローし合っている人は数えない */
+      if(!fw){const rq=await db.prepare(`SELECT COUNT(*) AS c FROM dm_convs c JOIN dm_members m ON m.conv_id=c.id AND m.uid<>?1 WHERE c.owner=?1 AND c.kind='dm' AND c.created_at>?2 AND COALESCE(m.ok,1)<>1`).bind(uid,now-864e5).first();
+        if(rq&&rq.c>=20)return J({error:'知らない人への最初のメッセージは、1日20人までです。'},429)}
+      /* 確かめたあとで会話を作る（断ったときに空の会話を残さない） */
+      await db.prepare(`INSERT OR IGNORE INTO dm_convs(kind,pair,owner,created_at,last_at) VALUES('dm',?,?,?,0)`).bind(pair,uid,now).run();
+      conv=(await db.prepare(`SELECT id FROM dm_convs WHERE pair=?`).bind(pair).first()).id;
       await db.batch([db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at,ok) VALUES(?,?,0,?,1)`).bind(conv,uid,now),
         db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at,ok) VALUES(?,?,0,?,?)`).bind(conv,others[0],now,fw?1:0)]);
     }
