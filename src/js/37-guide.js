@@ -7,6 +7,14 @@ const TYPE_ITEM={};for(const k in ITEMT)TYPE_ITEM[ITEMT[k]]=k;
 const gSort=(f,n=5)=>[...P].filter(p=>f(p)>-1e9).sort((a,b)=>f(b)-f(a)).slice(0,n);
 const offense=p=>Math.max(p.s[1],p.s[3]);
 const ITEM_GUIDE={
+  choiceband:{cat:'こだわり系',fx:'攻撃が1.5倍になる。交代するまで最初に使った技に固定される。',use:'物理技で一撃の威力を上げたいときに。'},
+  choicespecs:{cat:'こだわり系',fx:'特攻が1.5倍になる。交代するまで最初に使った技に固定される。',use:'特殊技で一撃の威力を上げたいときに。'},
+  assaultvest:{cat:'耐久・回復',fx:'特防が1.5倍になる。変化技は選べない。',use:'攻撃技だけで役割を果たせるポケモンの特殊耐久を補う。'},
+  adrenalineorb:{cat:'そのほか',fx:'いかくで攻撃が下がると、消費して素早さが1段階上がる。',use:'相手のいかくを利用して先手を取りたいときに。'},
+  flameorb:{cat:'そのほか',fx:'ターンの終わりに、持ち主をやけどにする。',use:'こんじょうなど、自分の状態異常で発動する特性と組み合わせる。'},
+  toxicorb:{cat:'そのほか',fx:'ターンの終わりに、持ち主をもうどくにする。',use:'ポイズンヒールやどくぼうそうを発動させたいときに。'},
+  mirrorherb:{cat:'そのほか',fx:'相手の能力ランクが上がると、その上昇分を自分にも適用して消費する。',use:'相手の積み技や特性による能力上昇を利用する。'},
+  weaknesspolicy:{cat:'火力アップ',fx:'効果ばつぐんの攻撃でダメージを受けると、消費して攻撃と特攻が2段階上がる。',use:'弱点技を耐えたあとに反撃するポケモンに。'},
   choicescarf:{cat:'こだわり系',fx:'素早さが1.5倍になる。そのかわり、最初に選んだ技しか出せなくなる（引っ込めると解除）。',
     use:'もう少しで相手を追い抜ける「中くらいの速さ」のアタッカーに持たせると、先に攻撃して倒しきる役になれる。技が固定されるので、相手の交代や受けに弱い点に注意。終盤の「速い相手の掃除役」として強い。',
     ex:()=>gSort(p=>p.s[5]>=75&&p.s[5]<=105?offense(p)+p.s[5]*.5:-1e9)},
@@ -112,7 +120,7 @@ function learnView(a){
   const cats={};for(const k in ITEMN){const g=itemG(k);if(!g)continue;(cats[g.cat]=cats[g.cat]||[]).push(k)}
   const order=['こだわり系','火力アップ','耐久・回復','場づくり','そのほか','タイプ強化','メガストーン'];
   V.innerHTML=`<div class="seg" id="lr-seg">${TABS.map(([k,l])=>`<button data-lt="${k}" aria-selected="${k===tab}">${l}</button>`).join('')}<span class="seg-i" style="width:20%;transform:translateX(${ti*100}%)"></span></div>
-  <p class="note" style="padding-top:12px">${({item:'ゲームにある持ち物（メガストーンをのぞく85種）の効果と使いどころです。説明は当サイトがまとめたものです。',move:'技を役割ごとに分けて、使いどころをまとめました。技を押すと、覚えるポケモンも見られます。',ability:'特性を役割ごとに分けて、使い方をまとめました。特性を押すと、持つポケモンも見られます。',word:'対戦でよく使われる考え方と言葉です。',build:'パーティの組み方の代表的な型です。型を押すと、組み方・弱点・中心になるポケモンの例と、いまのパーティに足りない役が分かります。'})[tab]}すべて当サイトが書いた説明で、数値は当サイトの計算と同じ前提です。</p>
+  <p class="note" style="padding-top:12px">${({item:`持ち物${CH_ITEMS.size}種（メガストーンを除く）の効果と使いどころです。`,move:'技を役割ごとに分けて、使いどころをまとめました。技を押すと、覚えるポケモンも見られます。',ability:'特性を役割ごとに分けて、使い方をまとめました。特性を押すと、持つポケモンも見られます。',word:'対戦でよく使われる考え方と言葉です。',build:'パーティの組み方の代表的な型です。型を押すと、組み方・弱点・中心になるポケモンの例と、いまのパーティに足りない役が分かります。'})[tab]}すべて当サイトが書いた説明で、数値は当サイトの計算と同じ前提です。</p>
   ${tab==='build'?learnBuildsHTML():tab==='move'?learnMovesHTML():tab==='ability'?learnAbilitiesHTML():tab==='item'?order.filter(c=>cats[c]).map(c=>`<div class="sec"><h2>${c}</h2><span style="font-size:12px;color:var(--dim)">${cats[c].length}</span></div>${cats[c].map(k=>{const g=itemG(k);
     return `<a class="row" href="#/item/${k}">${g.mega?`<span class="av">${stamp(g.form)}</span>`:`<span class="ttile-i">${SVG(g.type?I.zap:g.cat==='耐久・回復'?I.shield:I.star,20)}</span>`}<div class="row-m"><div class="row-t">${esc(ITEMN[k])}</div><div class="row-s">${esc(g.mega?`${formInfo(g.base).base}がメガシンカ`:g.fx)}</div></div><span class="chev">${SVG(I.chev,18)}</span></a>`}).join('')}`).join('')
    :WORDS.map(([id,t,d])=>`<a class="row" href="#/word/${id}"><div class="row-m"><div class="row-t">${esc(t)}</div><div class="row-s">${esc(d.slice(0,44))}…</div></div><span class="chev">${SVG(I.chev,18)}</span></a>`).join('')}`;

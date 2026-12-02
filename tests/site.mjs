@@ -190,10 +190,16 @@ const mvr=await pg.evaluate(()=>{const sl={nameRaw:'ゴリランダー',noFix:81
   const ls=LSD[812][1];const bad=sl.mv.filter(m=>m.id&&!(ls.includes(m.id)||m.id===182||m.id===197));
   return [bad.length,sl.mv.every(m=>m.id||m.n===''),!!MVJ['うたかたのアリア'],!!MVJ['アクセルロック'],sl.it.k===null||!!ITEMN[sl.it.k]||!!ITJ[sl.it.n]].join()});
 if(mvr!=='0,true,true,true,true')fail('画像の読み取りの技: '+mvr);
-// 持ち物（2026/11/04 依頼主の完全なリスト）：ゲームにある85種はすべて選べて、ないもの（こだわりハチマキ・こだわりメガネ・とつげきチョッキ）は選べない。読み取りの表にもない
-const itc=await pg.evaluate(()=>[CH_ITEMS.size,[...CH_ITEMS].filter(k=>!ITEMN[k]).join(),['choiceband','choicespecs','assaultvest','heavydutyboots'].filter(k=>ITEMN[k]||Object.values(ITJ).includes(k)).join(),
-  Object.keys(ITEMN).filter(k=>!CH_ITEMS.has(k)&&!isStone(k)).join(),[...CH_ITEMS].filter(k=>!ITEM_GUIDE[k]).join()]);
-if(!(itc[0]===85&&!itc[1]&&!itc[2]&&!itc[3]&&!itc[4]))fail('持ち物の一覧: '+JSON.stringify(itc));
+// M-Dで追加された持ち物は選択・読み取り・攻略ガイドに対応する。
+const itc=await pg.evaluate(()=>{
+  const added=['adrenalineorb','assaultvest','choiceband','choicespecs','flameorb','mirrorherb','toxicorb','weaknesspolicy'];
+  const imported=Object.values(ITJ);
+  return [CH_ITEMS.size,[...CH_ITEMS].filter(k=>!ITEMN[k]||!ITEM_GUIDE[k]),
+    added.filter(k=>!CH_ITEMS.has(k)||!imported.includes(k)),
+    Object.keys(ITEMN).filter(k=>!CH_ITEMS.has(k)&&!isStone(k)),
+    !!ITEMN.heavydutyboots||imported.includes('heavydutyboots')];
+});
+if(!(itc[0]===93&&!itc[1].length&&!itc[2].length&&!itc[3].length&&!itc[4]))fail('持ち物の一覧: '+JSON.stringify(itc));
 // 間違いを報告（50-contact.js）：図鑑のページから押すと、その画面の名前を付けて報告の画面が開く
 await pg.evaluate(()=>{location.hash='#/p/445'});await pg.waitForTimeout(500);
 await pg.click('#view [data-report]');await pg.waitForTimeout(400);
