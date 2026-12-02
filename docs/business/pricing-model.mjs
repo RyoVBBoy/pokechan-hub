@@ -88,3 +88,22 @@ export function priceSensitivity(options={},prices=[300,390,480,500],annualTarge
     return {price,monthlyProfit:result.monthlyProfit,annualizedProfit:result.annualizedProfit,breakEvenMembers:requiredMembers(opts,0),targetMembers:requiredMembers(opts,annualTarget)};
   });
 }
+
+// Minimum nonnegative monthly net additions to meet cumulative first-year profit.
+// Membership starts at options.members; month 12 has eleven increments.
+export function requiredMonthlyGrowth(options={},annualTarget=10000000){
+  if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
+  const base=scenario(options), members=options.members??0;
+  const total=g=>annualTrajectory(Array.from({length:12},(_,i)=>({...options,members:members+i*g}))).cumulativeProfit;
+  if(total(0)>=annualTarget)return 0;
+  const {price=480,refundRate=0,taxRate=.10,feeRate=.05,aiPerMember=0}=options;
+  const contribution=price*(1-refundRate)/(1+taxRate)-price*feeRate-aiPerMember;
+  if(contribution<=0)return null;
+  const n=Math.ceil((annualTarget-base.annualizedProfit)/(66*contribution));
+  if(!Number.isSafeInteger(n))return null;
+  for(const k of [n-1,n,n+1]){
+    if(!Number.isSafeInteger(k)||k<1||!Number.isSafeInteger(members+11*k))continue;
+    try{if(total(k)>=annualTarget&&total(k-1)<annualTarget)return k;}catch(e){if(!(e instanceof RangeError))throw e;}
+  }
+  return null;
+}
