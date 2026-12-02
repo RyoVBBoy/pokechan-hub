@@ -119,8 +119,44 @@ function calcFromSet(no,s){
   const q=megaOf(no,c.item)||p,sv=setToSaved(q,c);
   return{no,src:'shared',ref:null,form:q.mega?q.no:null,ab:c.ab||'',item:c.item||'',sp:[...sv.sp],up:sv.up,dn:sv.dn,moves:(c.moves||[]).filter(m=>!m.prot&&m.pow>0),stg:{atk:0,def:0,spa:0,spd:0,spe:0}};
 }
-/* 作り直す（形式の切りかえ・集計が届いたとき）：同じ出どころ・同じ姿のまま */
-const calcRe=X=>X.src==='shared'?X:calcX(X.no,X.src,{ref:X.ref,form:X.form});
+/* 作り直す（形式の切りかえ・集計が届いたとき）：同じ出どころ・同じ姿のまま。
+   G07（T33）：前は calcX で全部作り直していたので、手で変えた特性・持ち物・性格・能力ポイントと能力ランクが、集計の到着・形式の切りかえで消えていた。
+   いまは能力ランク（育成から決まらない）はいつも引きつぎ、手で変えた項目（X.tch）もそのまま残す。わざと戻すのは、ポケモン・出どころを選び直したときだけ */
+const calcRe=X=>{if(X.src==='shared')return X;
+  const N=calcX(X.no,X.src,{ref:X.ref,form:X.form}),t=X.tch||{};
+  N.stg={...X.stg};if(t.ab)N.ab=X.ab;if(t.item){N.item=X.item;N.form=X.form}if(t.nat){N.up=X.up;N.dn=X.dn}if(t.sp)N.sp=[...X.sp];
+  N.tch={...t};if(X.edited)N.edited=true;return N};
+/* ===== 計算の共有の写し（G07・T34） =====
+   版2：計算に効く状態を全部入れる（2匹の育成と姿・能力ランク・技・形式・残りHP・状態異常・急所・天気・壁・ダブルの範囲・条件つきの技・数える技・当たる回数・へんげんじざい・ばけのかわ）。
+   開くときは受け取った人のいまの条件を引きつがず、まっさらな状態に写しの条件だけを入れる。版1（技・形式・育成だけ）は読めるが、入っていない条件をはっきり出す。
+   送った時点の％は「送った人の計算」で、サイトが確かめた値ではない（開くと、いまのサイトの計算で計算し直す）。prov＝どのサイトの版で計算したか */
+const CALC_SNAP_V=2,CALC_COND_KEYS=['crit','spread','burn','screen','weather','aHP','dHP','dSt','aSt','cond','cnt','hits','protean','disgOff'];
+const calcProv=()=>{try{const sc=[...document.scripts].find(x=>/assets\/app\.[0-9a-f]+\.js/.test(x.src));return{js:sc?sc.src.replace(/^.*assets\//,'').replace(/\.js$/,''):'',at:Date.now()}}catch(e){return{js:'',at:Date.now()}}};
+const calcSnapMon=X=>({no:X.no,form:X.form||null,set:{ab:X.ab||null,it:X.item||null,mv:(X.moves||[]).map(m=>m&&+m.id).filter(Boolean).slice(0,4),sp:Array.isArray(X.sp)?[...X.sp]:null,up:Number.isInteger(X.up)?X.up:-1,dn:Number.isInteger(X.dn)?X.dn:-1},
+  stg:Object.fromEntries(['atk','def','spa','spd','spe'].map(k=>[k,(X.stg&&X.stg[k])||0]))});
+function calcSnap(res){
+  const c={};CALC_COND_KEYS.forEach(k=>{let v=CS[k];if(['crit','spread','burn','screen','cond','disgOff'].includes(k))v=!!v;else if(k==='protean')v=CS.protean!==false;else if(['weather','dSt','aSt'].includes(k))v=String(v||'');else v=+v||0;c[k]=v});
+  if(!c.aHP)c.aHP=100;if(!c.dHP)c.dHP=100;
+  return{a:calcSnapMon(CS.a),d:calcSnapMon(CS.d),mv:+CS.mv,fmt:FMT,c,res,prov:calcProv()};
+}
+/* 開く：まっさらな計算の状態に、写しの中身だけを入れる。返すのは「版1で入っていない条件」の注意 */
+const CALC_V1_MISSING='この共有は前の版の形式で、急所・天気・壁・能力ランク・残りHP・状態異常・当たる回数などの条件が入っていません。いまの画面では、それらを「なし・満タン・ランク0」として計算しています。';
+function calcRestore(v,d){
+  const mk=m=>{if(!m)return null;const e=attMonEntry(m),s=cleanSet(e.set,e.no);const X=calcFromSet(e.no,s);if(!X)return null;
+    if(m.stg&&typeof m.stg==='object')['atk','def','spa','spd','spe'].forEach(k=>{const n=+m.stg[k];if(Number.isInteger(n)&&n>=-6&&n<=6)X.stg[k]=n});return X};
+  calcInit();CS.setup=null;
+  const A=mk(d.a),D=mk(d.d);if(!A||!D)return null;
+  CS.a=A;CS.d=D;
+  if(d.fmt&&d.fmt!==FMT&&typeof setFmt==='function')setFmt(d.fmt);
+  /* 選んだ技は、4つの技に無くても覚える技なら入れる（ほかの技から選んでいた場合） */
+  let mv=CS.a.moves.find(m=>+m.id===+d.mv);
+  if(!mv&&d.mv&&MV[d.mv]&&(typeof canLearn!=='function'||canLearn(CS.a.no,d.mv))){mv=mvObj(+d.mv);CS.a.moves=[...CS.a.moves,mv]}
+  CS.mv=mv?mv.id:null;
+  if(v>=2&&d.c){const c=d.c;CALC_COND_KEYS.forEach(k=>{if(c[k]!==undefined)CS[k]=c[k]})}
+  CS.snap={v,prov:d.prov||null,res:d.res||null,note:v<2?CALC_V1_MISSING:''};
+  return CS.snap;
+}
+
 /* 出どころの言い方（あなたの育成とどのパーティか／推定の型の種類） */
 function calcSrcLabel(X){
   /* この画面で変えたら「この画面だけの変更」（保存した育成は変わらない） */
@@ -167,6 +203,13 @@ const CALC_UNIMPL=['piercing-drill','spicy-spray','analytic','supreme-overlord',
 const CALC_UNIMPL_IT=['metronome','electricseed','grassyseed','psychicseed','mistyseed','zoomlens','kingsrock','quickclaw'];/* 2026/11/24：フォーカスレンズ（後に動くと1.2倍）・きあいのハチマキ（たまに耐える）を足した */
 function calcNotes(R){
   const o=[],a=R.a,d=R.d,n=R.n||1,mv=R.mv;
+  /* 命中と「倒せる確率」（G07・T35）：倒せる確率は、技が毎回当たった場合の確率。命中を入れた確率は、N回とも当たって倒せる確率としてべつに出す
+       （ネズミざん・トリプルアクセルは1回ごとの命中を当たる回数の分布に入れているので、ここでは出さない） */
+  if(R&&R.acc&&R.acc<100&&R.ko&&R.ko.n&&R.ko.n<=8&&!['populationbomb','tripleaxel','triplekick'].includes(mkey(R.mv))){
+    const k=R.ko,p=koSure(k)?1:k.p,h=Math.pow(R.acc/100,k.n);
+    o.push(`命中は${Math.round(R.acc)}%です。上の「${k.n}回で倒せる」の確率は、${k.n}回とも当たった場合の確率です。外れることも入れると、${k.n}回続けて当たって倒せる確率は約${pctTxt(p*h)}です（倒せる確率×命中${k.n}回分）。`)}
+  if(CS&&CS.snap){const S=CS.snap;if(S.note)o.push(S.note);
+    if(S.res)o.push(`共有した人の画面では ${S.res.lo}〜${S.res.hi}%${S.res.ko?'（'+S.res.ko+'）':''} でした。これは送った人の計算で、Game Kid/s が確かめた値ではありません。上はいまのサイトの計算です${S.prov&&S.prov.js?`（送った時点のサイトの版：${S.prov.js}）`:''}。`)}
   /* 2026/11/24：先制技を受けない特性。ダメージの数は出すが、当たらないことを書く */
   if(mv&&mv.pri>0&&typeof PRIO_BLOCK!=='undefined'&&PRIO_BLOCK.has(d.ab)&&a.ab!=='mold-breaker')o.push(`${ABN[d.ab]||d.ab}の相手には先制技が当たりません（本編の決まり。ゲーム内では未確認）。上の数は当たったとしたときのダメージです`);
   if(n>1){
@@ -379,13 +422,13 @@ function calcView(){
         else if(k1==='dSt'){CS.dSt=v}
         else if(k1==='cnt'){CS.cnt=+v}
         else{const X=CS[k1];
-          if(k2==='no'){CS[k1]=calcX(+v,k1==='d'?'common':undefined);CS.mv=null;CS.hits=0;CS.disgOff=false;if(typeof setupSideChanged==='function')setupSideChanged(k1);calcEnsure(+v)}
+          if(k2==='no'){CS[k1]=calcX(+v,k1==='d'?'common':undefined);CS.snap=null;CS.mv=null;CS.hits=0;CS.disgOff=false;if(typeof setupSideChanged==='function')setupSideChanged(k1);calcEnsure(+v)}
           else if(k2==='src'){CS[k1]=calcX(X.no,v,{form:X.form});if(k1==='a')CS.mv=null;if(typeof setupSideChanged==='function')setupSideChanged(k1)}
-          else if(k2==='ab'){X.ab=v;X.edited=true}
-          else if(k2==='item'){X.item=v;X.form=(megaOf(X.no,v)||{}).no||null;X.edited=true}
-          else if(k2==='nat'){const n=NATS[+v];X.up=n[1];X.dn=n[2];X.edited=true}
+          else if(k2==='ab'){X.ab=v;X.edited=true;(X.tch=X.tch||{}).ab=1}
+          else if(k2==='item'){X.item=v;X.form=(megaOf(X.no,v)||{}).no||null;X.edited=true;(X.tch=X.tch||{}).item=1}
+          else if(k2==='nat'){const n=NATS[+v];X.up=n[1];X.dn=n[2];X.edited=true;(X.tch=X.tch||{}).nat=1}
           else if(k2==='stg')X.stg[k3]=+v;
-          else if(k2.startsWith('sp')){X.edited=true;const i=+k2.slice(2),others=X.sp.reduce((s,x,j)=>j===i?s:s+x,0);X.sp[i]=Math.max(0,Math.min(+v||0,SP_CAP,SP_TOTAL-others))}
+          else if(k2.startsWith('sp')){X.edited=true;(X.tch=X.tch||{}).sp=1;const i=+k2.slice(2),others=X.sp.reduce((s,x,j)=>j===i?s:s+x,0);X.sp[i]=Math.max(0,Math.min(+v||0,SP_CAP,SP_TOTAL-others))}
         }
         const as=`[data-c="${el.dataset.c}"]${el.dataset.v!=null?`[data-v="${el.dataset.v}"]`:''}`;if(el.tagName==='INPUT')setTimeout(()=>{calcKeep(as,draw);calcEv(s0)},0);else{calcKeep(as,draw);calcEv(s0)}
       });

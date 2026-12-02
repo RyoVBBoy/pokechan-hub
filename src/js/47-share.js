@@ -171,12 +171,14 @@ const ATT_VIEW={pokechamp:{team:(d,raw)=>{
   calc:(d,raw)=>{const a=byNo[d.a&&d.a.no],b=byNo[d.d&&d.d.no];if(!a||!b)return '';const r=d.res||{};
     return `<div class="att att-calc" data-attj="${esc(raw)}"><div class="att-h">${SVG(I.calc||I.grid,15)}<b>ダメージ計算</b><span>${d.fmt==='double'?'ダブル':'シングル'}</span></div>
       <p class="att-calc-r" data-notr><b>${esc(a.n)}</b>の${esc(mName(d.mv)||'')} → <b>${esc(b.n)}</b>：<b>${r.lo}〜${r.hi}%</b>${r.ko?`（${esc(r.ko)}）`:''}</p>
-      <p class="att-sub">送った時点の計算です。開くと、いまのサイトの計算で計算し直します（数が変わることがあります）。</p>
+      <p class="att-sub">送った人の画面での計算です（Game Kid/s が確かめた値ではありません）。開くと、いまのサイトの計算で計算し直します（数が変わることがあります）。${d.c?'':'前の版の共有なので、天気・急所・能力ランクなどの条件は入っていません。'}</p>
       <div class="att-b"><button class="btn btn-s" data-attact="calc">計算を開く</button></div></div>`}}};
 function attHTML(a){
   if(!a||typeof a!=='object')return '';
   const f=ATT_VIEW[a.game]&&ATT_VIEW[a.game][a.kind];
-  if(!f||a.v!==1){const g=typeof GAMES!=='undefined'&&GAMES.find(x=>x.id===a.game);return `<div class="att att-x">${esc(g?(typeof gameName==='function'?gameName(g):g.name):'ほかのゲーム')}のデータが付いています（このページでは表示できません）</div>`}
+  /* 種類ごとに読める版（計算は1と2） */
+  const vOk=a.kind==='calc'?[1,2].includes(a.v):a.v===1;
+  if(!f||!vOk){const g=typeof GAMES!=='undefined'&&GAMES.find(x=>x.id===a.game);return `<div class="att att-x">${esc(g?(typeof gameName==='function'?gameName(g):g.name):'ほかのゲーム')}のデータが付いています（このページでは表示できません）</div>`}
   try{return f(a.data||{},JSON.stringify(a))}catch(e){return ''}
 }
 document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-attact]');if(!b)return;
@@ -191,10 +193,9 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   /* ダメージ計算：送られた育成で開き直す（いまの計算で計算する） */
   if(b.dataset.attact==='calcA'||b.dataset.attact==='calc'){
     const mk=m=>{const e=attMonEntry(m),s=cleanSet(e.set,e.no);return calcFromSet(e.no,s)};
-    if(!CS)calcInit();
-    if(b.dataset.attact==='calcA'){const X=mk(d.mon);if(X)CS.a=X}
-    else{const A=mk(d.a),D=mk(d.d);if(A)CS.a=A;if(D)CS.d=D;if(a.data.fmt&&a.data.fmt!==FMT&&typeof setFmt==='function')setFmt(a.data.fmt);
-      const mv=CS.a&&CS.a.moves.find(m=>+m.id===+d.mv);CS.mv=mv?mv.id:null}
+    if(b.dataset.attact==='calcA'){if(!CS)calcInit();const X=mk(d.mon);if(X)CS.a=X}
+    /* 計算の共有：受け取った人のいまの条件を引きつがず、まっさらな状態に写しの条件だけを入れる（G07・T34） */
+    else if(!calcRestore(a.v,d)){toast('この計算の共有は開けませんでした');return}
     nav('#/calc')}
 },true);
 /* パーティの画面の「Game Kid/s で共有」：タイムラインに投稿／メッセージで送る（パーティの写しを付ける） */
@@ -218,8 +219,8 @@ document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('#
   const R=typeof calcResult==='function'?calcResult():null;if(!R||!CS){toast('計算の結果がありません');return}
   const lo=R.r.hitCounts&&R.r.dist?R.r.dist[0][0]:Math.min(...R.r),hi=R.r.hitCounts&&R.r.dist?R.r.dist[R.r.dist.length-1][0]:Math.max(...R.r);
   const ko=(document.querySelector('#calc-root .cv-kb')||{}).textContent||'';
-  const att={game:'pokechamp',kind:'calc',v:1,data:{a:attCalcMon(CS.a),d:attCalcMon(CS.d),mv:+CS.mv,fmt:FMT,res:{lo:+(lo/R.d.max*100).toFixed(1),hi:+(hi/R.d.max*100).toFixed(1),ko:ko.trim().slice(0,40)}}};
-  shareAttInApp(att,'攻撃側と受ける側の育成・技と、いまの計算の結果（％）を付けます。受け取った人が開くと、その時点のサイトの計算で計算し直します。')});
+  const att={game:'pokechamp',kind:'calc',v:CALC_SNAP_V,data:calcSnap({lo:+(lo/R.d.max*100).toFixed(1),hi:+(hi/R.d.max*100).toFixed(1),ko:ko.trim().slice(0,40)})};
+  shareAttInApp(att,'攻撃側と受ける側の育成・技・能力ランクと、天気・急所・壁・残りHPなどの条件、いまの計算の結果（％）を付けます。受け取った人が開くと、同じ条件で、その時点のサイトの計算で計算し直します。')});
 /* ポケモン比較の「Game Kid/s で共有」 */
 document.addEventListener('click',e=>{if(!e.target.closest||!e.target.closest('#cshare-app'))return;
   if(!cmp||!cmp.a||!cmp.b){toast('比べたい2匹を選んでください');return}

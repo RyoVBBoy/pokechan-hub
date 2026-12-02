@@ -46,8 +46,24 @@ const attPcCalc=d=>{if(!d||typeof d!=='object')return null;
   if(!Number.isInteger(d.mv)||d.mv<1||d.mv>10000)return null;
   const r=d.res&&typeof d.res==='object'?d.res:null,num=x=>typeof x==='number'&&isFinite(x)&&x>=0&&x<=10000;
   if(!r||!num(r.lo)||!num(r.hi)||r.lo>r.hi)return null;
-  return{a:a.mon,d:b.mon,mv:d.mv,fmt:d.fmt==='double'?'double':'single',res:{lo:Math.round(r.lo*10)/10,hi:Math.round(r.hi*10)/10,ko:clean(String(r.ko||''),40)}}};
-const ATT_KINDS={pokechamp:{team:{v:[1],clean:attPcTeam},build:{v:[1],clean:attPcBuild},cmp:{v:[1],clean:attPcCmp},calc:{v:[1],clean:attPcCalc}}};
+  const out={a:a.mon,d:b.mon,mv:d.mv,fmt:d.fmt==='double'?'double':'single',res:{lo:Math.round(r.lo*10)/10,hi:Math.round(r.hi*10)/10,ko:clean(String(r.ko||''),40)}};
+  /* 版2（G07・T34）：計算に効く条件。決まった値だけ受ける（範囲の外・知らない値は添付ごと断る）。％は送った人の計算で、サーバーは確かめていない（画面がそう書く） */
+  if(d.c!==undefined||d.prov!==undefined||(d.a&&d.a.stg!==undefined)){
+    const c=d.c;if(!c||typeof c!=='object'||Array.isArray(c))return null;
+    const B=k=>typeof c[k]==='boolean',I=(k,lo,hi)=>Number.isInteger(c[k])&&c[k]>=lo&&c[k]<=hi,S=(k,l)=>typeof c[k]==='string'&&l.includes(c[k]);
+    const ST=['','brn','par','psn','tox','slp','frz'];
+    if(!(['crit','spread','burn','screen','cond','protean','disgOff'].every(B)&&S('weather',['','sun','rain','sand','snow'])&&S('dSt',ST)&&S('aSt',ST)&&I('aHP',1,100)&&I('dHP',1,100)&&I('cnt',0,10)&&I('hits',0,10)))return null;
+    const stg=m=>{const g=m&&m.stg;if(!g||typeof g!=='object')return null;const o={};for(const k of['atk','def','spa','spd','spe']){const n=g[k];if(!Number.isInteger(n)||n<-6||n>6)return null;o[k]=n}return o};
+    const sa=stg(d.a),sd=stg(d.d);if(!sa||!sd)return null;
+    const form=(m,mon)=>m.form==null?null:(Number.isInteger(m.form)&&typeof byNo!=='undefined'&&byNo[m.form]&&byNo[m.form].mega&&byNo[m.form].base===mon.no&&mon.set&&mon.set.it===byNo[m.form].stone)?m.form:undefined;
+    const fa=form(d.a,out.a),fd=form(d.d,out.d);if(fa===undefined||fd===undefined)return null;
+    const pv=d.prov&&typeof d.prov==='object'?d.prov:{};
+    out.a={...out.a,stg:sa,form:fa};out.d={...out.d,stg:sd,form:fd};
+    out.c=Object.fromEntries(['crit','spread','burn','screen','weather','aHP','dHP','dSt','aSt','cond','cnt','hits','protean','disgOff'].map(k=>[k,c[k]]));
+    out.prov={js:/^app\.[0-9a-f]{6,16}$/.test(String(pv.js||''))?String(pv.js):'',at:Number.isInteger(pv.at)&&pv.at>0?pv.at:0};
+  }
+  return out};
+const ATT_KINDS={pokechamp:{team:{v:[1],clean:attPcTeam},build:{v:[1],clean:attPcBuild},cmp:{v:[1],clean:attPcCmp},calc:{v:[1,2],clean:attPcCalc}}};
 /* テスト用のゲーム（本番では使わない）：環境の変数 GK_TEST_GAME='1' のときだけ。共通の部品がゲームに結びついていないかを確かめる */
 function attTestGame(env){
   if(!env||env.GK_TEST_GAME!=='1')return;
