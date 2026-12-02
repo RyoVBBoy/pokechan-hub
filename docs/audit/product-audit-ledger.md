@@ -21,7 +21,7 @@
 | 11 | 文章・情報の並び | 新しい文はすべて当サイトの言葉。データの出どころの書き方（F20） | ガイドの文の全体の見直しは未 |
 | 12 | ほかのサービスの声 | competitive-evidence.md | 同じ場面での比べはまだ |
 | 13 | 速さ・SEO・運用 | 速さの記録（perf-lab）、Service Worker（D9） | 最初の読み込みの重さ・画面の切りかえ（INP 目安超え）。sitemap の lastmod が毎日「今日」 |
-| 14 | テストの関門 | 最新 6dcf7e8：手元の全体（gen-pages のあとの dist）合格、CI 3つとも合格（https://github.com/RyoVBBoy/pokechan-hub/actions/runs/46727088823 ・46727088770・46727089121）。前の cb6b234 も CI 合格。新しいテスト10本（relations・compare・pipstate・zoom・authz・freshness・stats・ocr-network〔手で〕・perf-lab〔記録〕）、前の作りで落ちることを確かめたもの4つ | CI の合格（下の4） |
+| 14 | テストの関門 | 最新 1a5498f：CI 3つとも合格（https://github.com/RyoVBBoy/pokechan-hub/actions/runs/46784086829 ・46784086937・46784086911）。手元の全体は c322738 の前の 72d8597 で i18n だけ落ち（訳の足りない1つ、直した）、その後は機械の再起動で手元の全体が2回止まったので CI を全体の結果とした。新しいテスト（第3段）：attach・multigame・offline・lazy・storefail・perf-bench（記録） | 実機（iPhone） |
 | 15 | 記録と PR | この文書・PR #33 | — |
 | 16 | 多ゲーム | 地図と段取り（multi-game-architecture.md）、投稿のゲーム（F22） | 段取り2〜5 |
 | 17 | 続けて進める | この文書の「次にやること」 | — |
