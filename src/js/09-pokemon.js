@@ -1,4 +1,5 @@
 /* ===================== ポケモン詳細 ===================== */
+let dpDockObserver;
 let st={sp:[0,0,0,0,0,0],up:-1,dn:-1},curNo=null;
 function detail(no){
   /* 「〇〇の対策を見る」（2026/11/10 依頼主：サイトの外の対策ページから戻れない）：#/p/番号/break なら図鑑の「対策」タブで開く。左上の←で前の画面に戻れる */
@@ -15,23 +16,18 @@ function detail(no){
     :`linear-gradient(140deg,${COL[p.t[0]]}2e,transparent 70%)`;
   V.innerHTML=`
   <section class="phead dp-head"><span class="wash" style="background:${wash}"></span>
-    <div style="position:relative;min-width:0">
+    <div class="dp-identity">
       <span class="no">No.${String(p.dno).padStart(4,'0')}</span>
-      <div class="ph-nm"><h2>${nm(p,{no:false,big:true})}</h2>${typeof favBtn==='function'?favBtn(p.no,{cls:'fav-big',size:24}):''}</div>
-      <div class="chips" style="margin-top:9px">${p.t.map(chip).join('')}</div>
-      ${zukanLink(p)}
+      <span class="slot" aria-hidden="true">${typeEmblem(p)}</span>
+      ${typeof favBtn==='function'?favBtn(p.no,{cls:'fav-big',size:24}):''}
     </div>
-    <div class="slot">${typeEmblem(p)}</div>
+    <h2>${nm(p,{no:false,big:true})}</h2>
+    <div class="chips">${p.t.map(chip).join('')}</div>
   </section>
   ${fam.length?`<div class="pills fam-pills">${fam.map(q=>`<a class="pill" href="#/p/${q.no}" aria-pressed="${q.no===p.no}">${q.base?esc(formInfo(q).tag||'メガ'):'元の姿'}</a>`).join('')}</div>`:''}
   ${FORM_SWITCH[p.no]?`<div class="dp-fsw">${aegisSwitchHTML(p)}</div>`:''}
-  <div class="prof dp-prof">
-    <div><b>${p.bst}</b><span>合計種族値</span></div>
-    <div><b>${maxSpe(p)}</b><span>最速の素早さ</span></div>
-    <div><b>${weakCount(p)}</b><span>弱点のタイプ数</span></div>
-  </div>
   <div class="seg dp-seg" id="seg" role="tablist" aria-label="図鑑の項目">
-    ${DP_TABS.map((l,i)=>`<button type="button" role="tab" id="dp-tab-${i}" aria-controls="${i===0?'ovpanel':i===4?'bdpanel':'dp-panel-'+i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}" data-i="${i}">${l}</button>`).join('')}
+    ${DP_TABS.map((l,i)=>`<button type="button" role="tab" id="dp-tab-${i}" aria-controls="${i===0?'ovpanel':i===4?'bdpanel':'dp-panel-'+i}" aria-selected="${i===0}" tabindex="${i===0?0:-1}" data-i="${i}">${l.replace('・','・<wbr>')}</button>`).join('')}
   </div>
 
   <div class="tt-pages" id="dp-pages">
@@ -39,6 +35,11 @@ function detail(no){
 
   <div data-sw data-panel="1" role="tabpanel" aria-labelledby="dp-tab-1" tabindex="0" id="dp-panel-1" hidden>
     <div class="dp-h"><h2>種族値</h2><p>このポケモンがもともと持っている能力の高さです（${esc(p.n)}の値）。</p></div>
+  <div class="prof dp-prof">
+    <div><b>${p.bst}</b><span>合計種族値</span></div>
+    <div><b>${maxSpe(p)}</b><span>最速の素早さ</span></div>
+    <div><b>${weakCount(p)}</b><span>弱点のタイプ数</span></div>
+  </div>
     ${srcLine(['stats',p.no],'calc')}
     <div class="who"><div class="rtags">${p.roles.map(r=>`<span class="rtag">${r}</span>`).join('')}</div>
       <p>${describe(p)}</p></div>
@@ -85,10 +86,17 @@ function detail(no){
   </div>
   </div>
   ${battleFormHTML(p)}
-  <div class="btns dp-acts" style="flex-wrap:wrap"><button class="btn btn-p" id="addbtn">パーティに追加</button><button class="btn btn-s" id="oppbtn">${SVG(I.zap,16)}相手として調べる</button><a class="btn btn-s" style="flex-basis:100%" href="#/tb/${byNo[p.base]?p.base:p.no}">${SVG(I.plus,16)}このポケモンから組む</a><a class="btn btn-s" style="flex-basis:100%" href="#/cmp/${p.no}">${SVG(I.cmp,16)}他のポケモンと比較</a><a class="btn btn-s" style="flex-basis:100%" href="#/contact" data-report>このページの間違いを報告</a></div>
+  <div class="btns dp-acts" style="flex-wrap:wrap"><button class="btn btn-p" id="addbtn">パーティに追加</button><button class="btn btn-s" id="oppbtn">${SVG(I.zap,16)}相手として調べる</button><a class="btn btn-s" style="flex-basis:100%" href="#/tb/${byNo[p.base]?p.base:p.no}">${SVG(I.plus,16)}このポケモンから組む</a><a class="btn btn-s" style="flex-basis:100%" href="#/cmp/${p.no}">${SVG(I.cmp,16)}他のポケモンと比較</a><a class="btn btn-s" style="flex-basis:100%" href="#/contact" data-report>このページの間違いを報告</a>${zukanLink(p)}</div>
   ${adSlot('記事下')}`;
   /* 姿の切りかえでグラフを滑らかに動かす・ギルガルドのバトルスイッチ（52-statmorph.js） */
   statFx(p);
+  if(!dpDockObserver){
+    const dock=document.querySelector('.tabbar');
+    dpDockObserver=new ResizeObserver(()=>{
+      document.documentElement.style.setProperty('--dp-dock-height',dock.offsetHeight+'px');
+    });
+    dpDockObserver.observe(dock);
+  }
 
   /* タブ（2026/11/15 依頼主：概要・能力・相性・技・特性・型・育成・対策の6つ） */
   const seg=document.getElementById('seg'),tabs=[...seg.querySelectorAll('[role=tab]')];

@@ -15,12 +15,12 @@ try{
   const tab=i=>page.locator('#dp-tab-'+i);
   const selected=()=>page.locator('#seg [aria-selected=true]').getAttribute('data-i');
   const overview=page.locator('#ovpanel');
-  const jump=label=>overview.getByRole('button',{name:label,exact:true});
   await overview.locator('.dp-quick').waitFor();
 
   assert.deepEqual(await overview.locator('.dp-ov').evaluate(el=>
-    [...el.children].slice(0,3).map(section=>section.classList.contains('dp-quick')?'facts':section.className)),
-    ['facts','dp-jumps','dp-intro']);
+    [...el.children].map(section=>section.className).filter(name=>/dp-intro|dp-quick|dp-base-stats|dp-evidence/.test(name))),
+    ['dp-intro','dp-sec dp-quick','dp-sec dp-base-stats','dp-sec dp-evidence']);
+  assert.equal(await overview.locator('[data-dpgo]').count(),0,'overview shortcuts do not duplicate the tabs');
   assert.deepEqual(await overview.locator('.dp-quick dl>div').allTextContents(),
     ['4倍弱点こおり','2倍弱点ドラゴンフェアリー','無効でんき']);
   assert.equal(await page.locator('.dp-head .slot svg.temb2').count(),1);
@@ -56,9 +56,12 @@ try{
     for(const width of sizes){
       await page.setViewportSize({width,height:heights[width]});
       if(width<700){
+        assert.equal(await page.locator('#fabwrap').isVisible(),false);
+        await page.waitForFunction(()=>document.body.getBoundingClientRect().bottom<=document.querySelector('.tabbar').getBoundingClientRect().top);
         assert.ok(await page.locator('.tabbar-in').evaluate(nav=>[...nav.querySelectorAll('.tb')].every(tab=>{
           const box=tab.getBoundingClientRect(), outer=nav.getBoundingClientRect();
-          return box.left>=outer.left&&box.right<=outer.right&&tab.offsetHeight>=44;
+          const label=tab.querySelector('span');
+          return box.left>=outer.left&&box.right<=outer.right&&tab.offsetHeight>=44&&label.getBoundingClientRect().width<=box.width;
         })),width+'px at '+scale+'%, bottom navigation');
       }
       for(let i=0;i<6;i++){
@@ -88,19 +91,19 @@ try{
 
   await page.evaluate(()=>document.documentElement.style.removeProperty('--fsk'));
   await page.setViewportSize({width:320,height:700});
-  for(const [label,index,id] of [
-    ['型・育成',4,'bdpanel'],['対策',5,'dp-panel-5'],['タイプ相性',2,'dp-panel-2'],
-    ['特性',3,'dp-abilities'],['覚える技',3,'dp-learnset'],['種族値・実数値',1,'dp-panel-1']
-  ]){
-    await tab(0).click();
-    await jump(label).tap();
-    assert.equal(await selected(),String(index),label);
-    assert.equal(await page.locator(':focus').getAttribute('id'),id,label);
+  for(const index of [4,5,2,3,1]){
+    await tab(index).tap();
+    assert.equal(await selected(),String(index));
+    assert.equal(await page.locator('[role=tabpanel]:not([hidden])').getAttribute('aria-labelledby'),'dp-tab-'+index);
+  }
+  await tab(3).tap();
+  for(const id of ['dp-abilities','dp-learnset']){
+    await page.locator('.dp-move-jumps [data-dptarget='+id+']').tap();
+    assert.equal(await page.locator(':focus').getAttribute('id'),id);
     const target=await page.locator('#'+id).boundingBox();
     const nav=await page.locator('#seg').boundingBox();
-    assert.ok(target.y>=nav.y+nav.height-1&&target.y<540,label+' is visible below the sticky tabs');
+    assert.ok(target.y>=nav.y+nav.height-1&&target.y<540,id+' is visible below the sticky tabs');
   }
-
   if(screenshots){
     await tab(0).click();
     await page.evaluate(()=>{
@@ -131,8 +134,70 @@ try{
     ['4倍弱点なし','2倍弱点こおりドラゴンフェアリー','無効なし']);
   assert.equal(await page.locator('.dp-head .slot svg.temb:not(.temb2)').count(),1);
   assert.match(await overview.locator('.dp-quick').innerText(),/タイプのみの倍率/);
+  for(const [no,mechanic] of [[445,/タイプ一致技/],[279,/あめふらし/],[184,/ちからもち/],[681,/ブレードフォルム/],[964,/交代/],[10309,/特殊|ふゆう/],[132,/へんしん/]]){
+    await page.evaluate(no=>location.hash='#/p/'+no,no);
+    await page.waitForFunction(no=>curNo===no,no);
+    await tab(0).click();
+    const supplied=await page.evaluate(no=>byNo[no].s,no);
+    assert.deepEqual(await overview.locator('meter').evaluateAll(meters=>meters.map(m=>[m.min,m.max,m.value])),
+      supplied.map(value=>[0,255,value]));
+    assert.match(await overview.locator('.dp-lead').innerText(),mechanic,String(no));
+    assert.doesNotMatch(await overview.locator('.dp-lead').innerText(),/最も高い種族値/);
+    if(screenshots&&[184,279,10309].includes(no)){
+      await page.setViewportSize({width:390,height:844});
+      await page.evaluate(()=>SCROLLER.scrollTop=0);
+      await page.screenshot({path:path.join(screenshots,`dex-form-${no}.png`)});
+    }
+  }
+
+  await page.evaluate(()=>{location.hash='#/p/10309'});
+  await page.waitForFunction(()=>curNo===10309);
+  await tab(4).click();
+  const persistence=await page.evaluate(async()=>{
+    const p=byNo[10309], s=monGuide(p,{parts:true}).sets[0];
+    team.length=0;
+    team.push({no:25,sel:false});
+    saveTeam();
+    const stored=localStorage.getItem('pcteams'),setItem=Storage.prototype.setItem;
+    try{
+      Storage.prototype.setItem=function(key,value){
+        if(key==='pcteams')throw new DOMException('Blocked by test','QuotaExceededError');
+        return setItem.call(this,key,value);
+      };
+      await dpToParty(p,s);
+      const copyFailure=document.getElementById('toast').textContent;
+      const kept=localStorage.getItem('pcteams')===stored;
+      const added=team.find(x=>x.no===p.base);
+      const mega={no:added?.no,stone:added?.set?.it?.k};
+      await dpToParty(byNo[6],null);
+      const customFailure=document.getElementById('toast').textContent;
+      return {copyFailure,customFailure,kept,mega,base:p.base,stone:p.stone,route:location.hash};
+    }finally{Storage.prototype.setItem=setItem}
+  });
+  assert.match(persistence.copyFailure,/保存できません/);
+  assert.match(persistence.customFailure,/保存できません/);
+  assert.equal(persistence.kept,true);
+  assert.deepEqual(persistence.mega,{no:persistence.base,stone:persistence.stone});
+  assert.equal(persistence.route,'#/p/10309');
+  const rootPage=await browser.newPage({locale:'ja-JP',viewport:{width:320,height:700},reducedMotion:'reduce'});
+  rootPage.on('pageerror',error=>errors.push(error.message));
+  await rootPage.route(/^https?:/,route=>route.abort());
+  await rootPage.addInitScript(()=>localStorage.setItem('pcrootscroll','1'));
+  await rootPage.goto(new URL('../dist/index.html#/p/445',import.meta.url).href);
+  await rootPage.locator('.dp-base-stats').waitFor();
+  assert.equal(await rootPage.evaluate(()=>ROOT_SCROLL),true);
+  await rootPage.evaluate(()=>document.documentElement.style.setProperty('--fsk',2));
+  const matchup=rootPage.locator('#oppbtn');
+  await matchup.evaluate(button=>{button.focus();button.scrollIntoView({block:'end'})});
+  const hit=await matchup.evaluate(button=>{
+    const box=button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+  });
+  assert.equal(hit,true,'the inline matchup control stays reachable above the dock in root-scroll mode');
+  await rootPage.close();
+
   assert.deepEqual(errors,[]);
-  console.log('dex-quick-overview: OK (60 layout checks, keyboard navigation, 7 destinations, and Mega forms)');
+  console.log('dex-quick-overview: OK (60 layout checks, keyboard and touch, forms, stats, and failed party saves)');
 }finally{
   await browser.close();
 }
