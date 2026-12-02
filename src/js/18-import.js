@@ -109,7 +109,8 @@ function solveStats(p,vals,spr){
       for(let s=0;s<=32;s++)if(Math.floor((b[i]+s+20)*m)===vals[i]){if(pick===null||(spr&&spr[i]===s))pick=s}
       if(pick===null)ok=false;else{sp.push(pick);if(spr&&spr[i]===pick)hit++}}
     if(!ok)continue;const tot=sp.reduce((x,y)=>x+y,0);if(tot>66)continue;
-    const sc=hit*10-(up===-1?1:0);if(!best||sc>best.sc)best={sp,up,dn,sc,tot};
+    const sc=hit*10-(up===-1?1:0);if(!best||sc>best.sc)best={sp,up,dn,sc,tot,amb:1};
+    else if(sc===best.sc&&(up!==best.up||dn!==best.dn||sp.some((x,i)=>x!==best.sp[i])))best.amb++;
   }
   return best;
 }
@@ -204,6 +205,7 @@ function imCard(sl,i){
    ${sl.ab?`<div class="imr"><span>特性</span><input class="imi${w(sl.ab.c)}" data-f="ab" list="dl-ab" value="${esc(sl.ab.n)}"></div>`:''}
    ${sl.it?`<div class="imr"><span>持ち物</span><input class="imi${sl.it.k?w(sl.it.c):' bad'}" data-f="it" list="dl-it" value="${esc(sl.it.n)}" placeholder="読めませんでした（持ち物を選んでください）">${sl.it.k&&!ITEMN[sl.it.k]?'<em>ダメージ計算では効果なし</em>':''}</div>`:''}
    ${sl.mv?sl.mv.map((m,k)=>`<div class="imr"><span>技${k+1}</span><input class="imi${m.id?w(m.c):' bad'}" data-f="mv${k}" list="dl-mv" value="${esc(m.n)}" placeholder="読めませんでした（技を選んでください）">${m.id?`<div class="imtag">${tagHTML(m.id)}</div>`:''}${sup(m)}</div>`).join(''):''}
+   ${sl.solve&&sl.solve.amb>1?`<div class="imgs"><b>確認</b> 数値に合う能力ポイントと性格の組み合わせが${sl.solve.amb}通りあります。画面と見比べて、合っているか確かめてください（保存する値は、読めた能力ポイントにいちばん近いものです）。</div>`:''}
    ${sl.vals?`<div class="imst">${sl.vals.map((v,k)=>`<div${sl.fixed===k?' class="fx" title="読み取れなかったため計算で補いました"':''}><em>${SN[k]}</em><b>${v??'?'}</b><small>${sl.solve?`${sl.solve.sp[k]}pt${sl.solve.up===k?' ↑':sl.solve.dn===k?' ↓':''}`:(sl.spr[k]??'?')+'pt'}</small></div>`).join('')}</div>`:''}
   </div>`;
 }
@@ -218,10 +220,16 @@ function imDraw(){
 }
 /* シーズンの登録などから来たときは、保存したあとそこへ戻る（41-seasons.js） */
 let IMPORT_NEXT=null;
-function imSave(){
-  const v=getVer(),back=IMPORT_NEXT;IMPORT_NEXT=null;
-  /* 戻り先があるときは、空いているパーティの枠に入れる（いまのパーティを消さない） */
-  if(back){const e=TEAMS.list.findIndex((x,i)=>i!==TEAMS.cur&&!x.team.length);if(team.length&&e>=0)switchTeam(e)}
+async function imSave(){
+  const v=getVer(),back=IMPORT_NEXT;
+  /* 取り込み先（G07）：いまの枠にパーティがあるときは、黙って上書きしない。戻り先があるとき・空いている枠があるときは、そこに入れる。
+     空きがなければ、上書きしてよいか確かめる（やめれば何も変えない）。前は確かめずに、いまのパーティを取り込んだもので置きかえていた */
+  const empty=TEAMS.list.findIndex((x,i)=>i!==TEAMS.cur&&!x.team.length);
+  if(team.length){
+    if(empty>=0){switchTeam(empty)}
+    else if(!await askConfirm({title:'いまのパーティを置きかえますか？',text:'空いている枠がないため、いま開いているパーティ（'+team.length+'匹）を、取り込んだものに置きかえます。元に戻すことはできません。',ok:'置きかえる',danger:true}))return;
+  }
+  IMPORT_NEXT=null;
   team=IM.slots.filter(s=>s.no).slice(0,6).map((s,i)=>{
     const set={src:'import'};
     if(s.ab)set.ab={n:s.ab.n,k:s.ab.k};if(s.it)set.it={n:s.it.n,k:s.it.k};
