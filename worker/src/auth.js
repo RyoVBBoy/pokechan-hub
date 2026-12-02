@@ -2,7 +2,7 @@
    サイト・アプリから届く IDトークン（Authorization: Bearer ...）を、Google の公開鍵で確かめる。
    パスワードなどはこのサーバーでは一切扱わない。FIREBASE_PROJECT_ID が未設定ならログイン機能は止まる。 */
 const FB_PID='__FIREBASE_PROJECT_ID__';   /* config/public.json の projectId（組み立て時に入る） */
-const fbPid=env=>env.FIREBASE_PROJECT_ID||FB_PID;
+const fbPid=env=>PREVIEW?FB_PID:(env.FIREBASE_PROJECT_ID||FB_PID);   /* 試し公開は組み立てた試し用の Firebase だけ（変数で本番の projectId に変えられない） */
 let JWKS=null,JWKS_AT=0;
 const b64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));
 async function authKeys(){

@@ -131,7 +131,7 @@ let REPLAY_READY=false;
    どれかで止めたら、例外（aiStop=true・why）を投げ、送らない。テストでは本物の会社に送らない（fetch をまねる） */
 const EXT_AI_KINDS={opp:{flag:'EXT_AI_OPP',max:3},replay:{flag:'EXT_AI_REPLAY',max:12},operator:{flag:'EXT_AI_OPERATOR',max:20},legacy:{flag:'EXT_AI_LEGACY',max:3}};
 const aiCtx=(env,kind)=>({...env,__ai:{kind,calls:0}});
-function extAiOn(env,kind){const k=EXT_AI_KINDS[kind];return !!k&&env.EXT_AI_CONTRACT_OK==='1'&&env[k.flag]==='1'}
+function extAiOn(env,kind){const k=EXT_AI_KINDS[kind];return !PREVIEW&&!!k&&env.EXT_AI_CONTRACT_OK==='1'&&env[k.flag]==='1'}
 const extAiStop=(why,msg)=>Object.assign(new Error(msg||'AIの呼び出しの上限です（回数制限）'),{aiStop:true,why});
 const ymJ=now=>{const d=new Date(now+9*3600e3);return[d.toISOString().slice(0,10),d.toISOString().slice(0,7)]};
 async function aiCallInit(db){

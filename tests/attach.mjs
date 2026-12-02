@@ -89,4 +89,48 @@ await raw('/api/follow',{method:'POST',auth:TK.bob,body:{handle:'alice'}});await
   for(const [lab,x] of bad){const [s]=await post({body:'x',att:{game:'pokechamp',v:1,...x}});ok(s===400,'だめな添付は断る：'+lab+'（'+s+'）')}
   const [s2,j2]=await post({body:'計算のずれ',att:{game:'pokechamp',kind:'calc',v:1,data:{...calc,fmt:'triple',res:{lo:1.23456,hi:2.98765,ko:'x'.repeat(100)}}}});
   const c2=(await raw('/api/notes/'+j2.id,{}))[1].note.att.data;ok(c2.fmt==='single'&&c2.res.lo===1.2&&c2.res.hi===3&&c2.res.ko.length<=40,'知らない形式はシングル、数は小数1けた、言葉は40字まで '+JSON.stringify(c2.res))}
+/* 6. 最終点検の残り4件のうち添付の3つ（2026/12/02、PR #33 続き）：再現してから直した。
+   6a 性格：正しい中立は (-1,-1)。(0,0) はHPの番号なので違反。昔の「同じ能力を上げ下げ」(u,u) は中立として読み、(-1,-1) に直して保存する */
+{const T=set=>({...team,data:{name:'x',mons:[{no:445,set}]}});
+  const ill=[['HPの番号どうし（0,0）',{up:0,dn:0}],['上がる側だけHP（0,-1）',{up:0,dn:-1}],['下がる側だけHP（-1,0）',{up:-1,dn:0}],['下がる側がHP（2,0）',{up:2,dn:0}],
+    ['範囲の外（6,6）',{up:6,dn:6}],['範囲の外（-2,-2）',{up:-2,dn:-2}],['文字の番号（"3","3"）',{up:'3',dn:'3'}],['小数（2.5,2.5）',{up:2.5,dn:2.5}],['null と HP（null,0）',{up:null,dn:0}]];
+  for(const [lab,set] of ill){const [st]=await post({body:'x',att:T(set)});ok(st===400,'6a 性格が正しくないものは断る：'+lab+'（'+st+'）')}
+  const neutral=async(lab,set)=>{const [st,j]=await post({body:'x',att:T(set)});ok(st===200,'6a 中立の性格は受け付ける：'+lab+'（'+st+'）');
+    if(st===200){const g=(await raw('/api/notes/'+j.id,{}))[1].note.att.data.mons[0].set;ok(g.up===-1&&g.dn===-1,'6a 中立は (-1,-1) の形で保存する：'+lab+' → '+g.up+','+g.dn)}};
+  await neutral('正しい形（-1,-1）',{up:-1,dn:-1});await neutral('性格の欄なし',{mv:[89]});await neutral('前の形（3,3）',{up:3,dn:3});await neutral('前の形（1,1）',{up:1,dn:1});await neutral('前の形（5,5）',{up:5,dn:5});
+  const [s,j]=await post({body:'x',att:T({up:1,dn:3})});const g=(await raw('/api/notes/'+j.id,{}))[1].note.att.data.mons[0].set;ok(s===200&&g.up===1&&g.dn===3,'6a 補正のある性格はそのまま（いじっぱり 1,3）')}
+/* 6b 計算の写し：版ごとに中身をそろえて確かめる。版2＝全部そろった写しだけ／版1＝前の形（条件なし）だけ（版1に版2の項目が混ざったものは断る） */
+{const mon=(no,it)=>({no,form:null,set:{ab:'rough-skin',it:it||'choicescarf',mv:[89,200],sp:[2,32,0,0,0,32],up:1,dn:3},stg:{atk:0,def:0,spa:0,spd:0,spe:0}});
+  const c2=()=>({crit:false,spread:false,burn:false,screen:false,weather:'',aHP:100,dHP:100,dSt:'',aSt:'',cond:false,cnt:0,hits:0,protean:true,disgOff:false});
+  const v2=()=>({a:mon(445),d:{...mon(149),set:{ab:'inner-focus',it:null,mv:[],sp:null,up:-1,dn:-1}},mv:89,fmt:'single',c:c2(),res:{lo:61.2,hi:72.4,ko:'確定2発'},prov:{js:'app.0123456789ab',at:1764700000000}});
+  const A=d=>({game:'pokechamp',kind:'calc',v:2,data:d});
+  {const [s,j]=await post({body:'版2',att:A(v2())});ok(s===200,'6b 全部そろった版2は受け付ける '+JSON.stringify(j));
+    if(s===200){const a=(await raw('/api/notes/'+j.id,{}))[1].note.att;ok(a.v===2&&Object.keys(a.data.c).length===14&&a.data.a.stg.atk===0&&a.data.d.stg.spe===0&&a.data.prov.js==='app.0123456789ab'&&a.data.prov.at===1764700000000&&a.data.a.form===null,'6b 版2は条件・ランク・出どころがそのまま返る '+JSON.stringify(a.data).slice(0,200))}}
+  const mal=[['c がない',d=>{delete d.c}],['c が null',d=>{d.c=null}],['c が配列',d=>{d.c=[]}],['c が文字',d=>{d.c='x'}],['c が空',d=>{d.c={}}],
+    ['a.stg がない',d=>{delete d.a.stg}],['d.stg がない',d=>{delete d.d.stg}],['stg が空',d=>{d.a.stg={}}],['stg の spe がない',d=>{delete d.d.stg.spe}],['stg の値が文字',d=>{d.a.stg.atk='1'}],['stg が小数',d=>{d.a.stg.def=1.5}],
+    ['a.form のキーがない',d=>{delete d.a.form}],['d.form のキーがない',d=>{delete d.d.form}],['prov がない',d=>{delete d.prov}],['prov が null',d=>{d.prov=null}],['prov.js が知らない形',d=>{d.prov.js='evil'}],['prov.js がない',d=>{delete d.prov.js}],['prov.at が0',d=>{d.prov.at=0}],['prov.at が文字',d=>{d.prov.at='1'}],['prov.at が小数',d=>{d.prov.at=1.5}],
+    ['天気が知らない値',d=>{d.c.weather='hail'}],['aHP が0',d=>{d.c.aHP=0}],['crit が文字',d=>{d.c.crit='yes'}],['hits が11',d=>{d.c.hits=11}]]
+    .concat(['crit','spread','burn','screen','weather','aHP','dHP','dSt','aSt','cond','cnt','hits','protean','disgOff'].map(k=>['c の '+k+' がない',d=>{delete d.c[k]}]));
+  /* 実際の入口：版2と名乗りながら c・stg・prov を全部省いた写し（前は「版2の項目がない＝版1の形」として通っていた） */
+  mal.push(['c・stg・prov を全部省く（版1の形で v=2）',d=>{delete d.c;delete d.prov;delete d.a.stg;delete d.d.stg;delete d.a.form;delete d.d.form}],['c だけ省く（stg・prov はある）',d=>{delete d.c}],['stg・prov・c を省き form だけ',d=>{delete d.c;delete d.prov;delete d.a.stg;delete d.d.stg}]);
+  for(const [lab,f] of mal){const d=v2();f(d);const [st]=await post({body:'x',att:A(d)});ok(st===400,'6b 版2が不完全・おかしいものは断る：'+lab+'（'+st+'）')}
+  /* 前の版（版1）：条件なし。前と同じに受け付ける。版1に版2だけの項目が付いたものは、どちらか分からないので断る */
+  const old=()=>({a:{no:445,set:{ab:'rough-skin',it:'choicescarf',mv:[89,200],sp:[2,32,0,0,0,32],up:1,dn:3}},d:{no:149},mv:89,fmt:'single',res:{lo:61.2,hi:72.4,ko:'確定2発'}});
+  {const [s,j]=await post({body:'版1',att:{game:'pokechamp',kind:'calc',v:1,data:old()}});ok(s===200,'6b 前の版（版1）は今までどおり受け付ける '+JSON.stringify(j));
+    if(s===200){const a=(await raw('/api/notes/'+j.id,{}))[1].note.att;ok(a.v===1&&a.data.c===undefined&&a.data.prov===undefined&&a.data.a.stg===undefined&&a.data.res.ko==='確定2発','6b 版1に条件は足さない（足りない条件は開く側がはっきり書く）')}}
+  for(const [lab,f] of [['版1に c',d=>{d.c=c2()}],['版1に prov',d=>{d.prov={js:'',at:1}}],['版1に stg',d=>{d.a.stg={atk:0,def:0,spa:0,spd:0,spe:0}}],['版1に form',d=>{d.a.form=null}]]){const d=old();f(d);const [st]=await post({body:'x',att:{game:'pokechamp',kind:'calc',v:1,data:d}});ok(st===400,'6b 版1に版2の項目が混ざったものは断る：'+lab+'（'+st+'）')}
+  /* メッセージ（DM）でも同じ決まり */
+  {const d=v2();delete d.c;ok((await raw('/api/dm/send',{method:'POST',auth:TK.alice,body:{to:'bob',body:'',att:A(d)}}))[0]===400,'6b メッセージでも不完全な版2は断る')}}
+/* 6c パーティの添付：存在しない種族・形のおかしい匹を黙って消して残りを受け付けない（新しい添付）。前に保存した添付は変えずに読める */
+{const T=mons=>({...team,data:{name:'x',mons}});
+  const bad=[['有効＋存在しない番号',[{no:445},{no:99998}]],['存在しない番号＋有効',[{no:99998},{no:445}]],['有効＋null',[{no:445},null]],['有効＋文字',[{no:445},'6']],['有効＋番号が文字',[{no:445},{no:'6'}]],
+    ['有効＋番号が小数',[{no:445},{no:6.5}]],['有効＋番号が0',[{no:445},{no:0}]],['7匹',Array.from({length:7},()=>({no:445}))],['有効＋配列',[{no:445},[6]]]];
+  for(const [lab,m] of bad){const [st]=await post({body:'x',att:T(m)});ok(st===400,'6c 組み合わせを変えてしまう添付は断る：'+lab+'（'+st+'）')}
+  const fine=[['1匹だけ',[{no:445}]],['まだ決めていない育成を含む2匹',[{no:445,set:{mv:[89]}},{no:6}]],['set が空の匹',[{no:445,set:{}},{no:6}]],['6匹',[445,6,149,3,9,25].map(no=>({no}))]];
+  for(const [lab,m] of fine){const [st,j]=await post({body:'x',att:T(m)});ok(st===200,'6c 未完成のパーティは受け付ける：'+lab+'（'+st+'）');
+    if(st===200)ok((await raw('/api/notes/'+j.id,{}))[1].note.att.data.mons.length===m.length,'6c 匹数はそのまま：'+lab)}
+  ok((await post({body:'x',att:{game:'pokechamp',kind:'build',v:1,data:{mon:{no:99998}}}}))[0]===400,'6c 1匹の育成も、存在しない種族は断る');
+  {const [s,j]=await post({body:'前の形',att:team});const old=JSON.stringify({game:'pokechamp',kind:'team',v:1,data:{name:'前',mons:[{no:445},{no:99998}]}});
+    await env.DB.prepare('UPDATE notes SET att=? WHERE id=?').bind(old,j.id).run();
+    const g=(await raw('/api/notes/'+j.id,{}))[1].note.att;ok(s===200&&JSON.stringify(g)===old,'6c 前に保存した添付は、存在しない種族が入っていても変えずに読める '+JSON.stringify(g))}}
 console.log(process.exitCode?'attach: NG':`attach: OK（${n}項目）`);

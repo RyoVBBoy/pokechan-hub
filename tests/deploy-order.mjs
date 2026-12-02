@@ -25,6 +25,11 @@ globalThis.caches=globalThis.caches||{default:{match:async()=>null,put:async()=>
 /* G10：試し公開は本番に触れない（手で実行のみ・本番と違う D1/Worker/Pages・cron/R2/AI の切りかえなし） */
 {const pv=fs.readFileSync(path.join(ROOT,'.github/workflows/preview.yml'),'utf8');
   ok(/on:\n\s+workflow_dispatch:\n/.test(pv)&&!/\n\s+push:/.test(pv)&&!/schedule:/.test(pv),'G10 試し公開は手で実行したときだけ');
-  ok(pv.includes('"$D1_PREV" != "$D1_PROD"')&&pv.includes('*-preview)')&&pv.includes("grep -qE 'crons|r2_buckets|EXT_AI'"),'G10 試し公開は本番の D1・名前を使わず、cron・R2・AI の切りかえを付けない');
-  ok(!/secrets\.(ADMIN_TOKEN|APP_TOKEN|GEMINI|ANTHROPIC|OPENAI)/.test(pv),'G10 試し公開に本番の合言葉・AI のキーを渡さない')}
+  ok(pv.includes('"$D1_PREV" != "$D1_PROD"')&&pv.includes('*-preview)')&&pv.includes("grep -qE 'crons|r2_buckets|EXT_AI|AI_ENABLED|AI_B1'"),'G10 試し公開は本番の D1・名前を使わず、cron・R2・AI の切りかえを付けない');
+  ok(!/secrets\.(ADMIN_TOKEN|APP_TOKEN|GEMINI|ANTHROPIC|OPENAI|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID)/.test(pv),'G10 試し公開に本番の合言葉・AI のキー・本番の Cloudflare の鍵を渡さない');
+  ok(/environment: preview/.test(pv)&&pv.includes('secrets.PREVIEW_CLOUDFLARE_API_TOKEN'),'G10 試し公開は専用の Environment と試し用の鍵だけを使う');
+  ok(!/^\s+keep_vars = true/m.test(pv)&&/^\s+keep_vars = false/m.test(pv),'G10 試し公開は Worker の既存の変数を引きつがない');
+  ok(pv.includes('BUILD_TARGET: preview')&&pv.includes('WORKER_TARGET: preview')&&pv.includes('tools/preview-package.mjs')&&pv.includes('tests/preview-isolation.mjs')&&pv.includes('worker/dist-preview/worker.js'),'G10 試し用の組み立て・一式・隔離の確かめを通してから公開する');
+  ok(pv.includes('"target":"preview"')&&pv.includes('out/preview-pkg'),'G10 公開後に試し公開の Worker であることを確かめ、組み立てた一式を公開する');
+  ok(/cd out\/preview-pkg && npx --yes wrangler@3 pages deploy dist /.test(pv)&&(pv.match(/pages deploy/g)||[]).length===1,'G10 本番用の dist を試し用のサイトとして公開しない')}
 console.log(process.exitCode?'deploy-order: NG':`deploy-order: OK（${n}項目）`);

@@ -381,9 +381,9 @@
 | T29 | 保存・削除・取り込みの失敗で成功と言わず入力を残す | tested | storefail・importsave・memo |
 | T30 | 止まった投稿・画像・Tips・アカウントの操作が整う | tested | acctdel・media_gone の消し直し |
 | T31 | 直した戦術の文がゲームに合い、未確認を書く | partial（文は直してテスト。ゲーム内での確かめは未実施） | stratcontent |
-| T32 | すべての取り込みの道で同じ合法性の確かめ | tested | attach（サーバー9件）・importsave（取り込み・useTeam・編集）・型の例54件で違反0 |
+| T32 | すべての取り込みの道で同じ合法性の確かめ | tested | attach（サーバー9件＋最終点検：性格 up=dn=0・HP の指定・補正なしの正規化〔pcNature、古い up=dn の中立も (-1,-1) に直す〕を再現してから直して確認）・importsave（取り込み・useTeam・編集）・型の例54件で違反0。attPcTeam は存在しない種・形の悪い匹・7匹以上を黙って削らず拒否（途中までの育成・古い保存データは読める） |
 | T33 | 計算の手直しが更新・形式の切りかえで消えない | tested | calcsnap |
-| T34 | 新しい共有で計算の条件が全部戻る・前の版は足りないと書く | tested | calcsnap（送る→サーバー→開く→同じ結果） |
+| T34 | 新しい共有で計算の条件が全部戻る・前の版は足りないと書く | tested | calcsnap（送る→サーバー→開く→同じ結果）・attach 6b（最終点検：v:2 は c・ランク・姿・出どころが全部そろわなければ拒否＝省略した v2 も拒否、正しい v2 は往復、v1 は c なしで通り「条件が足りない」の注意を残す、v1 に v2 の項目が付けば拒否） |
 | T35 | 連続技の分布・命中・倒せる確率・ダメージの幅の書き方 | tested | calcsnap（命中）・calc-cases・calc-ref 1526/1526 |
 | T36 | 別のパーティの画像が黙って混ざらない | tested | importsave（名前の食い違い→警告と確かめ） |
 | T37 | 複数の答えがあるのに1つに決まったと見せない | tested | importsave（指示書の例・同じ性格の中の幅・候補の選び直し） |
@@ -394,8 +394,8 @@
 | T42 | シングルとダブルを分ける | tested | replay・usage |
 | T43 | 法的な説明が実装と会社の条件に合う | partial（実装には合わせた。会社の条件は blocked） | consent |
 | T44 | CSS だけの更新・中断した更新でもオフラインで起動 | tested（Chromium） | offline 23 |
-| T45 | Pages と Worker が期待した版を出す | partial（確かめの手順は手元で4通り実行。本物の公開では未実行） | deploy-order・deploy.yml |
-| T46 | 中断した公開・戻しで新しいデータを壊さない | NOT YET VERIFIED（手順書のみ。試し公開は blocked） | release-runbook.md |
+| T45 | Pages と Worker が期待した版を出す | partial（確かめの手順は手元で4通り実行。本物の公開では未実行。試し公開の組み立て・隔離〔本番の資源の文字0・ブラウザで本番への通信0件・Worker の入口/ログイン/AI/通知/cron/外への通信の止め〕は tests/preview-isolation.mjs で手元に確認。試し用の Firebase・Cloudflare の設定と本物の公開は持ち主の設定待ちで未実施） | deploy-order・preview-isolation・deploy.yml・preview.yml |
+| T46 | 中断した公開・戻しで新しいデータを壊さない | NOT YET VERIFIED（手順書を現在の EXT_AI_* と試し公開の作りに更新。本物の試し公開で中断・戻しを流すのは持ち主の設定待ちで BLOCKED。実機の確認も未実施） | release-runbook.md |
 | T47 | PiP の実際の間隔が4/6/8/10秒どおり | tested（Chromium で実測） | pipmeasure |
 | T48 | VideoEncoder と録画の両方で間隔どおり | tested（Chromium で実測。録画は約1.5%短い） | pipmeasure |
 | T49 | 作り直しの競合で最後の設定だけ残る | tested | pipmeasure |

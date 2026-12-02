@@ -80,6 +80,7 @@ async function pushSend1(db,s,payload){
 }
 async function pushTo(db,uid,msg,once){
   const out={sent:0,failed:0,skipped:0,gone:0};
+  if(PREVIEW)return out;   /* 試し公開は通知を送らない（本番の端末・通知の窓口に触れない） */
   try{
     await pushInit(db);
     const now=Date.now();

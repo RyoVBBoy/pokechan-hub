@@ -5,3 +5,5 @@ wrangler.toml
 .DS_Store
 out/
 __pycache__/
+dist-preview/
+worker/dist-preview/

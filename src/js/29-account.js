@@ -7,7 +7,7 @@ const PCF=(window.PC_CONFIG&&window.PC_CONFIG.firebase&&window.PC_CONFIG.firebas
 const FB_VER='10.14.1';
 const AUTH_MOBILE=/iP(hone|ad|od)|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 /* ログインの窓口をサイトの中に置けるアドレス（functions/__ が動く Cloudflare Pages。2026/11/09 独自ドメイン game-kids.app を追加） */
-const AUTH_HOSTS=['game-kids.app','www.game-kids.app','pokechan-hub.pages.dev'];
+const AUTH_HOSTS=(window.PC_CONFIG&&Array.isArray(window.PC_CONFIG.authHosts)&&window.PC_CONFIG.authHosts)||['game-kids.app','www.game-kids.app','pokechan-hub.pages.dev'];   /* 試し公開は、組み立てで渡された試し用のアドレスだけ */
 const AUTH_SAMEORIGIN=AUTH_MOBILE&&AUTH_HOSTS.includes(location.hostname);
 /* gen＝ログインしている人が変わるたびに増える番号（G02）。通信の前後で変わっていたら、その答えは前の人のものとして捨てる */
 const AUTH={fb:null,user:null,profile:undefined,ready:false,wait:null,gen:0};

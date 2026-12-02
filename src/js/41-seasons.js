@@ -14,9 +14,9 @@ function cleanSet(s,no){
   const ab=s.ab&&ABN[s.ab.k]&&abOk(s.ab.k)?{n:ABN[s.ab.k],k:s.ab.k}:null,it=s.it&&ITEMN[s.it.k]?{n:ITEMN[s.it.k],k:s.it.k}:null;
   const mv=(Array.isArray(s.mv)?s.mv:[]).map(x=>x&&+x.id).filter((id,k,a)=>(id===182||MD[id]||MV[id])&&(!ls.length||ls.includes(id))&&a.indexOf(id)===k).slice(0,4).map(id=>({n:id===182?'まもる':mName(id),id}));
   const sp=Array.isArray(s.sp)&&s.sp.length===6?s.sp.map(v=>Math.max(0,Math.min(SP_CAP,Math.floor(+v||0)))):null;
-  const nat=v=>Number.isInteger(v)&&v>=-1&&v<=5?v:-1;let up=nat(s.up),dn=nat(s.dn);
-  /* HP を上げ下げする性格・片方だけの性格は決まりに合わないので補正なしに（G07。useTeam は入れる前に pcLegal で知らせて同意をもらう） */
-  if(up!==dn&&(up<1||dn<1)){up=-1;dn=-1}
+  /* 性格は pcNature の正規の形に（補正なし＝(-1,-1)。前の形の (u,u) は補正なしに直す）。HPの番号が入った性格・片方だけ・範囲の外・整数でないものは決まりに合わないので補正なしに
+     （G07。useTeam は入れる前に pcLegal で知らせて同意をもらう） */
+  const N=pcNature(s.up,s.dn),up=N.ok?N.up:-1,dn=N.ok?N.dn:-1;
   return{ab,it,mv,sp:sp&&sp.reduce((a,b)=>a+b,0)<=SP_TOTAL?sp:null,up,dn};
 }
 /* ほかから持ってきたパーティを、空いているパーティの枠に入れる（空きがなければ確認していまのパーティを入れかえる） */

@@ -19,49 +19,61 @@ const noteNorm=t=>String(t||'').normalize('NFKC').replace(/[\u30a1-\u30f6]/g,c=>
 const ATT_MAX=4000;
 const attKey=v=>/^[a-z0-9-]{1,30}$/.test(String(v||''))?String(v):null;
 function attPcTeam(d){
-  if(!d||typeof d!=='object'||!Array.isArray(d.mons))return null;
+  /* 新しい添付は、組み合わせを黙って変えない（2026/12/02 最終点検）：存在しない種族・形のおかしい匹・7匹以上を「消して残りを受ける」ことはせず、添付ごと断る。
+     前に保存した添付は attOut がそのまま読むので、ここで断っても読めなくならない。まだ決めていない育成（set なし・一部だけ）は、決まりに反しないので受ける */
+  if(!d||typeof d!=='object'||!Array.isArray(d.mons)||!d.mons.length||d.mons.length>6)return null;
   let bad=false;
-  const mons=d.mons.slice(0,6).map(m=>{
-    if(!m||!Number.isInteger(m.no)||m.no<1||m.no>99999)return null;
-    if(typeof byNo!=='undefined'&&!byNo[m.no])return null;
-    const s=m.set&&typeof m.set==='object'?m.set:null;
-    const nat=x=>Number.isInteger(x)&&x>=-1&&x<=5?x:-1;
+  const mons=d.mons.map(m=>{
+    if(!m||typeof m!=='object'||Array.isArray(m)||!Number.isInteger(m.no)||m.no<1||m.no>99999){bad=true;return null}
+    if(typeof byNo!=='undefined'&&!byNo[m.no]){bad=true;return null}
+    const s=m.set&&typeof m.set==='object'&&!Array.isArray(m.set)?m.set:null;
+    if(m.set!=null&&!s){bad=true;return null}
     /* 能力ポイントは、あるなら決まり（1つ32・合計66・整数）に合うこと。合わなければ添付ごと断る（黙って消さない） */
     if(s&&s.sp!=null&&!(Array.isArray(s.sp)&&s.sp.length===6&&s.sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)&&s.sp.reduce((a,b)=>a+b,0)<=66)){bad=true;return null}
+    /* 合法性の共通の決まり（G07）：決まりに反する育成（ゲームにない特性・持ち物・ほかの種族のメガストーン・同じ技2つ・覚えない技・HPの番号の性格など）は、
+       黙って直さずに添付ごと断る。まだ決めていない項目（incomplete）・確かめる表がない（unknown）は断らない。
+       性格は pcLegal が返す正規の形で書く（補正なし＝(-1,-1)。前の形の (u,u) は補正なしに直す） */
+    let nat={up:-1,dn:-1};
+    if(s&&typeof pcLegal==='function'){const L=pcLegal(m.no,{ab:s.ab,it:s.it,mv:Array.isArray(s.mv)?s.mv:[],sp:s.sp,up:s.up,dn:s.dn});if(L.status==='invalid'){bad=true;return null}nat=L.nature}
+    else if(s){const N=typeof pcNature==='function'?pcNature(s.up,s.dn):null;if(!N||!N.ok){bad=true;return null}nat=N}
     const set=s?{ab:attKey(s.ab),it:attKey(s.it),mv:(Array.isArray(s.mv)?s.mv:[]).filter(x=>Number.isInteger(x)&&x>0&&x<10000).slice(0,4),
-      sp:Array.isArray(s.sp)&&s.sp.length===6&&s.sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)&&s.sp.reduce((a,b)=>a+b,0)<=66?s.sp:null,up:nat(s.up),dn:nat(s.dn)}:null;
-    /* 合法性の共通の決まり（G07）：決まりに反する育成（ゲームにない特性・持ち物・ほかの種族のメガストーン・同じ技2つ・覚えない技・HPを上げ下げする性格など）は、
-       黙って直さずに添付ごと断る。まだ決めていない項目（incomplete）・確かめる表がない（unknown）は断らない */
-    if(s&&typeof pcLegal==='function'){const L=pcLegal(m.no,{ab:s.ab,it:s.it,mv:Array.isArray(s.mv)?s.mv:[],sp:s.sp,up:s.up??-1,dn:s.dn??-1});if(L.status==='invalid'){bad=true;return null}}
-    return {no:m.no,...(set?{set}:{})}}).filter(Boolean);
-  return !bad&&mons.length?{name:clean(String(d.name||''),20),mons}:null;
+      sp:Array.isArray(s.sp)&&s.sp.length===6&&s.sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)&&s.sp.reduce((a,b)=>a+b,0)<=66?s.sp:null,up:nat.up,dn:nat.dn}:null;
+    return {no:m.no,...(set?{set}:{})}});
+  return !bad?{name:clean(String(d.name||''),20),mons}:null;
 }
 /* 1匹の育成（2026/12/02）：team と同じ確かめを1匹で */
 const attPcBuild=d=>{const t=d&&typeof d==='object'?attPcTeam({mons:[d.mon],name:d.name}):null;return t?{name:t.name,mon:t.mons[0]}:null};
 /* 2匹の比べ（2026/12/02） */
 const attPcCmp=d=>{if(!d||typeof d!=='object')return null;const ok=x=>Number.isInteger(x)&&x>0&&x<100000&&(typeof byNo==='undefined'||!!byNo[x]);return ok(d.a)&&ok(d.b)?{a:d.a,b:d.b}:null};
 /* ダメージ計算の結果（2026/12/02）：攻撃側・受ける側の育成、技、形式、送った時点の結果（％と言葉）。開き直すと今の計算で計算し直す */
-const attPcCalc=d=>{if(!d||typeof d!=='object')return null;
+const attPcCalc=(d,v)=>{if(!d||typeof d!=='object'||Array.isArray(d))return null;
   const a=attPcBuild({mon:d.a}),b=attPcBuild({mon:d.d});if(!a||!b)return null;
   if(!Number.isInteger(d.mv)||d.mv<1||d.mv>10000)return null;
   const r=d.res&&typeof d.res==='object'?d.res:null,num=x=>typeof x==='number'&&isFinite(x)&&x>=0&&x<=10000;
   if(!r||!num(r.lo)||!num(r.hi)||r.lo>r.hi)return null;
   const out={a:a.mon,d:b.mon,mv:d.mv,fmt:d.fmt==='double'?'double':'single',res:{lo:Math.round(r.lo*10)/10,hi:Math.round(r.hi*10)/10,ko:clean(String(r.ko||''),40)}};
+  const ra=d.a&&typeof d.a==='object'?d.a:{},rd=d.d&&typeof d.d==='object'?d.d:{};
+  /* 版は送り手が名のった数（v）で決める（2026/12/02 最終点検。前は「版2の項目が1つでもあれば版2として確かめる」だったので、版2と名のって c・stg・prov を全部省くと通っていた）：
+     版1＝前の形（条件なし）。版2の項目（c・prov・ランク・姿）が混ざっていたら、どちらの版か分からないので断る（黙って捨てない）。
+     版2＝全部そろった写しだけ（c の14項目・2匹のランク5つ・2匹の姿の欄・出どころ）。足りなければ断る（足りない条件を「なし」と見せない） */
+  const has2=d.c!==undefined||d.prov!==undefined||ra.stg!==undefined||rd.stg!==undefined||ra.form!==undefined||rd.form!==undefined;
+  if(v!==2)return has2?null:out;
   /* 版2（G07・T34）：計算に効く条件。決まった値だけ受ける（範囲の外・知らない値は添付ごと断る）。％は送った人の計算で、サーバーは確かめていない（画面がそう書く） */
-  if(d.c!==undefined||d.prov!==undefined||(d.a&&d.a.stg!==undefined)){
-    const c=d.c;if(!c||typeof c!=='object'||Array.isArray(c))return null;
-    const B=k=>typeof c[k]==='boolean',I=(k,lo,hi)=>Number.isInteger(c[k])&&c[k]>=lo&&c[k]<=hi,S=(k,l)=>typeof c[k]==='string'&&l.includes(c[k]);
-    const ST=['','brn','par','psn','tox','slp','frz'];
-    if(!(['crit','spread','burn','screen','cond','protean','disgOff'].every(B)&&S('weather',['','sun','rain','sand','snow'])&&S('dSt',ST)&&S('aSt',ST)&&I('aHP',1,100)&&I('dHP',1,100)&&I('cnt',0,10)&&I('hits',0,10)))return null;
-    const stg=m=>{const g=m&&m.stg;if(!g||typeof g!=='object')return null;const o={};for(const k of['atk','def','spa','spd','spe']){const n=g[k];if(!Number.isInteger(n)||n<-6||n>6)return null;o[k]=n}return o};
-    const sa=stg(d.a),sd=stg(d.d);if(!sa||!sd)return null;
-    const form=(m,mon)=>m.form==null?null:(Number.isInteger(m.form)&&typeof byNo!=='undefined'&&byNo[m.form]&&byNo[m.form].mega&&byNo[m.form].base===mon.no&&mon.set&&mon.set.it===byNo[m.form].stone)?m.form:undefined;
-    const fa=form(d.a,out.a),fd=form(d.d,out.d);if(fa===undefined||fd===undefined)return null;
-    const pv=d.prov&&typeof d.prov==='object'?d.prov:{};
-    out.a={...out.a,stg:sa,form:fa};out.d={...out.d,stg:sd,form:fd};
-    out.c=Object.fromEntries(['crit','spread','burn','screen','weather','aHP','dHP','dSt','aSt','cond','cnt','hits','protean','disgOff'].map(k=>[k,c[k]]));
-    out.prov={js:/^app\.[0-9a-f]{6,16}$/.test(String(pv.js||''))?String(pv.js):'',at:Number.isInteger(pv.at)&&pv.at>0?pv.at:0};
-  }
+  const c=d.c;if(!c||typeof c!=='object'||Array.isArray(c))return null;
+  const B=k=>typeof c[k]==='boolean',I=(k,lo,hi)=>Number.isInteger(c[k])&&c[k]>=lo&&c[k]<=hi,S=(k,l)=>typeof c[k]==='string'&&l.includes(c[k]);
+  const ST=['','brn','par','psn','tox','slp','frz'];
+  if(!(['crit','spread','burn','screen','cond','protean','disgOff'].every(B)&&S('weather',['','sun','rain','sand','snow'])&&S('dSt',ST)&&S('aSt',ST)&&I('aHP',1,100)&&I('dHP',1,100)&&I('cnt',0,10)&&I('hits',0,10)))return null;
+  const stg=m=>{const g=m.stg;if(!g||typeof g!=='object'||Array.isArray(g))return null;const o={};for(const k of['atk','def','spa','spd','spe']){const n=g[k];if(!Number.isInteger(n)||n<-6||n>6)return null;o[k]=n}return o};
+  const sa=stg(ra),sd=stg(rd);if(!sa||!sd)return null;
+  /* 姿（メガシンカ後）の欄は、あってもなくても「null か そのメガストーンの姿の番号」。欄そのものが無い写しは断る（サイトは必ず書く） */
+  const form=(m,mon)=>{if(!('form' in m))return undefined;return m.form==null?null:(Number.isInteger(m.form)&&typeof byNo!=='undefined'&&byNo[m.form]&&byNo[m.form].mega&&byNo[m.form].base===mon.no&&mon.set&&mon.set.it===byNo[m.form].stone)?m.form:undefined};
+  const fa=form(ra,out.a),fd=form(rd,out.d);if(fa===undefined||fd===undefined)return null;
+  /* 出どころ：どのサイトの版で計算したか。js は app.（16進6〜16）か空（版を調べられなかったとき）、at は送った時刻（ミリ秒） */
+  const pv=d.prov;if(!pv||typeof pv!=='object'||Array.isArray(pv))return null;
+  if(typeof pv.js!=='string'||!(pv.js===''||/^app\.[0-9a-f]{6,16}$/.test(pv.js))||!Number.isSafeInteger(pv.at)||pv.at<=0)return null;
+  out.a={...out.a,stg:sa,form:fa};out.d={...out.d,stg:sd,form:fd};
+  out.c=Object.fromEntries(['crit','spread','burn','screen','weather','aHP','dHP','dSt','aSt','cond','cnt','hits','protean','disgOff'].map(k=>[k,c[k]]));
+  out.prov={js:pv.js,at:pv.at};
   return out};
 const ATT_KINDS={pokechamp:{team:{v:[1],clean:attPcTeam},build:{v:[1],clean:attPcBuild},cmp:{v:[1],clean:attPcCmp},calc:{v:[1,2],clean:attPcCalc}}};
 /* テスト用のゲーム（本番では使わない）：環境の変数 GK_TEST_GAME='1' のときだけ。共通の部品がゲームに結びついていないかを確かめる */
@@ -76,7 +88,7 @@ function attClean(a){
   if(typeof a!=='object'||Array.isArray(a))return{ok:false};
   const g=Object.prototype.hasOwnProperty.call(ATT_KINDS,a.game)?ATT_KINDS[a.game]:null,k=g&&Object.prototype.hasOwnProperty.call(g,a.kind)?g[a.kind]:null;
   if(!k||!k.v.includes(a.v))return{ok:false};
-  const data=k.clean(a.data);if(!data)return{ok:false};
+  const data=k.clean(a.data,a.v);if(!data)return{ok:false};
   const att={game:a.game,kind:a.kind,v:a.v,data};
   return JSON.stringify(att).length>ATT_MAX?{ok:false}:{ok:true,att};
 }

@@ -317,9 +317,12 @@ async function fromImage(buf,teamNos,env,ctx,opts){
   const top=headline(opps,mine,sc,key==='demo');
   return top+'\n'+formatOpp(opps,mine,sc)+tail;
 }
+__PREVIEW_PRELUDE__
 __COMMUNITY__
 /* 呼び出してよいサイト：本番（game-kids.app・www も。2026/11/09 独自ドメイン）と前のアドレス（pokechan-hub.pages.dev）とその試し公開（〇〇.pokechan-hub.pages.dev）・手元の確認用。ほかは ALLOWED_ORIGINS（カンマ区切り）で足せる */
-const ORIGIN_OK=(o,env)=>!!o&&(/^https:\/\/([a-z0-9-]+\.)?pokechan-hub\.pages\.dev$/.test(o)||/^https:\/\/(www\.)?game-kids\.app$/.test(o)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)||String(env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean).includes(o));
+const PROD_ORIGIN=o=>/^https:\/\/([a-z0-9-]+\.)?pokechan-hub\.pages\.dev$/.test(o)||/^https:\/\/(www\.)?game-kids\.app$/.test(o);
+/* 試し公開の Worker（WORKER_TARGET=preview）は、本番のサイトの入口を一切許さない（ALLOWED_ORIGINS に書かれていても、手元の localhost も）。許すのは ALLOWED_ORIGINS の試し用のアドレスだけ */
+const ORIGIN_OK=(o,env)=>!!o&&!(PREVIEW&&(PROD_ORIGIN(o)||/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)))&&(PROD_ORIGIN(o)||(!PREVIEW&&/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o))||String(env.ALLOWED_ORIGINS||'').split(',').map(s=>s.trim()).filter(Boolean).includes(o));
 async function tokEq(a,b){const enc=new TextEncoder(),h=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(String(s))));const x=await h(a),y=await h(b);let d=0;for(let i=0;i<x.length;i++)d|=x[i]^y[i];return d===0&&String(a).length===String(b).length}
 function secureRes(res,req,env){
   const r=new Response(res.body,res),h=r.headers,u=new URL(req.url),media=u.pathname.startsWith('/m/');
@@ -344,6 +347,7 @@ const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GE
 export default{
   /* 毎日1回（wrangler.toml の crons）：上位パーティの自動集計 */
   async scheduled(ev,env,ctx){
+    if(PREVIEW)return;   /* 試し公開は毎日の処理（お知らせ・集計・bot）を動かさない */
     /* 毎日 3:23 は上位パーティの集め直しと使用率。お知らせは6時間ごと（どの cron でも） */
     /* AI の呼び出しは、この1回の実行ごとに数える（G05：運営の処理も同じ切りかえ・上限。collectDaily とお知らせで別々に） */
     if(!ev.cron||ev.cron==='23 18 * * *'){ctx.waitUntil(collectDaily(aiCtx(env,'operator')).catch(()=>{}));ctx.waitUntil(usageDaily(env).catch(()=>{}))}

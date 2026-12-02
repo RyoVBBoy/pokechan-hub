@@ -5,7 +5,7 @@
    ・回答は「カードの種類＋サーバーが埋めた値」だけを、この画面の決まった文で表示する（HTML として入れない）
    ・診断・選出は、パーティの画面で計算済みの結果だけをこの端末の中で表示する（パーティ相談で使う診断の要約は送信前に表示し、端末で計算した値として扱う） */
 const AI_CFG=(typeof window!=='undefined'&&window.PC_CONFIG&&window.PC_CONFIG.ai)||{};
-const AI_API='https://pokechan-tap.pokechan.workers.dev';
+const AI_API=(window.PC_CONFIG&&window.PC_CONFIG.api)||'https://pokechan-tap.pokechan.workers.dev';
 const AI_GAME='pokechamp';
 const AI_PREVIEW_PATH='/api/admin/ai-preview';
 const AI_PREVIEW_QUESTIONS={strengths:'このパーティの強みは？',practice:'次に何を練習する？'};

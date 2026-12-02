@@ -385,6 +385,21 @@ const canLearn=(q,id)=>lsOf(q).includes(+id);
    'invalid'＝決まりに反する項目がある（issues に理由）／'unknown'＝確かめる表がない（姿のデータ・覚える技の表が無い等）。
    決まり：能力ポイントは整数で1つ0〜32・合計66まで／HPは性格の補正を受けない／性格は補正なし（上がる＝下がる）か、HP以外の別々の能力を上げ下げ／
    同じ技を2つ入れない・覚えない技を入れない（メガは元の姿の技）／特性は元の姿の特性（メガシンカ後の特性は持たせない）／持ち物はゲームにあるものとメガストーン／メガストーンはその種族のもの */
+/* 性格の決まり（2026/12/02 最終点検）。番号は 0＝HP・1〜5＝こうげき・ぼうぎょ・とくこう・とくぼう・すばやさ。
+   正しい形：補正なし＝(-1,-1)（NATS[0]・MVP_NAT の補正なしの5性格・取り込みの計算・編集画面が書く形はこれだけ）／補正あり＝HP以外の別々の2つ(1〜5)。
+   前の形として読む：同じ能力を上げ下げ(u,u)（u＝1〜5）。計算（natM）も画面（natIdx）も補正なしとして扱ってきたので、補正なしと同じに読み、(-1,-1) に直す（legacy:true）。
+   どちらも省いたとき（null・undefined）は補正なし。
+   違反：HPの番号(0)が入っているもの（(0,0) を含む）・片方だけが -1・範囲の外（-1〜5 以外）・整数でないもの。
+   返す：{ok,up,dn,legacy,why}。up・dn は直した後の形（違反のときは入れられたまま） */
+function pcNature(up,dn){
+  const u=up==null?-1:up,d=dn==null?-1:dn,okN=x=>Number.isInteger(x)&&x>=-1&&x<=5;
+  if(!okN(u)||!okN(d))return{ok:false,up:u,dn:d,why:'性格の値が正しくありません'};
+  if(u===0||d===0)return{ok:false,up:u,dn:d,why:'HPは性格で上がり下がりしません。性格は、HP以外の別々の能力を上げ下げするか、補正なしです'};
+  if(u===-1&&d===-1)return{ok:true,up:-1,dn:-1,legacy:false};
+  if(u===-1||d===-1)return{ok:false,up:u,dn:d,why:'性格は、上がる能力と下がる能力の両方を決めるか、補正なしにしてください'};
+  if(u===d)return{ok:true,up:-1,dn:-1,legacy:true};
+  return{ok:true,up:u,dn:d,legacy:false};
+}
 function pcLegal(no,set){
   const out={status:'valid',issues:[],missing:[]},bad=(k,m)=>out.issues.push({k,m});
   const p=byNo[no];if(!p){bad('species','この番号のポケモンはいません');out.status='invalid';return out}
@@ -415,10 +430,9 @@ function pcLegal(no,set){
   /* 能力ポイント */
   if(s.sp!=null){const sp=s.sp;if(!(Array.isArray(sp)&&sp.length===6&&sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)))bad('sp','能力ポイントは6つで、1つ0〜32の整数です');else if(sp.reduce((a,b)=>a+b,0)>66)bad('sp','能力ポイントの合計は66までです')}
   else out.missing.push('sp');
-  /* 性格 */
-  const up=s.up??-1,dn=s.dn??-1,okN=x=>Number.isInteger(x)&&x>=-1&&x<=5;
-  if(!okN(up)||!okN(dn))bad('nature','性格の値が正しくありません');
-  else if(up!==dn&&(up<1||dn<1))bad('nature','HPは性格で上がり下がりしません。性格は、HP以外の別々の能力を上げ下げするか、補正なしです');
+  /* 性格：決まりは pcNature に1つだけ置く。結果（正規の形）は out.nature に出す＝共有・保存はこの形で書く */
+  const N=pcNature(s.up,s.dn);out.nature={up:N.up,dn:N.dn,legacy:!!N.legacy};
+  if(!N.ok)bad('nature',N.why);
   out.status=out.issues.length?'invalid':unknown?'unknown':out.missing.length?'incomplete':'valid';
   return out;
 }
