@@ -11,7 +11,7 @@ const tok=async uid=>{const h=enc({alg:'RS256',kid:'k1',typ:'JWT'}),p=enc({iss:'
   return h+'.'+p+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',kp.privateKey,new TextEncoder().encode(h+'.'+p))).toString('base64url')};
 globalThis.caches={default:{match:async()=>null,put:async()=>{}}};
 globalThis.fetch=async u=>String(u).includes('securetoken@system.gserviceaccount.com')?new Response(JSON.stringify({keys:[jwk]})):new Response('',{status:404});
-const w=(await import(path.join(ROOT,'worker/dist/worker.js'))).default;
+const WM=await import(path.join(ROOT,'worker/dist/worker_test.js'));const w=WM.default;
 const db=makeD1();const env={DB:db,FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123'};
 let clock=Date.now()-6e4;Date.now=()=>clock;
 let ipN=0,n=0;const ok=(c,m)=>{n++;if(!c){console.error('NG',m);process.exitCode=1}};
@@ -92,4 +92,25 @@ ok(await c1(`SELECT COUNT(*) AS c FROM dm_msgs WHERE cid='${cidC}'`)===0&&await 
 r=await raw('/api/dm/send',{method:'POST',auth:TK.r21,body:{to:'r22',body:'失敗する送信',cid:cidC}});ok(r[0]===200,'T13 送り直すと届く');
 ok(await c1(`SELECT COUNT(*) AS c FROM dm_req_log WHERE uid='u_r21'`)===1,'T13 失敗と送り直しで上限を2回数えない');
 db.batch=realBatch;
+/* 5. G03 通報されたメッセージの写し：送った人がアカウントを消しても運営者が確かめられる・片づけたら消える・90日で消える */
+{for(const h of['evs','evr','evq']){TK[h]=await tok('u_'+h);await raw('/api/me',{method:'POST',auth:TK[h],body:{handle:h,name:h,bio:'',agree:true}})}
+  const adm=async p=>{clock+=3e3;const x=await w.fetch(new Request('https://x.dev'+p.path,{method:p.method||'GET',headers:{'content-type':'application/json','x-admin-token':'admin-secret-123','cf-connecting-ip':'10.77.0.'+(++ipN&255)},body:p.body?JSON.stringify(p.body):undefined}),env,{waitUntil(){}});return[x.status,await x.json().catch(()=>({}))]};
+  let q=await raw('/api/dm/send',{method:'POST',auth:TK.evs,body:{to:'evr',body:'あらしの文'}});const cv=q[1].conv,mid=q[1].msg.id;
+  ok((await raw(`/api/dm/${cv}/msg/${mid}/report`,{method:'POST',auth:TK.evr,body:{reason:'迷惑行為'}}))[0]===200,'通報');
+  ok((await raw('/api/me/delete',{method:'POST',auth:TK.evs}))[0]===200,'送った人がアカウントを消す');
+  ok(await c1(`SELECT COUNT(*) AS c FROM dm_msgs WHERE id=${mid}`)===0,'（前提）メッセージそのものは消えた');
+  q=await adm({path:'/api/admin/reports/evidence?target='+mid});
+  ok(q[0]===200&&q[1].message.body==='あらしの文'&&q[1].message.kept===true&&q[1].message.from==='@evs','G03 消えたあとも、通報された1件は写しで確かめられる '+JSON.stringify(q));
+  /* 通報されていないメッセージの写しは作らない */
+  q=await raw('/api/dm/send',{method:'POST',auth:TK.evq,body:{to:'evr',body:'ふつうの文'}});
+  ok(await c1(`SELECT COUNT(*) AS c FROM dm_evidence WHERE body='ふつうの文'`)===0,'G03 通報されていないメッセージは写さない');
+  /* 片づけたら写しも消える */
+  ok((await adm({path:'/api/admin/dismiss',method:'POST',body:{kind:'dm',id:mid}}))[0]===200,'通報を片づける');
+  ok(await c1(`SELECT COUNT(*) AS c FROM dm_evidence WHERE msg_id=${mid}`)===0,'G03 片づけたら写しも消える');
+  /* 90日で消える */
+  q=await raw('/api/dm/send',{method:'POST',auth:TK.evq,body:{to:'evr',body:'もう1つのあらし'}});const m2=q[1].msg.id;
+  await raw(`/api/dm/${q[1].conv}/msg/${m2}/report`,{method:'POST',auth:TK.evr,body:{reason:'迷惑行為'}});
+  ok(await c1(`SELECT COUNT(*) AS c FROM dm_evidence WHERE msg_id=${m2}`)===1,'写しがある');
+  clock+=91*864e5;await WM.__ai.socialCleanup(db,env);
+  ok(await c1(`SELECT COUNT(*) AS c FROM dm_evidence WHERE msg_id=${m2}`)===0,'G03 写しは90日で消える')}
 console.log(process.exitCode?'dmint: NG':`dmint: OK（${n}項目）`);

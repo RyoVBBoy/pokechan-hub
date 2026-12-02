@@ -615,6 +615,8 @@ async function socialCleanup(db,env){
   ])
   /* 知らない人への最初のメッセージの上限の記録は、24時間の数えに要る48時間だけ残す（G03） */
   try{await db.prepare(`DELETE FROM dm_req_log WHERE at<?`).bind(now-2*864e5).run()}catch(e){}
+  /* 通報されたメッセージの写し（G03）は90日 */
+  try{await db.prepare(`DELETE FROM dm_evidence WHERE kept_at<?`).bind(now-90*864e5).run()}catch(e){}
   /* AI の試した回数（G05）は2日、管理者の操作の記録（G06）は1年で消す（プライバシーポリシーの保存期間と同じ） */
   try{await db.prepare(`DELETE FROM ext_ai_try WHERE at<?`).bind(now-2*864e5).run()}catch(e){}
   try{await db.prepare(`DELETE FROM admin_log WHERE at<?`).bind(now-365*864e5).run()}catch(e){}

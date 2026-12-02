@@ -238,10 +238,12 @@ async function api(req,env,u,ctx){
     const id=+(u.searchParams.get('target')||0);
     const rep=id&&await db.prepare(`SELECT COUNT(*) AS n FROM reports WHERE kind='dm' AND target=?`).bind(id).first();
     if(!rep||!rep.n)return J({error:'通報されたメッセージが見つかりません。'},404);
-    const m=await db.prepare(`SELECT x.id,x.conv_id,x.body,x.created_at,x.att,u.handle FROM dm_msgs x LEFT JOIN users u ON u.uid=x.uid WHERE x.id=?`).bind(id).first();
+    let m=await db.prepare(`SELECT x.id,x.conv_id,x.body,x.created_at,x.att,u.handle FROM dm_msgs x LEFT JOIN users u ON u.uid=x.uid WHERE x.id=?`).bind(id).first();
+    /* 送った人が消していたら、通報のときに残した写し（90日）から（G03） */
+    if(!m){await dmEvidenceInit(db);const e=await db.prepare(`SELECT msg_id AS id,conv_id,body,created_at,att,handle FROM dm_evidence WHERE msg_id=?`).bind(id).first();if(e)m={...e,kept:true}}
     if(!m)return J({error:'このメッセージはもう消えています。'},404);
     await admLog(db,A,now,'dm_evidence',id,'conv '+m.conv_id);
-    return J({message:{id:m.id,body:m.body,created_at:m.created_at,from:'@'+(m.handle||'?'),att:!!m.att}});
+    return J({message:{id:m.id,body:m.body,created_at:m.created_at,from:'@'+(m.handle||'?'),att:!!m.att,...(m.kept?{kept:true}:{})}});
   }
   if(path==='/api/admin/recent'&&req.method==='GET'){
     if(!isAdmin)return J({error:!env.ADMIN_TOKEN?'管理用の合言葉（ADMIN_TOKEN）がサーバーに設定されていません。':String(env.ADMIN_TOKEN).length<12?'サーバーの ADMIN_TOKEN を12文字以上にしてください。':'管理用の合言葉が違います。'},401);
@@ -253,6 +255,8 @@ async function api(req,env,u,ctx){
   if(path==='/api/admin/dismiss'&&req.method==='POST'){
     if(!isAdmin)return J({error:!env.ADMIN_TOKEN?'管理用の合言葉（ADMIN_TOKEN）がサーバーに設定されていません。':String(env.ADMIN_TOKEN).length<12?'サーバーの ADMIN_TOKEN を12文字以上にしてください。':'管理用の合言葉が違います。'},401);
     await db.prepare(`DELETE FROM reports WHERE kind=? AND target=?`).bind(String(body.kind),+body.id).run();
+    /* 通報を片づけたら、残した写しも消す（G03） */
+    if(String(body.kind)==='dm'){try{await db.prepare(`DELETE FROM dm_evidence WHERE msg_id=?`).bind(+body.id).run()}catch(e){}}
     if(body.kind==='note')await db.prepare(`UPDATE notes SET media_hidden=0 WHERE id=?`).bind(+body.id).run();
     return J({ok:true});
   }

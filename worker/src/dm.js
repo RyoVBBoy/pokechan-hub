@@ -108,6 +108,7 @@ async function dmMsgs(db,conv,me,u){
 async function dmRead(db,conv,me){
   await db.prepare(`UPDATE dm_members SET last_read=(SELECT COALESCE(MAX(id),0) FROM dm_msgs WHERE conv_id=?1) WHERE conv_id=?1 AND uid=?2`).bind(conv,me).run();
 }
+async function dmEvidenceInit(db){await db.prepare(`CREATE TABLE IF NOT EXISTS dm_evidence(msg_id INTEGER PRIMARY KEY,conv_id INTEGER,body TEXT,att INTEGER,handle TEXT,created_at INTEGER,kept_at INTEGER)`).run()}
 async function dmApi(req,env,db,path,u,body,now,ip,ctx){
   if(!/^\/api\/(dm(\/|$)|me\/(private|dmfrom|dmreceipts|pushpreview)$)/.test(path))return null;
   if(!fbPid(env))return J({error:'ログイン機能は準備中です。'},503);
@@ -336,6 +337,10 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     if(x.uid===uid)return J({error:'自分のメッセージは通報できません。'},400);
     const reason=REASONS.includes(body.reason)?body.reason:'その他',rid='u'+(await sha('dm|'+uid)).slice(0,15);
     await db.prepare(`INSERT OR IGNORE INTO reports(kind,target,reason,aid,created_at) VALUES('dm',?,?,?,?)`).bind(x.id,reason,rid,now).run();
+    /* 通報されたメッセージは、送った人がメッセージやアカウントを消しても、運営者が確かめられるよう90日だけ写しを残す（G03・2026/12/02）。
+       写すのは通報された1件の本文・送った人の ID（@）・時刻だけ。90日で消す（socialCleanup）。プライバシーポリシーに書いた */
+    await dmEvidenceInit(db);
+    await db.prepare(`INSERT OR IGNORE INTO dm_evidence(msg_id,conv_id,body,att,handle,created_at,kept_at) SELECT x.id,x.conv_id,x.body,CASE WHEN x.att IS NULL THEN 0 ELSE 1 END,u.handle,x.created_at,? FROM dm_msgs x LEFT JOIN users u ON u.uid=x.uid WHERE x.id=?`).bind(now,x.id).run();
     return J({ok:true});
   }
   /* リクエストを許可する／消す（自分の側だけ。相手には知らせない） */
