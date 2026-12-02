@@ -30,14 +30,14 @@ async function page(W){
     if(p==='/api/follow'){const bd=JSON.parse(r.request().postData()||'{}');return J({ok:true,followed:bd.on!==false,requested:false,followers:343})}
     return r.abort()});
   return pg}
-const open=async(pg,h)=>{await pg.evaluate(h=>{location.hash='#/u/'+h},h);await pg.waitForSelector('.gkp',{timeout:8000});await pg.waitForTimeout(450)};
+const open=async(pg,h)=>{await pg.evaluate(h=>{location.hash='#/u/'+h},h);await pg.locator('.gkp-hd').filter({hasText:'@'+h}).waitFor({timeout:8000})};
 const layout=(pg,root)=>pg.evaluate(root=>{const R=document.querySelector(root);const Q=s=>[...R.querySelectorAll(s)];
   return{over:document.documentElement.scrollWidth>innerWidth+1||document.body.scrollWidth>innerWidth+1,
     clip:Q('b,small,span,em,h2,h3,button').filter(e=>e.children.length===0&&e.textContent.trim()&&e.scrollWidth>e.clientWidth+1&&getComputedStyle(e).overflow!=='visible').map(e=>e.textContent),
     tiny:Q('*').filter(e=>e.children.length===0&&e.textContent.trim()&&parseFloat(getComputedStyle(e).fontSize)<11).map(e=>e.textContent.trim())}},root);
 const snsText=pg=>pg.evaluate(()=>document.querySelector('.gkp').innerText);
 const cardOpen=pg=>pg.evaluate(()=>!!document.querySelector('.gkcm.on'));
-const clickPt=async(pg,sel)=>{const el=await pg.$(sel);const bx=await el.boundingBox();await pg.mouse.click(bx.x+bx.width/2,bx.y+bx.height/2)};
+const clickPt=(pg,sel)=>pg.locator(sel).click();
 for(const W of [390,430,1280]){
   const pg=await page(W);await pg.goto(URL0+'#/tools');await pg.waitForTimeout(700);
   await pg.evaluate(()=>{AUTH.user={getIdToken:async()=>'t'};AUTH.profile={handle:'minato',name:'ミナト',bio:'',av:null}});

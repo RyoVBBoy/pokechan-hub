@@ -41,17 +41,25 @@ const mvpFam=p=>p?(p.base||p.no):0;
 const mvpPad=(n,k)=>String(n).padStart(k,'0');
 /* サイトの番号 → 公式の「図鑑番号-姿の番号」（図鑑のリンクと同じ番号の付け方。2026/11/13 に262件中256件で一致を確かめた） */
 const mvpOffId=p=>p&&p.dno>0?`${mvpPad(p.dno,4)}-${mvpPad(ZK_SUB[p.no]||0,3)}`:null;
+// M-Cで確認済みの種は引き続き参加可能。M-Dの差分は公式スカウト一覧で確認。
+const MVP_CURRENT={reg:'M-D',fetched:'2026-12-02',
+  announce:'https://news.pokemon-home.com/ja/page/878.html',
+  roster:'https://news.pokemon-home.com/ja/page/883.html'};
+const MVP_MD_ADDED=new Set([326,330,335,336,352,377,378,379,380,381,474,485,486,615,638,639,640,894,895,945,973,977,978,10258,10259,10116]);
+const MVP_MD_MEGA=new Set(['latiasite','latiosite','heatranite','tatsugirinite']);
 let MVP_IDS=null;
 /* 使えるか：ok（公式の一覧で確認）／unverified（対応が確かめられない）／illegal（公式の一覧に無い）。メガの姿は元の姿で見る */
 function mvpLegal(no){
   const p=byNo[no];if(!p)return{st:'illegal',why:'図鑑に無い'};
-  const q=p.base?byNo[p.base]:p;const id=mvpOffId(q);if(!id)return{st:'illegal',why:'公式の番号が分からない'};
+  const q=p.base?byNo[p.base]:p;
+  if(MVP_MD_ADDED.has(q.no))return{st:'ok',source:MVP_CURRENT.roster};
+  const id=mvpOffId(q);if(!id)return{st:'illegal',why:'公式の番号が分からない'};
   const L=MVP_DATA.legal;if(!MVP_IDS)MVP_IDS=new Set(L.ids);
   const u=L.unverifiedDex[id.slice(0,4)];if(u)return{st:'unverified',id,why:u};
-  return MVP_IDS.has(id)?{st:'ok',id}:{st:'illegal',id,why:`公式の M-C の一覧に ${id} が無い`};
+  return MVP_IDS.has(id)?{st:'ok',id}:{st:'illegal',id,why:`引き継がれた公式一覧とM-Dの追加一覧に該当する姿が無い`};
 }
-/* メガストーンが M-C で使えるか：公式ページの「新しくメガシンカできる」6つだけ確認。ほかは未確認（使えるとみなさない） */
-const mvpStoneSt=(stone,no)=>{const m=megaOf(no,stone);return m&&MVP_DATA.legal.newMegas.includes(m.n)?'ok':'unverified'};
+/* メガストーンが M-D で使えるか：公式ページの「新しくメガシンカできる」6つだけ確認。ほかは未確認（使えるとみなさない） */
+const mvpStoneSt=(stone,no)=>{const m=megaOf(no,stone);return m&&(MVP_MD_MEGA.has(stone)||(no===10116&&stone==='greninjite')||MVP_DATA.legal.newMegas.includes(m.n))?'ok':'unverified'};
 /* PokéKit の行 → サイトの番号。メガは「元の姿＋メガストーン」 */
 const MVP_ROWS={};
 function mvpRows(fmt){
@@ -237,7 +245,7 @@ function mvpSwaps(entries,fmt,opt){
     const lg=mvpLegal(r.no),nm=byNo[r.mega||r.no]?byNo[r.mega||r.no].n:r.name;
     if(lg.st!=='ok'){excluded.push({n:nm,st:lg.st,why:lg.why});return}
     if(fams.has(mvpFam(byNo[r.no])))return;
-    if(r.stone&&mvpStoneSt(r.stone,r.no)!=='ok'){excluded.push({n:nm,st:'unverified',why:`${ITEMN[r.stone]||r.stone}が M-C で使えるかは未確認`});return}
+    if(r.stone&&mvpStoneSt(r.stone,r.no)!=='ok'){excluded.push({n:nm,st:'unverified',why:`${ITEMN[r.stone]||r.stone}が M-D で使えるかは未確認`});return}
     const id=r.no+'|'+(r.stone||'');if(seen.has(id))return;seen.add(id);
     const S=mvpSet(fmt,r.no,{stone:r.stone});if(S.st!=='ok'){excluded.push({n:nm,st:S.st,why:S.why});return}
     let a;try{a=mkMon(byNo[r.no],'me',savedToCalc(r.no,S.sv))}catch(e){return}
@@ -287,7 +295,7 @@ function mvpLimitsHTML(fmt){
   const m=mvpMeta(fmt);
   return `<details class="mvp-lim"><summary>この入れかえ案で見ていること・見ていないこと</summary><ul>
   <li><b>相手</b>：${esc(mvpSrcTxt(fmt))} の使用率の上位${MVP_OPPN}匹（集計の取得 ${esc(m?m.fetched:'')}）。ゲーム内の公式の集計ではありません。使われている数は強さの証拠ではありません。</li>
-  <li><b>使えるか</b>：公式の「レギュレーションM-C」の参加できるポケモン（${esc(MVP_DATA.legal.fetched)} 取得）で確認できたポケモンだけを候補にします。メガストーンは公式ページで新しく使えると書かれた6つ以外は「未確認」として候補にしません。持ち物はゲームにある持ち物ですが、M-C で使えるかの一覧は確認していません。</li>
+  <li><b>使えるか</b>：公式の「レギュレーションM-D」の参加できるポケモン（${esc(MVP_CURRENT.fetched)} 取得）で確認できたポケモンだけを候補にします。メガストーンは公式ページで使えると確認したもの以外は「未確認」として候補にしません。持ち物はゲームにある持ち物ですが、M-D で使えるかの一覧は確認していません。</li>
   <li><b>型</b>：同じ集計の、そのポケモンの行で割合のいちばん高い特性・持ち物・技・性格（組み合わせとしての割合は集計にありません）。<b>能力ポイントは仮定</b>（攻撃側の能力32・素早さ32・HP2）。集計の振り方の数字は、チャンピオンズの能力ポイントと確かめていないので使っていません。</li>
   <li><b>3つを分けています</b>：「1対1で有利」（先に倒せる・耐えて倒せる）、「後出し」（交代で1発受けてから勝てる）、「受け」（いちばん痛い技でも半分未満）。1対1で勝てても、交代で安全に出せるとは限りません。</li>
   <li><b>役わり</b>：型の技と特性から、トリックルーム・おいかぜ・天気を変える特性・ねこだまし・このゆびとまれ等・設置技・設置技を消す技・壁・交代技・いかくを数えます。パーティでそのポケモンだけが持つ役わりを失うときは案に書き、素早さの操作（トリックルーム・おいかぜ）と、天気で得をする特性（すいすい等）の仲間がいるときの天気を失う案はおすすめにしません（天気の効果そのものは1対1の計算に入っています）。役わりの効果そのもの（何ターン速くなるか等）や、役わりの重なりの良し悪しは計算していません。</li>
@@ -300,10 +308,10 @@ function mvpLimitsHTML(fmt){
 function mvpWeakHTML(E){
   const rows=E.scen.map(s=>{const c=s.weak.filter(w=>w.crit);
     return `<div class="mvp-sc"><b>${esc(s.label)}</b>${s.stoneSt==='unverified'?'<span class="mvp-tag mvp-unv">メガストーンは M-C で未確認</span>':''}${c.length?`<ul>${c.slice(0,6).map(w=>`<li>${mvpWkTxt(w)}</li>`).join('')}${c.length>6?`<li>ほか${c.length-6}件</li>`:''}</ul>`:'<p class="note">大きな弱点は見つかりませんでした（上位の相手に対して）。</p>'}</div>`}).join('');
-  const dup=E.dup.length?`<p class="mvp-warn">持ち物が重なっています：${E.dup.map(k=>esc(ITEMN[k]||k)).join('・')}（M-C では2匹以上に同じ持ち物は持たせられません）</p>`:'';
-  /* パーティのポケモンが M-C で使えるか（P3-06）。計算はするが、使えない・未確認であることを先に出す */
+  const dup=E.dup.length?`<p class="mvp-warn">持ち物が重なっています：${E.dup.map(k=>esc(ITEMN[k]||k)).join('・')}（M-D では2匹以上に同じ持ち物は持たせられません）</p>`:'';
+  /* パーティのポケモンが M-D で使えるか（P3-06）。計算はするが、使えない・未確認であることを先に出す */
   const lgBad=E.mem.filter(m=>m.lg&&m.lg.st!=='ok');
-  const lgw=lgBad.length?`<p class="mvp-warn">${lgBad.map(m=>`${esc(formInfo(byNo[m.no]).base)}は${m.lg.st==='unverified'?'M-C で使えるか未確認です':'公式の M-C の一覧にありません'}（${esc(m.lg.why||'')}）`).join('。')}。このポケモンを入れたままの計算は参考にとどめてください。</p>`:'';
+  const lgw=lgBad.length?`<p class="mvp-warn">${lgBad.map(m=>`${esc(formInfo(byNo[m.no]).base)}は${m.lg.st==='unverified'?'M-D で使えるか未確認です':'公式の M-C の一覧にありません'}（${esc(m.lg.why||'')}）`).join('。')}。このポケモンを入れたままの計算は参考にとどめてください。</p>`:'';
   const est=E.mem.filter(m=>m.src==='auto').map(m=>esc(formInfo(byNo[m.no]).base)),noIt=E.mem.filter(m=>m.noItem).map(m=>esc(formInfo(byNo[m.no]).base)),pk=E.mem.filter(m=>m.src==='pokekit').map(m=>esc(formInfo(byNo[m.no]).base));
   return `<div class="mvp-weak"><h3>いまのパーティの大きな弱点</h3>${lgw}${rows}${dup}${pk.length?`<p class="note">${pk.join('・')}は育成が未登録なので、集計の型（推定。持ち物は6匹で重ならないように選んだもの）で計算しています。${noIt.length?`${noIt.join('・')}は集計の持ち物がほかのポケモンと重なるため、持ち物なしで計算しています。`:''}</p>`:''}${est.length?`<p class="note">${est.join('・')}は育成が未登録で集計の型も無いため、自動の型（推定）で計算しています。</p>`:''}</div>`;
 }

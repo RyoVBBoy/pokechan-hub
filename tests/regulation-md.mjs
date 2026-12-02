@@ -32,12 +32,14 @@ try {
     for (const id of roster) {
       const pokemon = byNo[id];
       results.push([id + ' in Pokédex and training', P.includes(pokemon) && !!ABD[id]?.length && lsOf(id).length > 0]);
+      results.push([id + ' official M-D eligibility', mvpLegal(id).st === 'ok']);
       results.push([id + ' move metadata', lsOf(id).every(move => MD[move] && MVU[move])]);
       results.push([id + ' with estimated set', !!chooseSet(pokemon, true)?.moves.length]);
     }
     for (const [base, stone, form, ability] of mega) {
       const resolved = resolveForm(base, stone);
       results.push([base + ' Mega item mapping', resolved.ok && resolved.base.no === base && resolved.form.no === form && resolved.form.ab === ability && !!ITEMN[stone]]);
+      results.push([base + ' eligibility with Mega Stone', mvpStoneSt(stone,base) === 'ok']);
       results.push([base + ' Mega in selection', megasOf(base).some(entry => entry.no === form)]);
     }
     results.push(['Battle Bond fixed on its own form', JSON.stringify(ABD[10116]) === '[["battle-bond",0]]' && !ABD[658].some(([key]) => key === 'battle-bond')]);
