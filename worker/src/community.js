@@ -102,6 +102,8 @@ async function api(req,env,u,ctx){
       if(req.method==='POST'&&A.via==='uid'&&!A.recent)return J({error:'重要な操作です。もう一度ログインしなおしてください。',reauth:true},401);
       if(req.method==='POST'&&env.ADMIN_REQUIRE_PERSONAL==='1'&&A.via!=='uid')return J({error:'個人の管理者ログインが必要です。'},401);
       if(req.method==='POST'&&!/^\/api\/admin\/tips/.test(path))await admLog(db,A,now,path.replace(/^\/api\/admin\//,''),0,'')}
+  /* 管理者の操作（記事の集め直し・お知らせの確認など）で AI を呼ぶときも、1回の操作ごとに数える（G05） */
+  if(isAdmin)env=aiCtx(env,'operator');
   }
   if(path===AI_ADMIN_PREVIEW_PATH)return aiAdminPreview(req,db,env,isAdmin);
   /* 画像は JSON ではなく中身そのものを受け取るので、先に分ける（media.js） */

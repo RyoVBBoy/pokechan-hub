@@ -29,7 +29,7 @@ let INF=0,MAXINF=0,LASTGC=null;
 async function gemAns(b,t0){LASTGC=b.generationConfig;await new Promise(r=>setTimeout(r,5));
     let a=SCRIPT[t0]??SCRIPT.def;if(a&&a.__seq){a=a.__seq.length>1?a.__seq.shift():a.__seq[0]}if(a&&a.__err)return new Response(a.body||'{}',{status:a.__err});if(a&&a.__slow){await new Promise(r=>setTimeout(r,a.__slow));return gemReply(JSON.stringify(a.x||{}))}if(typeof a==='number')return new Response(JSON.stringify({error:{message:'x'}}),{status:a});return gemReply(typeof a==='string'?a:JSON.stringify(a||{}))}
 const w=(await import(path.join(ROOT,'worker/dist/worker.js'))).default;
-const env={DB:makeD1(),FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123',GEMINI_API_KEY:'test-key',RP_RETRY_WAIT:'10',RP_CHUNK:'12'};
+const env={DB:makeD1(),FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123',/* G05：AI の切りかえ（はじめは止まっている）を、このテストでは入れる。AI の会社にはつながず、fetch をまねる */EXT_AI_CONTRACT_OK:'1',EXT_AI_OPP:'1',EXT_AI_REPLAY:'1',EXT_AI_OPERATOR:'1',EXT_AI_DAY_CALLS:'100000',EXT_AI_MONTH_CALLS:'100000',EXT_AI_CONCURRENCY:'50',GEMINI_API_KEY:'test-key',RP_RETRY_WAIT:'10',RP_CHUNK:'12'};
 let ipN=0;
 const call=async(p,{method='GET',tok,body}={})=>{const h={'content-type':'application/json','cf-connecting-ip':'10.1.0.'+(++ipN%250)};if(tok)h.authorization='Bearer '+tok;
   const r=await w.fetch(new Request('https://x.dev'+p,{method,headers:h,body:body?JSON.stringify(body):undefined}),env,{waitUntil(){}});return[r.status,await r.json().catch(()=>({}))]};

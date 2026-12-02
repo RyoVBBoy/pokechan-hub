@@ -41,7 +41,7 @@ globalThis.fetch=async(u,o)=>{u=String(u);
   return new Response('',{status:404})};
 let TIERJ={at:Date.now(),live:true,fmt:'single',rows:[{no:445,name:'ガブリアス',tier:'S',u:1},{no:149,name:'カイリュー',tier:'A',u:2},{no:887,name:'ドラパルト',tier:'B',u:3}]};
 const w=(await import(path.join(ROOT,'worker/dist/worker.js'))).default;
-const env={DB:makeD1(),FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123',GEMINI_API_KEY:'test-key'};
+const env={DB:makeD1(),FIREBASE_PROJECT_ID:PID,APP_TOKEN:'t',ADMIN_TOKEN:'admin-secret-123',/* G05：AI の切りかえ（はじめは止まっている）を、このテストでは入れる。AI の会社にはつながず、fetch をまねる */EXT_AI_CONTRACT_OK:'1',EXT_AI_OPP:'1',EXT_AI_REPLAY:'1',EXT_AI_OPERATOR:'1',EXT_AI_DAY_CALLS:'100000',EXT_AI_MONTH_CALLS:'100000',EXT_AI_CONCURRENCY:'50',GEMINI_API_KEY:'test-key'};
 let ipN=0;
 const call=async(p,{method='GET',tok,body,ip,admin}={})=>{const h={'content-type':'application/json','cf-connecting-ip':ip||('10.0.0.'+(++ipN%250))};if(tok)h.authorization='Bearer '+tok;if(admin)h['x-admin-token']=admin;
   const r=await w.fetch(new Request('https://x.dev'+p,{method,headers:h,body:body?JSON.stringify(body):undefined}),env,{waitUntil(){}});return[r.status,await r.json().catch(()=>({}))]};

@@ -92,7 +92,7 @@ function mediaType(buf){const a=new Uint8Array(buf.slice(0,12));
   if(a[0]===0x89&&a[1]===0x50)return'image/png';if(a[0]===0xff&&a[1]===0xd8)return'image/jpeg';
   if(a[0]===0x52&&a[1]===0x49&&a[8]===0x57&&a[9]===0x45)return'image/webp';if(a[0]===0x47&&a[1]===0x49)return'image/gif';return null}
 async function askVision(env,buf,mt,model){
-  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
+  const r=await aiFetch(env,'anthropic','https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':env.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
     body:JSON.stringify({model,max_tokens:700,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:mt,data:b64(buf)}},{type:'text',text:PROMPT}]}]})});
   if(!r.ok)throw new Error('AI '+r.status+' '+(await r.text()).slice(0,160));
   const j=await r.json();const t=(j.content||[]).map(c=>c.text||'').join('');const m=t.match(/\{[\s\S]*\}/);if(!m)throw new Error('AIの返答を読めませんでした');
@@ -103,7 +103,7 @@ let GEM_LIST=null;
 /* このキーで使えるモデル一覧から、画像に対応したFlashを「安定版の新しい順→試験版→軽量版」に並べる */
 async function listGemini(env){
   if(GEM_LIST)return GEM_LIST;
-  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':env.GEMINI_API_KEY}});
+  const r=await aiFetchFree(env,'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':env.GEMINI_API_KEY}});
   if(!r.ok)throw new Error('Geminiのモデル一覧を取得できません（'+r.status+'）');
   const ms=((await r.json()).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,''))
     .filter(n=>/^gemini-[\d.]+-flash/.test(n)&&!/(image|tts|audio|live|embed|thinking)/.test(n));
@@ -118,14 +118,14 @@ async function askGemini(env,buf,mt){
   const call=async(m,noThink)=>{const gc={responseMimeType:'application/json',temperature:0};
     if(!noThink&&/gemini-2\.5-flash/.test(m))gc.thinkingConfig={thinkingBudget:0};
     const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),20000);
-    try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',signal:ctl.signal,
+    try{const r=await aiFetch(env,'gemini',`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',signal:ctl.signal,
       headers:{'x-goog-api-key':env.GEMINI_API_KEY,'content-type':'application/json'},
       body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:mt,data}},{text:PROMPT}]}],generationConfig:gc})});
       await aiTick(env,r.status);
       /* thinking の設定を受け付けないモデルなら、設定なしでもう一度 */
       if(r.status===400&&!noThink&&gc.thinkingConfig){const t=await r.clone().text();if(/thinking/i.test(t))return call(m,true)}
       return r}
-    catch(e){return new Response(JSON.stringify({error:{message:'20秒で応答がありませんでした'}}),{status:503})}
+    catch(e){if(e.aiStop)throw e;return new Response(JSON.stringify({error:{message:'20秒で応答がありませんでした'}}),{status:503})}
     finally{clearTimeout(tm)}};
   /* 混雑（503）・回数制限（429）・使えない（404）なら、次のモデルで最大3回まで試す */
   let cands=env.GEMINI_MODEL?[env.GEMINI_MODEL]:[];
@@ -285,6 +285,8 @@ async function oppReadApi(req,env,db,now){
   const buf=await req.arrayBuffer();
   if(buf.byteLength<200||buf.byteLength>4e6)return J({error:'画像を読めませんでした。'},400);
   const mt=mediaType(buf);if(!mt)return J({error:'JPEGかPNGの画像を選んでください。'},400);
+  if(!extAiOn(env,'opp'))return J(extAiOffMsg,503);
+  env=aiCtx(env,'opp');
   /* AI を呼ぶ前に枠を取る（G05。画像の形が正しいと分かってから） */
   const rs=await extAiReserve(db,env,me.uid,'opp',now);if(!rs.ok){const m=extAiMsg(rs,'opp');return J({error:m.error,busy:m.busy},m.status)}
   const key=env.ANTHROPIC_API_KEY?'anthropic':'gemini',t0=Date.now();
@@ -292,8 +294,8 @@ async function oppReadApi(req,env,db,now){
      それでもだめなら busy を付けて返し、サイトは「タイプで探す」に案内する（2026/11/05 利用者が増えても使えなくならないように） */
   let list,busy=false;
   try{list=checkOpp(await READERS[key].read(env,buf,mt,false))}
-  catch(e){busy=/混雑|回数制限|20秒/.test(String(e.message||e));
-    const other=key==='gemini'?(env.ANTHROPIC_API_KEY&&'anthropic'):(env.GEMINI_API_KEY&&'gemini');
+  catch(e){busy=e.aiStop||/混雑|回数制限|20秒/.test(String(e.message||e));
+    const other=e.aiStop&&e.why!=='busy'?null:key==='gemini'?(env.ANTHROPIC_API_KEY&&'anthropic'):(env.GEMINI_API_KEY&&'gemini');
     if(other){try{list=checkOpp(await READERS[other].read(env,buf,mt,false));busy=false}catch(e2){}}
     if(!list){await rs.release();return J({error:busy?'いまAIの読み取りが混み合っています。':String(e.message||e),busy},busy?503:502)}}
   await usageSeen(db,me.uid,new URL(req.url).searchParams.get('fmt'),list.filter(o=>o.mon&&o.sure!==false).map(o=>o.mon.no),'read',now);
@@ -343,10 +345,11 @@ export default{
   /* 毎日1回（wrangler.toml の crons）：上位パーティの自動集計 */
   async scheduled(ev,env,ctx){
     /* 毎日 3:23 は上位パーティの集め直しと使用率。お知らせは6時間ごと（どの cron でも） */
-    if(!ev.cron||ev.cron==='23 18 * * *'){ctx.waitUntil(collectDaily(env).catch(()=>{}));ctx.waitUntil(usageDaily(env).catch(()=>{}))}
+    /* AI の呼び出しは、この1回の実行ごとに数える（G05：運営の処理も同じ切りかえ・上限。collectDaily とお知らせで別々に） */
+    if(!ev.cron||ev.cron==='23 18 * * *'){ctx.waitUntil(collectDaily(aiCtx(env,'operator')).catch(()=>{}));ctx.waitUntil(usageDaily(env).catch(()=>{}))}
     /* お知らせbot（2026/11/18）：見つけるのは1時間に1回（:47）、投稿はちょうどの時刻（:00）の回だけ（news.js の newsFetch／newsPublish） */
     const at=Number(ev.scheduledTime)||Date.now();
-    if(!ev.cron||ev.cron==='47 * * * *')ctx.waitUntil(newsFetchCron(env,at));
+    if(!ev.cron||ev.cron==='47 * * * *')ctx.waitUntil(newsFetchCron(aiCtx(env,'operator'),at));
     /* 前からの投稿・メッセージに、検索用にそろえた本文を少しずつ入れる（2026/12/02） */
     if(!ev.cron||ev.cron==='47 * * * *')ctx.waitUntil(searchBackfill(env.DB).catch(()=>{}));
     if(!ev.cron||ev.cron==='0 * * * *')ctx.waitUntil(newsPublishCron(env,at));
@@ -377,7 +380,7 @@ export default{
         const buf=await req.arrayBuffer();
         if(buf.byteLength>200){const teamNos={list:parseTeam(team)},t0=Date.now();
           /* 最後に、かかった時間を小さく付ける（遅いときに原因を探しやすくするため） */
-          try{const out=await fromImage(buf,teamNos,env,ctx,{retry:u.searchParams.get('retry')!=='0',ladder:u.searchParams.get('ladder')!=='0'});
+          try{if(!extAiOn(env,'legacy'))throw new Error('AIの読み取りは、いま止めています');const out=await fromImage(buf,teamNos,aiCtx(env,'legacy'),ctx,{retry:u.searchParams.get('retry')!=='0',ladder:u.searchParams.get('ladder')!=='0'});
             return new Response(out+`\n（${((Date.now()-t0)/1000).toFixed(1)}秒${buf.byteLength>700000?'・画像が大きめ':''}）`,{headers:H})}
           catch(e){return new Response('読み取りでエラー：'+(e.message||e),{status:200,headers:H})}}
       }

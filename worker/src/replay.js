@@ -49,7 +49,7 @@ async function rpGem(env,parts,ms){
       const ctl=new AbortController();let tm;
       const stop=new Promise((_,rej)=>{tm=setTimeout(()=>{try{ctl.abort()}catch(e){}rej(rpE('timeout','時間切れ'))},ms)});
       try{
-        const r=await Promise.race([fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',signal:ctl.signal,headers:{'x-goog-api-key':env.GEMINI_API_KEY,'content-type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:gc})}),stop]);
+        const r=await Promise.race([aiFetch(env,'gemini',`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`,{method:'POST',signal:ctl.signal,headers:{'x-goog-api-key':env.GEMINI_API_KEY,'content-type':'application/json'},body:JSON.stringify({contents:[{parts}],generationConfig:gc})}),stop]);
         await aiTick(env,r.status);
         if(r.ok){const j=await Promise.race([r.json(),stop]);const c=(j.candidates||[])[0]||{};return(c.content&&c.content.parts||[]).map(p=>p.text||'').join('')}
         const t=await Promise.race([r.text(),stop]);
@@ -57,7 +57,7 @@ async function rpGem(env,parts,ms){
         /* 断られたときに Google が「〇秒待って」と返すことがある（retryDelay）。読み直す前に待つ秒数に使う */
         const wt=+((t.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/)||[])[1]||0);
         last=Object.assign(rpE([429,503].includes(r.status)?'busy':'error',`AI ${r.status}`),{wait:wt});break;
-      }catch(e){if(e.why==='timeout'||ctl.signal.aborted)throw rpE('timeout','時間切れ');last=rpE('error',String(e.message||e).slice(0,60));break}
+      }catch(e){if(e.aiStop)throw rpE(e.why==='off'?'error':'busy',e.message);if(e.why==='timeout'||ctl.signal.aborted)throw rpE('timeout','時間切れ');last=rpE('error',String(e.message||e).slice(0,60));break}
       finally{clearTimeout(tm)}
     }
   }
@@ -67,11 +67,11 @@ async function rpGem(env,parts,ms){
 async function rpClaude(env,ch,ms){
   const content=[];ch.forEach(f=>{content.push({type:'text',text:rpSec(f.t)});content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:f.d}})});content.push({type:'text',text:REPLAY_PROMPT});
   const ctl=new AbortController();let tm;const stop=new Promise((_,rej)=>{tm=setTimeout(()=>{try{ctl.abort()}catch(e){}rej(rpE('timeout','時間切れ'))},ms)});
-  try{const r=await Promise.race([fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,headers:{'x-api-key':env.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
+  try{const r=await Promise.race([aiFetch(env,'anthropic','https://api.anthropic.com/v1/messages',{method:'POST',signal:ctl.signal,headers:{'x-api-key':env.ANTHROPIC_API_KEY,'anthropic-version':'2023-06-01','content-type':'application/json'},
       body:JSON.stringify({model:env.MODEL||'claude-haiku-5-5',max_tokens:1500,messages:[{role:'user',content}]})}),stop]);
     if(!r.ok)throw rpE([429,529,503].includes(r.status)?'busy':'error',`AI2 ${r.status}`);
     const j=await Promise.race([r.json(),stop]);return(j.content||[]).map(c=>c.text||'').join('');
-  }catch(e){if(e.why)throw e;throw rpE(ctl.signal.aborted?'timeout':'error',String(e.message||e).slice(0,60))}finally{clearTimeout(tm)}
+  }catch(e){if(e.aiStop)throw rpE('busy',e.message);if(e.why)throw e;throw rpE(ctl.signal.aborted?'timeout':'error',String(e.message||e).slice(0,60))}finally{clearTimeout(tm)}
 }
 /* 決めた数ずつ同時に動かす（8か所を一度に送ると AI に断られやすい） */
 async function rpPool(items,n,fn){const out=new Array(items.length);let i=0;
@@ -120,6 +120,47 @@ function rpMerge(bs){
     batches:{total:bs.length,ok:ok.length,failed:failed.length,empty:ok.filter(b=>rpEmpty(b.x)).length},failed_at:failed.map(b=>[b.t0,b.t1])};
 }
 let REPLAY_READY=false;
+/* ===== 外部の AI の呼び出しそのものの管理（G05・2026/12/02） =====
+   利用者の操作の回数（extAiReserve）とは別に、AI の会社に実際に送る1回1回（予備のモデル・送り直し・予備の AI も1回）を、送る前に数える。
+   ①使ってよいかの切りかえ（はじめは全部止める＝fail-closed）：EXT_AI_CONTRACT_OK=1（運営者が、利用者に未成年がいうる前提で、
+     Gemini・Anthropic の契約・利用条件を確かめた印）かつ機能ごとの EXT_AI_OPP / EXT_AI_REPLAY / EXT_AI_OPERATOR / EXT_AI_LEGACY が 1
+   ②1回の操作で送る数の上限（予備・送り直しを含む）：opp 3・replay 12・operator 20・legacy 3（EXT_AI_<種類>_MAX_CALLS で変更）
+   ③全体の1日・1か月の送る数の上限（EXT_AI_DAY_CALLS 既定300・EXT_AI_MONTH_CALLS 既定3000）。お金の上限は会社ごとの値段が変わるので、
+     運営者が値段から計算して、この2つの値で決める（ここでは金額を推測しない）
+   ④同時に送る数の上限（EXT_AI_CONCURRENCY 既定3）
+   どれかで止めたら、例外（aiStop=true・why）を投げ、送らない。テストでは本物の会社に送らない（fetch をまねる） */
+const EXT_AI_KINDS={opp:{flag:'EXT_AI_OPP',max:3},replay:{flag:'EXT_AI_REPLAY',max:12},operator:{flag:'EXT_AI_OPERATOR',max:20},legacy:{flag:'EXT_AI_LEGACY',max:3}};
+const aiCtx=(env,kind)=>({...env,__ai:{kind,calls:0}});
+function extAiOn(env,kind){const k=EXT_AI_KINDS[kind];return !!k&&env.EXT_AI_CONTRACT_OK==='1'&&env[k.flag]==='1'}
+const extAiStop=(why,msg)=>Object.assign(new Error(msg||'AIの呼び出しの上限です（回数制限）'),{aiStop:true,why});
+const ymJ=now=>{const d=new Date(now+9*3600e3);return[d.toISOString().slice(0,10),d.toISOString().slice(0,7)]};
+async function aiCallInit(db){
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ext_ai_calls(k TEXT PRIMARY KEY,n INTEGER)`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS ext_ai_run(tok TEXT PRIMARY KEY,at INTEGER)`).run();
+}
+async function aiFetch(env,prov,url,opts){
+  const C=env.__ai||{kind:'operator',calls:0,free:true},K=EXT_AI_KINDS[C.kind];
+  if(!extAiOn(env,C.kind))throw extAiStop('off','AIの呼び出しは、いま止めています');
+  const max=+env['EXT_AI_'+C.kind.toUpperCase()+'_MAX_CALLS']||K.max;
+  if(!C.free&&C.calls>=max)throw extAiStop('req','1回の操作でAIに送れる数の上限です（回数制限）');
+  C.calls++;
+  const db=env.DB,now=Date.now();await aiCallInit(db);
+  const [day,mon]=ymJ(now),dayCap=+env.EXT_AI_DAY_CALLS||300,monCap=+env.EXT_AI_MONTH_CALLS||3000;
+  /* 1日と1か月の数を、上限未満のときだけ1つの文で足す（同時に来ても超えない）。1日を足せて1か月を足せなければ、1日を戻す */
+  const inc=async(k,cap)=>{const w=await db.prepare(`INSERT INTO ext_ai_calls(k,n) VALUES(?1,1) ON CONFLICT(k) DO UPDATE SET n=n+1 WHERE n<?2`).bind(k,cap).run();return !!(w.meta&&w.meta.changes)};
+  if(!await inc('d|'+day,dayCap))throw extAiStop('day','AIの1日の上限に達しました（回数制限）');
+  if(!await inc('m|'+mon,monCap)){await db.prepare(`UPDATE ext_ai_calls SET n=n-1 WHERE k=?`).bind('d|'+day).run();throw extAiStop('month','AIの1か月の上限に達しました（回数制限）')}
+  try{await db.prepare(`INSERT INTO ext_ai_calls(k,n) VALUES(?,1) ON CONFLICT(k) DO UPDATE SET n=n+1`).bind('p|'+day+'|'+prov+'|'+C.kind).run()}catch(e){}
+  /* 同時に送る数：2分より古い記録は、止まった呼び出しとして数えない */
+  const tok=crypto.randomUUID(),conc=+env.EXT_AI_CONCURRENCY||3;
+  const g=await db.prepare(`INSERT INTO ext_ai_run(tok,at) SELECT ?1,?2 WHERE (SELECT COUNT(*) FROM ext_ai_run WHERE at>?3)<?4`).bind(tok,now,now-120e3,conc).run();
+  if(!(g.meta&&g.meta.changes))throw extAiStop('busy','AIが混み合っています（同時に送る数の上限）');
+  try{return await fetch(url,opts)}
+  finally{try{await db.prepare(`DELETE FROM ext_ai_run WHERE tok=? OR at<?`).bind(tok,now-120e3).run()}catch(e){}}
+}
+/* モデル一覧（お金のかからない読み取り）：切りかえだけ見る */
+async function aiFetchFree(env,url,opts){const C=env.__ai||{kind:'operator'};if(!extAiOn(env,C.kind))throw extAiStop('off','AIの呼び出しは、いま止めています');return fetch(url,opts)}
+const extAiOffMsg={error:'AIの読み取りは、いま止めています。相手のポケモンは手で入れるか、タイプで探してください（画像から取り込むは端末の中で読むので使えます）。',busy:true,disabled:true};
 /* ===== 外部の AI（Gemini・Claude）を呼ぶ前の枠の取りかた（G05） =====
    ・前は「数える→AI を呼ぶ→成功したら数を足す」だったので、同時に何件も送ると全部が数える段を通り、1日の上限・費用の上限を超えて呼べた。
    ・いまは AI を呼ぶ前に、1つの文で（数が上限未満のときだけ）枠を取る。2段：
@@ -171,6 +212,8 @@ async function replayApi(req,env,db,path,now){
     const fr=(Array.isArray(b.frames)?b.frames:[]).slice(0,100).filter(f=>f&&typeof f.d==='string'&&f.d.length<400000&&/^[A-Za-z0-9+/=]+$/.test(f.d.slice(0,100))).map(f=>({t:Number.isFinite(+f.t)?Math.max(0,+f.t):0,d:f.d}));
     if(fr.length<3)return J({error:'動画から静止画を取り出せませんでした。'},400);
     /* AI を呼ぶ前に枠を取る（形が正しいと分かってから。取れなければ AI は呼ばない） */
+    if(!extAiOn(env,'replay'))return J({...extAiOffMsg,error:'AIの読み取りは、いま止めています。「動画を使わずに手で記録する」から記録できます。'},503);
+    env=aiCtx(env,'replay');
     const rs=await extAiReserve(db,env,me.uid,'replay',now);if(!rs.ok){const m=extAiMsg(rs,'replay');return J({error:m.error,busy:m.busy},m.status)}
     fr.sort((x,y)=>x.t-y.t);
     /* 束に分けて読み、あとで時間の順に合わせる。2026/11/13：12枚ずつ8回を同時に呼ぶと AI の無料枠の回数の上限に当たっていた
