@@ -88,6 +88,12 @@ function dpEvidenceHTML(p){
   return {strengths,headline:esc(headline),html:chart+(moveEvidence?'<section class="dp-sec"><h3 class="dp-st">技による性能の変化</h3>'+moveEvidence+'</section>':'')+(extra?'<section class="dp-sec"><h3 class="dp-st">条件による性能の変化</h3>'+extra+'</section>':'')+(abRows?'<section class="dp-sec"><h3 class="dp-st">特性で変わる戦い方</h3><div class="dp-list">'+abRows+'</div><p class="dp-fn">特性は同時に発動するものではありません。選んだ特性と発動条件によって性能が変わります。</p></section>':'')+(tags?'<section class="dp-sec"><h3 class="dp-st">戦い方を広げる技</h3><div class="pills gchips">'+tags+'</div><p class="dp-fn">習得できる技の一例。採用率や同時採用を示すものではありません。</p></section>':'')+delta};
 }
 
+/* DEX-01: type-only quick facts; no battle or ability inference. */
+function dpQuickTypes(p){
+  const a=T.map(t=>[t,mult(t,p.t)]);
+  const groups=[[4,'4倍弱点'],[2,'2倍弱点'],[0,'無効']];
+  return '<section class="dp-sec"><h3 class="dp-st">タイプ相性の要点</h3>'+groups.map(([v,label])=>'<p><b>'+label+'</b>：'+(a.filter(x=>x[1]===v).map(x=>esc(x[0])).join('・')||'なし')+'</p>').join('')+'<p class="dp-fn">タイプのみの倍率。特性・持ち物・技の効果は別です。</p></section>';
+}
 function dpOverviewHTML(p,g){
   const evidence=dpEvidenceHTML(p);
   const overviewPros=evidence.strengths;
@@ -108,12 +114,13 @@ function dpOverviewHTML(p,g){
     <section class="dp-intro"><h2 class="dp-ov-h">${esc(p.n)}はどんなポケモン？</h2><p class="dp-lead">${evidence.headline}</p></section>
     ${overviewPros.length?`<section class="dp-sec"><h3 class="dp-st"><i class="dp-dot is-good" aria-hidden="true"></i>強いところ</h3><div class="dp-list">${overviewPros.slice(0,3).map(([t,d])=>li(esc(t),d)).join('')}</div></section>`:''}
     ${cautions.length?`<section class="dp-sec"><h3 class="dp-st"><i class="dp-dot is-bad" aria-hidden="true"></i>注意するポイント</h3><div class="dp-list">${cautions.slice(0,2).map(([t,d])=>li(esc(t),d)).join('')}</div></section>`:''}
-    ${evidence.html}
-    ${forms}
+    ${dpQuickTypes(p)}
     <section class="dp-sec"><h3 class="dp-st">くわしく見る</h3><nav class="dp-nav" aria-label="ほかのタブへ">
       <button type="button" class="dp-link" data-dpgo="4"><span>型・育成<small>使われている型と、計算で組んだ型</small></span><span aria-hidden="true">›</span></button>
       <button type="button" class="dp-link" data-dpgo="2"><span>相性<small>受けるとき・攻めるときのタイプ相性</small></span><span aria-hidden="true">›</span></button>
       <button type="button" class="dp-link" data-dpgo="5"><span>対策<small>相手にいるときの崩し方</small></span><span aria-hidden="true">›</span></button></nav></section>
+    ${forms}
+    <details class="dp-sec"><summary class="dp-st">特性・技・能力の詳しい根拠を見る</summary>${evidence.html}</details>
     <p class="dp-fn dp-fn-end">この概要は、当サイトのデータ（種族値・タイプ相性・覚える技・特性）から当サイトが組み立てたものです。</p></div>`;
 }
 /* ---- 3. 相性（攻めるとき）：タイプ一致技で弱点を突けるタイプ・半減以下のタイプ・いまの型の技の範囲 ---- */
