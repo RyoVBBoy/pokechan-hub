@@ -93,8 +93,9 @@ for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{t
     'CREATE TABLE IF NOT EXISTS usage_seen(uid TEXT NOT NULL,fmt TEXT,nos TEXT,src TEXT,day TEXT,created_at INTEGER)','CREATE TABLE IF NOT EXISTS push_sent(k TEXT PRIMARY KEY,at INTEGER)',
     'CREATE TABLE IF NOT EXISTS contacts(id INTEGER PRIMARY KEY AUTOINCREMENT,kind TEXT,body TEXT,page TEXT,reply TEXT,uid TEXT,who TEXT,ua TEXT,st TEXT DEFAULT \'new\',note TEXT,created_at INTEGER)'])await db.prepare(q).run();
   await db.prepare(`INSERT INTO opp_reads VALUES('uD',1)`).run();await db.prepare(`INSERT INTO replay_reads VALUES('uD',1)`).run();
-  await db.prepare(`INSERT INTO usage_seen VALUES('uD','single','[1]','x','d',1)`).run();await db.prepare(`INSERT INTO push_sent VALUES('uD|like:1',1)`).run();
-  await db.prepare(`INSERT INTO push_sent VALUES('uDX|like:1',1)`).run();await db.prepare(`INSERT INTO contacts(kind,body,uid) VALUES('bug','本文','uD')`).run();
+  await db.prepare(`INSERT INTO usage_seen VALUES('uD','single','[1]','x','d',1)`).run();/* 時刻はいま（古い時刻だと、通知を送るときのたまの掃除〔2%〕で消え、テストがときどき落ちた） */
+  await db.prepare(`INSERT INTO push_sent VALUES('uD|like:1',?)`).bind(Date.now()).run();
+  await db.prepare(`INSERT INTO push_sent VALUES('uDX|like:1',?)`).bind(Date.now()).run();await db.prepare(`INSERT INTO contacts(kind,body,uid) VALUES('bug','本文','uD')`).run();
   const g=await raw('/api/dm/group',{method:'POST',auth:TK.dave,body:{title:'daveのグループ',handles:['alice','bob']}});
   ok((await raw('/api/me/delete',{method:'POST',auth:TK.dave}))[0]===200,'アカウントを消せる');
   const c=async(q)=>(await db.prepare(q).first()).c;
