@@ -184,6 +184,15 @@ ok(P1.S.total===5&&P1.S.known===4&&P1.S.unknown===1&&P1.S.win===1&&P1.S.lose===3
 ok(P1.g.c===5&&P1.g.k===4&&P1.g.w===1,'当たった回数は全部・勝率は勝ち負けがわかる分だけ',P1.g);
 ok(P1.S.hard.length===1&&P1.S.hard[0].n===445,'苦手な相手：勝ち負けがわかる3戦以上で45%未満（149 は2戦・1戦が不明なので入らない）',P1.S.hard);
 ok(P1.S.mine.length===1&&P1.S.mine[0].c===3&&P1.S.mine[0].kn===2,'選出ごとの勝率も、わからない対戦は勝率に入れない',P1.S.mine);
+/* G08（2026/12/02）：形式を混ぜない・6匹にいた／選出されたを分ける */
+const P2=await pg.evaluate(()=>{
+  const bs=[{fmt:'single',result:'lose',opp:[445,6],opp_sel:[6],my_sel:[1]},{fmt:'single',result:'lose',opp:[445,6],opp_sel:[6],my_sel:[1]},{fmt:'single',result:'lose',opp:[445,6],opp_sel:[6],my_sel:[1]},
+    {fmt:'double',result:'win',opp:[445],opp_sel:[445],my_sel:[1]},{fmt:'double',result:'win',opp:[445],opp_sel:[445],my_sel:[1]},{fmt:'double',result:'win',opp:[445],opp_sel:[445],my_sel:[1]}];
+  return{s:rpStats(bs,'single'),d:rpStats(bs,'double'),all:rpStats(bs)}});
+ok(P2.s.total===3&&P2.d.total===3&&P2.s.byFmt.single===3&&P2.s.byFmt.double===3,'G08 形式ごとに分けて数える',[P2.s.total,P2.d.total,P2.s.byFmt]);
+ok(P2.s.hard.some(o=>o.n===445)&&!P2.d.hard.some(o=>o.n===445),'G08 シングルの負けがダブルの「苦手」に混ざらない',[P2.s.hard,P2.d.hard]);
+ok(P2.s.hardSel.length===1&&P2.s.hardSel[0].n===6&&!P2.s.hardSel.some(o=>o.n===445),'G08 実際に出された相手（選出）と、6匹にいただけの相手を分ける',P2.s.hardSel);
+
 ok(P1.r.result===null&&P1.r.opp.join()==='445'&&P1.r.opp_sel.length===3&&P1.r.my.join()==='6,9'&&P1.r.myFromTeam&&P1.r.partial,'読み取りの結果を確かめて直す欄の形に（番号の確かめ・いまのパーティで埋めたことを覚える）',P1.r);
 ok(P1.r.warn.some(w=>/いまのパーティを入れています/.test(w))&&P1.r.warn.some(w=>/シングルかダブルかは読み取れなかった/.test(w))&&P1.r.warn.some(w=>/<img>/.test(w))&&!P1.r.info[6],'推測で埋めたことは注意に書く',P1.r.warn);
 ok(/3匹まで/.test(P1.c[0])&&!P1.c[1]&&/1匹以上/.test(P1.c[2])&&/入っていません/.test(P1.c[3]),'記録する前の確かめ',P1.c);
@@ -246,7 +255,7 @@ const n0=SV.posts;await pg.click('#rp-save');await wait(300);ok(SV.posts===n0,'�
 await pg.click('[data-rpfmt=double]');await pg.click('#rp-save');await wait(500);
 ok(SV.battles.length===2&&SV.battles[1].fmt==='double'&&SV.battles[1].opp_sel.length===4&&SV.battles[1].result==='lose','ダブル4匹を手で記録できる',SV.battles[1]);
 /* 削除で数が変わる */
-t=await pg.textContent('#rp-stats');ok(/>?2</.test(await pg.innerHTML('#rp-stats .prof'))||/2対戦/.test(t),'2件の記録',t.slice(0,200));
+t=await pg.textContent('#rp-stats');ok(/シングル（1戦）/.test(t)&&/ダブル（1戦）/.test(t)&&/1対戦/.test(t),'2件の記録（G08：形式ごとに分けて、いまの形式の1件を出す）',t.slice(0,200));
 await pg.click('[data-rpdel]');await wait(300);await pg.click('.xc .xc-ok');await wait(600);
 ok(SV.battles.length===1&&(await pg.$$('[data-rpdel]')).length===1,'削除すると一覧と数が変わる',SV.battles.length);
 if(process.env.RP_SHOT)await pg.screenshot({path:process.env.RP_SHOT,fullPage:true});

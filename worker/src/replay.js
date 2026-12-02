@@ -253,8 +253,6 @@ async function replayApi(req,env,db,path,now){
     if(opp_sel.length>cap||my_sel.length>cap)return J({error:`${fmt==='double'?'ダブル':'シングル'}で出したポケモンは${cap}匹までです。`},400);
     for(const [sel,tm,who] of [[opp_sel,opp,'相手'],[my_sel,my,'自分']])for(const n of sel)if(!tm.includes(n)){if(tm.length>=6)return J({error:`${who}が出したポケモンが「${who}の6匹」に入っていません。`},400);tm.push(n)}
     if(opp.length<1)return J({error:'相手のポケモンを1匹以上入れてください。'},400);
-    const c=await db.prepare(`SELECT COUNT(*) AS c FROM battles WHERE uid=? AND created_at>?`).bind(me.uid,now-864e5).first();
-    if(c&&c.c>=200)return J({error:'1日に記録できる数（200件）を超えました。'},429);
     const info={};if(b.info&&typeof b.info==='object')for(const [k,v] of Object.entries(b.info).slice(0,12)){const no=+k;if(!opp.includes(no)||!v||typeof v!=='object')continue;
       const mv=[...new Set((Array.isArray(v.mv)?v.mv:[]).map(Number).filter(n=>MVN[n]||MV[n]))].slice(0,4),it=typeof v.it==='string'&&ITEMN[v.it]?v.it:undefined;
       if(mv.length||it)info[no]={mv,it}}
@@ -262,8 +260,10 @@ async function replayApi(req,env,db,path,now){
     /* 二重の記録を防ぐ：同じ人が2分以内に同じ中身を送ったら、前の記録を返す（通信が切れて押し直したときなど） */
     const lt=await db.prepare(`SELECT id,fmt,result,my,opp,my_sel,opp_sel,opp_info FROM battles WHERE uid=? AND created_at>? ORDER BY id DESC LIMIT 1`).bind(me.uid,now-12e4).first();
     if(lt&&[lt.fmt,lt.result,lt.my,lt.opp,lt.my_sel,lt.opp_sel,lt.opp_info].every((v,i)=>v===row[i]))return J({ok:true,id:lt.id,dup:true});
-    const r=await db.prepare(`INSERT INTO battles(uid,fmt,result,my,opp,my_sel,opp_sel,opp_info,created_at) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id`)
-      .bind(me.uid,...row,now).first();
+    /* 1日200件（G08・2026/12/02）：前は「数える→入れる」で、同時に送ると200件を超えられた。いまは数えと入れるを1つの文にする */
+    const r=await db.prepare(`INSERT INTO battles(uid,fmt,result,my,opp,my_sel,opp_sel,opp_info,created_at) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9 WHERE (SELECT COUNT(*) FROM battles WHERE uid=?1 AND created_at>?10)<200 RETURNING id`)
+      .bind(me.uid,...row,now,now-864e5).first();
+    if(!r)return J({error:'1日に記録できる数（200件）を超えました。'},429);
     await usageSeen(db,me.uid,fmt,opp,'battle',now);
     return J({ok:true,id:r.id});
   }

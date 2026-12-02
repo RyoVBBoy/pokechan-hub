@@ -201,7 +201,9 @@ function monGuide(p,o={}){
     const lvR=resolveForm(p.no,b.item);
     if(mv.length>=2&&b.sp&&lvR.ok&&!lvR.mega){const it=b.item||'';SETS.splice(Math.max(0,SETS.findIndex(x=>(x.fmt||'single')===liveF)),0,{title:'ランクバトルの集計から組み合わせた推定の型',why:`ランクバトル（${liveF==='double'?'ダブル':'シングル'}）の使用率の集計から、いちばん多い特性・性格・能力ポイントと、いっしょに使って意味のある持ち物と技（ジュエル・タイプ強化の持ち物ならそのタイプの技、こだわり系なら攻撃技だけ等）を組み合わせたものです。`,
       ab:b.ab,item:b.item,up:b.up,dn:b.dn,sp:b.sp,moves:mv.slice(0,4),fmt:liveF,k:/^choice|lifeorb|focussash|expertbelt/.test(it)?'attacker':it==='leftovers'?'bulky':'attacker',live:true})}}catch(e){}
-  if(!o.raw&&!base&&typeof usageBuildOf==='function')['double','single'].filter(f=>f!==liveF).forEach(f=>{usageGet(f);const b=usageBuildOf(p.no,f),u=b&&usageSet(p,b);if(u){u.fmt=f;const i=SETS.findIndex(x=>(x.fmt||'single')===f);SETS.splice(i<0?SETS.length:i,0,u)}});
+  /* 保存したパーティの型は、形式の区別がない（G08）ので1つだけ入れ、題名に「形式の区別なし」と書く。置く場所は、ランクバトルの集計がない方の形式の一覧 */
+  if(!o.raw&&!base&&typeof usageBuildOf==='function'){usageGet('single');usageGet('double');const b=usageBuildOf(p.no),u=b&&usageSet(p,b);
+    if(u){const f=['single','double'].find(x=>x!==liveF)||'single';u.fmt=f;const i=SETS.findIndex(x=>(x.fmt||'single')===f);SETS.splice(i<0?SETS.length:i,0,u)}}
   SETS.forEach((x,i)=>{x.fmt=x.fmt||'single';x.rec=!x.refs&&SETS.findIndex(y=>(y.fmt||'single')===x.fmt)===i});
   /* メガシンカの姿の型は、持ち物をメガストーンにする（持ち物の説明の文は外す） */
   if(stoneK&&!o.raw)SETS.forEach(st=>{st.item=stoneK;const kp=st.why.split('。').filter(x=>x&&!Object.values(ITEMN).some(n=>x.includes(n))).join('。');st.why=(kp?kp+'。':'')+`持ち物は${ITEMN[stoneK]}（メガシンカする）。`});
@@ -1225,7 +1227,7 @@ function monGuide(p,o={}){
   ${topRoles.length?`<div class="sec"><h2>向いている役割</h2></div><div class="gdoc" style="padding-top:0">${topRoles.map(r=>`<div class="adv adv-tip" style="margin:8px 0"><b>${esc(r.name)}</b><p>${r.text.replace(/[<>]/g,'')}</p></div>`).join('')}</div>`:''}
   ${SETS.length?`<div class="sec"><h2>型の例</h2><span style="font-size:12px;color:var(--dim)">データから組んだ例</span></div>${gsetIndex(SETS,p.no)}${SETS.map(setHTML).join('')}
     <p class="note" style="padding-top:2px;color:var(--mute)">${SETS.some(x=>x.live||x.usage)?'「よく使われている型」は使用率の集計から、それ以外は':''}種族値・覚える技・特性から当サイトが計算で組んだ例です。${SETS.some(x=>x.live||x.usage)?'集計の型は項目ごとにいちばん多いものを組み合わせたので、実在の1人の型と同じとは限りません。':'実際によく使われている型とは違うことがあります。'}</p>`:''}
-  ${liveF?gmLiveHTML(p,lk):''}  ${base||typeof usageGuideHTML!=='function'?'':usageGuideHTML(p,'single',lk)+usageGuideHTML(p,'double',lk)}
+  ${liveF?gmLiveHTML(p,lk):''}  ${base||typeof usageGuideHTML!=='function'?'':usageGuideHTML(p,null,lk)}
   ${mvParts.length?`<div class="sec"><h2>技の選び方</h2></div>${mvParts.map(([t,d,ids])=>`<div class="gdoc gsub"><h3>${t}</h3>${d?`<p>${d}</p>`:''}</div>${ids.length?`<div class="pills gchips">${ids.map(mvA).join('')}</div>`:''}`).join('')}`:''}
   ${abl.length?`<div class="sec"><h2>特性</h2></div><div class="gdoc" style="padding-top:0">${abl.map(([k,hid])=>{const rs=abRoles(k);return `<div class="gtag" style="margin-top:6px"><b>${abA(k)}${hid?'<span class="atag">隠れ特性</span>':''}${rs.length?`<span class="atag">${esc(rs[0][1].replace(/特性$/,''))}</span>`:''}</b><small>${esc(ABDS[k]||'')}</small></div>`}).join('')}</div>`:''}
   ${partners.length?`<div class="sec"><h2>相性のいい味方の例</h2></div><p class="note" style="padding-top:0">${esc(p.n)}の弱点を受けられるか、天気・トリックルームで助け合えるポケモンです（タイプと特性から計算）。</p>
@@ -1261,7 +1263,7 @@ function monGuide(p,o={}){
     /* 役割の並びも、ひとことの役を先頭に。積む役には「積み技を入れた型のとき」と添える */
     const roles2=[role2,...topRoles.filter(r=>r!==role2)].filter(Boolean).slice(0,4).map(r=>r.k==='setup'?{...r,name:r.name+'（積み技を入れた型のとき）'}:r);
     return{lead:lead2+formLead,pros:pros.slice(0,3),cons:cons.slice(0,3),num:numHTML,roles:roles2,megaCh,megas:megas.map(m=>({m,stone:Object.keys(MEGA).find(k=>MEGA[k][p.no]===m.no)})),
-      sets:SETS,setHTML,auditBenchmark:o.auditCoverage?benchmarkHTML:undefined,live:liveF?gmLiveHTML(p,lk):'',liveF,usage:base||typeof usageGuideHTML!=='function'?'':usageGuideHTML(p,'single',lk)+usageGuideHTML(p,'double',lk),
+      sets:SETS,setHTML,auditBenchmark:o.auditCoverage?benchmarkHTML:undefined,live:liveF?gmLiveHTML(p,lk):'',liveF,usage:base||typeof usageGuideHTML!=='function'?'':usageGuideHTML(p,null,lk),
       mvParts,abl,partners,good,axis:axisHTML,repl,stab:stabTypes,item}}
   if(base)return megaHead+sectionsF();
   const megaHTML=megas.map(m=>monGuide(m,o)).join('');

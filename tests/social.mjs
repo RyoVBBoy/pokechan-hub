@@ -341,7 +341,7 @@ for(const u of ['us1','us2','us3']){const t=await tok(u);await call('/api/me/tea
 r=await call('/api/usage?fmt=single',{});const g=r[1].seen.find(x=>x[0]===445);
 expect('使用率：3人が見た相手が集計に出る',r[0]===200&&r[1].previews>=3&&g&&g[2]>0,r[1]);
 const b=r[1].builds[445];expect('使用率：育成の集計（写した型は数えない）',b&&b.it[0][0]==='choicescarf'&&b.mv[0][0]===89&&!r[1].builds[6],r[1].builds);
-expect('使用率：3つの集計を分ける（v2・出どころの印）',r[1].v===2&&r[1].basis.builds==='saved_teams'&&r[1].basis.ranked_builds==='verified_ranks'&&r[1].basis.battle_builds==='battle_records',r[1].basis);
+expect('使用率：3つの集計を分ける（v3・出どころの印。保存したパーティは形式が分からないと明記＝G08）',r[1].v===3&&r[1].basis.builds==='saved_teams_unspecified_format'&&r[1].saved_fmt==='unspecified'&&r[1].basis.ranked_builds==='verified_ranks'&&r[1].basis.battle_builds==='battle_records',r[1].basis);
 expect('使用率：対戦の記録は保存したパーティの集計に混ぜない',b.n===3&&r[1].battle_builds[445]&&r[1].battle_builds[445].n===3,[b&&b.n,r[1].battle_builds]);
 expect('使用率：上位パーティは確認済みだけ（シーズン1の確認済みは消したので0件）',r[1].ranked_verified===0&&Object.keys(r[1].ranked_builds).length===0,r[1].ranked_builds);
 r=await call('/api/usage?fmt=double',{});expect('使用率：形式ごとに分かれる',r[1].previews===0,r[1]);}

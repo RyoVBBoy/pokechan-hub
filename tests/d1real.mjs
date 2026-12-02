@@ -54,5 +54,11 @@ for(const h of['rat','rb0','rb1','rb2','rb3','rb4','rb5','rb6','rb7','rb8','rb9'
 for(let i=0;i<10;i++)await call('/api/follow',{method:'POST',uid:'u_rb'+i,body:{handle:'rat'}});
 const rr=await Promise.all(Array.from({length:10},(_,i)=>call('/api/dm/send',{method:'POST',uid:'u_rat',body:{to:'rb'+i,body:'こんにちは'+i}})));
 ok(rr.filter(r=>r[0]===200).length===1&&await c1(`SELECT COUNT(*) AS c FROM dm_msgs WHERE uid='u_rat'`)===1,'G03 同時の10件のうち通るのは1件（2秒に1件、D1 互換） '+rr.map(r=>r[0]).join(','));
+/* 6. G08 対戦の記録の1日200件：残り3件のところへ同時に10件 → 3件だけ入る（D1 互換） */
+await call('/api/me',{method:'POST',uid:'u_btl',body:{handle:'btl',name:'btl',bio:'',agree:true}});
+await call('/api/battles',{uid:'u_btl'});
+for(let i=0;i<197;i++)await db.prepare(`INSERT INTO battles(uid,fmt,result,my,opp,my_sel,opp_sel,opp_info,created_at) VALUES('u_btl','single','win','[]','[1]','[]','[]','{}',?)`).bind(Date.now()).run();
+const br=await Promise.all(Array.from({length:10},(_,i)=>call('/api/battles',{method:'POST',uid:'u_btl',body:{fmt:'single',result:'win',opp:[445+i],my:[1],opp_sel:[],my_sel:[]}})));
+ok(br.filter(r=>r[0]===200).length===3&&await c1(`SELECT COUNT(*) AS c FROM battles WHERE uid='u_btl'`)===200,'G08 同時の10件のうち3件だけ（1日200件、D1 互換） '+br.map(r=>r[0]).join(','));
 await mf.dispose();
 console.log(bad?`d1real: NG（${bad}件）`:`d1real: OK（${n}項目・Miniflare の D1。本番の D1 そのものではない）`);process.exit(bad?1:0);

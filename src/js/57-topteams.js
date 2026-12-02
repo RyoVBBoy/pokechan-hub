@@ -16,19 +16,24 @@ async function topLoad(force){
   const fmt=typeof FMT!=='undefined'?FMT:'single';
   if(!force&&TOPT.fmt===fmt&&(TOPT.st==='ok'||TOPT.st==='busy')&&Date.now()-TOPT.at<6*3600e3)return TOPT;
   if(!force){try{const c=JSON.parse(localStorage.getItem('pctopt2')||'null');if(c&&c.fmt===fmt&&Date.now()-c.at<6*3600e3&&Array.isArray(c.teams)){topBuild(c.teams,fmt,c.at,c.season);return TOPT}}catch(e){}}
+  /* G08（2026/12/02）：①読んでいる途中に形式を変えたら、前の形式の答えで今の形式の結果を置きかえない（読みはじめの番号 req で見分ける）
+     ②シーズンの一部が読めなかったら「一部」と記録し（TOPT.partial）、端末には覚えない（次に開いたときに読み直す）。全部読めなければ失敗 */
+  const req=TOPT.req=(TOPT.req||0)+1;
   TOPT.st='busy';TOPT.fmt=fmt;
   try{
     const ss=((await authFetch('/api/seasons')).seasons||[]).filter(s=>s.n>0).slice(0,2);
-    const teams=[];
-    for(let i=0;i<ss.length;i++){let j;try{j=await authFetch(`/api/seasons/${ss[i].id}/teams?fmt=${fmt}`)}catch(e){continue}
+    const teams=[],failed=[];
+    for(let i=0;i<ss.length;i++){let j;try{j=await authFetch(`/api/seasons/${ss[i].id}/teams?fmt=${fmt}`)}catch(e){failed.push(ss[i].name||String(ss[i].id));continue}
       /* 出どころ：サーバーが決めた source（verified・self・article・operator）。無い（前の版のサーバー）ものは確認済みにしない */
       (j.teams||[]).forEach(t=>{const src=['verified','self','article','operator'].includes(t.source)?t.source:(t.auto?'article':'self');teams.push({r:t.rank||null,old:i,src,v:src==='verified'?1:0,
         /* 2026/11/15：こだわり条件で組むの土台にするため、どのシーズン・どの確認の状態かも残す（80-kdcheck.js の kdTemplates） */
         id:t.id||null,s:ss[i].name||null,rate:t.rate||null,ver:src==='verified',auto:src==='article',team:(t.team||[]).map(x=>({no:x.no,set:x.set||null})).filter(x=>byNo[x.no])})})}
     const at=Date.now(),season=ss[0]?ss[0].name:null;
-    try{localStorage.setItem('pctopt2',JSON.stringify({fmt,at,teams,season}))}catch(e){}
-    topBuild(teams,fmt,at,season);
-  }catch(e){TOPT.st='err';TOPT.at=Date.now()}
+    if(req!==TOPT.req)return TOPT;
+    if(ss.length&&failed.length===ss.length){TOPT.st='err';TOPT.at=at;return TOPT}
+    if(!failed.length){try{localStorage.setItem('pctopt2',JSON.stringify({fmt,at,teams,season}))}catch(e){}}
+    topBuild(teams,fmt,at,season);TOPT.partial=failed.length?failed:null;
+  }catch(e){if(req===TOPT.req){TOPT.st='err';TOPT.at=Date.now()}}
   return TOPT;
 }
 function topBuild(teams,fmt,at,season){
@@ -46,7 +51,7 @@ function topBuild(teams,fmt,at,season){
   });
   Object.keys(freq).forEach(k=>freq[k]/=W||1);
   const top=(o,min)=>Object.entries(o).filter(([,v])=>v>=min).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({nos:k.split('-').map(Number),w:v,pc:Math.round(v/(W||1)*100)}));
-  Object.assign(TOPT,{st:'ok',fmt,at,n:vt.length,all:teams.filter(t=>t.team.length>=4).length,W,freq,pair,sets,kinds,season,SC:{},
+  Object.assign(TOPT,{st:'ok',partial:null,fmt,at,n:vt.length,all:teams.filter(t=>t.team.length>=4).length,W,freq,pair,sets,kinds,season,SC:{},
     core2:top(pair,Math.max(2,W*.12)).slice(0,12),core3:top(tri,Math.max(2,W*.08)).slice(0,8)});
 }
 const topFreq=no=>topReady()?(TOPT.freq[topKey(no)]||0):0;
@@ -67,7 +72,11 @@ function topSetCalc(p){
   if(sp){const [a,u,d]=JSON.parse(sp[0]);saved.sp=a;saved.up=u;saved.dn=d}
   let r=null;try{r=savedToCalc(no,saved)}catch(e){}
   /* 登録された技が4つに足りなければ、自動で決めた技で埋める */
-  if(r&&r.moves.length<4){try{for(const m of chooseSet(p,true).moves){if(r.moves.length>=4)break;if(!r.moves.some(x=>x.id===m.id&&x.n===m.n))r.moves.push(m)}}catch(e){}}
+  if(r&&r.moves.length<4){const k0=r.moves.length;try{for(const m of chooseSet(p,true).moves){if(r.moves.length>=4)break;if(!r.moves.some(x=>x.id===m.id&&x.n===m.n))r.moves.push(m)}}catch(e){}
+    /* 自動で足した技は、上位パーティの登録ではない（G08：推定の型のなかでも、どこが補ったものかを残す） */
+    if(r.moves.length>k0)r.filled=r.moves.length-k0}
+  /* 何件の登録から組んだ推定か（G08）。1人のプレイヤーの実際の型ではない */
+  if(r){r.inferred=true;r.basisN=L.length}
   TOPT.SC[no]=r;return r;
 }
 /* 相手の候補：使用率（なければ合計種族値）の順に、上位構築で多いポケモンを足して並べかえる */
@@ -93,12 +102,14 @@ function topCoresHTML(entries){
   <p class="note" style="padding-top:0">確認済みの上位パーティが少ないため（確認済みデータ：${TOPT.n}件）、組み合わせの集計は出していません。自己申告・記事から集計・運営が登録のパーティは、ツール「上位パーティ」で出どころの札つきで見られます。</p>`:'';
   const ks=new Set(entries.map(x=>topKey(x.no)));
   const nm=no=>esc(formInfo(byNo[no]).base);
+  /* 一部のシーズンを読めなかったときは、数が一部だけと書く（G08） */
+  const partNote=TOPT.partial?`<p class="note" style="padding-top:0">読めなかったシーズンがあります（${TOPT.partial.map(esc).join('・')}）。下の割合は、読めたシーズンの確認済みパーティ${TOPT.n}件だけの集計です。</p>`:'';
   const row=c=>{const has=c.nos.filter(k=>ks.has(k)).length,all=has===c.nos.length;
     return `<div class="tc-r${all?' on':''}"><span class="tc-m">${c.nos.map(k=>`<span class="av" style="width:28px;height:28px">${stamp(byNo[k])}</span>`).join('')}</span><span class="tc-t">${c.nos.map(nm).join('＋')}</span><span class="tc-p num">${c.pc}%</span>${all?'<span class="tc-ok">入っている</span>':has?`<span class="tc-h">あと${c.nos.length-has}匹</span>`:''}</div>`};
   const cores=[...TOPT.core3.slice(0,4),...TOPT.core2.slice(0,6)];
   if(!cores.length)return '';
   const kinds=Object.entries(TOPT.kinds).sort((a,b)=>b[1]-a[1]),kt=kinds.reduce((a,b)=>a+b[1],0);
-  return `<div class="sec"><h2>上位構築によくある組み合わせ</h2></div>
+  return `<div class="sec"><h2>上位構築によくある組み合わせ</h2></div>${partNote}
   <p class="note" style="padding-top:0">${esc(TOPT.season||'最近のシーズン')}などの確認済みの上位パーティ（確認済みデータ：${TOPT.n}件。自己申告・記事から集計・運営が登録は入れていません）で、いっしょに入っていることが多い組み合わせです（％＝入っていたパーティの割合）。いっしょに使われるのには、弱点を受け合う・場を作って活かすなどの理由があります。</p>
   <div class="tc">${cores.map(row).join('')}</div>
   ${kt?`<p class="note">上位パーティの構築のタイプ：${kinds.slice(0,4).map(([k,v])=>`${esc(k)} ${Math.round(v/kt*100)}%`).join('・')}</p>`:''}`;

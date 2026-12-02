@@ -117,7 +117,7 @@ async function loseFromRecords(entries=team,fmt=FMT){
   if(hard){
     const name=formInfo(byNo[hard.n]).base;
     out.push({ph:'選出',w:2,t:`相手の6匹に${name}がいた試合の勝率 ${pct(hard.w,hard.c)}%（${hard.c}戦）`,
-      d:`相手の6匹に${name}が含まれた${hard.c}戦は${hard.w}勝でした。実際に場に出たかは対戦記録で確認できます。`,
+      d:`相手の6匹に${name}が含まれた${hard.c}戦は${hard.w}勝でした。実際に場に出たかは対戦記録で確認できます。勝率が低いことと、${name}が負けの原因であることは別です（ほかの相手や流れが原因のこともあります）。`,
       how:`${name}を倒す役を決めてから選出しましょう。答えがパーティにいなければ、入れかえも考えます。`,act:[[`#/p/${hard.n}/break`,`${name}の対策を見る`],['#/replay','対戦の記録を見る']]});
   }
   return out;
