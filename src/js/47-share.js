@@ -128,3 +128,43 @@ function monCounters(p){
     threat:by(r=>r.their>=50&&r.my<30,(x,y)=>(y.their-y.my)-(x.their-x.my)),
     spd:Math.round(spd(T)),set:set0,kind,note,form:T.p,skipped,tHold:brHold(T)};
 }
+/* ===================== ゲームのデータの添付（2026/12/01、多ゲームの段取り3） =====================
+   投稿・メッセージに、パーティの「変えられない写し」を付ける。{game:'pokechamp',kind:'team',v:1,data:{name,mons:[{no,set:{ab,it,mv,sp,up,dn}}]}}
+   サーバー（social.js の ATT_KINDS）が形を確かめて、そのまま残す。あとで自分のパーティを変えても、付けた写しは変わらない。
+   表示はゲームごとの ATT_VIEW（知らないゲーム・版は「表示できません」）。受け取った人は「パーティを見る」「自分のパーティに入れる」 */
+function attTeamFrom(list,name){
+  return{game:'pokechamp',kind:'team',v:1,data:{name:String(name||'').slice(0,20),mons:list.filter(x=>byNo[x.no]).slice(0,6).map(x=>{const s=x.set,o={no:x.no};
+    if(s)o.set={ab:s.ab&&s.ab.k||null,it:s.it&&s.it.k||null,mv:(s.mv||[]).map(m=>m&&+m.id).filter(Boolean).slice(0,4),sp:Array.isArray(s.sp)&&s.sp.length===6?s.sp:null,up:Number.isInteger(s.up)?s.up:-1,dn:Number.isInteger(s.dn)?s.dn:-1};
+    return o})}};
+}
+/* 写し → パーティの形（cleanSet が、その匹が覚えない技・持てない特性を外す） */
+const attTeamList=d=>(d&&d.mons||[]).filter(m=>byNo[m.no]).map(m=>({no:m.no,set:m.set?{ab:m.set.ab?{k:m.set.ab}:null,it:m.set.it?{k:m.set.it}:null,mv:(m.set.mv||[]).map(id=>({id})),sp:m.set.sp,up:m.set.up,dn:m.set.dn}:null}));
+const ATT_VIEW={pokechamp:{team:(d,raw)=>{
+  const ms=(d.mons||[]).filter(m=>byNo[m.no]);if(!ms.length)return '';
+  return `<div class="att att-team" data-attj="${esc(raw)}"><div class="att-h">${SVG(I.team||I.grid,15)}<b data-notr>${esc(d.name||'パーティ')}</b><span>${ms.length}匹</span></div>
+    <div class="att-mons">${ms.map(m=>`<span class="att-m"><span class="av">${stamp(byNo[m.no])}</span><small data-notr>${esc(byNo[m.no].n)}</small></span>`).join('')}</div>
+    <div class="att-b"><button class="btn btn-s" data-attact="view">パーティを見る</button><button class="btn btn-s" data-attact="use">自分のパーティに入れる</button></div></div>`}}};
+function attHTML(a){
+  if(!a||typeof a!=='object')return '';
+  const f=ATT_VIEW[a.game]&&ATT_VIEW[a.game][a.kind];
+  if(!f||a.v!==1){const g=typeof GAMES!=='undefined'&&GAMES.find(x=>x.id===a.game);return `<div class="att att-x">${esc(g?(typeof gameName==='function'?gameName(g):g.name):'ほかのゲーム')}のデータが付いています（このページでは表示できません）</div>`}
+  try{return f(a.data||{},JSON.stringify(a))}catch(e){return ''}
+}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-attact]');if(!b)return;
+  e.preventDefault();e.stopPropagation();
+  let a=null;try{a=JSON.parse(b.closest('[data-attj]').dataset.attj)}catch(err){return}
+  const d=a&&a.data||{};
+  if(b.dataset.attact==='view'){nav('#/share/'+(d.mons||[]).filter(m=>byNo[m.no]).map(m=>m.no).join('-'));return}
+  if(b.dataset.attact==='use'){await useTeam(d.name||'もらったパーティ',attTeamList(d));toast('パーティに入れました');nav('#/team')}
+},true);
+/* パーティの画面の「Game Kid/s で共有」：タイムラインに投稿／メッセージで送る（パーティの写しを付ける） */
+async function shareTeamInApp(){
+  if(!team.length){toast('パーティが空です');return}
+  const att=attTeamFrom(team,teamName(TEAMS.cur));
+  const c=await pickSheet('Game Kid/s で共有',['タイムラインに投稿する','メッセージで送る'],'いまのパーティ（ポケモン・持ち物・技・能力ポイント・性格）の写しを付けます。あとでパーティを変えても、送った写しは変わりません。');
+  if(!c)return;
+  if(!(typeof AUTH!=='undefined'&&AUTH.profile)){toast('ログインしてプロフィールを作ると共有できます');nav('#/account');return}
+  if(c==='メッセージで送る'){try{sessionStorage.setItem('pcdmatt',JSON.stringify(att))}catch(err){}toast('送る相手を選んでください');nav('#/messages/new');return}
+  TWC_PRE={text:'',att};nav('#/');let n=0;
+  const wait=()=>{if(keyOf(cur)!=='')return;if(document.querySelector('#view .twc')){fabPost();return}if(++n>40){TWC_PRE=null;return}setTimeout(wait,100)};setTimeout(wait,100);
+}

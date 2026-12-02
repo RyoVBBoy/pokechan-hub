@@ -60,7 +60,8 @@ function route(){
   drawSide();rememberTab();if(typeof hitSend==='function')hitSend(k);
   ({'':home,ai:()=>aiView(),memo:memoView,kodawari:kodawariView,news:newsView,dex,p:detail,types:typesView,cmp:cmpView,team:teamView,guide,battle:battleView,assist:assistView,pip:pipView,sources:sourcesView,verify:verifyView,import:importView,edit:editView,calc:calcView,meta:metaView,report:reportView,lobby:lobbyView,bbs:bbsView,thread:threadView,rules:rulesView,admin:adminView,tools:toolsView,community:communityView,messages:messagesView,requests:requestsView,relations:relationsView,bookmarks:bookmarksView,help:helpView,games:gamesView,account:accountView,search:searchView,learn:learnView,arch:archView,season:seasonView,replay:replayView,item:itemView,word:wordView,move:moveView,ability:abilityView,tl:tlView,share:shareView,pair:pairView,tb:tbView,tier:tierView,contact:contactView,u:userView,n:noteView,notif:notifView,terms:termsView,privacy:privacyView})[k||'']?.(a);
   if(typeof howtoTip==='function')howtoTip(k);
-  HD.classList.toggle('sc',scrY()>4);
+  /* 見出しの影：スクロールの位置を読むと、描いたばかりの画面の配置の計算をここで先にさせる（2026/12/01 速さの監査）。次のフレームで読む */
+  requestAnimationFrame(()=>HD.classList.toggle('sc',scrY()>4));
 }
 function onPop(){
   const h=location.hash;if(h===cur)return;

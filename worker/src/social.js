@@ -11,6 +11,44 @@ const NOTE_MAX=140,PAGE=20;
 /* 投稿に付けられるゲーム（サーバーが決める一覧。ゲームを足すときはここと 27-games.js の GAMES に足す） */
 const NOTE_GAMES=['pokechamp',''];
 /* ?game= でしぼる（無ければしぼらない）。おかしな値は null */
+/* ゲームのデータの添付（2026/12/01、多ゲームの段取り3）：投稿・メッセージに付ける、変えられない写し。
+   {game, kind, v（版）, data}。ゲームごと・種類ごとに、受けてよい版と中身の確かめ方を ATT_KINDS に書く（サーバーが決める）。
+   あとで自分のパーティを変えても、付けた写しは変わらない。4KB まで */
+const ATT_MAX=4000;
+const attKey=v=>/^[a-z0-9-]{1,30}$/.test(String(v||''))?String(v):null;
+function attPcTeam(d){
+  if(!d||typeof d!=='object'||!Array.isArray(d.mons))return null;
+  let bad=false;
+  const mons=d.mons.slice(0,6).map(m=>{
+    if(!m||!Number.isInteger(m.no)||m.no<1||m.no>99999)return null;
+    if(typeof byNo!=='undefined'&&!byNo[m.no])return null;
+    const s=m.set&&typeof m.set==='object'?m.set:null;
+    const nat=x=>Number.isInteger(x)&&x>=-1&&x<=5?x:-1;
+    /* 能力ポイントは、あるなら決まり（1つ32・合計66・整数）に合うこと。合わなければ添付ごと断る（黙って消さない） */
+    if(s&&s.sp!=null&&!(Array.isArray(s.sp)&&s.sp.length===6&&s.sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)&&s.sp.reduce((a,b)=>a+b,0)<=66)){bad=true;return null}
+    const set=s?{ab:attKey(s.ab),it:attKey(s.it),mv:(Array.isArray(s.mv)?s.mv:[]).filter(x=>Number.isInteger(x)&&x>0&&x<10000).slice(0,4),
+      sp:Array.isArray(s.sp)&&s.sp.length===6&&s.sp.every(x=>Number.isInteger(x)&&x>=0&&x<=32)&&s.sp.reduce((a,b)=>a+b,0)<=66?s.sp:null,up:nat(s.up),dn:nat(s.dn)}:null;
+    return {no:m.no,...(set?{set}:{})}}).filter(Boolean);
+  return !bad&&mons.length?{name:clean(String(d.name||''),20),mons}:null;
+}
+const ATT_KINDS={pokechamp:{team:{v:[1],clean:attPcTeam}}};
+/* テスト用のゲーム（本番では使わない）：環境の変数 GK_TEST_GAME='1' のときだけ。共通の部品がゲームに結びついていないかを確かめる */
+function attTestGame(env){
+  if(!env||env.GK_TEST_GAME!=='1')return;
+  if(!NOTE_GAMES.includes('testgame'))NOTE_GAMES.push('testgame');
+  ATT_KINDS.testgame=ATT_KINDS.testgame||{card:{v:[1],clean:d=>d&&/^[a-z0-9]{1,12}$/.test(String(d.id||''))?{id:String(d.id)}:null}};
+}
+/* 添付を確かめる。なし＝{ok:true,att:null}、だめ＝{ok:false} */
+function attClean(a){
+  if(a==null)return{ok:true,att:null};
+  if(typeof a!=='object'||Array.isArray(a))return{ok:false};
+  const g=Object.prototype.hasOwnProperty.call(ATT_KINDS,a.game)?ATT_KINDS[a.game]:null,k=g&&Object.prototype.hasOwnProperty.call(g,a.kind)?g[a.kind]:null;
+  if(!k||!k.v.includes(a.v))return{ok:false};
+  const data=k.clean(a.data);if(!data)return{ok:false};
+  const att={game:a.game,kind:a.kind,v:a.v,data};
+  return JSON.stringify(att).length>ATT_MAX?{ok:false}:{ok:true,att};
+}
+const attOut=t=>{if(!t)return null;try{const a=JSON.parse(t);return a&&typeof a==='object'?a:null}catch(e){return null}};
 const gameOf=u=>{const g=u.searchParams.get('game');if(g===null)return undefined;return NOTE_GAMES.includes(g)?g:null};
 /* ハッシュタグの取り出し（#のあとの文字・数字・_・ー。30文字まで、1投稿10個まで。大文字小文字・全角半角はそろえる） */
 const tagsOf=t=>[...new Set([...String(t).matchAll(/[#＃]([\p{L}\p{N}_ー]{1,30})/gu)].map(m=>m[1].normalize('NFKC').toLowerCase()))].slice(0,10);
@@ -48,7 +86,7 @@ async function socialInit(db){
   /* あとから足した列（返信・リポスト）。すでにあるときのエラーは無視する */
   /* tool＝運営の Tips が紹介するツール（tips.js、2026/11/16） */
   /* game＝どのゲームの投稿か（2026/12/01 監査・多ゲームの準備）。前からの投稿はポケモンチャンピオンズ。'' はゲームによらない共通の投稿 */
-  for(const c of ['reply_to INTEGER DEFAULT 0','repost_of INTEGER DEFAULT 0','replies INTEGER DEFAULT 0','reposts INTEGER DEFAULT 0','link TEXT','tool TEXT',"game TEXT DEFAULT 'pokechamp'"]){
+  for(const c of ['reply_to INTEGER DEFAULT 0','repost_of INTEGER DEFAULT 0','replies INTEGER DEFAULT 0','reposts INTEGER DEFAULT 0','link TEXT','tool TEXT',"game TEXT DEFAULT 'pokechamp'",'att TEXT']){
     try{await db.prepare(`ALTER TABLE notes ADD COLUMN ${c}`).run()}catch(e){}}
   /* プロフィールの写真（media の鍵。2026/11/03） */
   try{await db.prepare(`ALTER TABLE users ADD COLUMN avatar TEXT`).run()}catch(e){}
@@ -112,7 +150,7 @@ const CARDVIS=(a,p='?1')=>`EXISTS(SELECT 1 FROM game_profiles cg WHERE cg.uid=${
 /* 「運営」の札が付くアカウントか（サーバーだけが決める。名前・ID では決めない） */
 const OFFX=a=>`(${a}.uid='bot:tips' OR COALESCE(${a}.off,0)=1)`;
 const NOTE_COLS=`n.id AS rid,COALESCE(o.id,n.id) AS id,COALESCE(o.body,n.body) AS body,COALESCE(o.created_at,n.created_at) AS created_at,
-  COALESCE(o.media,n.media) AS media,COALESCE(o.link,n.link) AS link,COALESCE(o.tool,n.tool) AS tool,COALESCE(o.game,n.game,'pokechamp') AS game,
+  COALESCE(o.media,n.media) AS media,COALESCE(o.link,n.link) AS link,COALESCE(o.tool,n.tool) AS tool,COALESCE(o.game,n.game,'pokechamp') AS game,COALESCE(o.att,n.att) AS att,
   CASE WHEN o.id IS NULL THEN ${OFFX('u')} ELSE ${OFFX('ou')} END AS off,COALESCE(o.media_hidden,n.media_hidden) AS media_hidden,COALESCE(o.likes,n.likes) AS likes,COALESCE(o.replies,n.replies) AS replies,COALESCE(o.reposts,n.reposts) AS reposts,COALESCE(o.reply_to,n.reply_to) AS reply_to,
   CASE WHEN o.id IS NULL THEN u.handle ELSE ou.handle END AS handle,CASE WHEN o.id IS NULL THEN u.name ELSE ou.name END AS name,CASE WHEN o.id IS NULL THEN u.avatar ELSE ou.avatar END AS av,
   CASE WHEN o.id IS NULL THEN NULL ELSE u.handle END AS rp_handle,CASE WHEN o.id IS NULL THEN NULL ELSE u.name END AS rp_name,
@@ -123,7 +161,7 @@ const NOTE_COLS=`n.id AS rid,COALESCE(o.id,n.id) AS id,COALESCE(o.body,n.body) A
   CASE WHEN o.id IS NULL THEN ${CARDVIS('u')} ELSE ${CARDVIS('ou')} END AS card`;
 const mediaOut=r=>{let m=[];try{m=r.media?JSON.parse(r.media):[]}catch(e){}return Array.isArray(m)?m:[]};
 const noteOut=r=>({id:r.id,body:r.body,link:r.link||null,media:r.media_hidden?[]:mediaOut(r),media_hidden:r.media_hidden?mediaOut(r).length:0,created_at:r.created_at,likes:r.likes||0,replies:r.replies||0,reposts:r.reposts||0,liked:!!r.liked,reposted:!!r.reposted,saved:!!r.saved,mine:!!r.mine,
-  user:{handle:r.handle,name:r.name,av:r.av||null,...(r.off?{off:true}:{}),...(r.card?{card:true}:{})},...(r.tool?{tool:r.tool}:{}),game:r.game==null?'pokechamp':r.game,reply_to:r.reply_to||null,reply_handle:r.reply_to?(r.reply_handle||''):null,rp:r.rp_handle?{handle:r.rp_handle,name:r.rp_name}:null});
+  user:{handle:r.handle,name:r.name,av:r.av||null,...(r.off?{off:true}:{}),...(r.card?{card:true}:{})},...(r.tool?{tool:r.tool}:{}),game:r.game==null?'pokechamp':r.game,...(r.att?{att:attOut(r.att)}:{}),reply_to:r.reply_to||null,reply_handle:r.reply_to?(r.reply_handle||''):null,rp:r.rp_handle?{handle:r.rp_handle,name:r.rp_name}:null});
 const pageOut=rows=>({notes:rows.map(noteOut),next:rows.length===PAGE?rows[rows.length-1].rid:null});
 /* 返信・リポストの数を数え直す */
 const recount=(db,id)=>db.prepare(`UPDATE notes SET replies=(SELECT COUNT(*) FROM notes WHERE reply_to=?1 AND hidden=0),reposts=(SELECT COUNT(*) FROM notes WHERE repost_of=?1) WHERE id=?1`).bind(id);
@@ -137,7 +175,7 @@ async function socialRate(db,uid,now){
 async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   const later=p=>{if(ctx&&ctx.waitUntil)ctx.waitUntil(p);else return p};
   if(!/^\/api\/(tl|notes|follow|notifs|u\/|search|tags|me\/(bookmarks|relations?)$)/.test(path))return null;
-  await socialInit(db);
+  await socialInit(db);attTestGame(env);
   let m;
   /* ログイン（見るだけなら不要）。書き込みにはプロフィールが必要 */
   const me=fbPid(env)?await authOf(req,env):null;
@@ -195,10 +233,13 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     /* ゲーム：指定がなければポケモンチャンピオンズ（前と同じ）、一覧にないゲームは断る */
     const game=body.game===undefined?'pokechamp':body.game;
     if(!NOTE_GAMES.includes(game))return J({error:'ゲームの指定が正しくありません。'},400);
+    const ac=attClean(body.att);if(!ac.ok)return J({error:'添付の形が正しくありません。'},400);
+    /* 添付のゲームは投稿のゲームと同じ（共通の投稿 '' はどのゲームの添付も可） */
+    if(ac.att&&game&&ac.att.game!==game)return J({error:'添付のゲームが投稿のゲームと違います。'},400);
     /* 画像（先に /api/media で送ったもの）。画像だけの投稿もできる */
     const med=await mediaAttach(db,meUid,body.media,0);
     if(Array.isArray(body.media)&&body.media.length&&!med.length)return J({error:'画像を送り直してください（時間がたって消えた可能性があります）。'},400);
-    if(text.length<1&&!med.length)return J({error:'本文を入れてください。'},400);
+    if(text.length<1&&!med.length&&!ac.att)return J({error:'本文を入れてください。'},400);
     /* 画像の説明（alt、2026/12/01）：画像の鍵ごとに200字まで。本文と同じNGワードの確かめ */
     if(body.alts&&typeof body.alts==='object')for(const x of med){const a=body.alts[x.k];if(typeof a==='string'&&a.trim()){const c=clean(a,200);const ng=ngCheck(c);if(ng)return J({error:'画像の説明：'+ng},400);x.a=c}}
     if([...text].length>NOTE_MAX)return J({error:`投稿は${NOTE_MAX}文字までです。`},400);
@@ -209,7 +250,7 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
     if(to&&!pa)return J({error:'返信先の投稿が見つかりません（削除された可能性があります）。'},404);
     if(pa&&await relBlocked(db,meUid,pa.uid))return J({error:REL_BLOCKED,blocked:true},403);
     const paQuiet=pa&&await relQuiet(db,pa.uid,meUid);
-    const r=await db.prepare(`INSERT OR IGNORE INTO notes(uid,body,created_at,ip,reply_to,media,game,cid) VALUES(?,?,?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null,game,cid).first();
+    const r=await db.prepare(`INSERT OR IGNORE INTO notes(uid,body,created_at,ip,reply_to,media,game,cid,att) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id`).bind(meUid,text,now,ip,to,med.length?JSON.stringify(med):null,game,cid,ac.att?JSON.stringify(ac.att):null).first();
     if(!r){const d=cid&&await db.prepare(`SELECT id FROM notes WHERE uid=? AND cid=?`).bind(meUid,cid).first();return d?J({ok:true,id:d.id,dup:true}):J({error:'投稿できませんでした。もう一度お試しください。'},500)}
     if(r&&med.length)await mediaAttach(db,meUid,med.map(x=>x.k),r.id);
     const tg=tagsOf(text);if(r&&tg.length)await db.batch(tg.map(t=>db.prepare(`INSERT OR IGNORE INTO note_tags(tag,note_id,created_at) VALUES(?,?,?)`).bind(t,r.id,now)));

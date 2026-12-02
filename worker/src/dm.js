@@ -22,6 +22,8 @@ async function dmInit(db){
   ]);
   /* 送信の二重防止（2026/12/01 監査）：サイトが1回の送信ごとに作る番号 cid。返事が届かずにもう一度送っても、同じ番号なら前の1件を返す */
   try{await db.prepare(`ALTER TABLE dm_msgs ADD COLUMN cid TEXT`).run()}catch(e){}
+  /* ゲームのデータの添付（social.js の attClean と同じ決まり） */
+  try{await db.prepare(`ALTER TABLE dm_msgs ADD COLUMN att TEXT`).run()}catch(e){}
   await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS dm_msgs_cid ON dm_msgs(uid,cid) WHERE cid IS NOT NULL`).run();
   DM_READY=true;
 }
@@ -64,7 +66,7 @@ const dmUser=x=>({handle:x.handle,name:x.name,av:x.avatar||null,private:!!x.priv
    hid='mine'＝自分がブロックした人のメッセージ（本人が「表示する」を押せば GET /api/dm/:conv/msg/:id で読める・通報できる）
    hid='theirs'＝自分をブロックした人のメッセージ（読めない。相手の気持ちを守る）。1対1の会話も同じ */
 const dmMsgOut=(x,me,rel)=>{const h=x.uid!==me&&rel?rel.get(x.uid):null;
-  return {id:x.id,body:h?'':x.body,created_at:x.created_at,mine:x.uid===me,...(h?{hid:h}:{}),user:x.handle?{handle:x.handle,name:x.name,av:x.avatar||null}:null}};
+  return {id:x.id,body:h?'':x.body,created_at:x.created_at,mine:x.uid===me,...(h?{hid:h}:{}),...(!h&&x.att?{att:attOut(x.att)}:{}),user:x.handle?{handle:x.handle,name:x.name,av:x.avatar||null}:null}};
 /* me から見たブロックの関係：uid→'mine'|'theirs'（自分がブロックしていれば mine を優先） */
 async function dmRel(db,me){
   const r=(await db.prepare(`SELECT uid,target FROM user_rel WHERE kind='block' AND (uid=?1 OR target=?1)`).bind(me).all()).results;
@@ -75,8 +77,8 @@ async function dmRel(db,me){
 const DM_NOREL=(col)=>`NOT EXISTS(SELECT 1 FROM user_rel br WHERE br.kind='block' AND ((br.uid=?1 AND br.target=${col}) OR (br.uid=${col} AND br.target=?1)))`;
 async function dmMsgs(db,conv,me,u){
   const after=parseInt(u.searchParams.get('after')||'',10)||0,before=parseInt(u.searchParams.get('before')||'',10)||9e15;
-  const r=after?await db.prepare(`SELECT m.id,m.uid,m.body,m.created_at,s.handle,s.name,s.avatar FROM dm_msgs m LEFT JOIN users s ON s.uid=m.uid WHERE m.conv_id=? AND m.id>? ORDER BY m.id LIMIT ${DM_PAGE}`).bind(conv,after).all()
-    :await db.prepare(`SELECT m.id,m.uid,m.body,m.created_at,s.handle,s.name,s.avatar FROM dm_msgs m LEFT JOIN users s ON s.uid=m.uid WHERE m.conv_id=? AND m.id<? ORDER BY m.id DESC LIMIT ${DM_PAGE}`).bind(conv,before).all();
+  const r=after?await db.prepare(`SELECT m.id,m.uid,m.body,m.created_at,m.att,s.handle,s.name,s.avatar FROM dm_msgs m LEFT JOIN users s ON s.uid=m.uid WHERE m.conv_id=? AND m.id>? ORDER BY m.id LIMIT ${DM_PAGE}`).bind(conv,after).all()
+    :await db.prepare(`SELECT m.id,m.uid,m.body,m.created_at,m.att,s.handle,s.name,s.avatar FROM dm_msgs m LEFT JOIN users s ON s.uid=m.uid WHERE m.conv_id=? AND m.id<? ORDER BY m.id DESC LIMIT ${DM_PAGE}`).bind(conv,before).all();
   const l=after?r.results:r.results.reverse();
   const rel=await dmRel(db,me);
   return{msgs:l.map(x=>dmMsgOut(x,me,rel)),more:!after&&r.results.length===DM_PAGE};
@@ -183,7 +185,8 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
   /* 送る {to:相手のID} か {conv:会話の番号}、{body} */
   if(path==='/api/dm/send'&&req.method==='POST'){
     const text=clean(body.body,DM_MAX*2+2);
-    if(!text)return J({error:'メッセージを入れてください。'},400);
+    attTestGame(env);const ac=attClean(body.att);if(!ac.ok)return J({error:'添付の形が正しくありません。'},400);
+    if(!text&&!ac.att)return J({error:'メッセージを入れてください。'},400);
     if([...text].length>DM_MAX)return J({error:`メッセージは${DM_MAX}文字までです。`},400);
     const cid=DM_CID.test(String(body.cid||''))?String(body.cid):null;
     const dupOf=async()=>{if(!cid)return null;const d=await db.prepare(`SELECT id,conv_id,body,created_at FROM dm_msgs WHERE uid=? AND cid=?`).bind(uid,cid).first();
@@ -207,7 +210,7 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
         const why=await dmBlock(db,uid,t);if(why)return J({error:why,locked:why===DM_LOCKED},403);url='#/messages/'+meRow.handle}
       else url='#/messages/g/'+conv;
     }
-    const ng=dmOutside(text)||ngCheck(text);if(ng)return J({error:ng,outside:true},400);
+    const ng=text&&(dmOutside(text)||ngCheck(text));if(ng)return J({error:ng,outside:true},400);
     const rt=await db.prepare(`SELECT (SELECT COUNT(*) FROM dm_msgs WHERE uid=?1 AND created_at>?2) AS n,(SELECT COUNT(*) FROM dm_msgs WHERE uid=?1 AND created_at>?3) AS d`).bind(uid,now-2e3,now-864e5).first();
     if(rt&&rt.n>0)return J({error:'少し時間をあけて送ってください。'},429);
     if(rt&&rt.d>=300)return J({error:'1日に送れる数（300件）を超えました。'},429);
@@ -217,10 +220,10 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
       conv=(await db.prepare(`SELECT id FROM dm_convs WHERE pair=?`).bind(pair).first()).id;
       await db.batch([uid,others[0]].map(x=>db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at) VALUES(?,?,0,?)`).bind(conv,x,now)));
     }
-    const r=await db.prepare(`INSERT OR IGNORE INTO dm_msgs(conv_id,uid,body,created_at,cid) VALUES(?,?,?,?,?) RETURNING id`).bind(conv,uid,text,now,cid).first();
+    const r=await db.prepare(`INSERT OR IGNORE INTO dm_msgs(conv_id,uid,body,created_at,cid,att) VALUES(?,?,?,?,?,?) RETURNING id`).bind(conv,uid,text,now,cid,ac.att?JSON.stringify(ac.att):null).first();
     /* 同じ cid が同時に2回届いたとき：あとの方は前の1件を返す */
     if(!r){const d=await dupOf();if(d)return d;return J({error:'送信できませんでした。もう一度お試しください。'},500)}
-    await db.batch([db.prepare(`UPDATE dm_convs SET last_at=?,last_body=?,last_uid=? WHERE id=?`).bind(now,text.slice(0,80),uid,conv),
+    await db.batch([db.prepare(`UPDATE dm_convs SET last_at=?,last_body=?,last_uid=? WHERE id=?`).bind(now,text?text.slice(0,80):'（ゲームのデータを送りました）',uid,conv),
       db.prepare(`UPDATE dm_members SET last_read=? WHERE conv_id=? AND uid=?`).bind(r.id,conv,uid)]);
     /* 通知は同じ会話で10分に1回まで（中身は先頭だけ） */
     for(const o of others){
@@ -229,8 +232,8 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
       /* 受け取る人が「通知に中身を出さない」にしていれば、名前と本文を出さない（ロック画面で見えるため） */
       const pv=await db.prepare(`SELECT COALESCE(push_preview,1) AS p FROM users WHERE uid=?`).bind(o).first();
       if(pv&&pv.p===0){await later(pushTo(db,o,{title:'メッセージが届きました',body:'',url,tag:'dm-'+conv},'dm:'+conv+':'+Math.floor(now/6e5)));continue}
-      await later(pushTo(db,o,{title:`${meRow.name}さんからメッセージ`,body:text.slice(0,60),url,tag:'dm-'+conv},'dm:'+conv+':'+Math.floor(now/6e5)))}
-    return J({ok:true,conv,msg:{id:r.id,body:text,created_at:now,mine:true,user:{handle:meRow.handle,name:meRow.name,av:null}}});
+      await later(pushTo(db,o,{title:`${meRow.name}さんからメッセージ`,body:text?text.slice(0,60):'ゲームのデータが届きました',url,tag:'dm-'+conv},'dm:'+conv+':'+Math.floor(now/6e5)))}
+    return J({ok:true,conv,msg:{id:r.id,body:text,created_at:now,mine:true,...(ac.att?{att:ac.att}:{}),user:{handle:meRow.handle,name:meRow.name,av:null}}});
   }
   /* グループを作る {title, handles:[…]}（相手ごとに、送れる相手か確かめる） */
   if(path==='/api/dm/group'&&req.method==='POST'){

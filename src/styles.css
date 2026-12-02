@@ -3848,3 +3848,14 @@ html.zoom-ok,html.zoom-ok body{touch-action:auto}
 .twc-th{position:relative}
 .twc-alt{position:absolute;left:4px;bottom:4px;font:600 11px var(--ff);padding:2px 7px;border-radius:9px;border:0;background:rgba(0,0,0,.72);color:#fff;min-height:22px}
 .twc-alt.on{background:var(--accf);color:var(--onacc)}
+
+/* ゲームのデータの添付（パーティの写し）の表示（2026/12/01） */
+.att{margin:8px 0 2px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--glass,transparent)}
+.att-h{display:flex;align-items:center;gap:6px;font-size:13px}.att-h span{color:var(--dim)}
+.att-mons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:8px 0}
+.att-m{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}.att-m .av{width:34px;height:34px}
+.att-m small{font-size:10px;color:var(--dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-b{display:flex;gap:8px;flex-wrap:wrap}.att-b .btn{min-height:36px}
+.att-x{font-size:13px;color:var(--dim)}
+.twc-attc{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px solid var(--line);border-radius:12px;padding:4px 8px;margin:4px 0}
+.twc-attc button{border:0;background:transparent;color:var(--dim);display:grid;place-items:center;min-width:28px;min-height:28px}

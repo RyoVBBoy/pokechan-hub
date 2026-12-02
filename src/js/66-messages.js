@@ -188,7 +188,7 @@ function dmBubbles(msgs,group,prevAt){
     const d=dmDay(m.created_at);if(d!==pd){out+=`<div class="dm-day"><span>${d}</span></div>`;pd=d}
     const g=group&&!m.mine;
     out+=`<div class="dm-m${m.mine?' me':''}${g?' dm-g':''}" data-id="${m.id}"${g?` data-u="${esc(m.user?m.user.handle:'')}"`:''}>${g?dmHead(m):''}
-      ${m.hid?dmHidHTML(m):`<div class="dm-b" data-notr>${esc(m.body).replace(/\n/g,'<br>')}</div>`}<div class="dm-tm">${dmTime(m.created_at)}</div></div>`;
+      ${m.hid?dmHidHTML(m):`${m.body?`<div class="dm-b" data-notr>${esc(m.body).replace(/\n/g,'<br>')}</div>`:''}${m.att&&typeof attHTML==='function'?attHTML(m.att):''}`}<div class="dm-tm">${dmTime(m.created_at)}</div></div>`;
   }
   return out;
 }
@@ -249,12 +249,18 @@ async function dmTalkView(o){
     const id=+last.dataset.id;last.insertAdjacentHTML('beforeend',`<div class="dm-st" role="status">${seen!==null&&seen>=id?'既読':'送信済み'}</div>`)};
   const toBottom=()=>scrTo(0,SCROLLER.scrollHeight);
   if(!jump)requestAnimationFrame(toBottom);
+  /* 送ろうとしているゲームのデータ（パーティの「Game Kid/s で共有」→「メッセージで送る」から。この会話で送るまで残す） */
+  let datt=null;try{datt=JSON.parse(sessionStorage.getItem('pcdmatt')||'null')}catch(e){}
+  const dattBox=()=>{let el=document.getElementById('dm-att');if(!el){el=document.createElement('div');el.id='dm-att';ta.closest('.dm-in').before(el)}
+    el.innerHTML=datt&&!lock?`<span class="twc-attc">${SVG(I.grid,14)}添付：${esc(datt.data&&datt.data.name||'パーティ')}（${(datt.data&&datt.data.mons||[]).length}匹）<button aria-label="添付を外す" data-dattrm>${SVG(I.x,13)}</button></span>`:'';
+    const r=el.querySelector('[data-dattrm]');if(r)r.onclick=()=>{datt=null;try{sessionStorage.removeItem('pcdmatt')}catch(e){}dattBox();check()}};
   const check=()=>{const v=ta.value.trim(),w=v?dmOutsideC(v):null;warn.textContent=w?w+'（このサイトの中でやりとりしてください）':[...ta.value].length>450?`あと${500-[...ta.value].length}文字`:'';
-    warn.classList.toggle('bad',!!w);sb.disabled=lock||!v||!!w;
+    warn.classList.toggle('bad',!!w);sb.disabled=lock||(!v&&!datt)||!!w;
     ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,140)+'px'};
   ta.oninput=()=>{check();dmDraftSet(dk,ta.value.trim()?ta.value:'')};
   /* 書きかけを戻す */
   {const d=dmDraftGet(dk);if(d&&!lock){ta.value=d;check()}}
+  dattBox();check();
   mark();
   ta.onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();sb.click()}};
   /* polled＝読み取りで見た最後の番号。送ったメッセージの番号では進めない（2026/12/01 監査：
@@ -266,11 +272,13 @@ async function dmTalkView(o){
   /* 送信の番号 cid：返事が届かずにもう一度押しても、同じ文なら同じ番号で送るので二重にならない（サーバーが前の1件を返す） */
   let pend=null;
   const newCid=()=>{try{return [...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return Date.now().toString(36)+Math.random().toString(36).slice(2,12)}};
-  sb.onclick=async()=>{const v=ta.value.trim();if(!v||sb.disabled)return;sb.disabled=true;
-    if(!pend||pend.v!==v){const d=dmDraftRaw(dk);pend={v,cid:d&&d.cid&&d.t.trim()===v?d.cid:newCid()}}
+  sb.onclick=async()=>{const v=ta.value.trim();if((!v&&!datt)||sb.disabled)return;sb.disabled=true;
+    const pk=v+(datt?'|att':'');
+    if(!pend||pend.v!==pk){const d=dmDraftRaw(dk);pend={v:pk,cid:d&&d.cid&&d.t.trim()===v&&!datt?d.cid:newCid()}}
     dmDraftSet(dk,ta.value,pend.cid);
     warn.textContent='送信中…';warn.classList.remove('bad');
-    try{const r=await authFetch('/api/dm/send',convId?{conv:convId,body:v,cid:pend.cid}:{to:u.handle,body:v,cid:pend.cid});convId=r.conv;pend=null;
+    try{const r=await authFetch('/api/dm/send',{...(convId?{conv:convId}:{to:u.handle}),body:v,cid:pend.cid,...(datt?{att:datt}:{})});convId=r.conv;pend=null;
+      if(datt){datt=null;try{sessionStorage.removeItem('pcdmatt')}catch(e){}dattBox()}
       /* 送っている間に書きかえた文は消さない */
       if(ta.value.trim()===v){ta.value='';dmDraftSet(dk,'')}check();add([r.msg],true);mark();toBottom();haptic()}
     catch(e){if(e.status===403&&e.message===DM_LOCKED_T){dmTalkView(o);return}

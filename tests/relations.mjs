@@ -308,5 +308,35 @@ const reopen=async(pg,h)=>{await pg.evaluate(()=>{location.hash='#/tools'});awai
   const h=await pg.evaluate(()=>twMediaHTML({media:[{k:'0123456789abcdef0123456789abcdef',w:4,h:3,a:'ガブリアスの<能力>'}]}));
   ok(h.includes('alt="ガブリアスの&lt;能力&gt;"')&&h.includes('大きく見る：ガブリアスの&lt;能力&gt;'),'説明は alt とボタンの名前に（文字は esc） '+h.slice(0,200));
   const h0=await pg.evaluate(()=>twMediaHTML({media:[{k:'0123456789abcdef0123456789abcdef',w:4,h:3}]}));ok(h0.includes('alt=""'),'説明のない前の投稿は今までどおり')}
+/* 18. パーティの写しを付けて投稿・メッセージで送る（ゲームのデータの添付）→ 受け取った人が自分のパーティに入れる */
+{clock+=16e3;const pg=await page('sakura');
+  await pg.goto(URL0+'#/team');await pg.waitForFunction(()=>typeof shareTeamInApp==='function');
+  await pg.evaluate(()=>{team=[{no:445,sel:true,set:{ab:{k:'rough-skin'},it:{k:'choicescarf'},mv:[{id:89},{id:200}],sp:[2,32,0,0,0,32],up:1,dn:3}},{no:6,sel:true}];saveTeam();teamRender&&teamRender()});
+  await pg.evaluate(()=>{shareTeamInApp()});await pg.waitForSelector('.psheet button');
+  await pg.click('.psheet button:has-text("タイムラインに投稿する")');
+  await pg.waitForSelector('#twc-att .twc-attc',{timeout:10000});
+  ok(await pg.$eval('#twc-att',e=>e.textContent.includes('2匹')),'投稿欄に添付の札');
+  await pg.waitForFunction(()=>!document.querySelector('#twc-b').disabled,null,{timeout:5000}).catch(()=>{});
+  ok(!await pg.$eval('#twc-b',e=>e.disabled),'本文なしでも添付があれば投稿できる');
+  await pg.click('#twc-b');await pg.waitForFunction(()=>!document.querySelector('#twc-att .twc-attc'),null,{timeout:8000}).catch(()=>{});
+  const last=(await call('/api/tl',TK.ren))[1].notes.find(x=>x.att);ok(last&&last.att.data.mons[0].no===445&&last.att.data.mons[0].set.it==='choicescarf','サーバーに写しが保存された');
+  /* あとで自分のパーティを変えても、写しは変わらない */
+  await pg.evaluate(()=>{team=[{no:25,sel:true}];saveTeam()});
+  ok((await call('/api/notes/'+last.id,TK.ren))[1].note.att.data.mons[0].no===445,'パーティを変えても写しは変わらない');
+  /* メッセージで送る */
+  await pg.evaluate(()=>{team=[{no:445,sel:true},{no:6,sel:true}];saveTeam();shareTeamInApp()});await pg.waitForSelector('.psheet button');
+  await pg.click('.psheet button:has-text("メッセージで送る")');await pg.waitForFunction(()=>location.hash==='#/messages/new');
+  await pg.evaluate(()=>{location.hash='#/messages/ren'});await pg.waitForSelector('#dm-att .twc-attc',{timeout:8000});
+  await pg.waitForTimeout(2100);await pg.click('#dm-send');await pg.waitForSelector('#dm-log .att-team',{timeout:8000});
+  ok(await pg.evaluate(()=>!sessionStorage.getItem('pcdmatt')&&!document.querySelector('#dm-att .twc-attc')),'送ったら添付を外す');
+  ok(!pg.errs.length,'画面のエラーなし '+pg.errs.join(' / '));
+  const rp=await page('ren');await rp.goto(URL0+'#/tl');await rp.waitForSelector('.tw .att-team',{timeout:10000});
+  ok(await rp.$eval('.tw .att-team',e=>e.textContent.includes('ガブリアス')),'タイムラインにパーティの札');
+  await rp.click('.tw .att-team [data-attact="use"]');await rp.waitForFunction(()=>location.hash==='#/team',null,{timeout:8000}).catch(()=>{});
+  const t=await rp.evaluate(()=>team.map(x=>({no:x.no,it:x.set&&x.set.it&&x.set.it.k,src:x.set&&x.set.src})));
+  ok(t[0]&&t[0].no===445&&t[0].it==='choicescarf'&&t[0].src==='copy','受け取った人のパーティに入る（写した印つき） '+JSON.stringify(t));
+  await rp.goto(URL0+'#/messages/sakura');await rp.waitForSelector('#dm-log .att-team',{timeout:8000});
+  ok(true,'メッセージにもパーティの札');
+  ok(!rp.errs.length,'受け取った側の画面のエラーなし '+rp.errs.join(' / '))}
 await b.close();
 console.log(process.exitCode?'relations: NG':`relations: OK（${n}項目）`);

@@ -1220,7 +1220,8 @@ function monGuide(p,o={}){
         <div class="btns">${o.link?`<a class="btn btn-s" href="${lk('#/p/'+(base?base.no:p.no))}">サイトでこのパーティを使う</a>`:`<button class="btn btn-p" data-axis="${p.no}">このパーティを使う</button>`}</div>`;
     }
   }
-  const sections=`
+  /* 2026/12/01 速さの監査：図鑑のページ（o.parts）では使わないのに、型の例ごとの計算（setHTML→hardOf）を毎回していた。使うときだけ作る */
+  const sectionsF=()=>`
   ${topRoles.length?`<div class="sec"><h2>向いている役割</h2></div><div class="gdoc" style="padding-top:0">${topRoles.map(r=>`<div class="adv adv-tip" style="margin:8px 0"><b>${esc(r.name)}</b><p>${r.text.replace(/[<>]/g,'')}</p></div>`).join('')}</div>`:''}
   ${SETS.length?`<div class="sec"><h2>型の例</h2><span style="font-size:12px;color:var(--dim)">データから組んだ例</span></div>${gsetIndex(SETS,p.no)}${SETS.map(setHTML).join('')}
     <p class="note" style="padding-top:2px;color:var(--mute)">${SETS.some(x=>x.live||x.usage)?'「よく使われている型」は使用率の集計から、それ以外は':''}種族値・覚える技・特性から当サイトが計算で組んだ例です。${SETS.some(x=>x.live||x.usage)?'集計の型は項目ごとにいちばん多いものを組み合わせたので、実在の1人の型と同じとは限りません。':'実際によく使われている型とは違うことがあります。'}</p>`:''}
@@ -1262,10 +1263,10 @@ function monGuide(p,o={}){
     return{lead:lead2+formLead,pros:pros.slice(0,3),cons:cons.slice(0,3),num:numHTML,roles:roles2,megaCh,megas:megas.map(m=>({m,stone:Object.keys(MEGA).find(k=>MEGA[k][p.no]===m.no)})),
       sets:SETS,setHTML,auditBenchmark:o.auditCoverage?benchmarkHTML:undefined,live:liveF?gmLiveHTML(p,lk):'',liveF,usage:base||typeof usageGuideHTML!=='function'?'':usageGuideHTML(p,'single',lk)+usageGuideHTML(p,'double',lk),
       mvParts,abl,partners,good,axis:axisHTML,repl,stab:stabTypes,item}}
-  if(base)return megaHead+sections;
+  if(base)return megaHead+sectionsF();
   const megaHTML=megas.map(m=>monGuide(m,o)).join('');
   return `<div class="gdoc"><span class="atag">ポケモンの解説</span><h2>${esc(p.n)}の特徴</h2>${sum}${megas.length?`<p class="note" style="padding:8px 0 0">下に、${megas.map(m=>esc(m.n)).join('・')}の解説もあります。</p>`:''}</div>
-  ${sections}${megaHTML}
+  ${sectionsF()}${megaHTML}
   <p class="note" style="color:var(--mute)">この解説は、当サイトのデータ（種族値・タイプ相性・覚える技・特性）から当サイトが組み立てたものです。</p>`;
 }
 /* 軸のポケモンから6匹を組む：軸と今の味方の弱点を受けられるか・まだ弱点を突けないタイプを突けるか・天気/トリルの組み合わせ */
