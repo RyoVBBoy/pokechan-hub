@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
-import {priceSensitivity,aiCostCeiling,annualTrajectory} from './pricing-model.mjs';
+import {priceSensitivity,aiCostCeiling,annualTrajectory,requiredMonthlyGrowth} from './pricing-model.mjs';
 const allowed=new Set(['dashboard-preview.html','weekly-metrics.mjs','pricing-model.mjs']);
 const server=createServer(async(req,res)=>{
   const name=req.url?.slice(1);
@@ -56,6 +56,7 @@ try{
       assert.ok(growthProfit.includes('初年度累積利益（純増仮定）：'+fmt(Math.round(trajectory.cumulativeProfit))+'円'));
       assert.ok(growthProfit.includes('12か月目の年間換算利益：'+fmt(Math.round(trajectory.exitAnnualizedProfit))+'円'));
       assert.ok(trajectory.exitAnnualizedProfit>trajectory.cumulativeProfit);
+      assert.ok(growthProfit.includes('初年度利益1000万円に必要な毎月の純増会員数：'+fmt(requiredMonthlyGrowth(opts))));
       await page.locator('#growth').fill('-1');
       await page.click('#calc');
       assert.equal(await rows.count(),0);
