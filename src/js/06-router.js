@@ -58,11 +58,21 @@ function route(){
   document.getElementById('fabwrap').hidden=!curGame().fab||k==='ai'||(k==='types'||k==='battle'||k==='kodawari'||k==='tb'||k==='messages'||(k==='pair'&&(location.hash==='#/pair/kd'||(()=>{try{return sessionStorage.getItem('pcprmode')==='kd'}catch(e){return false}})())));
   fabMode();if(typeof fabDock==='function')fabDock();
   drawSide();rememberTab();if(typeof hitSend==='function')hitSend(k);
-  ({'':home,ai:()=>aiView(),memo:memoView,kodawari:kodawariView,news:newsView,dex,p:detail,types:typesView,cmp:cmpView,team:teamView,guide,battle:battleView,assist:assistView,pip:pipView,sources:sourcesView,verify:verifyView,import:importView,edit:editView,calc:calcView,meta:metaView,report:reportView,lobby:lobbyView,bbs:bbsView,thread:threadView,rules:rulesView,admin:adminView,tools:toolsView,community:communityView,messages:messagesView,requests:requestsView,relations:relationsView,bookmarks:bookmarksView,help:helpView,games:gamesView,account:accountView,search:searchView,learn:learnView,arch:archView,season:seasonView,replay:replayView,item:itemView,word:wordView,move:moveView,ability:abilityView,tl:tlView,share:shareView,pair:pairView,tb:tbView,tier:tierView,contact:contactView,u:userView,n:noteView,notif:notifView,terms:termsView,privacy:privacyView})[k||'']?.(a);
+  ({'':home,ai:()=>aiView(),memo:memoView,kodawari:kodawariView,news:newsView,dex,p:detail,types:typesView,cmp:cmpView,team:teamView,guide,battle:battleView,assist:assistView,pip:pipView,sources:sourcesView,verify:verifyView,import:importView,edit:editView,calc:calcView,meta:metaView,report:reportView,lobby:lobbyView,bbs:bbsView,thread:threadView,rules:rulesView,admin:a=>lazyRun('admin',()=>adminView(a)),tools:toolsView,community:communityView,messages:messagesView,requests:requestsView,relations:relationsView,bookmarks:bookmarksView,help:helpView,games:gamesView,account:accountView,search:searchView,learn:learnView,arch:archView,season:seasonView,replay:replayView,item:itemView,word:wordView,move:moveView,ability:abilityView,tl:tlView,share:shareView,pair:pairView,tb:tbView,tier:tierView,contact:contactView,u:userView,n:noteView,notif:notifView,terms:termsView,privacy:privacyView})[k||'']?.(a);
   if(typeof howtoTip==='function')howtoTip(k);
   /* 見出しの影。次のフレームへ遅らせる案は、同じ条件で比べて速くならなかった（2026/12/01、perf-bench の C）ので、前のまま */
   HD.classList.toggle('sc',scrY()>4);
 }
+/* 使う画面でだけ読む部品（tools/build.mjs が src/js/lazy.json から作る chunk）。1回だけ読む。読めなければ知らせて、もう一度押せるようにする */
+const LAZY_P={};
+function lazyLoad(name){
+  const map=typeof LAZY_CHUNKS!=='undefined'?LAZY_CHUNKS:{};if(!map[name])return Promise.resolve();
+  return LAZY_P[name]||(LAZY_P[name]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=map[name];s.onload=()=>res();
+    s.onerror=()=>{delete LAZY_P[name];s.remove();rej(new Error('この画面の部品を読み込めませんでした。通信を確かめて、もう一度開いてください。'))};document.head.append(s)}));
+}
+function lazyRun(name,f){const here=cur;
+  if(typeof LAZY_CHUNKS!=='undefined'&&LAZY_CHUNKS[name]&&!LAZY_P[name])V.innerHTML='<p class="empty">読み込み中…</p>';
+  lazyLoad(name).then(()=>{if(cur===here)f()}).catch(e=>{if(cur===here)V.innerHTML=`<div class="bnote" style="margin:16px">${esc(e.message)}<div class="btns"><button class="btn btn-s" id="lazy-re">もう一度</button></div></div>`;const b=document.getElementById('lazy-re');if(b)b.onclick=()=>route()})}
 function onPop(){
   const h=location.hash;if(h===cur)return;
   scrollMem[cur]=scrY();cur=h;depth=Math.max(0,depth-1);

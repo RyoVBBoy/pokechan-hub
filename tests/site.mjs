@@ -27,6 +27,8 @@ const sh=await pg.evaluate(async()=>{const c=document.createElement('canvas');c.
 if(!(sh[0]===1600&&sh[1]===533&&/webp|jpeg/.test(sh[2])&&sh[3]<9e5))fail('画像を縮められません: '+sh.join(','));
 // シーズンのまとめ：登録から傾向の文章を作る（型は特性・技で厳しめに判定）・名前で登録
 // 2026/11/18：まとめは確認済み（source:'verified'）の登録だけで作る。自己申告・記事から集計・運営が登録だけならまとめは出さず、確認済みの件数を出す
+/* 管理画面の部品は、使う画面でだけ読む（2026/12/01 lazy.json）。ここでは先に読む */
+await pg.evaluate(()=>lazyLoad('admin'));
 const sz=await pg.evaluate(()=>{const tm=(n,source='verified')=>({team:n.map(no=>({no})),rank:1,source});const L=[[279,902,904,134,706,445],[445,1000,149,887,727,812],[445,1000,149,94,130,248],[445,1000,149,6,9,3]];
   const h=szSummary({season:{name:'S',note:''},fmt:'single',teams:L.map(n=>tm(n)),usage:[{no:445,n:4,pc:100}]});
   const h2=szSummary({season:{name:'S',note:''},fmt:'single',teams:[...L.map(n=>tm(n,'self')),tm(L[0],'article'),tm(L[1],'operator'),tm(L[2])],usage:[]});

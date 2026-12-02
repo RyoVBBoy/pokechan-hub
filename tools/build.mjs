@@ -12,7 +12,14 @@ const DIST = path.join(ROOT, 'dist');
 const hash = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 10);
 
 const order = JSON.parse(fs.readFileSync(path.join(SRC, 'js/order.json'), 'utf8'));
-const js = order.map(f => fs.readFileSync(path.join(SRC, 'js', f), 'utf8')).join('');
+/* 使う画面でだけ読む部品（src/js/lazy.json、2026/12/01）：app.js から外し、chunk に分ける。1ファイル版（out/single.html）は全部を入れる */
+const lazyCfg = JSON.parse(fs.readFileSync(path.join(SRC, 'js/lazy.json'), 'utf8'));
+const lazyNames = Object.keys(lazyCfg).filter(k => !k.startsWith('_'));
+const lazyFiles = new Set(lazyNames.flatMap(k => lazyCfg[k]));
+for (const f of lazyFiles) if (!order.includes(f)) throw new Error(`lazy.json の ${f} が order.json にありません`);
+const jsAll = order.map(f => fs.readFileSync(path.join(SRC, 'js', f), 'utf8')).join('');
+const chunks = Object.fromEntries(lazyNames.map(k => { const c = lazyCfg[k].map(f => fs.readFileSync(path.join(SRC, 'js', f), 'utf8')).join(''); return [k, { name: `assets/chunk-${k}.${hash(c)}.js`, code: c }]; }));
+const js = `const LAZY_CHUNKS=${JSON.stringify(Object.fromEntries(Object.entries(chunks).map(([k, v]) => [k, v.name])))};\n` + order.filter(f => !lazyFiles.has(f)).map(f => fs.readFileSync(path.join(SRC, 'js', f), 'utf8')).join('');
 /* 文字サイズ（2026/11/11、src/js/71-fontsize.js）：文字の大きさ（font-size と font の大きさ）を「もとの大きさ × var(--fsk, 1)」に書きかえて出す。
    --fsk を変えるだけでサイト全体の文字がいっぺんに変わる（はじめは1なので見た目は同じ）。
    iPhone は16px未満の入力欄を押すと画面が拡大されるので、入力欄（input・textarea・select）の16px以上の大きさは16px未満にしない */
@@ -38,6 +45,7 @@ fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(path.join(DIST, 'assets'), { recursive: true });
 const jsName = `assets/app.${hash(js)}.js`, cssName = `assets/app.${hash(css)}.css`;
 fs.writeFileSync(path.join(DIST, jsName), js);
+for (const v of Object.values(chunks)) fs.writeFileSync(path.join(DIST, v.name), v.code);
 fs.writeFileSync(path.join(DIST, cssName), css);
 if (!shell.includes('__JS__') || !shell.includes('__CSS__')) throw new Error('src/index.html に __JS__ / __CSS__ がありません');
 /* 収録ポケモンの数（2026/12/01）：手で書かず、02-data.js の RAWDATA の行の数から入れる */
@@ -47,7 +55,7 @@ fs.writeFileSync(path.join(DIST, 'index.html'), shell.replace('__NMON__', String
 
 // 1ファイル版（オフラインで開いて確かめる用）。公開しない（中に大きなスクリプトがあり、下のセキュリティの決まりに合わないため）＝ out/ に置く
 fs.mkdirSync(path.join(ROOT, 'out'), { recursive: true });
-const single = shell.replace('__NMON__', String(NMON)).replace('<link rel="stylesheet" href="__CSS__">', `<style>${css}</style>`).replace('<script src="__JS__"></script>', cfgTag + `<script>${js}</script>`);
+const single = shell.replace('__NMON__', String(NMON)).replace('<link rel="stylesheet" href="__CSS__">', `<style>${css}</style>`).replace('<script src="__JS__"></script>', cfgTag + `<script>${jsAll}</script>`);
 fs.writeFileSync(path.join(ROOT, 'out/single.html'), single);
 
 // src/static の中身（通知の受け取り sw.js・ホーム画面用の manifest とアイコン）はそのまま dist に置く
