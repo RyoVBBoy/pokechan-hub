@@ -132,21 +132,36 @@ jobs:
           npx --yes wrangler@3 pages project create "$PAGES_PROJECT" --production-branch=main || echo "（プロジェクトはすでにあります）"
           npx --yes wrangler@3 pages deploy dist --project-name="$PAGES_PROJECT" --branch=main --commit-dirty=true --commit-message="GitHub ${{ github.sha }}"
       # 公開の確かめ：組み立てただけでは「公開できた」としない。公開したサイトがこの版の app.js を出しているか・サーバーが答えるかを見る
-      - name: 公開の確かめ（サイトの版・サーバーの返事）
+      - name: 公開の確かめ（サイトの版・サーバーの版・API の段階）
         env:
           PAGES_PROJECT: ${{ vars.PAGES_PROJECT || 'pokechan-hub' }}
           SITE_URL: ${{ vars.SITE_URL }}
           WORKER_URL: ${{ vars.WORKER_URL || 'https://pokechan-tap.pokechan.workers.dev' }}
         run: |
-          want=$(grep -o 'assets/app\.[0-9a-f]*\.js' dist/index.html | head -1)
+          # G10（2026/12/02）：HTTP 200 だけでは、どの版が動いているか分からない。
+          # ①サーバーの /api/version の build が、この版で組み立てた worker/dist/build.json と同じか
+          # ②サイトのページが、この版の app.js と app.css の両方を指し、どちらも読めるか
+          # ③サイトが要る API の段階（dist/version.json の api_min）を、サーバー（api）が満たすか。どの値も空なら失敗
+          want_build=$(node -e "console.log(require('./worker/dist/build.json').build||'')")
+          want_js=$(node -e "console.log(require('./dist/version.json').js||'')")
+          want_css=$(node -e "console.log(require('./dist/version.json').css||'')")
+          api_min=$(node -e "console.log(require('./dist/version.json').api_min||'')")
+          [ -n "$want_build" ] && [ -n "$want_js" ] && [ -n "$want_css" ] && [ -n "$api_min" ] || { echo "::error::版の印が空です（build=$want_build js=$want_js css=$want_css api_min=$api_min）"; exit 1; }
           base="${SITE_URL:-https://${PAGES_PROJECT}.pages.dev}"
           ok=0
-          for i in 1 2 3 4 5 6; do
-            got=$(curl -fsS "$base/" 2>/dev/null | grep -o 'assets/app\.[0-9a-f]*\.js' | head -1 || true)
-            if [ "$got" = "$want" ]; then ok=1; break; fi
-            echo "サイトはまだ前の版です（$got、待つのは $want）。20秒待ちます"; sleep 20
+          for i in 1 2 3 4 5 6 7 8; do
+            v=$(curl -fsS "$WORKER_URL/api/version" 2>/dev/null || true)
+            got_build=$(printf '%s' "$v" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).build||'')}catch(e){console.log('')}})")
+            got_api=$(printf '%s' "$v" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).api||0)}catch(e){console.log(0)}})")
+            page=$(curl -fsS "$base/" 2>/dev/null || true)
+            got_js=$(printf '%s' "$page" | grep -o 'assets/app\.[0-9a-f]*\.js' | head -1 || true)
+            got_css=$(printf '%s' "$page" | grep -o 'assets/app\.[0-9a-f]*\.css' | head -1 || true)
+            if [ "$got_build" = "$want_build" ] && [ "$got_js" = "$want_js" ] && [ "$got_css" = "$want_css" ]; then ok=1; break; fi
+            echo "まだ前の版です（サーバー $got_build／待つのは $want_build、サイト $got_js $got_css／待つのは $want_js $want_css）。20秒待ちます"; sleep 20
           done
-          [ "$ok" = "1" ] || { echo "::error::公開したサイトが、この版の app.js（$want）を出していません"; exit 1; }
+          [ "$ok" = "1" ] || { echo "::error::公開したサーバー・サイトが、この版になっていません"; exit 1; }
+          [ "$got_api" -ge "$api_min" ] || { echo "::error::サーバーの API の段階（$got_api）が、サイトが要る段階（$api_min）より低い"; exit 1; }
+          for f in "$want_js" "$want_css"; do code=$(curl -s -o /dev/null -w '%{http_code}' "$base/$f"); [ "$code" = "200" ] || { echo "::error::$f が読めません（$code）"; exit 1; }; done
           code=$(curl -s -o /dev/null -w '%{http_code}' "$WORKER_URL/api/tags/trend")
           [ "$code" = "200" ] || { echo "::error::サーバーが答えません（$WORKER_URL/api/tags/trend → $code）"; exit 1; }
-          echo "公開を確かめました：サイト $want・サーバー $code"
+          echo "公開を確かめました：サーバー $got_build（API $got_api）・サイト $want_js $want_css"

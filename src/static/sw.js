@@ -9,8 +9,12 @@ const SW_VER='__SW_VER__',SW_SHELL=__SW_SHELL__,SW_CACHE='gk-shell-'+SW_VER;
 /* 入れるとき：部品を全部そろえられたときだけ新しい版にする（2026/12/02 監査：前は途中で失敗しても新しい版に切りかえ、
    古い保存を消していたので、通信が切れたまま開けなくなった）。失敗したら作りかけの保存を消して、古い版をそのまま使う */
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SW_CACHE).then(c=>c.addAll(SW_SHELL)).then(()=>self.skipWaiting(),err=>caches.delete(SW_CACHE).then(()=>{throw err})))});
-/* この版の app.js の名前（ページの index.html がこの版のものかを見分ける） */
-const SW_JS=SW_SHELL.find(f=>/^assets\/app\.[0-9a-f]+\.js$/.test(f))||'';
+/* この版の部品（版の印が入った assets/ の部品。app.js と app.css） */
+const SW_ASSETS=SW_SHELL.filter(f=>/^assets\//.test(f));
+/* ページ（index.html）がこの版の保存と合うか（G10・2026/12/02）：この版の部品を全部使い、この版にない画面の部品（assets/app.*）を使わない。
+   前は app.js の名前だけで見分けたので、CSS だけが変わった新しい版のページを古い版の保存に入れ、通信なしでは見た目が崩れた */
+const swPageOk=t=>{if(!SW_ASSETS.length||!SW_ASSETS.every(f=>t.includes(f)))return false;
+  const refs=t.match(/assets\/app\.[0-9a-f]+\.(?:js|css)/g)||[];return refs.every(f=>SW_SHELL.includes(f))};
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('gk-shell-')&&k!==SW_CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{
   const r=e.request;if(r.method!=='GET')return;
@@ -21,8 +25,12 @@ self.addEventListener('fetch',e=>{
   /* ページを開く：通信を先に。だめなら保存した index.html */
   if(r.mode==='navigate'&&(rel===''||rel==='index.html')){
     /* 通信で読んだページは、この版の app.js を使うページのときだけ保存する（新しい版のページを古い版の保存に入れると、オフラインでは新しい app.js が無くて開けない） */
-    e.respondWith(fetch(r).then(res=>{if(res.ok){const c=res.clone();c.text().then(t=>{if(SW_JS&&t.includes(SW_JS))return caches.open(SW_CACHE).then(x=>x.put('index.html',new Response(t,{headers:{'Content-Type':'text/html; charset=utf-8'}})))}).catch(()=>{})}return res})
-      .catch(()=>caches.open(SW_CACHE).then(x=>x.match('index.html')).then(m=>m||Response.error())));return}
+    /* 保存は e.waitUntil の中で終える（G10：前は応答を返したあとに保存していて、Service Worker が止まると保存が途中で消えることがあった） */
+    let saved=null;
+    const net=fetch(r).then(res=>{if(res.ok)saved=res.clone();return res});
+    e.respondWith(net.catch(()=>caches.open(SW_CACHE).then(x=>x.match('index.html')).then(m=>m||Response.error())));
+    e.waitUntil(net.then(()=>saved&&saved.text().then(t=>swPageOk(t)?caches.open(SW_CACHE).then(x=>x.put('index.html',new Response(t,{headers:{'Content-Type':'text/html; charset=utf-8'}}))):null)).catch(()=>{}));
+    return}
   /* 版の印が入った部品と、一覧にある部品：保存を先に */
   if(SW_SHELL.includes(rel)&&rel!==''&&rel!=='index.html'){
     e.respondWith(caches.open(SW_CACHE).then(x=>x.match(rel)).then(m=>m||fetch(r)));return}

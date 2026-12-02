@@ -71,6 +71,9 @@ if (fs.existsSync(ST)) for (const f of fs.readdirSync(ST)) fs.copyFileSync(path.
     fs.writeFileSync(swp, t.replaceAll('__SW_VER__', ver).replaceAll('__SW_SHELL__', JSON.stringify(shellFiles)));
   }}
 
+// G10（2026/12/02）：この版のサイトの印（公開の確かめに使う）。API_MIN＝このサイトが要るサーバーの API の段階（worker/build.py の API_LEVEL 以下）
+const API_MIN = 3;
+fs.writeFileSync(path.join(DIST, 'version.json'), JSON.stringify({ js: jsName, css: cssName, api_min: API_MIN }));
 // _headers（Cloudflare Pages）：キャッシュ＋セキュリティの決まり（2026/11/05 セキュリティ対策）
 //   /__/（Firebase のログインの窓口を取り次ぐ所）は Firebase 自身の決まりで動くので、ここの決まりを外す（自分のページの中に埋め込まれるため）
 //   CSP＝このページが読み込んでよい場所の一覧。書かれていない場所のスクリプト・通信・埋め込みはブラウザが止める（XSS の被害を小さくする最後の壁）

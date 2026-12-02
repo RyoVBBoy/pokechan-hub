@@ -69,6 +69,36 @@ ok(await pg.evaluate(()=>{let n=0;const t0=teamSync,a0=AUTH.user;window.teamSync
   DOWN=true;await ctx.setOffline(true);await pg.reload();
   ok(await pg.waitForFunction(()=>document.querySelector('#view')&&document.querySelector('#view').children.length>0,null,{timeout:15000}).then(()=>true).catch(()=>false),'入れかえに失敗したあとも、通信なしで開ける');
   DOWN=false;await ctx.setOffline(false)}
+/* G10（2026/12/02）：(3) CSS だけが変わった新しい版のページ（app.js は同じ）を、古い版の保存に入れない（入れると、通信なしでは新しい CSS が無く見た目が崩れる） */
+{const html=fs.readFileSync(path.join(DIR,'index.html'),'utf8'),css=html.match(/assets\/app\.[0-9a-f]+\.css/)[0];
+  fs.copyFileSync(path.join(DIR,css),path.join(DIR,'assets/app.eeeeeeeeee.css'));fs.writeFileSync(path.join(DIR,'index.html'),html.replace(css,'assets/app.eeeeeeeeee.css'));
+  await pg.reload();await pg.waitForFunction(()=>document.querySelector('#view')&&document.querySelector('#view').children.length>0,null,{timeout:15000});await new Promise(r=>setTimeout(r,600));
+  const cached=await pg.evaluate(async()=>{const ks=await caches.keys();const c=await caches.open(ks.find(k=>k.startsWith('gk-shell-')));const m=await c.match('index.html');return m?m.text():''});
+  ok(cached.includes(css)&&!cached.includes('app.eeeeeeeeee.css'),'G10 CSS だけが変わった新しい版のページも、古い版の保存に入れない');
+  DOWN=true;await ctx.setOffline(true);const p3=await ctx.newPage();await p3.goto(BASE+'#/dex').catch(()=>{});
+  const styled=await p3.waitForSelector('#dl .row',{timeout:15000}).then(()=>p3.evaluate(()=>[...document.styleSheets].some(x=>{try{return x.cssRules.length>50}catch(e){return false}}))).catch(()=>false);
+  ok(styled,'G10 CSS だけの更新のあとも、通信なしで見た目（CSS）ごと開ける');
+  await p3.close();DOWN=false;await ctx.setOffline(false);
+  fs.writeFileSync(path.join(DIR,'index.html'),html);fs.unlinkSync(path.join(DIR,'assets/app.eeeeeeeeee.css'))}
+/* (4) 部品が同じでページ（HTML・設定）だけが変わった：同じ部品を使うので保存してよい（通信なしで新しいページが開ける） */
+{const html=fs.readFileSync(path.join(DIR,'index.html'),'utf8');
+  fs.writeFileSync(path.join(DIR,'index.html'),html.replace('</body>','<!-- g10-html-only --></body>'));
+  await pg.reload();await pg.waitForFunction(()=>document.querySelector('#view')&&document.querySelector('#view').children.length>0,null,{timeout:15000});
+  let got='';for(let t=0;t<20;t++){got=await pg.evaluate(async()=>{const ks=await caches.keys();const c=await caches.open(ks.find(k=>k.startsWith('gk-shell-')));const m=await c.match('index.html');return m?m.text():''});if(got.includes('g10-html-only'))break;await new Promise(r=>setTimeout(r,200))}
+  ok(got.includes('g10-html-only'),'G10 部品が同じページの更新は保存する（保存は Service Worker の処理の中で終える）');
+  DOWN=true;await ctx.setOffline(true);const p4=await ctx.newPage();await p4.goto(BASE+'#/dex').catch(()=>{});
+  ok(await p4.waitForSelector('#dl .row',{timeout:15000}).then(()=>true).catch(()=>false),'G10 HTML だけの更新のあとも、通信なしで開ける');
+  await p4.close();DOWN=false;await ctx.setOffline(false);fs.writeFileSync(path.join(DIR,'index.html'),html)}
+/* (5) 2つのタブ：新しい版に入れかわったあと、どちらのタブも通信なしで開き直せる */
+{const tA=await ctx.newPage();await tA.goto(BASE+'#/dex');await tA.waitForSelector('#dl .row',{timeout:15000});
+  const sw=fs.readFileSync(path.join(DIR,'sw.js'),'utf8'),v=sw.match(/const SW_VER='([^']+)'/)[1];
+  fs.writeFileSync(path.join(DIR,'sw.js'),sw.replace(`const SW_VER='${v}'`,`const SW_VER='${v}z5'`));
+  await pg.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()});
+  for(let t=0;t<40;t++){const ks=await pg.evaluate(()=>caches.keys());if(ks.includes('gk-shell-'+v+'z5')&&!ks.includes('gk-shell-'+v))break;await new Promise(r=>setTimeout(r,500))}
+  DOWN=true;await ctx.setOffline(true);
+  for(const [t,lab] of [[pg,'1つ目のタブ'],[tA,'2つ目のタブ']]){await t.reload().catch(()=>{});
+    ok(await t.waitForFunction(()=>document.querySelector('#view')&&document.querySelector('#view').children.length>0,null,{timeout:15000}).then(()=>true).catch(()=>false),'G10 新しい版に入れかわったあと、'+lab+'も通信なしで開ける')}
+  await tA.close();DOWN=false;await ctx.setOffline(false)}
 ok(!errs.length,'エラーなし '+errs.join(' / '));
 await b.close();srv.close();fs.rmSync(DIR,{recursive:true,force:true});
 console.log(process.exitCode?'offline: NG':`offline: OK（${n}項目）`);

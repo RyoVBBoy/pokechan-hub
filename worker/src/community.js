@@ -85,8 +85,11 @@ async function admLog(db,A,now,action,target,detail){
   try{await tipsInit(db);await db.prepare(`INSERT INTO admin_log(at,action,target,detail,who) VALUES(?,?,?,?,?)`).bind(now,String(action).slice(0,60),target||0,String(detail||'').slice(0,200),A.who||'?').run()}catch(e){}
 }
 
+/* サーバーの版（G10）：build は worker/build.py が中身から作る印、api はこの版の API の段階（サイトの API_MIN 以上が要る） */
+const WORKER_BUILD='__WORKER_BUILD__',WORKER_API=3;
 async function api(req,env,u,ctx){
   const path=u.pathname.replace(/\/+$/,'');
+  if(path==='/api/version'&&req.method==='GET')return J({build:WORKER_BUILD,api:WORKER_API});
   if(path===AI_ADMIN_PREVIEW_PATH&&!AI_ADMIN_PREVIEW_ORIGINS.has(req.headers.get('origin')))return AE(403,'origin_forbidden');
   if(!env.DB)return J({error:'掲示板はまだ準備中です。'},503);
   const db=env.DB;await dbInit(db);await socialInit(db);await mediaInit(db);

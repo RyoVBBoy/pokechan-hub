@@ -126,6 +126,8 @@ if _bad: raise Exception('AI: 計算に影響する／存在しない特性が�
 _ai = (_ai.replace('__AI_LEDGER__', json.dumps(ai_ledger.compact(ledger), ensure_ascii=False, separators=(',', ':')))
        .replace('__AI_ENGINE_REV__', engine_rev).replace('__AI_CALC_SPECIAL__', json.dumps(special)))
 code = open(os.path.join(SRC, 'worker_src.js'), encoding='utf-8').read()
+# サーバーの API の段階。サイトが要る段階（tools/build.mjs の API_MIN）以上でないと、公開の確かめで止める
+API_LEVEL = 3
 cfgp = os.path.join(ROOT, 'config/public.json')
 cfg = json.load(open(cfgp, encoding='utf-8')) if os.path.exists(cfgp) else {}
 fb_pid = ((cfg.get('firebase') or {}).get('projectId') or '').strip()
@@ -139,7 +141,15 @@ os.makedirs(os.path.join(W, 'dist'), exist_ok=True)
 ai_cfg = cfg.get('ai') or {}
 audit_hold = ai_cfg.get('auditHold') is not False
 code = code.replace('__AI_ADMIN_PREVIEW__', json.dumps(audit_hold and ai_cfg.get('adminPreview') is True))
-open(os.path.join(W, 'dist/worker.js'), 'w', encoding='utf-8').write(code.replace('__AI_AUDIT_HOLD__', json.dumps(audit_hold)))
+# G10（2026/12/02）：サーバーの版の印。公開したあと、動いているサーバーがこの版かを /api/version で確かめる（HTTP 200 だけでは版が分からない）
+import hashlib
+_prod = code.replace('__AI_AUDIT_HOLD__', json.dumps(audit_hold))
+if f'WORKER_API={API_LEVEL}' not in _prod: raise Exception('community.js の WORKER_API と build.py の API_LEVEL が違います')
+build_id = hashlib.sha256(_prod.encode('utf-8')).hexdigest()[:16]
+_prod = _prod.replace('__WORKER_BUILD__', build_id)
+code = code.replace('__WORKER_BUILD__', build_id)
+open(os.path.join(W, 'dist/build.json'), 'w', encoding='utf-8').write(json.dumps({'build': build_id, 'api': API_LEVEL}))
+open(os.path.join(W, 'dist/worker.js'), 'w', encoding='utf-8').write(_prod)
 # テスト用：同じ中身に、AI の内部の関数を取り出す口を付けたもの（公開しない）
 open(os.path.join(W, 'dist/worker_test.js'), 'w', encoding='utf-8').write(code.replace('__AI_AUDIT_HOLD__', 'false') + '\nexport const __ai={aiLedger,aiLedgerFrom,aiMakeAdapter,aiNorm,aiRoles,aiFindEntities,aiCalc,aiCalcCheck,aiUsage,mediaGoneRetry,acctDelResume,gemTextForTest:gemText,aiCheckPlan,aiVerify,aiCompose,aiReserve,aiFinish,aiSettle,aiPurge,aiForgetUser,aiHmac,aiDay,aiMonth,aiResets,aiCfg,AI_ADAPTERS,AI_PROVIDERS,MockProvider,aiComposeB1,aiPublicTeams,aiFairPlay,aiFpNext,ladderInit,ladderSig,MDK,MVN,megaOf,isStone,aiRuleset,AI_RULESETS,OpenAIProvider,aiOpenAICall,aiRedact,aiConvLoad,aiConvSave,aiHalt,aiHalted,aiBreaker,aiProviderFor,aiB1Constraints,aiTeamStyles,aiReserveMore,aiCost,aiPrice,AI_LIMITS,AI_OPENAI_URL,AI_PROMPT_VERSION,AI_ENGINE_REV,AI_CALC_SPECIAL,AI_CALC_ABILITY_OK,byNo,mkMon,dmgRolls,koInfo,reviewedCritical,REVIEWED_ALWAYS_CRIT};\n')
 open(os.path.join(W, 'dist/ai_meta.json'), 'w', encoding='utf-8').write(json.dumps({'dataRevision': ledger['dataRevision'], 'engineRevision': engine_rev, 'records': len(ledger['recs']), 'entities': len(ledger['ents']), 'special': len(special), 'specialList': special}, ensure_ascii=False))
