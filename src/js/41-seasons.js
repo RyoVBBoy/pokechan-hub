@@ -9,8 +9,8 @@ function cleanSet(s,no){
   if(!s||typeof s!=='object')return undefined;
   const q=no!=null?byNo[+no]:null,ls=q&&typeof lsOf==='function'?lsOf(q):[];
   const abOk=k=>{if(!q||typeof ABD==='undefined'||!ABD[q.no])return true;if(ABD[q.no].some(([a])=>a===k))return true;
-    /* メガシンカの姿の番号で来たとき、その姿の特性はそのまま（姿の表示用）。元の姿の番号にメガシンカ後の特性は持たせない（G07・pcLegal と同じ） */
-    return !!(q.mega&&q.ab===k)};
+    /* メガシンカ後の特性は残す（上位パーティのまとめ szKinds がメガリザードンY のひでり等を見るため。pcLegal は、そのメガストーンを持つときは「メガシンカ前の特性が未決定」、持たないときは違反として扱う） */
+    return typeof MEGAP!=='undefined'&&MEGAP.some(m=>m.base===q.no&&m.ab===k)};
   const ab=s.ab&&ABN[s.ab.k]&&abOk(s.ab.k)?{n:ABN[s.ab.k],k:s.ab.k}:null,it=s.it&&ITEMN[s.it.k]?{n:ITEMN[s.it.k],k:s.it.k}:null;
   const mv=(Array.isArray(s.mv)?s.mv:[]).map(x=>x&&+x.id).filter((id,k,a)=>(id===182||MD[id]||MV[id])&&(!ls.length||ls.includes(id))&&a.indexOf(id)===k).slice(0,4).map(id=>({n:id===182?'まもる':mName(id),id}));
   const sp=Array.isArray(s.sp)&&s.sp.length===6?s.sp.map(v=>Math.max(0,Math.min(SP_CAP,Math.floor(+v||0)))):null;
@@ -31,6 +31,8 @@ async function useTeam(name,list){
   /* メガシンカの姿の番号（手で作った共有リンク #/share/10309 等）は、元の姿＋そのメガストーンに直して入れる（resolveForm、2026/11/20）。
      持ち物が別のときは直さない（姿を勝手に決めない。計算する画面が理由を出す） */
   team=list.filter(x=>byNo[x.no]).slice(0,6).map((x,k)=>{const q=byNo[x.no],s=cleanSet(x.set,x.no);let no=x.no,stone=null;
+    /* 同意をもらった「決まりに合わない項目を空にする」を、cleanSet が残すもの（ストーンなしのメガシンカ後の特性など）にもはっきり当てる */
+    if(s){const iss=pcLegal(x.no,x.set).issues.map(i=>i.k);if(iss.includes('ability'))s.ab=null;if(iss.includes('item')||iss.includes('stone'))s.it=null;if(iss.includes('sp'))s.sp=null;if(iss.includes('nature')){s.up=-1;s.dn=-1}}
     if(q.mega){const R=resolveForm(x.no,s&&s.it&&s.it.k);if(R.ok){no=R.base.no;stone=R.stone}}
     const o={no,sel:k<PICK()};
     if(s&&(s.sp||s.mv.length))o.set={...s,src:'copy'};

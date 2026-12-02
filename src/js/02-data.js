@@ -400,7 +400,10 @@ function pcLegal(no,set){
   }else out.missing.push('item');
   /* 特性：元の姿の特性（メガシンカ後の特性は持たせられない） */
   const abl=typeof ABD!=='undefined'&&ABD[base.no]?ABD[base.no].map(x=>x[0]):null;
-  if(ab){if(!abl)unknown=true;else if(!abl.includes(ab))bad('ability',(p.mega&&p.ab===ab?'メガシンカ後の特性は持たせられません':'この姿が持てない特性です')+'（'+((typeof ABN!=='undefined'&&ABN[ab])||ab)+'）')}
+  /* メガストーンを持つ元の姿に、そのメガシンカ後の特性が入っている（上位パーティの記録などでよくある）：違反ではなく「メガシンカ前の特性が未決定」 */
+  const megaAb=!p.mega&&it&&isStone(it)&&MEGA[it]&&MEGA[it][no]&&byNo[MEGA[it][no]]&&byNo[MEGA[it][no]].ab===ab;
+  if(ab&&megaAb)out.missing.push('ability-premega');
+  else if(ab){if(!abl)unknown=true;else if(!abl.includes(ab))bad('ability',(p.mega&&p.ab===ab?'メガシンカ後の特性は持たせられません':'この姿が持てない特性です')+'（'+((typeof ABN!=='undefined'&&ABN[ab])||ab)+'）')}
   else out.missing.push('ability');
   /* 技 */
   if(mv.some(x=>!Number.isInteger(x)||x<=0))bad('move','技の番号が正しくありません');

@@ -23,7 +23,7 @@ function legalLineHTML(no,set){
   if(L.status==='valid')return held;
   if(L.status==='invalid')return held+`<div class="imgs legal-bad" data-legal="invalid"><b>決まりに合わない</b> ${L.issues.map(i=>esc(i.m)).join('／')}</div>`;
   if(L.status==='unknown')return held+`<div class="imgs" data-legal="unknown"><b>未確認</b> 確かめる表がないため、決まりに合うか確かめていません。</div>`;
-  return held+`<div class="note" data-legal="incomplete" style="padding:4px 0">まだ決めていない項目：${L.missing.map(k=>({item:'持ち物',ability:'特性',moves:'技（4つ）',sp:'能力ポイント'})[k]||k).join('・')}</div>`;
+  return held+`<div class="note" data-legal="incomplete" style="padding:4px 0">まだ決めていない項目：${L.missing.map(k=>({item:'持ち物',ability:'特性','ability-premega':'メガシンカ前の特性（メガシンカ後の特性が入っています）',moves:'技（4つ）',sp:'能力ポイント'})[k]||k).join('・')}</div>`;
 }
 let TEAMS=(()=>{let o=null;try{o=JSON.parse(localStorage.getItem('pcteams')||'null')}catch(e){}
   if(!o||!Array.isArray(o.list)){let old=[];try{old=JSON.parse(localStorage.getItem('pcteam')||'[]')}catch(e){}o={cur:0,list:[{name:'',team:old}]}}

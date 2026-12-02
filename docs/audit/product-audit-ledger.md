@@ -245,3 +245,189 @@
 4. G09：PiP の状態表示・比較検索の残り。
 5. G02：アカウント削除の途中失敗・画像の整合。
 6. 実機（iPhone・Android）：通知・オフライン・拡大・ホーム画面から開いたときの表示。
+
+## 8. 今回の指示（2026/12/02 第2の指示書）のあとの状態と、元の指示書の追跡（実際に実行したことだけ）
+
+### 8.1 このあとに足したコミット（629e93c のあと）
+92445ce G04・1e5ccbf G02・308d50e G05・c3f8834 G10・23b34a7 G10・6d591cf G06/G10・b81d97c G01・258e12b G03・57b73f9 G03・076054a G08・10f4124 G07（戦術の文）・7fb5afe G07（合法性・画像・候補）・97b80be G07（計算の写し・手直し・命中）・9da33e6 G09（PiP・メガの比較）・7a0279d G02（振り返りの古い答え）。中身はそれぞれのコミットの説明に書いた。新しいテストは前の作りで落ちることを確かめた（G07 の計算の写しは、前の作りでは関数そのものが無いため最初で止まる）。
+
+### 8.2 IA-001〜IA-090（元の指示書の管理グループの対応。**IA ごとの原文の説明はこのセッションにないため、すべて「原文の説明：未入手（unresolved）」**。状態はそのグループの実装の状態で、IA ごとに中身を確かめたものではない）
+
+| IA | グループ | 決定の種類 | 実装の状態 | 根拠 |
+|---|---|---|---|---|
+| IA-001 | 監査の管理 | VERIFIED / NO CHANGE REQUIRED | completed | この台帳（§0〜§8） |
+| IA-002 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-003 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-004 | G03・A01/A03 | FIX REQUIRED | tested | dmint・d1real（Miniflare。本番 D1 ではない）・relations |
+| IA-005 | G03・A01/A03 | FIX REQUIRED | tested | dmint・d1real（Miniflare。本番 D1 ではない）・relations |
+| IA-006 | G10・B09 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-007 | G01・A01 と G03・A01/A03 | FIX REQUIRED | tested | tests/authz.mjs §8（316項目） |
+| IA-008 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-009 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-010 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-011 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-012 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-013 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-014 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-015 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-016 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-017 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-018 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-019 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-020 | G01・A01 | FIX REQUIRED | tested | tests/authz.mjs §8（316項目） |
+| IA-021 | G01・A01 | FIX REQUIRED | tested | tests/authz.mjs §8（316項目） |
+| IA-022 | G01・A01 | FIX REQUIRED | tested | tests/authz.mjs §8（316項目） |
+| IA-023 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-024 | G07・B04 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-025 | G07・B04 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-026 | G07・B03 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-027 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-028 | 後回し（指示書 §17：Tips の訂正・版の履歴） | POST-RELEASE / DEFERRED | pending | 原文の説明は未入手 |
+| IA-029 | G02・C03 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-030 | G01・A01 | FIX REQUIRED | tested | tests/authz.mjs §8（316項目） |
+| IA-031 | G01・A01 | FIX REQUIRED | tested | tests/authz.mjs §8（316項目） |
+| IA-032 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-033 | G04・A04 | FIX REQUIRED（実機の届き方は DEVICE） | tested（実機は未確認） | push.mjs 40・swpush・acctswitch |
+| IA-034 | G04・A04 | FIX REQUIRED（実機の届き方は DEVICE） | tested（実機は未確認） | push.mjs 40・swpush・acctswitch |
+| IA-035 | G04・A04 | FIX REQUIRED（実機の届き方は DEVICE） | tested（実機は未確認） | push.mjs 40・swpush・acctswitch |
+| IA-036 | G04・A04 | FIX REQUIRED（実機の届き方は DEVICE） | tested（実機は未確認） | push.mjs 40・swpush・acctswitch |
+| IA-037 | G02・A02 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-038 | G02・A02 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-039 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-040 | G07・B04 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-041 | G07・B04 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-042 | G07・B04 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-043 | G08・B06 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-044 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-045 | G09・C02 | FIX REQUIRED | tested | pipmeasure・pip-interval・pipstate・xssinput |
+| IA-046 | G03・A01/A03 と G06・A06 | FIX REQUIRED | tested | dmint・d1real（Miniflare。本番 D1 ではない）・relations |
+| IA-047 | G03・A01/A03 と G06・A06 | FIX REQUIRED | tested | dmint・d1real（Miniflare。本番 D1 ではない）・relations |
+| IA-048 | G04・A04 | FIX REQUIRED（実機の届き方は DEVICE） | tested（実機は未確認） | push.mjs 40・swpush・acctswitch |
+| IA-049 | G07・B05 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-050 | G07・B05 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-051 | G07・B03 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-052 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-053 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-054 | G09・C01（PiP） | FIX REQUIRED ＋ DEVICE VERIFICATION REQUIRED | tested（Chromium で実測）／iPhone の実機は blocked | pipmeasure（4/6/8/10秒を両方の方式で実測・競合・読めない動画）・WebKit 303885 は NEW |
+| IA-055 | G09・C01（PiP） | FIX REQUIRED ＋ DEVICE VERIFICATION REQUIRED | tested（Chromium で実測）／iPhone の実機は blocked | pipmeasure（4/6/8/10秒を両方の方式で実測・競合・読めない動画）・WebKit 303885 は NEW |
+| IA-056 | G09・C01（PiP） | FIX REQUIRED ＋ DEVICE VERIFICATION REQUIRED | tested（Chromium で実測）／iPhone の実機は blocked | pipmeasure（4/6/8/10秒を両方の方式で実測・競合・読めない動画）・WebKit 303885 は NEW |
+| IA-057 | G09・C02（姿ごとの戦術メモ） | POST-RELEASE / DEFERRED | pending（前のメモは変えない） | 指示書 §12 C |
+| IA-058 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-059 | G02・A02 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-060 | G08・B06 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-061 | IA-089 に統合（G08・B06） | — | — | 独立した指摘として数えない |
+| IA-062 | G07・B03 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-063 | G08・B07 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-064 | G08・B07 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-065 | 後回し（指示書 §17：対戦の記録の全件の表示・書き出し） | POST-RELEASE / DEFERRED | pending | 原文の説明は未入手 |
+| IA-066 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-067 | G05・A05 | DEVICE / ENVIRONMENT / CONTRACT VERIFICATION REQUIRED | implemented・tested（はじめは止める）／契約の確認は blocked | aiquota・worker・d1real |
+| IA-068 | G05・A05 | DEVICE / ENVIRONMENT / CONTRACT VERIFICATION REQUIRED | implemented・tested（はじめは止める）／契約の確認は blocked | aiquota・worker・d1real |
+| IA-069 | G05・A05 | DEVICE / ENVIRONMENT / CONTRACT VERIFICATION REQUIRED | implemented・tested（はじめは止める）／契約の確認は blocked | aiquota・worker・d1real |
+| IA-070 | G08・B06 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-071 | G08・B06 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-072 | G08・B06 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-073 | G09・C02 | FIX REQUIRED | tested | pipmeasure・pip-interval・pipstate・xssinput |
+| IA-074 | G02・B01 | FIX REQUIRED | tested | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| IA-075 | G06・A06 | FIX REQUIRED（運営者の設定） | tested／本番の設定は blocked | authz §9 |
+| IA-076 | G06・A06 | FIX REQUIRED（運営者の設定） | tested／本番の設定は blocked | authz §9 |
+| IA-077 | G06・A06 | FIX REQUIRED（運営者の設定） | tested／本番の設定は blocked | authz §9 |
+| IA-078 | G10・B08 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-079 | G10・B08 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-080 | G10・B08 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-081 | G10・B08 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-082 | G10・B08 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-083 | G10・B09 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-084 | G10・B09 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-085 | G10・B09 | FIX REQUIRED（試し公開は運営者の設定） | tested／試し公開は blocked | offline・deploy-order・consent・preview.yml |
+| IA-086 | G07・B02 | FIX REQUIRED | tested（ゲーム内での確かめは未実施） | stratcontent・importsave・attach・calcsnap・calc-cases・calc-ref |
+| IA-087 | G08・B06 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-088 | G08・B06 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-089 | G08・B06 | FIX REQUIRED | tested | usage・usageclient・replay・d1real |
+| IA-090 | 後回し（指示書 §17：さらに進んだ多ゲームの抽象化） | POST-RELEASE / DEFERRED | pending | 原文の説明は未入手 |
+
+### 8.3 T01〜T56
+
+| T | 条件 | 状態 | 根拠 |
+|---|---|---|---|
+| T01 | 非公開の画像は許可のない人に見せない | tested | authz §8 |
+| T02 | 許可されたフォロワーは見られる | tested | authz §8 |
+| T03 | フォローを外す・ブロック後は今の許可に従う | tested | authz（b81d97c） |
+| T04 | 共有のキャッシュが制限した画像を配らない | tested（CDN の実物は未確認） | authz（no-store・private） |
+| T05 | 見えない投稿にブックマークできない | tested | authz §8 |
+| T06 | 見えない投稿を通報できない | tested | authz §8 |
+| T07 | 受け取り設定の変更が既存の会話にも効く | tested | dmint |
+| T08 | 読み込み中の切りかえで混ざらない | tested | acctswitch 24（パーティ・お気に入り・メモ・プロフィール・振り返り・同じ人のログインし直し） |
+| T09 | 保存中の切りかえで別の人に書かない | tested | acctswitch・teamsave |
+| T10 | 遅れた答え・古い送り直しが新しいログインを変えない | tested | acctswitch |
+| T11 | 前のリクエストの承認で20人の上限が戻らない | tested | dmint |
+| T12 | 同時に送っても上限を超えない | tested（Miniflare） | dmint・d1real |
+| T13 | 途中で止まった送信と送り直しが整う | tested | dmint（db.batch の失敗を作る） |
+| T14 | ログアウト・切りかえ後に前の人の通知の中身を出さない | tested（実機は未確認） | swpush・acctswitch |
+| T15 | 通知を止められなかったのに成功と言わない | tested | acctswitch（pushOff 3通り） |
+| T16 | 一時的な失敗の送り直しに上限がある | tested | push.mjs（Retry-After・2回まで・届いた端末に重ねない） |
+| T17 | 登録し直しでほかの端末を外さない | tested | push.mjs（10台） |
+| T18 | メッセージの通知ははじめ中身なし・選んだ設定は残す | tested | push.mjs・swpush |
+| T19 | 同時の AI の依頼が枠を超えない | tested（にせの AI） | aiquota・d1real |
+| T20 | 失敗・時間切れでも費用の数に入る | tested | aiquota |
+| T21 | 予算の上限で止まる | tested | aiquota（1日・1か月） |
+| T22 | 止めた機能はどの入口からも AI を呼ばない | tested | aiquota・worker（切りかえなしで0回） |
+| T23 | 画像・動画の説明が実際の送り方と会社の条件に合う | partial（説明は実態に合わせた。会社の条件の確認は blocked） | consent・30-legal.js |
+| T24 | 管理者のすべての入口が同じ確認 | tested | authz §9 |
+| T25 | 期限切れ・取り消した管理者を断る | tested | authz §9（ADMIN_UIDS から外す・期限切れ） |
+| T26 | 大事な操作は本人確認のし直しと記録 | tested | authz §9（5分以内・admin_log） |
+| T27 | 通報されていない DM を管理者が見られない | tested | authz §9 |
+| T28 | 通報された DM の本文を開くと記録が残る | tested | authz §9・relations |
+| T29 | 保存・削除・取り込みの失敗で成功と言わず入力を残す | tested | storefail・importsave・memo |
+| T30 | 止まった投稿・画像・Tips・アカウントの操作が整う | tested | acctdel・media_gone の消し直し |
+| T31 | 直した戦術の文がゲームに合い、未確認を書く | partial（文は直してテスト。ゲーム内での確かめは未実施） | stratcontent |
+| T32 | すべての取り込みの道で同じ合法性の確かめ | tested | attach（サーバー9件）・importsave（取り込み・useTeam・編集）・型の例54件で違反0 |
+| T33 | 計算の手直しが更新・形式の切りかえで消えない | tested | calcsnap |
+| T34 | 新しい共有で計算の条件が全部戻る・前の版は足りないと書く | tested | calcsnap（送る→サーバー→開く→同じ結果） |
+| T35 | 連続技の分布・命中・倒せる確率・ダメージの幅の書き方 | tested | calcsnap（命中）・calc-cases・calc-ref 1526/1526 |
+| T36 | 別のパーティの画像が黙って混ざらない | tested | importsave（名前の食い違い→警告と確かめ） |
+| T37 | 複数の答えがあるのに1つに決まったと見せない | tested | importsave（指示書の例・同じ性格の中の幅・候補の選び直し） |
+| T38 | 形式ごとの集計・同時の重なりを1文で断る・形式の区別のない前のデータを残す | tested | usage・d1real |
+| T39 | 補正なしの性格を数える | tested | usage |
+| T40 | 失敗・一部の失敗を空のデータと区別・読み直し | tested | usageclient・topteams |
+| T41 | 6匹にいた相手と選出を分ける | tested | replay |
+| T42 | シングルとダブルを分ける | tested | replay・usage |
+| T43 | 法的な説明が実装と会社の条件に合う | partial（実装には合わせた。会社の条件は blocked） | consent |
+| T44 | CSS だけの更新・中断した更新でもオフラインで起動 | tested（Chromium） | offline 23 |
+| T45 | Pages と Worker が期待した版を出す | partial（確かめの手順は手元で4通り実行。本物の公開では未実行） | deploy-order・deploy.yml |
+| T46 | 中断した公開・戻しで新しいデータを壊さない | NOT YET VERIFIED（手順書のみ。試し公開は blocked） | release-runbook.md |
+| T47 | PiP の実際の間隔が4/6/8/10秒どおり | tested（Chromium で実測） | pipmeasure |
+| T48 | VideoEncoder と録画の両方で間隔どおり | tested（Chromium で実測。録画は約1.5%短い） | pipmeasure |
+| T49 | 作り直しの競合で最後の設定だけ残る | tested | pipmeasure |
+| T50 | 読めない・準備できていない動画を準備完了と言わない | tested | pipmeasure・pipstate |
+| T51 | iPhone の Safari・ホーム画面での対応を確かめるか正しく説明 | partial（説明と代わりの方法は出す。実機の確かめは blocked） | pipmeasure（端末の名乗りをまねる）・WebKit 303885 |
+| T52 | 特別な文字で部品が変わらない | tested | xssinput 17 |
+| T53 | 元の姿とメガを探して選べる | tested | xssinput（メガリザードンX・Y） |
+| T54 | 端末の時計のずれで古い変更が勝たない | tested | teamconflict ③ |
+| T55 | 同じアカウントの別々の保存が両方残る | tested | teamconflict ① |
+| T56 | オフラインからの再接続で新しいデータを黙って上書きしない | tested | teamconflict ④ |
+
+### 8.4 元の10のゲート（指示書 §19 のまま。§7.3 のグループごとの判定は残すが、こちらが正式）
+
+| ゲート | 判定 | 根拠・足りないもの |
+|---|---|---|
+| 1 非公開の情報・DM・画像の認可 | PASS（コードとテスト） | authz・dmint・relations・d1real（Miniflare）。本番の D1・実機は未確認 |
+| 2 育成・パーティ・メモの消失と混在の防止 | PASS（コードとテスト） | acctswitch・teamsave・teamconflict・storefail・acctdel |
+| 3 確認された計算・戦術の情報の誤りの訂正 | PASS（確認された誤り）／ゲーム内での確かめは NOT YET VERIFIED | stratcontent・calcsnap・calc-cases。木の実のタイミングは PR #32 と調整（今回は計算の部品を変えていない） |
+| 4 合法性の確かめが一貫している | PASS（コードとテスト） | pcLegal をサーバーの添付・取り込み・useTeam・編集で共通に。型の例54件で違反0 |
+| 5 SNS・DM のブロック・通報・乱用対策・メッセージ | PASS（コードとテスト） | authz・relations・dmint・d1real。複数アカウントでの乱用は限界として残る |
+| 6 外部 AI は契約上使えて安全に管理されている、または止めている | PASS（止めている側） | はじめは止める（EXT_AI_CONTRACT_OK ほか）。テストで本物の AI は0回。契約の確認そのものは BLOCKED |
+| 7 管理者の権限と通報の証拠の保護 | BLOCKED（運営者の設定） | コードとテストは済み。本番は共有の合言葉が有効なまま＝Firebase の2段階認証・ADMIN_UIDS・ADMIN_REQUIRE_PERSONAL=1・専用の MEDIA_SIGN_KEY が要る |
+| 8 スマホとパソコンの主な機能が動く | NOT YET VERIFIED（実機） | Chromium の 390px・1280px のテストは合格。iPhone・Android の実機の確かめは依頼主（iphone-acceptance.md） |
+| 9 公開の失敗から安全に戻せる | NOT YET VERIFIED | 手順書・公開の確かめ（deploy-order）はある。本物の公開・戻し・試し公開は未実行（試し公開は運営者の設定で BLOCKED） |
+| 10 最終のコードで既存と追加のテストが通る | （下の 8.4 に最終の SHA の CI の結果を書く） |  |
+
+### 8.5 まだのもの・調整すること
+- 木の実を連続技の途中で使うタイミング：PR #32 の担当。今回は計算の部品（bcalc・bhits）を変えていない。
+- 戦術の文のうちゲーム固有の未確認の決まり（うなぎのぼり・メガソーラー等）は画面で未確認と書いている。ゲーム内での確かめ表は未実施。
+- 姿ごとの戦術メモ（IA-057）・Tips の版の履歴（IA-028）・記録の書き出し（IA-065）・多ゲームの抽象化の続き（IA-090）・E2EE・引用リポストは後回し。
+- 運営者の設定：管理者の2段階認証と ADMIN_UIDS・ADMIN_REQUIRE_PERSONAL=1・専用の MEDIA_SIGN_KEY、AI の会社との契約の確認（確認までは止めたまま）、試し公開の D1・Worker・Pages（release-runbook.md の表）。
+- 実機：iPhone の Safari・ホーム画面（PiP・通知・オフライン）、Android。
+
+### 8.6 次にやること（再開用）
+1. 最終の SHA で CI の3本の結果を確かめ、8.4 のゲート10に書く。2. PR #33 の説明を今の状態にする。3. 運営者の設定・実機の確かめの結果が来たら、ゲート6〜9を見直す。

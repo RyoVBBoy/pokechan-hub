@@ -390,7 +390,7 @@ const reopen=async(pg,h)=>{await pg.evaluate(()=>{location.hash='#/tools'});awai
   await pg.waitForFunction(()=>!document.querySelector('#twc-b').disabled,null,{timeout:5000}).catch(()=>{});await pg.click('#twc-b');await pg.waitForTimeout(1200);
   ok(!pg.errs.length,'送った側の画面のエラーなし '+pg.errs.join(' / '));
   const rp=await page('ren');await rp.goto(URL0+'#/tl');await rp.waitForSelector('.tw .att-calc',{timeout:10000});
-  ok(await rp.$eval('.tw .att-calc',e=>e.textContent.includes('送った時点の計算')),'計算の札に「送った時点」と書く');
+  ok(await rp.$eval('.tw .att-calc',e=>e.textContent.includes('送った人の画面での計算')),'計算の札に「送った人の画面での計算」と書く（G07 で文言を変更：Game Kid/s が確かめた値ではないことも書く）');
   await rp.click('.tw .att-calc [data-attact="calc"]');await rp.waitForFunction(()=>location.hash==='#/calc',null,{timeout:8000});
   const got=await rp.evaluate(()=>({a:CS.a.no,d:CS.d.no,mv:CS.mv,src:CS.a.src,lab:calcSrcLabel(CS.a)}));
   ok(got.a===before.a&&got.d===before.d&&got.mv===before.mv&&got.src==='shared'&&got.lab.includes('共有された育成'),'受け取った人が開くと同じ2匹・同じ技で計算（出どころは「共有された育成」） '+JSON.stringify(got));
