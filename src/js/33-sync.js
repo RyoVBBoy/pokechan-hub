@@ -39,14 +39,16 @@ async function teamSync(force,retry=0){
   if(!PCF)return;
   if(SYNC.busy){if(force)SYNC.again=true;return}
   if(!force&&Date.now()-SYNC.at<20e3)return;
-  SYNC.busy=true;SYNC.again=false;let conflict=false;const started=Date.now();
+  SYNC.busy=true;SYNC.again=false;let conflict=false,stale=false;const started=Date.now();
   try{
     await twAuth();
     if(!AUTH.user){SYNC.state='off';return}
+    const g0=AUTH.gen;
     if(typeof memoPull==='function')memoPull();
     if(typeof favPull==='function')favPull();
     if(typeof relMigrate==='function')relMigrate();
     const j=await authFetch('/api/me/teams');
+    if(AUTH.gen!==g0)throw Object.assign(new Error('stale'),{stale:true});
     if(j.now>0)SYNC.skew=j.now-Date.now();
     const su=j.updated_at||0,lu=TEAMS.updated||0;
     const srv=j.teams&&Array.isArray(j.teams.list)?j.teams.list.map(s=>({name:String(s&&s.name||'').slice(0,20),team:cleanTeam(s&&s.team),at:Math.max(0,Math.floor(+(s&&s.at)||0))})):[];
@@ -54,14 +56,16 @@ async function teamSync(force,retry=0){
     if(m.cl)teamsApply(m.list,j.teams?Math.floor(+j.teams.cur):-1);else m.list.forEach((x,i)=>{TEAMS.list[i].at=x.at});
     if(m.cs&&(j.teams||m.list.some(s=>s.team.length))){
       const up=Math.max(teamNow(),su+1);
-      try{await authFetch('/api/me/teams',{teams:{cur:TEAMS.cur,list:m.list},updated_at:up});TEAMS.updated=Math.max(TEAMS.updated||0,up);try{localStorage.setItem('pcteams',JSON.stringify(TEAMS))}catch(e){}}
+      try{await authFetch('/api/me/teams',{teams:{cur:TEAMS.cur,list:m.list},updated_at:up,base:su});TEAMS.updated=Math.max(TEAMS.updated||0,up);try{localStorage.setItem('pcteams',JSON.stringify(TEAMS))}catch(e){}}
       catch(e){if(e.status===409)conflict=true;else throw e}
     }
     /* 同時に書いてサーバーに入らなかったときは「保存済み」にしない（読み直して合わせ直す。3回でだめなら失敗） */
     if(conflict)SYNC.state=retry<3?'retry':'err';else{SYNC.state='ok';SYNC.at=Date.now()}
-  }catch(e){SYNC.state='err'}
+  }catch(e){if(e&&e.stale){stale=true;SYNC.state=''}else SYNC.state='err'}
   finally{
     SYNC.busy=false;syncBadge();
+    /* 途中で別の人に切りかわった：前の人の分は何も入れず、今の人の分を最初から読む */
+    if(stale){setTimeout(()=>{if(typeof AUTH!=='undefined'&&AUTH.user)teamSync(true)},50);return}
     /* 同期が終わった合図（2026/11/12、育成の画面の「自動保存済み ✓」用）。started より後に変えた分は、この同期には入っていない */
     try{document.dispatchEvent(new CustomEvent('pcsync',{detail:{state:SYNC.state,started}}))}catch(e){}
     /* ほかの端末と同時に書いた・同期の途中でまた変えた：もう一度読み直して合わせる（3回まで） */

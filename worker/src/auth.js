@@ -213,9 +213,20 @@ async function userApi(req,env,db,path,body,now){
     if(!ok||!(at>0)||at>now+864e5)return J({error:'パーティの形が正しくありません。'},400);
     const txt=JSON.stringify({cur:Math.max(0,Math.min(2,+t.cur||0)),list:t.list.map(s=>({name:clean(s.name,20),team:s.team,at:Math.min(Date.now()+864e5,Math.max(0,Math.floor(+s.at||0)))}))});
     if(txt.length>30000)return J({error:'パーティのデータが大きすぎます。'},400);
-    const r=await db.prepare(`SELECT updated_at FROM user_data WHERE uid=?`).bind(me.uid).first();
-    if(r&&r.updated_at>at)return J({ok:false,newer:true,updated_at:r.updated_at},409);
-    await db.prepare(`INSERT INTO user_data(uid,teams,updated_at) VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET teams=excluded.teams,updated_at=excluded.updated_at`).bind(me.uid,txt,at).run();
+    /* 保存は「読んだときの版（base）のままのときだけ」1つの文で入れる（G02）。読んでから書くまでのあいだに別の端末が保存していたら、
+       ここで409にして、端末が読み直して枠ごとに合わせ直す（前は読む→書くの2段で、同時に来た2つが入れちがい、あとの方がもう一方を消していた）。
+       base がない前の版の端末は、前と同じ決まり（いまの時刻より古くなければ入れる）で、これも1つの文で比べる */
+    const hasBase=body.base!==undefined&&body.base!==null;const base=Math.max(0,Math.floor(+body.base||0));
+    let w;
+    if(hasBase)w=await db.prepare(`UPDATE user_data SET teams=?,updated_at=? WHERE uid=? AND COALESCE(updated_at,0)=?`).bind(txt,at,me.uid,base).run();
+    else w=await db.prepare(`UPDATE user_data SET teams=?,updated_at=? WHERE uid=? AND COALESCE(updated_at,0)<=?`).bind(txt,at,me.uid,at).run();
+    if(!(w.meta&&w.meta.changes)){
+      const ins=(!hasBase||base===0)?await db.prepare(`INSERT OR IGNORE INTO user_data(uid,teams,updated_at) VALUES(?,?,?)`).bind(me.uid,txt,at).run():null;
+      if(!(ins&&ins.meta&&ins.meta.changes)){
+        const r=await db.prepare(`SELECT updated_at FROM user_data WHERE uid=?`).bind(me.uid).first();
+        return J({ok:false,newer:true,updated_at:r?r.updated_at:0},409);
+      }
+    }
     return J({ok:true,updated_at:at});
   }
   /* プロフィールの写真（2026/11/03）：先に /api/media で送った画像の鍵を付ける。{remove:true} で外す。

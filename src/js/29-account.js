@@ -9,7 +9,8 @@ const AUTH_MOBILE=/iP(hone|ad|od)|Android/i.test(navigator.userAgent)||(navigato
 /* ログインの窓口をサイトの中に置けるアドレス（functions/__ が動く Cloudflare Pages。2026/11/09 独自ドメイン game-kids.app を追加） */
 const AUTH_HOSTS=['game-kids.app','www.game-kids.app','pokechan-hub.pages.dev'];
 const AUTH_SAMEORIGIN=AUTH_MOBILE&&AUTH_HOSTS.includes(location.hostname);
-const AUTH={fb:null,user:null,profile:undefined,ready:false,wait:null};
+/* gen＝ログインしている人が変わるたびに増える番号（G02）。通信の前後で変わっていたら、その答えは前の人のものとして捨てる */
+const AUTH={fb:null,user:null,profile:undefined,ready:false,wait:null,gen:0};
 async function fbLoad(){
   if(AUTH.fb)return AUTH.fb;
   if(!PCF)throw new Error('ログインは準備中です');
@@ -22,9 +23,11 @@ async function fbLoad(){
   const a=app.initializeApp(cfg);const auth=au.getAuth(a);auth.languageCode='ja';
   AUTH.redir=AUTH_SAMEORIGIN&&au.getRedirectResult?au.getRedirectResult(auth).catch(e=>{AUTH.redirectErr=e}):Promise.resolve();
   AUTH.fb={au,auth};
-  AUTH.wait=new Promise(res=>au.onAuthStateChanged(auth,u=>{const ch=(AUTH.user&&AUTH.user.uid)!==(u&&u.uid);AUTH.user=u;if(ch){AUTH.profile=u?undefined:null;refreshBrand();if(typeof aiAuthChanged==='function')aiAuthChanged(u&&u.uid)}if(u){if(ch)acOwner(u.uid);try{localStorage.setItem('pcin','1')}catch(e){}if(ch&&typeof teamSync==='function')setTimeout(()=>teamSync(true),0)}else if(ch){try{localStorage.removeItem('pcin')}catch(e){}}AUTH.ready=true;res();if(ch&&['account'].includes(keyOf(cur)))accountView()}));
+  AUTH.wait=new Promise(res=>au.onAuthStateChanged(auth,u=>{acAuthChanged(u);res()}));
   return AUTH.fb;
 }
+/* ログインしている人が変わった（起動・ログイン・ログアウト・別のアカウント）ときの処理。テストからも直接呼ぶ */
+function acAuthChanged(u){const ch=(AUTH.user&&AUTH.user.uid)!==(u&&u.uid);AUTH.user=u;if(ch){AUTH.gen++;AUTH.profile=u?undefined:null;refreshBrand();if(typeof aiAuthChanged==='function')aiAuthChanged(u&&u.uid)}if(u){if(ch)acOwner(u.uid);try{localStorage.setItem('pcin','1')}catch(e){}if(ch&&typeof teamSync==='function')setTimeout(()=>teamSync(true),0)}else if(ch){try{localStorage.removeItem('pcin')}catch(e){}}AUTH.ready=true;if(ch&&['account'].includes(keyOf(cur)))accountView()}
 /* この端末のパーティ・お気に入り・戦術メモがだれのものか（localStorage pcowner＝ログインした人の uid。2026/11/12）。
    前と違う人がログインしたら、前の人のデータを新しい人のアカウントに送らないよう、端末の分を消してからサーバーの分を読む。
    まだだれのものでもない（ログインする前に作った）データは、はじめてログインした人のものにする（前と同じ） */
@@ -48,10 +51,16 @@ function acForget(){
   try{localStorage.removeItem('pcowner');localStorage.removeItem('pcin')}catch(e){}
 }
 async function authFetch(path,body){
+  /* 呼んだ時点の人（user・gen）で最後まで通す。途中でログイン中の人が変わったら、答えは捨てる（stale）＝前の人のデータを今の人の画面・端末に入れない */
+  const g=AUTH.gen,u=AUTH.user;
+  const stale=()=>Object.assign(new Error('アカウントが切りかわりました'),{stale:true,status:0});
   const h={'Content-Type':'application/json'};
-  if(AUTH.user)h.Authorization='Bearer '+await AUTH.user.getIdToken();
+  if(u)h.Authorization='Bearer '+await u.getIdToken();
+  if(AUTH.gen!==g)throw stale();
   let r;try{r=await fetch(COMM_API+path,body?{method:'POST',headers:h,body:JSON.stringify(body)}:{headers:h})}catch(e){throw new Error('通信できませんでした。電波のよいところでもう一度試してください。')}
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'通信エラー'),{status:r.status});return j;
+  const j=await r.json().catch(()=>({}));
+  if(AUTH.gen!==g)throw stale();
+  if(!r.ok)throw Object.assign(new Error(j.error||'通信エラー'),{status:r.status});return j;
 }
 async function loadProfile(force){
   if(!AUTH.user){AUTH.profile=null;refreshBrand();return null}
