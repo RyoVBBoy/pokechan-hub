@@ -55,21 +55,30 @@ async function vapidAuth(db,endpoint){
 }
 /* その人の登録している端末すべてに送る。once（例 like:相手:投稿）があれば、同じ通知は24時間に1回だけ（いいねの付け外しで何度も届かないように） */
 async function pushTo(db,uid,msg,once){
+  let k=null,claimed=false;
   try{
     await pushInit(db);
-    if(once){const now=Date.now(),k=uid+'|'+once,r=await db.prepare(`SELECT at FROM push_sent WHERE k=?`).bind(k).first();
-      if(r&&r.at>now-864e5)return;
-      await db.prepare(`INSERT INTO push_sent(k,at) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET at=excluded.at`).bind(k,now).run();
+    /* 同じ通知を24時間に1回にする札は、1つの文で「取れた人だけが送る」形にする（前は読む→書くの2段で、同時に来た2つがどちらも送れた）。
+       どの端末にも届かなかったときは札を戻す（前は札を先に付けたまま、通信の失敗でも24時間届かなかった） */
+    if(once){const now=Date.now();k=uid+'|'+once;
+      const w=await db.prepare(`INSERT INTO push_sent(k,at) VALUES(?1,?2) ON CONFLICT(k) DO UPDATE SET at=?2 WHERE push_sent.at<=?3`).bind(k,now,now-864e5).run();
+      if(!(w.meta&&w.meta.changes))return;
+      claimed=true;
       if(Math.random()<.02)await db.prepare(`DELETE FROM push_sent WHERE at<?`).bind(now-864e5).run()}
     const subs=(await db.prepare(`SELECT endpoint,p256dh,auth FROM push_subs WHERE uid=? LIMIT 10`).bind(uid).all()).results;
+    let delivered=0;
     for(const s of subs){
       try{
         const body=await pushEncrypt(s.p256dh,s.auth,JSON.stringify(msg));
         const r=await fetch(s.endpoint,{method:'POST',headers:{'Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream',TTL:'86400',Urgency:'normal',Authorization:await vapidAuth(db,s.endpoint)},body});
-        if(r.status===404||r.status===410)await db.prepare(`DELETE FROM push_subs WHERE endpoint=?`).bind(s.endpoint).run();
+        if(r.status>=200&&r.status<300)delivered++;
+        else if(r.status===404||r.status===410)await db.prepare(`DELETE FROM push_subs WHERE endpoint=?`).bind(s.endpoint).run();
       }catch(e){}
     }
-  }catch(e){}
+    if(claimed&&!delivered){await db.prepare(`DELETE FROM push_sent WHERE k=?`).bind(k).run();claimed=false}
+  }catch(e){
+    if(claimed&&k){try{await db.prepare(`DELETE FROM push_sent WHERE k=?`).bind(k).run()}catch(e2){}}
+  }
 }
 async function pushApi(req,env,db,path,body,now){
   if(path==='/api/push/key'&&req.method==='GET')return J({key:(await vapidKeys(db)).pub});

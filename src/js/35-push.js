@@ -26,6 +26,12 @@ async function pushOff(){
   try{await s.unsubscribe()}catch(e){}
   PUSH.sub=null;toast('通知をオフにしました');
 }
+/* ログアウトの前に、この端末の宛先をいまの人から外す（G04）。外さないと、ログアウトしたあとも、その人宛ての通知
+   （メッセージの冒頭など）がこの端末に届き、次に使う人に見える。ブラウザ側の許可は残すので、次にログインした人は自動で登録し直される */
+async function pushDetach(){
+  const s=PUSH.sub;PUSH_SYNC='';if(!s||!AUTH.user)return true;
+  try{await authFetch('/api/me/push/delete',{endpoint:s.endpoint});return true}catch(e){return false}
+}
 /* この端末で通知がオンなら、ログインしている人の宛先としてサーバーに登録し直す（2026/11/11 依頼主：自分には届くのに友人には届かない）。
    前は「オンにする」を押したときだけ登録していたので、ほかのアカウントでオンにした端末・サーバー側で消えた宛先は、画面ではオンなのに届かなかった */
 let PUSH_SYNC='';

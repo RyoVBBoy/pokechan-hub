@@ -83,4 +83,23 @@ r=await call('/api/me/push/test',{method:'POST',tok:A,body:{}});expect('通知�
   k=sent.length;await call('/api/dm/send',{method:'POST',tok:B,body:{conv:r[1].conv,body:'ミュート中'}});
   const gs=sent.slice(k).map(dec).filter(x=>x&&String(x.body).includes('ミュート中'));expect('ミュートした人のメッセージは通知しない',gs.length===0,gs);
   await call('/api/me/relation',{method:'POST',tok:A,body:{handle:'bob',kind:'none'}})}
+/* G04：どの端末にも届かなかったときは「同じ通知は24時間に1回」の札を戻す（前は通信の失敗でも24時間届かなかった） */
+{const d0=Date.now;Date.now=()=>d0()+20000; /* 連続投稿の15秒の決まりを過ぎたことにする */
+  await call('/api/me/push',{method:'POST',tok:A,body:sub});
+  const before=sent.length;
+  const real=globalThis.fetch;let mode='fail';
+  globalThis.fetch=async(u,o)=>{if(String(u).startsWith('https://push.example.com/')&&mode==='fail'){sent.push({u,o,failed:true});return new Response('',{status:503})}return real(u,o)};
+  const r2=await call('/api/notes',{method:'POST',tok:A,body:{body:'再送の確認'}});const nid2=r2[1].id;
+  await call(`/api/notes/${nid2}/like`,{method:'POST',tok:B,body:{}});
+  expect('G04 送ろうとした（宛先が503で届かない）',sent.length===before+1&&sent[sent.length-1].failed,sent.length-before);
+  mode='ok';
+  await call(`/api/notes/${nid2}/like`,{method:'POST',tok:B,body:{on:false}});await call(`/api/notes/${nid2}/like`,{method:'POST',tok:B,body:{}});
+  expect('G04 届かなかった通知は、次のきっかけでもう一度送る（札を戻してある）',sent.length===before+2&&!sent[sent.length-1].failed,sent.length-before);
+  await call(`/api/notes/${nid2}/like`,{method:'POST',tok:B,body:{on:false}});await call(`/api/notes/${nid2}/like`,{method:'POST',tok:B,body:{}});
+  expect('G04 届いたあとは、同じ通知を24時間に1回にとどめる',sent.length===before+2,sent.length-before);
+  /* ログアウトの前に宛先を外す（pushDetach が呼ぶ API）：その人宛ての通知は、その端末に届かなくなる */
+  await call('/api/me/push/delete',{method:'POST',tok:A,body:{endpoint:sub.endpoint}});
+  const b2=sent.length;await call('/api/me/push/test',{method:'POST',tok:A,body:{}});
+  expect('G04 宛先を外すと、その人宛ての通知はその端末に届かない',sent.length===b2,sent.length-b2);
+  globalThis.fetch=real;Date.now=d0}
 console.log(bad?`push: NG（${bad}件）`:`push: OK（${n}項目）`);if(bad)process.exitCode=1;

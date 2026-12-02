@@ -70,6 +70,13 @@ await pg.evaluate(()=>{acAuthChanged(null);acForget()});
 await pg.evaluate(()=>window.__p);
 const mm=await pg.evaluate(()=>JSON.stringify(MEMO.mon));
 ok(!mm.includes('Bのメモ'),'ログアウト中の読み込み：メモが端末に残りました '+mm);
+/* ⑤ G04：ログアウトの前に、この端末の通知の宛先をいまの人から外す（外さないと、ログアウトしたあともその人宛ての通知が届く） */
+await pg.evaluate(()=>{acAuthChanged(__user('A'));__log.length=0;__delay=0;PUSH.sub={endpoint:'https://push.example.com/x'};PUSH.ready=true;
+  window.__order=[];AUTH.fb={au:{signOut:async()=>{__order.push('signOut');acAuthChanged(null)}},auth:{}};
+  const f0=window.fetch;window.fetch=async(u,o)=>{if(String(u).includes('/api/me/push/delete'))__order.push('detach');return f0(u,o)}});
+await pg.evaluate(()=>acSignOut());
+const ord=await pg.evaluate(()=>__order.join('>'));
+ok(ord==='detach>signOut','G04 ログアウトの前に宛先を外す（順番：'+ord+'）');
 ok(errs.length===0,'画面のエラー '+errs.join('|'));
 await b.close();
 console.log(ng?'acctswitch: NG':'acctswitch: OK（'+n+'項目）');process.exit(ng?1:0);

@@ -40,6 +40,7 @@ function acOwner(uid){
 async function acSignOut(){
   const ok=typeof userFlush==='function'?await userFlush():true;
   if(!ok&&!await askConfirm({title:'まだ保存できていない変更があります',text:'サーバーにつながりませんでした。このままログアウトすると、この端末で最後に変えたパーティ・お気に入り・戦術メモが消えることがあります。電波のよいところでもう一度お試しください。',ok:'ログアウトする'}))return false;
+  if(typeof pushDetach==='function')await Promise.race([pushDetach(),new Promise(r=>setTimeout(r,4000))]);
   const {au,auth}=AUTH.fb;await au.signOut(auth);
   acForget();
   return true;
