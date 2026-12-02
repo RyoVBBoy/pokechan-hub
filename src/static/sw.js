@@ -27,10 +27,19 @@ self.addEventListener('fetch',e=>{
   if(SW_SHELL.includes(rel)&&rel!==''&&rel!=='index.html'){
     e.respondWith(caches.open(SW_CACHE).then(x=>x.match(rel)).then(m=>m||fetch(r)));return}
 });
+/* 通知（G04・2026/12/02）：サーバーは受け取る人の印 o を入れる。この端末でいまログインしている人の印（ページが Cache Storage の
+   gk-push-owner に書く）と違う・ログアウト中なら、名前・本文・行き先を出さない一般の通知にする
+   （オフラインでログアウトした・ログアウトの前に届いて待っていた通知・別のタブでログアウトした、のどれでも同じ）。
+   印の記録がまだ無い（前の版のページだけを開いた端末）ときは、前と同じに出す */
+const SW_GENERIC={title:'Game Kid/s',body:'新しいお知らせがあります',url:'#/notif'};
+const swOwner=()=>caches.open('gk-push-owner').then(c=>c.match('/__gk_push_owner')).then(r=>r?r.json():null).catch(()=>null);
 self.addEventListener('push',e=>{
   let m={};try{m=e.data?e.data.json():{}}catch(_){m={body:e.data&&e.data.text()}}
-  const title=m.title||'Game Kid/s';
-  e.waitUntil(self.registration.showNotification(title,{body:m.body||'',icon:'icon-192.png',badge:'badge-96.png',tag:m.tag||undefined,renotify:!!m.tag,data:{url:m.url||'#/notif'}}));
+  e.waitUntil(swOwner().then(rec=>{
+    const mine=!m.o||!rec||(rec.o&&rec.o===m.o);
+    const v=mine?{title:m.title||'Game Kid/s',body:m.body||'',url:m.url||'#/notif',tag:m.tag}:{...SW_GENERIC,tag:'gk-generic'};
+    return self.registration.showNotification(v.title,{body:v.body,icon:'icon-192.png',badge:'badge-96.png',tag:v.tag||undefined,renotify:!!v.tag,data:{url:v.url}});
+  }));
 });
 self.addEventListener('notificationclick',e=>{
   e.notification.close();

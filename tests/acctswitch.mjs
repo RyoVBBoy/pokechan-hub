@@ -19,6 +19,7 @@ await pg.evaluate(()=>{
     const p=String(url).replace(/^.*?(\/api\/)/,'/api/');
     __log.push([uid,p,o&&o.method||'GET']);
     const d=__delay;if(d)await new Promise(r=>setTimeout(r,d));
+    if(p==='/api/push/unsub')return new Response(JSON.stringify({ok:true}),{status:200});
     if(!uid)return new Response(JSON.stringify({error:'login'}),{status:401});
     const s=__srv[uid];let out={};
     if(p==='/api/me/teams'){
@@ -77,6 +78,27 @@ await pg.evaluate(()=>{acAuthChanged(__user('A'));__log.length=0;__delay=0;PUSH.
 await pg.evaluate(()=>acSignOut());
 const ord=await pg.evaluate(()=>__order.join('>'));
 ok(ord==='detach>signOut','G04 ログアウトの前に宛先を外す（順番：'+ord+'）');
+/* ⑥ G04：通知をオフにする。外せなかったのに「オフにしました」と出さない／オフラインでのログアウトは、つながったら端末の鍵で外す */
+await pg.evaluate(()=>{acAuthChanged(__user('A'));window.__toasts=[];window.toast=t=>__toasts.push(t);localStorage.removeItem('pcpushunsub');
+  window.__mk=(unOk)=>({endpoint:'https://push.example.com/off1',toJSON:()=>({endpoint:'https://push.example.com/off1',keys:{auth:'AAAAAAAAAAAAAAAAAAAAAA',p256dh:'x'}}),unsubscribe:async()=>{if(unOk==='throw')throw new Error('x');return unOk}});
+  window.__srvDown=false;const f0=window.fetch;window.fetch=async(u,o)=>{if(__srvDown)throw new TypeError('Failed to fetch');return f0(u,o)}});
+let po=await pg.evaluate(async()=>{PUSH.sub=__mk(true);__srvDown=false;const r=await pushOff();return{r,t:__toasts.slice(-1)[0],sub:!!PUSH.sub,q:localStorage.getItem('pcpushunsub')}});
+ok(po.r===true&&po.t==='通知をオフにしました'&&!po.sub&&!po.q,'両方できたときだけ「オフにしました」 '+JSON.stringify(po));
+po=await pg.evaluate(async()=>{PUSH.sub=__mk(true);__srvDown=true;const r=await pushOff();return{r,t:__toasts.slice(-1)[0],sub:!!PUSH.sub,q:JSON.parse(localStorage.getItem('pcpushunsub')||'[]')}});
+ok(po.r===true&&/つながったときに消します/.test(po.t)&&po.q.length===1&&po.q[0].auth,'サーバーから外せなければ、そう知らせて端末の鍵を残す '+JSON.stringify(po));
+po=await pg.evaluate(async()=>{PUSH.sub=__mk('throw');__srvDown=true;const r=await pushOff();return{r,t:__toasts.slice(-1)[0],sub:!!PUSH.sub}});
+ok(po.r===false&&/できませんでした/.test(po.t)&&po.sub,'どちらもできなければ「できませんでした」で、オンのまま '+JSON.stringify(po));
+po=await pg.evaluate(async()=>{__srvDown=false;__log.length=0;acAuthChanged(null);await pushFlushPending();return{q:localStorage.getItem('pcpushunsub'),calls:__log.filter(l=>l[1]==='/api/push/unsub').length}});
+ok(!po.q&&po.calls>=1,'つながったら /api/push/unsub で外し、残りを消す '+JSON.stringify(po));
+/* オフラインのままログアウト：宛先の鍵を残し、ログアウトは止めない */
+po=await pg.evaluate(async()=>{acAuthChanged(__user('A'));PUSH.sub=__mk(true);__srvDown=true;window.__order=[];AUTH.fb={au:{signOut:async()=>{__order.push('signOut');acAuthChanged(null)}},auth:{}};
+  window.userFlush=async()=>true;await acSignOut();return{o:__order.join(),q:JSON.parse(localStorage.getItem('pcpushunsub')||'[]').length}});
+ok(po.o==='signOut'&&po.q===1,'オフラインでもログアウトでき、外す宛先を残す '+JSON.stringify(po));
+/* 同じ人がまた通知の登録をしたら、残した「外す」は取り消す（自分の宛先を消さない） */
+po=await pg.evaluate(async()=>{__srvDown=false;acAuthChanged(__user('A'));AUTH.profile={handle:'a'};PUSH_SYNC='';
+  Object.defineProperty(window,'Notification',{value:{permission:'granted'},configurable:true});pushResync();await new Promise(r=>setTimeout(r,300));return localStorage.getItem('pcpushunsub')});
+ok(!po,'登録し直したら、その宛先の「外す」は取り消す '+po);
+ok(await pg.evaluate(async()=>(await pushOwnerOf('pa')).length===16),'持ち主の印は16文字');
 ok(errs.length===0,'画面のエラー '+errs.join('|'));
 await b.close();
 console.log(ng?'acctswitch: NG':'acctswitch: OK（'+n+'項目）');process.exit(ng?1:0);

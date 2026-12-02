@@ -127,6 +127,8 @@ async function socialInit(db){
   try{await db.prepare(`ALTER TABLE users ADD COLUMN dm_receipts INTEGER DEFAULT 0`).run()}catch(e){}
   /* スマホの通知にメッセージの中身を出すか（2026/12/01）：はじめは 1（いままでどおり）。0 なら「メッセージが届きました」だけ */
   try{await db.prepare(`ALTER TABLE users ADD COLUMN push_preview INTEGER DEFAULT 1`).run()}catch(e){}
+  /* 通知に中身を出すかを本人が選んだか（G04・2026/12/02）。選んでいない人は、名前も本文も出さない一般の通知にする（前は全員出していた） */
+  try{await db.prepare(`ALTER TABLE users ADD COLUMN push_preview_set INTEGER DEFAULT 0`).run()}catch(e){}
   /* 投稿の二重防止（2026/12/01 監査）：サイトが1回の投稿ごとに作る番号。返事が届かずに送り直しても前の1件を返す */
   try{await db.prepare(`ALTER TABLE notes ADD COLUMN cid TEXT`).run()}catch(e){}
   await db.batch([

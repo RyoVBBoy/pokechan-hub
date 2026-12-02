@@ -72,7 +72,7 @@ function nameError(n){
 }
 const pubUser=u=>u&&{handle:u.handle,name:u.name,bio:u.bio||'',av:u.avatar||null,created_at:u.created_at,private:!!u.private};
 /* 本人にだけ返す項目（メッセージの設定） */
-const meUser=u=>u&&{...pubUser(u),dm_from:u.dm_from==='following'?'following':'all',dm_receipts:!!u.dm_receipts,push_preview:u.push_preview!==0};
+const meUser=u=>u&&{...pubUser(u),dm_from:u.dm_from==='following'?'following':'all',dm_receipts:!!u.dm_receipts,push_preview:u.push_preview_set===1&&u.push_preview!==0};
 /* user_data の1つの列を、読んで・合わせて・前と変わっていなければ書く（2026/12/01 監査：同時の保存で片方が消えないように）。
    merge(前の中身の文字列) → {txt} か {error}。ほかの保存とぶつかったら読み直して5回までやり直す */
 async function udMerge(db,uid,col,merge){

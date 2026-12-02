@@ -136,7 +136,7 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
   /* スマホの通知にメッセージの中身を出す {on} */
   if(path==='/api/me/pushpreview'&&req.method==='POST'){
     const on=body.on!==false;
-    await db.prepare(`UPDATE users SET push_preview=?,updated_at=? WHERE uid=?`).bind(on?1:0,now,uid).run();
+    await db.prepare(`UPDATE users SET push_preview=?,push_preview_set=1,updated_at=? WHERE uid=?`).bind(on?1:0,now,uid).run();
     return J({ok:true,push_preview:on});
   }
   /* メッセージを探す ?q=言葉&from=ID&since=ミリ秒&until=ミリ秒（自分が入っている会話だけ。ブロックの関係にある人のメッセージは出さない。新しい順30件） */
@@ -289,7 +289,7 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
       /* ブロック（どちら向きでも）・ミュートしている人には知らせない */
       if(await relBlocked(db,uid,o)||await relQuiet(db,o,uid))continue;
       /* 受け取る人が「通知に中身を出さない」にしていれば、名前と本文を出さない（ロック画面で見えるため） */
-      const pv=await db.prepare(`SELECT COALESCE(u.push_preview,1) AS p,COALESCE(m.ok,1) AS ok FROM users u LEFT JOIN dm_members m ON m.uid=u.uid AND m.conv_id=? WHERE u.uid=?`).bind(conv,o).first();
+      const pv=await db.prepare(`SELECT CASE WHEN COALESCE(u.push_preview_set,0)=1 AND COALESCE(u.push_preview,1)<>0 THEN 1 ELSE 0 END AS p,COALESCE(m.ok,1) AS ok FROM users u LEFT JOIN dm_members m ON m.uid=u.uid AND m.conv_id=? WHERE u.uid=?`).bind(conv,o).first();
       /* リクエスト（知らない人からの最初のメッセージ）は、名前も本文も出さない */
       if(pv&&pv.ok===0){await later(pushTo(db,o,{title:'メッセージのリクエストが届きました',body:'',url:'#/messages',tag:'dmreq'},'dmreq:'+conv));continue}
       if(pv&&pv.p===0){await later(pushTo(db,o,{title:'メッセージが届きました',body:'',url,tag:'dm-'+conv},'dm:'+conv+':'+Math.floor(now/6e5)));continue}
