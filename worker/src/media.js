@@ -102,8 +102,10 @@ async function mediaTokenUid(env,t,nowMs){
 async function mediaGet(req,env,key){
   if(!env.DB||!/^[0-9a-f]{32}$/.test(key))return new Response('見つかりません',{status:404,headers:CORS});
   const db=env.DB;await mediaInit(db);await socialInit(db);
-  const adminTok=req.headers.get('x-admin-token')||'';
-  const isAdmin=!!env.ADMIN_TOKEN&&String(env.ADMIN_TOKEN).length>=12&&adminTok.length===String(env.ADMIN_TOKEN).length&&await sha(adminTok)===await sha(String(env.ADMIN_TOKEN));
+  /* G06：管理者の確かめは、管理用の API と同じ関数（同じ総当たり止め・個人のログイン）を通る */
+  const A=await adminAuth(req,env,db,req.headers.get('cf-connecting-ip')||'0.0.0.0',Date.now(),'/m/');
+  const isAdmin=A.ok;
+  if(isAdmin)await admLog(db,A,Date.now(),'media_view',0,key.slice(0,8));
   /* 管理者は、投稿に付いていない画像（シーズンの結果の証拠のスクリーンショットなど）も見られる */
   const r=isAdmin?await db.prepare(`SELECT key,ctype,store,data,0 AS hidden,0 AS media_hidden,0 AS banned FROM media WHERE key=?`).bind(key).first()
     :await db.prepare(`SELECT m.key,m.ctype,m.store,m.data,n.hidden,n.media_hidden,u.banned,u.private AS priv,n.uid AS auid FROM media m JOIN notes n ON n.id=m.note_id JOIN users u ON u.uid=n.uid WHERE m.key=?`).bind(key).first()

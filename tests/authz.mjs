@@ -152,4 +152,47 @@ for(const [m,p,b] of [['POST','/api/notes',{body:'x'}],['POST','/api/dm/send',{t
   /* 管理者は、通報の見直しのために見られる（ふつうの利用者の認可とは別） */
   clock+=3e3;{const r=await w.fetch(new Request('https://x.dev/m/'+k1,{headers:{'x-admin-token':'admin-secret-123','cf-connecting-ip':'10.8.7.1'}}),env,{waitUntil(){}});await r.arrayBuffer();ok(r.status===200&&/no-store/.test(r.headers.get('cache-control')),'管理者の確認は別の道（no-store）')}
 }
+
+/* 9. G06：管理者の確かめ（個人のログイン・2段階認証・直近のログイン・取り消し・画像の道・通報された DM の本文） */
+{
+  const tokAdm=async(uid,{mfa=true,authAgo=5}={})=>{const h=enc({alg:'RS256',kid:'k1',typ:'JWT'}),nowS=Math.floor(clock/1000),p=enc({iss:'https://securetoken.google.com/'+PID,aud:PID,sub:uid,iat:nowS-10,exp:nowS+3600,auth_time:nowS-authAgo,email:uid+'@example.com',firebase:mfa?{sign_in_provider:'google.com',sign_in_second_factor:'totp'}:{sign_in_provider:'google.com'}});
+    return h+'.'+p+'.'+Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',kp.privateKey,new TextEncoder().encode(h+'.'+p))).toString('base64url')};
+  const rq=async(e,p,{method='GET',body,auth,admin,ip}={})=>{clock+=3e3;const h={'content-type':'application/json','cf-connecting-ip':ip||'10.9.'+((++ipN>>8)&255)+'.'+(ipN&255),origin:'null'};if(auth)h.authorization='Bearer '+auth;if(admin)h['x-admin-token']=admin;
+    const r=await w.fetch(new Request('https://x.dev'+p,{method,headers:h,body:body?JSON.stringify(body):undefined}),e,{waitUntil(){}});return[r.status,await r.json().catch(()=>({}))]};
+  const eP={...env,ADMIN_UIDS:'uAdm1'};
+  ok((await rq(eP,'/api/admin/reports',{auth:await tokAdm('uAdm1',{mfa:false})}))[0]===403,'T25 2段階認証なしの個人ログインは入れない');
+  ok((await rq(eP,'/api/admin/reports',{auth:await tokAdm('uNobody')}))[0]===401,'T24 ADMIN_UIDS にない人は入れない（2段階認証があっても）');
+  ok((await rq(eP,'/api/admin/reports',{auth:await tokAdm('uAdm1')}))[0]===200,'T24 個人のログイン＋2段階認証で入れる');
+  const old=await tokAdm('uAdm1',{authAgo:900});
+  ok((await rq(eP,'/api/admin/reports',{auth:old}))[0]===200,'見るだけなら、少し前のログインでもよい');
+  ok((await rq(eP,'/api/admin/dismiss',{method:'POST',auth:old,body:{kind:'note',id:999}}))[1].reauth===true,'T26 重い操作は直近5分以内のログインが要る（'+'reauth）');
+  ok((await rq(eP,'/api/admin/dismiss',{method:'POST',auth:await tokAdm('uAdm1'),body:{kind:'note',id:999}}))[0]===200,'T26 直近のログインなら通る');
+  const lg=await env.DB.prepare(`SELECT who,action FROM admin_log WHERE action='dismiss' ORDER BY id DESC LIMIT 1`).first();
+  ok(lg&&lg.who==='uid:uAdm1','T26 だれが操作したかが記録に残る（'+JSON.stringify(lg)+'）');
+  ok((await rq({...eP,ADMIN_UIDS:'uOther'},'/api/admin/reports',{auth:await tokAdm('uAdm1')}))[0]===401,'T25 ADMIN_UIDS から外すとすぐ使えなくなる（取り消し）');
+  const eR={...env,ADMIN_UIDS:'uAdm1',ADMIN_REQUIRE_PERSONAL:'1'};
+  ok((await rq(eR,'/api/admin/reports',{admin:'admin-secret-123'}))[0]===401,'T24 個人のログインを必須にすると、共有の合言葉は使えない');
+  ok((await rq(eR,'/api/admin/reports',{auth:await tokAdm('uAdm1')}))[0]===200,'T24 個人のログインは使える');
+  /* 画像の道も同じ決まり：総当たり止め・個人のログイン */
+  const kk=await(async()=>{clock+=3e3;const r=await w.fetch(new Request('https://x.dev/api/media?w=4&h=3',{method:'POST',headers:{'content-type':'application/octet-stream','cf-connecting-ip':'10.9.99.1',authorization:'Bearer '+TK.alice},body:new Uint8Array([0xFF,0xD8,0xFF,0xE0,...Array(300).fill(7)])}),env,{waitUntil(){}});return(await r.json()).key})();
+  const mget=async(e,{admin,auth,ip}={})=>{clock+=3e3;const h={'cf-connecting-ip':ip};if(admin)h['x-admin-token']=admin;if(auth)h.authorization='Bearer '+auth;const r=await w.fetch(new Request('https://x.dev/m/'+kk,{headers:h}),e,{waitUntil(){}});await r.arrayBuffer();return r.status};
+  ok(await mget(env,{admin:'admin-secret-123',ip:'10.99.0.1'})===200,'T24 画像：正しい合言葉で管理者は見られる');
+  for(let i=0;i<8;i++)await mget(env,{admin:'wrong-token-'+i+'xxxx',ip:'10.99.0.2'});
+  ok(await mget(env,{admin:'admin-secret-123',ip:'10.99.0.2'})!==200,'T24 画像の道にも総当たり止めが効く（まちがえ続けた接続元は止まる）');
+  ok(await mget(eR,{admin:'admin-secret-123',ip:'10.99.0.3'})!==200,'T24 個人のログイン必須のとき、画像の道も共有の合言葉では見られない');
+  ok(await mget(eR,{auth:await tokAdm('uAdm1'),ip:'10.99.0.4'})===200,'T24 画像：個人のログインなら見られる');
+  ok((await env.DB.prepare(`SELECT COUNT(*) AS c FROM admin_log WHERE action='media_view'`).first()).c>=2,'T26 管理者が画像を見たことが記録に残る');
+  /* 通報された DM の本文（T27・T28） */
+  for(const [id,h] of [['uZ1','zed1'],['uZ2','zed2']]){TK[h]=await tok(id);await raw('/api/me',{method:'POST',auth:TK[h],body:{handle:h,name:h,bio:'',agree:true}})}
+  const dm1=(await raw('/api/dm/send',{method:'POST',auth:TK.zed1,body:{to:'zed2',body:'ふつうのひみつ'}}))[1],dm2=(await raw('/api/dm/send',{method:'POST',auth:TK.zed1,body:{conv:dm1.conv,body:'通報されるメッセージ'}}))[1];
+  ok((await raw(`/api/dm/${dm1.conv}/msg/${dm2.msg.id}/report`,{method:'POST',auth:TK.zed2,body:{reason:'その他'}}))[0]===200,'zed2 が1件を通報');
+  const lst=await rq(env,'/api/admin/reports',{admin:'admin-secret-123',ip:'10.99.1.1'});
+  ok(!JSON.stringify(lst[1]).includes('通報されるメッセージ')&&!JSON.stringify(lst[1]).includes('ふつうのひみつ'),'T27 通報の一覧に、メッセージの本文は出ない');
+  ok((await rq(env,'/api/admin/reports/evidence?target='+dm1.msg.id,{admin:'admin-secret-123',ip:'10.99.1.1'}))[0]===404,'T27 通報されていないふつうのメッセージは、管理者でも読めない');
+  const evb=await rq(env,'/api/admin/reports/evidence?target='+dm2.msg.id,{admin:'admin-secret-123',ip:'10.99.1.1'});
+  ok(evb[0]===200&&evb[1].message.body==='通報されるメッセージ'&&!JSON.stringify(evb[1]).includes('ふつうのひみつ'),'T28 通報された1件だけ読める（ほかのメッセージは混ざらない）');
+  const el=await env.DB.prepare(`SELECT who,action,detail FROM admin_log WHERE action='dm_evidence' ORDER BY id DESC LIMIT 1`).first();
+  ok(el&&/^[0-9a-f]{16}$/.test(el.who)&&!String(el.detail).includes('通報')&&!String(el.detail).includes('ひみつ'),'T28 本文を開いた記録が残る（本文は記録しない）');
+  ok((await rq(env,'/api/admin/reports/evidence?target='+dm2.msg.id,{auth:TK.alice,ip:'10.99.1.2'}))[0]===401,'T28 ふつうの利用者は本文を読めない');
+}
 console.log(process.exitCode?'authz: NG':`authz: OK（${n}項目）`);

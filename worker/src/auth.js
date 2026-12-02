@@ -27,7 +27,7 @@ async function verifyIdToken(tok,env){
   const key=await crypto.subtle.importKey('jwk',{kty:k.kty,n:k.n,e:k.e,alg:'RS256',ext:true},{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
   const ok=await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,b64u(s),new TextEncoder().encode(h+'.'+p));
   if(!ok)return null;
-  return{uid:pl.sub,email:pl.email||null,emailVerified:!!pl.email_verified,provider:(pl.firebase&&pl.firebase.sign_in_provider)||''};
+  return{uid:pl.sub,email:pl.email||null,emailVerified:!!pl.email_verified,provider:(pl.firebase&&pl.firebase.sign_in_provider)||'',mfa:!!(pl.firebase&&pl.firebase.sign_in_second_factor),authTime:+pl.auth_time||0};
 }
 async function authOf(req,env){
   const a=req.headers.get('authorization')||'';const m=a.match(/^Bearer\s+(.+)$/i);
