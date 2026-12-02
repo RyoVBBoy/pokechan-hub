@@ -65,7 +65,7 @@ try {
       const result = bhits(dondozo, move, heatran, { r: 100, nHits: 2 });
       return result.hits.length === 2 && result.hits[0].dmg > result.hits[1].dmg &&
         result.state.stg.def === 4 &&
-        bhits({ ...dondozo, ab: 'mold-breaker' }, move, heatran, { r: 100 }).state.stg.def === 0;
+        bhits({ ...dondozo, ab: 'mold-breaker' }, move, heatran, { r: 100 }).state.stg.def === 2;
     })()]);
     const zangoose = setup(335, 'toxic-boost');
     const tackle = mvObj(33);

@@ -16,7 +16,7 @@
      lose     対応できない
    計算に入っていないもの（DG_NOTE）は、画面にそのまま書く。 */
 /* 対戦の進め方（バトルの画面）では入っているが、1対1のダメージ計算には入らない特性（場に出たとき・倒したとき・受けたときに能力が変わる） */
-const DG_SIMONLY=new Set(['intimidate','speed-boost','moxie','stamina','justified','defiant','competitive']);
+const DG_SIMONLY=new Set(['special-order','battle-bond','flash-fire','storm-drain','water-compaction','intimidate','speed-boost','moxie','stamina','justified','defiant','competitive']);
 /* Shared bcalc does not implement every damage-related ability/item. Keep diagnosis and selection warnings aligned with the calculator's explicit unsupported lists. */
 const dgCalcUnsupported=m=>{if(!m)return[];const out=[];
   if(m.ab&&((typeof CALC_UNIMPL!=='undefined'&&CALC_UNIMPL.includes(m.ab))||(typeof CALC_UNVERIFIED!=='undefined'&&CALC_UNVERIFIED[m.ab])||DG_SIMONLY.has(m.ab)))out.push(`特性「${ABN[m.ab]||m.ab}」`);

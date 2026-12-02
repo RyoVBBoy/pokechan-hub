@@ -629,7 +629,7 @@ function hitStep(a,mv,d,i,r,cr,o,st){
     if(st.item==='airballoon')ns.item=null;
     ns.hp=st.hp-dmg;
     if(ns.hp>0){
-      if(dmg>0&&d.ab==='water-compaction'&&a.ab!=='mold-breaker'&&hitType(a,m,d)==='みず')ns.stg={...ns.stg,def:Math.min(6,(ns.stg.def||0)+2)};
+      if(dmg>0&&d.ab==='water-compaction'&&hitType(a,m,d)==='みず')ns.stg={...ns.stg,def:Math.min(6,(ns.stg.def||0)+2)};
       if(d.ab==='stamina')ns.stg={...ns.stg,def:Math.min(6,(ns.stg.def||0)+1)};
       if(d.ab==='weak-armor'&&m.cls===0)ns.stg={...ns.stg,def:Math.max(-6,(ns.stg.def||0)-1),spe:Math.min(6,(ns.stg.spe||0)+2)};
     }else ns.dead=true;
@@ -1139,7 +1139,7 @@ const nuOffK=mv=>mv.id===776?'def':mv.cls===0?'atk':'spa';
 function nextUseCould(a,mv,d){const k=mkey(mv),ok=nuOffK(mv);
   if(MB_REP.has(k)||(mv.e&&mv.e.s&&mv.e.s.some(([st,n,c])=>c>=100&&st===ok)))return true;
   if(a.item==='normalgem'&&hitType(a,mv,d)==='ノーマル')return true;
-  if(mv.cls===0&&d.ab==='water-compaction'&&a.ab!=='mold-breaker'&&hitType(a,mv,d)==='みず')return true;
+  if(mv.cls===0&&d.ab==='water-compaction'&&hitType(a,mv,d)==='みず')return true;
   if((d.ab==='stamina'||d.ab==='weak-armor')&&mv.cls===0&&mv.id!==776)return true;
   if(d.disg)return true;
   if(d.item&&RES_BERRY[d.item]&&(RES_BERRY[d.item]===hitType(a,mv,d)))return true;
@@ -1282,7 +1282,7 @@ function runTurn(){
         if(t.hp===t.max&&dm>=t.hp){if(t.ab==='sturdy'&&b.ab!=='mold-breaker'){dm=t.hp-1;log(`${bn(t)}は がんじょうで もちこたえた！`)}else if(t.item==='focussash'){dm=t.hp-1;t.item=null;log(`${bn(t)}は きあいのタスキで もちこたえた！`)}}
         const real=Math.min(dm,t.hp);t.hp-=real;tot+=real;n++;
         B.hit.push(t);
-        if(real>0&&t.hp&&t.ab==='water-compaction'&&b.ab!=='mold-breaker'&&hitType(b,mv,t)==='みず')chg(t,'def',2,log,'みずがため');
+        if(real>0&&t.hp&&t.ab==='water-compaction'&&hitType(b,mv,t)==='みず')chg(t,'def',2,log,'みずがため');
         if(t.ab==='stamina')chg(t,'def',1,log,'じきゅうりょく');
         if(t.ab==='justified'&&hitType(b,mv)==='あく')chg(t,'atk',1,log,'せいぎのこころ');
         if(!t.hp)t.fainted=true;
