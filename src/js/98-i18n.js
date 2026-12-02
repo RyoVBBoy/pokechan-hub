@@ -6,6 +6,8 @@
 const TYPE_EN=LANG==='en'?NAMES.en.t:{};
 const tName=t=>TYPE_EN[t]||t;
 if(LANG==='en'){
+  /* 02-names.js（PokeAPI から自動で作る表）に無い名前を足す（2026/12/02 データの総点検で見つかった。表は手で直さない決まりなので、ここで足す） */
+  NAMES.en.i.roseliberry=NAMES.en.i.roseliberry||'Roseli Berry';
   const N=NAMES.en;
   P.forEach(p=>{p.ja=p.n;p.n=N.p[p.no]||p.n});
   MEGAP.forEach(p=>{if(!p.ja){p.ja=p.n;p.n=N.p[p.no]||p.n}});

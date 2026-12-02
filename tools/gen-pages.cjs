@@ -5,7 +5,8 @@ if(!SITE_URL){console.error('SITE_URL を指定してください（例：SITE_U
 
 // 検索エンジン向けの静的ページ（ポケモン別・タイプ別・一覧）を dist/ に作る
 // 使い方: node tools/build.mjs のあとで node tools/gen-pages.cjs（SITE_URL を環境変数で指定）
-const ROOT=path.resolve(__dirname,'..');
+/* GEN_ROOT：dist のある場所を変える（テストで写しに作るため）。GEN_OFFLINE=1：集計を読まない（テストを外のサイトに頼らせない）。どちらも本番の公開では使わない */
+const ROOT=process.env.GEN_ROOT?path.resolve(process.env.GEN_ROOT):path.resolve(__dirname,'..');
 const OUT=path.join(ROOT,'dist');
 const SRC=path.join(OUT,'index.html');
 const SITE='Game Kid/s';
@@ -136,7 +137,7 @@ ${mvIds.length?`<div class="sec"><h2>よく使う技</h2></div><div class="pills
   return out;
  },TSLUG);
  /* 強いポケモンランキング（51-tier.js）：ランクバトルの集計を読めればそれを使う（読めなければ計算だけ） */
- await pg.unroute(/championsbattledata|googleapis|gstatic/);await pg.route(/googleapis|gstatic/,r=>r.abort());
+ if(!process.env.GEN_OFFLINE){await pg.unroute(/championsbattledata|googleapis|gstatic/);await pg.route(/googleapis|gstatic/,r=>r.abort())}
  const TIER=await pg.evaluate(async()=>{try{await Promise.race([metaLoad(),new Promise(r=>setTimeout(r,90000))])}catch(e){}
    const T=tierCompute(),R='__ROOT__';
    const json={at:T.at,live:T.live,fmt:T.fmt,rows:T.rows.map(r=>({no:r.p.no,name:formInfo(r.p).base+(formInfo(r.p).tag?'（'+formInfo(r.p).tag+'）':''),tier:r.tier,u:r.u}))};
