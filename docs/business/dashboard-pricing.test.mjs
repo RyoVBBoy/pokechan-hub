@@ -17,6 +17,18 @@ try{
     const page=await browser.newPage({viewport:{width,height:900}});
     try{
       await page.goto('http://127.0.0.1:'+server.address().port+'/dashboard-preview.html');
+      // Manual aggregate input must reject non-objects and malformed JSON without stale rows.
+      for(const invalid of ['null','[]','42','true','"text"','{']){
+        await page.click('#sample');
+        await page.click('#run');
+        assert.ok(await page.locator('#rows tr').count()>0);
+        await page.locator('#data').fill(invalid);
+        await page.click('#run');
+        assert.equal(await page.locator('#rows tr').count(),0);
+        assert.equal(await page.locator('#reject').textContent(),'');
+        assert.equal(await page.locator('#source').textContent(),'未集計');
+        assert.match(await page.locator('#error').textContent(),/集計できません/);
+      }
       const rows=page.locator('#sensitivity tr');
       const fmt=n=>n===null?'未確認':n.toLocaleString('ja-JP');
       await page.locator('#members').fill('2500');
