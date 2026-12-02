@@ -73,6 +73,14 @@ try{
       await page.locator('#ai').fill('60');
       await page.click('#calc');
       assert.equal(await aiRows.count(),aiExpected.length);
+      // A custom AI cost must appear exactly once, in ascending order, in the actual UI.
+      await page.locator('#ai').fill('75');
+      assert.equal(await aiRows.count(),0);
+      await page.click('#calc');
+      assert.deepEqual(await aiRows.locator('td:first-child').allTextContents(),['0円','30円','60円','75円','120円','240円']);
+      await page.locator('#ai').fill('60');
+      await page.click('#calc');
+      assert.deepEqual(await aiRows.locator('td:first-child').allTextContents(),['0円','30円','60円','120円','240円']);
       const ceilingText=n=>n===null?'算出不可（会員数・収益条件を確認）':fmt(n)+'円/月';
       const profit=await page.locator('#profit').textContent();
       assert.ok(profit.includes('損益分岐の会員1人あたりAI原価上限：'+ceilingText(aiCostCeiling(opts,0))));
