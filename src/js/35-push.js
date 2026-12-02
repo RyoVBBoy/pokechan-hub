@@ -77,4 +77,6 @@ function offlineBar(){
   document.documentElement.classList.add('is-off');
 }
 addEventListener('online',offlineBar);addEventListener('offline',offlineBar);
+/* つながり直したら、オフラインのあいだの変更（パーティ・お気に入り・戦術メモ）をすぐ合わせる（2026/12/02 監査。前は次の同期まで待った） */
+addEventListener('online',()=>{if(typeof teamSync==='function'&&typeof AUTH!=='undefined'&&AUTH.user)teamSync(true)});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',offlineBar);else offlineBar();

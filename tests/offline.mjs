@@ -9,7 +9,8 @@ let n=0;const ok=(c,m)=>{n++;if(!c){console.error('NG',m);process.exitCode=1}};
 /* dist を写した場所から配る（あとで sw.js を書きかえて新しい版をまねるため） */
 const DIR=fs.mkdtempSync('/tmp/gk-offline-');fs.cpSync(path.join(ROOT,'dist'),DIR,{recursive:true});
 const TYPES={'.html':'text/html','.js':'text/javascript','.css':'text/css','.png':'image/png','.webp':'image/webp','.json':'application/json','.webmanifest':'application/manifest+json'};
-const RQ=[];const srv=http.createServer((q,r)=>{RQ.push(new URL(q.url,'http://x').pathname);let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p==='/')p='/index.html';
+/* DOWN：配り手が落ちた（接続を切る）。Playwright の setOffline は Service Worker の通信には効かないので、本当に届かない状態はこちらで作る */
+let DOWN=false;const RQ=[];const srv=http.createServer((q,r)=>{if(DOWN){q.socket.destroy();return}RQ.push(new URL(q.url,'http://x').pathname);let p=decodeURIComponent(new URL(q.url,'http://x').pathname);if(p==='/')p='/index.html';
   if(p.startsWith('/api/')){r.writeHead(200,{'Content-Type':'application/json'});r.end(JSON.stringify({notes:[],next:null}));return}
   const f=path.join(DIR,p);if(!f.startsWith(DIR)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);r.end();return}
   /* 1回ごとに接続を閉じる（テストの配り手が接続を持ったままにして、新しい版の読み込みが止まることがあったため） */
@@ -47,6 +48,27 @@ const r=await pg.evaluate(async()=>{try{await authFetch('/api/notes',{body:'オ�
 ok(r!=='sent'&&/通信できませんでした/.test(r),'オフラインの送信は失敗として扱う '+r);
 await ctx.setOffline(false);await pg.evaluate(()=>dispatchEvent(new Event('online')));
 ok(await pg.evaluate(()=>!document.getElementById('offline-bar')),'つながったら知らせを消す');
+ok(await pg.evaluate(()=>{let n=0;const t0=teamSync,a0=AUTH.user;window.teamSync=()=>{n++};AUTH.user={uid:'x'};dispatchEvent(new Event('online'));window.teamSync=t0;AUTH.user=a0;return n===1}),'つながり直したら同期する（ログイン中）');
+/* 2026/12/02 再点検：(1) 新しい版のページ（index.html）が届いても、まだ古い Service Worker なら古い版の保存に入れない */
+{const html=fs.readFileSync(path.join(DIR,'index.html'),'utf8'),js=html.match(/assets\/app\.[0-9a-f]+\.js/)[0];
+  fs.copyFileSync(path.join(DIR,js),path.join(DIR,'assets/app.ffffffffff.js'));fs.writeFileSync(path.join(DIR,'index.html'),html.replace(js,'assets/app.ffffffffff.js'));
+  await pg.reload();await pg.waitForFunction(()=>document.querySelector('#view')&&document.querySelector('#view').children.length>0,null,{timeout:15000});
+  const cached=await pg.evaluate(async()=>{const ks=await caches.keys();const c=await caches.open(ks[0]);const m=await c.match('index.html');return m?m.text():''});
+  ok(cached.includes(js)&&!cached.includes('app.ffffffffff.js'),'新しい版のページを古い版の保存に入れない');
+  DOWN=true;await ctx.setOffline(true);const p2=await ctx.newPage();const e2=[];p2.on('pageerror',e=>e2.push(e.message));p2.on('console',m=>e2.push('C:'+m.text().slice(0,150)));await p2.goto(BASE+'#/dex').catch(()=>{});
+  ok(await p2.waitForSelector('#dl .row',{timeout:15000}).then(()=>true).catch(()=>false),'新しいタブで、通信なしで最初から開ける（保存した版で）');
+  await p2.close();DOWN=false;await ctx.setOffline(false);
+  fs.writeFileSync(path.join(DIR,'index.html'),html);fs.unlinkSync(path.join(DIR,'assets/app.ffffffffff.js'))}
+/* (2) 新しい版の入れかえが途中で失敗したら（部品の1つが読めない）、古い版をそのまま使い、古い保存を消さない */
+{const sw=fs.readFileSync(path.join(DIR,'sw.js'),'utf8'),v1=sw.match(/const SW_VER='([^']+)'/)[1];
+  fs.writeFileSync(path.join(DIR,'sw.js'),sw.replace(`const SW_VER='${v1}'`,`const SW_VER='${v1}y3'`).replace('"logo.png"','"no-such-file.png"'));
+  await pg.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();try{await r.update()}catch(e){}});
+  for(let t=0;t<12;t++){await new Promise(r=>setTimeout(r,500))}
+  const ks=await pg.evaluate(()=>caches.keys());
+  ok(ks.length===1&&ks[0]===`gk-shell-${v1}`,'入れかえに失敗しても古い版の保存が残り、作りかけの保存は消す '+JSON.stringify(ks));
+  DOWN=true;await ctx.setOffline(true);await pg.reload();
+  ok(await pg.waitForFunction(()=>document.querySelector('#view')&&document.querySelector('#view').children.length>0,null,{timeout:15000}).then(()=>true).catch(()=>false),'入れかえに失敗したあとも、通信なしで開ける');
+  DOWN=false;await ctx.setOffline(false)}
 ok(!errs.length,'エラーなし '+errs.join(' / '));
 await b.close();srv.close();fs.rmSync(DIR,{recursive:true,force:true});
 console.log(process.exitCode?'offline: NG':`offline: OK（${n}項目）`);
