@@ -3,7 +3,6 @@ const MVS={cat:'all',type:'',q:'',sort:'type',tab4:null};
 const FLN={c:'接触',p:'パンチ',b:'かみつき',l:'波動',s:'切る',o:'音',w:'風',x:'弾',d:'おどり'};
 function movesPanel(p){
   const el=document.getElementById('mvpanel');if(!el)return;
-  MVS.tab4=p.no;
   /* メガシンカの姿は、元の姿の覚える技・使用率を使う。特性はメガシンカ後の1つ */
   const bn=learnBase(p).no;/* 2026/11/24：覚える技の元は learnBase だけ（メガ→元の姿。地方・姿違いはその姿のまま） */
   const ls=LSD[bn]?LSD[bn][1]:[];
@@ -26,11 +25,11 @@ function movesPanel(p){
     </div>`).join(''):'<p class="empty">条件に合う技がありません。</p>';
     document.getElementById('mv-n').textContent=`${list.length}件`;
   };
-  el.innerHTML=`<div class="sec"><h2>特性</h2></div>
+  el.innerHTML=`<div class="sec"><h2 id="dp-abilities" tabindex="-1">特性</h2></div>
   ${abl.map(([k,h])=>`<div class="abr"><b>${ABN[k]||k}</b>${h?'<span class="atag">隠れ特性</span>':''}${abUse[k]!=null?`<span class="mvu">採用 ${abUse[k]}%</span>`:''}${ABDS[k]?`<div class="abr-d">${esc(ABDS[k])}</div>`:''}</div>`).join('')||'<p class="empty">データがありません。</p>'}
   ${megasOf(p.no).map(m=>`<div class="abr"><b>${ABN[m.ab]||m.ab}</b><span class="atag">${m.n}</span>${ABDS[m.ab]?`<div class="abr-d">${esc(ABDS[m.ab])}</div>`:''}</div>`).join('')}
   <p class="note" style="color:var(--mute)">特性の説明は当サイトがまとめたものです。ダメージ計算で扱っている特性は、計算の画面で「※計算外」が付かないものです。</p>
-  <div class="sec"><h2>覚える技</h2><span style="font-size:12px;color:var(--dim)" id="mv-n"></span></div>
+  <div class="sec"><h2 id="dp-learnset" tabindex="-1">覚える技</h2><span style="font-size:12px;color:var(--dim)" id="mv-n"></span></div>
   <p class="note" style="padding-top:0">チャンピオンズで覚えられる技の全${rows.length}種類です（物理${cnt[0]}・特殊${cnt[1]}・変化${cnt[2]}）。${use.length?'「採用」はランクマッチの集計での採用率です。':''}効果の説明はデータをもとに当サイトがまとめたものです。</p>
   <div class="pills" style="padding:0 16px 8px;flex-wrap:wrap">${[['all','すべて'],['0','物理'],['1','特殊'],['2','変化']].map(([k,n])=>`<button class="pill" data-mc="${k}" aria-pressed="${MVS.cat===k}">${n} ${cnt[k]}</button>`).join('')}</div>
   <div class="natr"><select class="sel" id="mv-type"><option value="">すべてのタイプ</option>${T.map(t=>`<option${MVS.type===t?' selected':''}>${t}</option>`).join('')}</select>

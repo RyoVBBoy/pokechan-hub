@@ -12,8 +12,6 @@ function statPaint(root,s,ss,rank,mi){
   /* 上の「合計種族値」「最速 素早さ」も数える */
   const pb=document.querySelectorAll('#view .prof b');if(pb[0])pb[0].textContent=Math.round(s.reduce((a,c)=>a+c,0));if(pb[1])pb[1].textContent=maxSpe({s:s.map(Math.round)});
   const poly=root.querySelector('.radarbox svg polygon[fill^="url"]');if(poly)poly.setAttribute('points',radarPts(ss||s));
-  /* ページの上の小さな図形も同じ形に */
-  const art=document.querySelector('#artslot svg polygon[fill^="url"]');if(art)art.setAttribute('points',radarPts(ss||s,39));
   root.querySelectorAll('.radarbox .rg-v').forEach((t,k)=>{t.textContent=Math.round(s[AXO[k]])});
   root.querySelectorAll('.stat').forEach((row,i)=>{if(i>5)return;const b=row.querySelector('b'),bar=row.querySelector('.bar'),w=row.querySelector('.bar i'),sm=row.querySelector('small');
     if(b)b.textContent=Math.round(s[i]);if(w)w.style.width=Math.min(100,s[i]/200*100)+'%';if(rank&&sm)sm.textContent=rank[i]+'位';if(mi!=null&&bar)bar.classList.toggle('top',i===mi)});

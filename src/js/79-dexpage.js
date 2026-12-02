@@ -10,14 +10,17 @@ const dpTyA=a=>a.map(t=>chip(t)).join('');
 
 /* Evidence-first overview: only measured values, legal ability/move choices and explicit conditions.
    No invented overall strength scores. The deeper tabs retain their existing calculations. */
-function dpEvidenceHTML(p){
+function dpEvidenceHTML(p,g){
   const abs=(p.base&&p.ab?[[p.ab,0]]:ABD[p.no]||(p.ab?[[p.ab,0]]:[])).map(a=>a[0]);
-  const ids=(LSD[p.no]||LSD[p.base]||[0,[]])[1]||[];
+  const ids=LSD[learnBase(p).no]?.[1]||[];
   const facts={
     'huge-power':'攻撃の実数値が2倍になる。物理技で活かせる。',
     'pure-power':'攻撃の実数値が2倍になる。物理技で活かせる。',
     'water-bubble':'みず技の火力を強化し、ほのお技の被ダメージを半減する。',
     'fur-coat':'物理技に対する耐久を高める。',
+    'levitate':'通常はじめん技を無効にする。特性を無視する効果などには注意。',
+    'sand-force':'すなあらし中、いわ・じめん・はがね技の威力が上がる。',
+    'rough-skin':'接触技を受けると、攻撃した相手のHPを削る。',
     'magic-bounce':'対象となる相手の変化技を跳ね返す。',
     'zero-to-hero':'一度交代して戻るとマイティフォルムで戦える。',
     'stance-change':'攻撃時と防御時の姿で能力が異なる。',
@@ -82,38 +85,169 @@ function dpEvidenceHTML(p){
   if(abs.includes('inner-focus')) strengths.push(['ひるみ・いかくに対処','せいしんりょく選択時。']);
   if(hasMove(366)) strengths.push(['味方側の素早さを強化','おいかぜ採用時。']);
 
-  const topStat=p.s.reduce((best,v,i)=>v>p.s[best]?i:best,0);
-  const pilotHeadline=p.no===149&&abs.includes('multiscale')&&dragonDance&&hasMove(245)?'マルチスケイルで行動機会を作り、りゅうのまいで攻撃と素早さを強化する型や、しんそくで先制する戦い方が選べる。':p.no===184&&hit.length&&hasMove(187)&&hasMove(453)?'ちからもちの物理火力を活かし、はらだいこで攻撃を強化してアクアジェットで先制する型が選べる。':'';
-  const headline=pilotHeadline|| (hit.length?'特性'+ABN[hit[0]]+'を選ぶと物理火力を伸ばせる。':special.length?ABN[special[0]]+'：'+facts[special[0]]:'最も高い種族値は'+statNames[topStat]+'（'+p.s[topStat]+'）。特性や習得技と合わせて戦い方を考えられる。');
-  return {strengths,headline:esc(headline),html:chart+(moveEvidence?'<section class="dp-sec"><h3 class="dp-st">技による性能の変化</h3>'+moveEvidence+'</section>':'')+(extra?'<section class="dp-sec"><h3 class="dp-st">条件による性能の変化</h3>'+extra+'</section>':'')+(abRows?'<section class="dp-sec"><h3 class="dp-st">特性で変わる戦い方</h3><div class="dp-list">'+abRows+'</div><p class="dp-fn">特性は同時に発動するものではありません。選んだ特性と発動条件によって性能が変わります。</p></section>':'')+(tags?'<section class="dp-sec"><h3 class="dp-st">戦い方を広げる技</h3><div class="pills gchips">'+tags+'</div><p class="dp-fn">習得できる技の一例。採用率や同時採用を示すものではありません。</p></section>':'')+delta};
+  const moveText=ids=>ids.map(mName).join('・');
+  const weather=abs.find(k=>WSET[k]), weatherSpeed=abs.find(k=>WSPD[k]);
+  const hasAttack=ids.some(id=>MV[id]&&mvObj(id).cls<2&&mvObj(id).pow>0);
+  const doubles=[[366,'味方側の素早さを上げる'],[266,'単体技を引き寄せて味方を守る'],[476,'粉技が効く相手の単体技を引き寄せる'],[469,'対象となる範囲攻撃から味方側を守る'],[252,'場に出た最初のターンに相手のひるみを狙う']].find(([id])=>hasMove(id));
+  const pivot=ids.find(id=>GM_PIV.includes(MD[id]?.[3]));
+  const heal=ids.find(id=>['recover','roost','slackoff','milkdrink','softboiled'].includes(MD[id]?.[3]));
+  const attack=g?.mvParts.find(([label])=>label==='タイプ一致の主力技')?.[2]?.slice(0,2)||
+    ids.filter(id=>MV[id]&&mvObj(id).pow>0&&mvObj(id).cls<2&&p.t.includes(mvObj(id).t)).slice(0,2);
+
+  const whenAbility=k=>ABN[k]+(abs.length>1?'を選ぶと、':'で、');
+  let headline='', caution='';
+  if(weather){
+    headline=whenAbility(weather)+'登場時に天気を'+GM_WN[WSET[weather]]+'にできる。天気で効果が変わる技や特性を持つ味方と組める。';
+    caution='天気を書き換えられると、その天気に依存する効果は失われる。';
+    strengths.unshift(['登場時に天気を変える',ABN[weather]+'の効果。']);
+  }else if(hit.length){
+    headline=ABN[hit[0]]+'が有効なら、攻撃の実数値が2倍になり、物理技を強化できる。';
+    if(hasMove(187))headline+='はらだいこで攻撃を上げる選択肢があり'+(hasMove(453)?'、アクアジェットで先制を狙える。':'ます。');
+    else if(attack.length)headline+='タイプ一致技の例は'+moveText(attack)+'。';
+    if(hasMove(187))caution='はらだいこは最大HPの半分を消費する。使用に必要なHPを残すこと。';
+  }else if(abs.includes('multiscale')&&dragonDance){
+    headline=whenAbility('multiscale')+'HP満タンで受ける攻撃のダメージを軽減できる。りゅうのまいを採用すれば、攻撃と素早さを上げられる。';
+    caution='HPが満タンでなければマルチスケイルの軽減は発動しない。';
+  }else if(special.length){
+    const k=special[0];
+    headline=ABN[k]+(abs.length>1?'を選んだ場合：':'：')+facts[k];
+    if(k==='regenerator'&&pivot!=null)headline+=mName(pivot)+'で攻撃しながら交代を狙える。';
+    else if((k==='intimidate'||k==='prankster')&&doubles)headline+='ダブルでは、'+mName(doubles[0])+'で'+doubles[1]+'選択肢がある。';
+    else if(k==='stance-change')headline+='攻撃技を使うとブレードフォルムになる。'+(ids.some(id=>MD[id]?.[3]==='kingsshield')?'キングシールドでシールドフォルムに戻れる。':'');
+    else if(attack.length){const classes=[...new Set(attack.map(id=>mvObj(id).cls===0?'物理':'特殊'))].join('・');headline+=classes+'のタイプ一致技には'+moveText(attack)+'がある。'}
+    strengths.unshift([ABN[k]+'の効果',facts[k]]);
+  }else if(weatherSpeed){
+    headline=whenAbility(weatherSpeed)+GM_WN[WSPD[weatherSpeed]]+'のときに素早さが2倍になる。';
+    if(attack.length)headline+='タイプ一致技の例は'+moveText(attack)+'。';
+    caution='発動に必要な天気を維持できる間だけ、素早さの補正を受ける。';
+  }else if(hasMove(433)&&g?.roles[0]?.k==='tr'){
+    headline='トリックルームを採用すると、同じ優先度の中で行動順が逆転し、素早さの低い味方が先に動ける。';
+    caution='トリックルームは優先度が低く、使用するターンも効果時間に含まれる。';
+  }else if(doubles&&(!attack.length||g?.roles[0]?.k==='support'||g?.roles[0]?.k==='double')){
+    headline='ダブルでは、'+mName(doubles[0])+'で'+doubles[1]+'選択肢がある。';
+  }else if(attack.length){
+    const classes=[...new Set(attack.map(id=>mvObj(id).cls===0?'物理':'特殊'))].join('・');
+    headline=classes+'のタイプ一致技で相手の弱点を狙える。';
+    if(dragonDance)headline+='りゅうのまいを採用すると、攻撃と素早さを同時に上げられる。';
+    else if(pivot!=null)headline+=mName(pivot)+'を採用すると、攻撃しながら交代を狙える。';
+    else if(heal!=null)headline+=mName(heal)+'でHPを回復する選択肢もある。';
+  }else if(ids.length){
+    headline='覚える技には'+moveText(ids.slice(0,2))+'がある。';
+    if(!hasAttack)headline+='習得データに威力のある攻撃技は収録されていない。';
+  }else{
+    headline='習得技のデータがなく、技を前提とした戦い方は確認できない。';
+  }
+  if(!caution&&dragonDance)caution='りゅうのまいは攻撃技ではなく、能力を上げるために1ターン使う。';
+  if(!strengths.length&&doubles)strengths.push(['ダブルで味方と連携',mName(doubles[0])+'を採用すると、'+doubles[1]+'選択肢がある。']);
+  if(!strengths.length&&attack.length)strengths.push(['タイプ一致の攻撃手段',moveText(attack)+'を習得する。']);
+  const battleForm=abs.map(k=>BATTLE_FORM[k]).find(b=>b?.no===p.no);
+  const statRows=(values,indices=SN.map((_,i)=>i))=>indices.map(i=>[SN[i],values[i]]);
+  let feature;
+  if(form||battleForm){
+    const before=form?.s||p.s, after=form?p.s:battleForm.s;
+    const changed=SN.map((_,i)=>i).filter(i=>before[i]!==after[i]);
+    const indices=changed.sort((i,j)=>Math.abs(after[j]-before[j])-Math.abs(after[i]-before[i])).slice(0,3);
+    const beforeName=form?'メガシンカ前':battleForm.always?'ナイーブフォルム':'シールドフォルム';
+    const afterName=form?'メガシンカ後':battleForm.name;
+    feature={title:form?(p.t.join()!==form.t.join()?'メガシンカでタイプと能力が変わる':'メガシンカで変わる能力'):
+      battleForm.always?'交代からの再登場で変身':'攻める姿、受ける姿',
+      label:'姿による種族値の変化', max:255, condition:form?'対応するメガストーンを持たせてメガシンカ。対戦中にメガシンカできるのは1匹。':
+        battleForm.always?'一度交代してから、もう一度場に出す。':'攻撃技を使うとブレードフォルムに変わる。',
+      states:[[beforeName,statRows(before,indices)],[afterName,statRows(after,indices)]]};
+  }else if(hasMove(187)){
+    const atk=bellyRaw*(hit.length?2:1);
+    feature={title:hit.length?ABN[hit[0]]+'とはらだいこの組み合わせ':'HPを使って攻撃を最大まで上げる',label:'はらだいこの前後',
+      condition:'攻撃上昇補正・攻撃ポイント32。'+(hit.length?ABN[hit[0]]+'有効時。':'')+'成功には最大HPの半分を消費できる残りHPが必要。', coversCaution:!!hit.length,
+      states:[['使う前',[[SN[1],atk]]],['成功後',[[SN[1],stgV(atk,6)]]]]};
+  }else if(dragonDance){
+    feature={title:abs.includes('multiscale')?'満タンから、りゅうのまいへ':'りゅうのまいで攻撃と素早さを上げる',label:'りゅうのまいの前後',
+      condition:'攻撃上昇・特攻下降補正、攻撃と素早さに各32ポイント。技が成功すると各1段階上昇。',states:[
+        ['使う前',statRows(danceStats,[1,5])],['1回成功後',statRows(danceStats.map(v=>stgV(v,1)),[1,5])]]};
+  }else if(weather){
+    const climate=WSET[weather], ally=Object.keys(WSPD).find(k=>WSPD[k]===climate);
+    feature={title:'登場と同時に'+GM_WN[climate]+'を呼ぶ',label:ABN[weather]+'と味方の連携',
+      condition:'天気が終わるか書き換えられると、その天気に依存する効果は失われる。',coversCaution:true,
+      states:[['天気なし',[],'味方の'+ABN[ally]+'は発動しない。'],
+        [GM_WN[climate],[[ABN[ally]+'の味方の素早さ補正',2,'倍']],'この天気の間、特性が有効な味方が対象。']]};
+  }else if(hit.length){
+    feature={title:ABN[hit[0]]+'で物理攻撃を強化',label:'特性による攻撃の変化',
+      condition:'攻撃上昇補正・攻撃ポイント32。攻撃の実数値への補正を表示。',
+      states:[['補正なし',[[SN[1],raw]]],['特性が有効',[[SN[1],raw*2]]]]};
+  }else if(comparisons.length){
+    const [k,label,m,cond]=comparisons[0], v=label==='素早さ'?speed:1;
+    const unit=label==='素早さ'?'':'倍';
+    feature={title:ABN[k]+'が光る条件',label:ABN[k]+'と'+label,condition:cond+(cond.endsWith('場合')?'。':'に特性が有効な場合。')+(unit?'補正なしに対する倍率。':'素早さ上昇補正・ポイント32。'),
+      states:[['補正なし',[[label,v,unit]]],['特性が有効',[[label,v*m,unit]]]]};
+  }else if(hasMove(144)&&abs.includes('imposter')){
+    feature={title:'相手に変身して戦う',label:ABN.imposter+'の発動',
+      condition:'変身後に使える技や行動順は、変身した相手によって変わる。',
+      states:[['発動前',[],'自分で使える変身手段は「'+mName(144)+'」。'],['発動後',[],'相手の姿になり、その技を使える。']]};
+  }else if(attack.length){
+    const moves=attack.map(mvObj);
+    feature={title:moves.map(m=>m.n).join('と')+(moves.length>1?'で攻め分ける':'で突く弱点'),label:'タイプ一致技の相性',condition:'覚えられる技の例。単タイプに対するタイプ相性で、特性や技固有の効果は別。',
+      states:moves.map(m=>[m.n,[],'弱点を突けるタイプ',T.filter(t=>mult(m.t,[t])>1)])};
+  }
+  return {strengths,caution,feature,headline:esc(headline),html:chart+(moveEvidence?'<section class="dp-sec"><h3 class="dp-st">技による性能の変化</h3>'+moveEvidence+'</section>':'')+(extra?'<section class="dp-sec"><h3 class="dp-st">条件による性能の変化</h3>'+extra+'</section>':'')+(abRows?'<section class="dp-sec"><h3 class="dp-st">特性で変わる戦い方</h3><div class="dp-list">'+abRows+'</div><p class="dp-fn">特性は同時に発動するものではありません。選んだ特性と発動条件によって性能が変わります。</p></section>':'')+(tags?'<section class="dp-sec"><h3 class="dp-st">戦い方を広げる技</h3><div class="pills gchips">'+tags+'</div><p class="dp-fn">習得できる技の一例。採用率や同時採用を示すものではありません。</p></section>':'')+delta};
 }
 
+/* DEX-01: type-only quick facts; no battle or ability inference. */
+function dpQuickTypes(p){
+  const a=T.map(t=>[t,mult(t,p.t)]);
+  const groups=[[4,'4倍弱点'],[2,'2倍弱点'],[0,'無効']];
+  return `<section class="dp-sec dp-quick"><h3 class="dp-st">タイプ相性の要点</h3>
+    <dl>${groups.map(([v,label])=>`<div><dt>${label}</dt><dd class="chips">${dpTyA(a.filter(([,m])=>m===v).map(([t])=>t))||'なし'}</dd></div>`).join('')}</dl>
+    <p class="dp-fn">タイプのみの倍率。特性・持ち物・技の効果は別です。</p></section>`;
+}
+function dpBaseStats(p){
+  return `<section class="dp-sec dp-base-stats"><h3 class="dp-st">${esc(p.n)}の種族値</h3>
+    <p class="dp-fn">合計 ${p.bst} ・ 共通目盛り 0–255</p>
+    <dl>${SN.map((label,i)=>`<div><dt>${label}</dt><dd><span>${p.s[i]}</span><meter min="0" max="255" value="${p.s[i]}" aria-hidden="true"></meter></dd></div>`).join('')}</dl>
+    ${srcLine(['stats',p.no],'calc')}</section>`;
+}
+const dpJump=(tab,label,target='')=>`<button type="button" data-dpgo="${tab}"${target?` data-dptarget="${target}"`:''}>${label}<span aria-hidden="true">›</span></button>`;
+function dpFeatureHTML(feature){
+  const {label,condition,states}=feature;
+  const max=feature.max||Math.max(1,...states.flatMap(([,rows])=>rows.map(([,value])=>value)));
+  return `<fieldset class="dp-feature"><legend>${esc(label)}</legend>
+    ${states.length>1?`<div class="dp-switch">${states.map(([name],i)=>`
+      <label><input type="radio" name="dp-mechanic" value="${i}"${i===states.length-1?' checked':''}><span>${esc(name)}</span></label>`).join('')}</div>`:''}
+    <div class="dp-states">${states.map(([name,rows,note,types])=>`<div class="dp-state">
+      ${states.length===1?`<strong>${esc(name)}</strong>`:''}
+      ${rows.length?`<dl>${rows.map(([name,value,unit=''])=>`<div><dt>${esc(name)}</dt><dd>${value}${unit}<meter min="0" max="${max}" value="${value}" aria-hidden="true"></meter></dd></div>`).join('')}</dl>`:''}
+      ${note?`<p>${esc(note)}</p>`:''}
+      ${types?`<div class="chips">${dpTyA(types)||'なし'}</div>`:''}
+    </div>`).join('')}</div>
+    <p class="dp-fn">${esc(condition)}</p>
+  </fieldset>`;
+}
 function dpOverviewHTML(p,g){
-  const evidence=dpEvidenceHTML(p);
+  const evidence=dpEvidenceHTML(p,g);
   const overviewPros=evidence.strengths;
+  const c1=COL[p.t[0]], c2=COL[p.t[1]]||c1;
   const weaknesses=T.map(t=>[t,mult(t,p.t)]).filter(([,v])=>v>1).sort((a,b)=>b[1]-a[1]);
-  const cautions=weaknesses.length?[[weaknesses[0][1]+'倍のタイプ弱点',weaknesses.filter(([,v])=>v===weaknesses[0][1]).map(([t])=>esc(t)).join('・')+'。タイプ相性のみ。特性・技・持ち物による変化は別です。']]:[];
+  const cautions=weaknesses.length?[weaknesses.filter(([,v])=>v===weaknesses[0][1]).map(([t])=>esc(t)).join('・')+'技はタイプ相性で'+weaknesses[0][1]+'倍。']:[];
+  if(evidence.caution&&!evidence.feature?.coversCaution)cautions.unshift(esc(evidence.caution));
   /* 2026/11/15 依頼主「Premium UI」：枠の中に枠を重ねない。見出し・余白・区切り線で分け、1行ずつ押すと説明が開く（› が回る）。説明の中身は前と同じ */
   const base=p.base?byNo[p.base]:null;
-  const li=(t,d,o={})=>`<details class="dp-li${o.cls||''}"><summary><span class="dp-li-t">${t}</span>${o.tag?`<span class="dp-li-tag${o.tagc?' '+o.tagc:''}">${o.tag}</span>`:''}<span class="dp-li-c" aria-hidden="true">›</span></summary><p>${d}</p></details>`;
   let forms='';
   if(base)forms=`<section class="dp-sec"><h3 class="dp-st">メガシンカで変わるところ</h3><p>タイプ：${esc(dpList(base.t))} → ${esc(dpList(p.t))}。特性：${esc(ABN[p.ab]||p.ab)}。</p>
     <a class="dp-link" href="#/p/${base.no}"><span>元の姿（${esc(base.n)}）</span><span aria-hidden="true">›</span></a></section>`;
   else if(g.megas.length)forms=`<section class="dp-sec"><h3 class="dp-st">ほかの姿</h3>${g.megas.map(({m,stone})=>{const tc=m.t.join()!==p.t.join();
-    return `<a class="dp-form" href="#/p/${m.no}"><span class="av">${stamp(m)}</span><span class="dp-form-m"><span class="dp-form-n">${nm(m)}</span><span class="dp-form-s">${esc(ITEMN[stone]||'メガストーン')}でメガシンカ・合計 ${p.bst}→${m.bst}${tc?`・${esc(dpList(m.t))}タイプに`:''}・特性 ${esc(ABN[m.ab]||m.ab)}</span></span><span class="dp-li-c" aria-hidden="true">›</span></a>`}).join('')}
+    return `<a class="dp-form" href="#/p/${m.no}"><span class="av" aria-hidden="true">${typeEmblem(m)}</span><span class="dp-form-m"><span class="dp-form-n">${nm(m)}</span><span class="dp-form-s">${esc(ITEMN[stone]||'メガストーン')}でメガシンカ・合計 ${p.bst}→${m.bst}${tc?`・${esc(dpList(m.t))}タイプに`:''}・特性 ${esc(ABN[m.ab]||m.ab)}</span></span><span class="dp-li-c" aria-hidden="true">›</span></a>`}).join('')}
     <p class="dp-fn">1回の対戦でメガシンカできるのは1匹だけです。</p></section>`;
   /* 英語のときは文が日本語だけと知らせる（攻略ガイドと同じ、英語は未翻訳） */
   const en=typeof LANG!=='undefined'&&LANG==='en';
   return `${en?'<p class="note" style="padding:12px 16px 0">This overview is currently available in Japanese only.</p>':''}<div class="dp-ov" data-notr>
-    <section class="dp-intro"><h2 class="dp-ov-h">${esc(p.n)}はどんなポケモン？</h2><p class="dp-lead">${evidence.headline}</p></section>
-    ${overviewPros.length?`<section class="dp-sec"><h3 class="dp-st"><i class="dp-dot is-good" aria-hidden="true"></i>強いところ</h3><div class="dp-list">${overviewPros.slice(0,3).map(([t,d])=>li(esc(t),d)).join('')}</div></section>`:''}
-    ${cautions.length?`<section class="dp-sec"><h3 class="dp-st"><i class="dp-dot is-bad" aria-hidden="true"></i>注意するポイント</h3><div class="dp-list">${cautions.slice(0,2).map(([t,d])=>li(esc(t),d)).join('')}</div></section>`:''}
-    ${evidence.html}
+    <section class="dp-intro" style="--dp-type:${c1};--dp-wash:${c2}">
+      <h2 class="dp-ov-h">${esc(evidence.feature?.title||overviewPros[0]?.[0]||p.n+'の戦い方')}</h2>
+      <p class="dp-lead">${evidence.headline}</p>
+      ${evidence.feature?dpFeatureHTML(evidence.feature):''}
+    </section>
+    ${cautions.length?`<section class="dp-sec"><h3 class="dp-st"><i class="dp-dot is-bad" aria-hidden="true"></i>注意するポイント</h3><ul class="dp-points">${cautions.map(note=>`<li>${note}</li>`).join('')}</ul></section>`:''}
+    ${dpQuickTypes(p)}
+    ${dpBaseStats(p)}
     ${forms}
-    <section class="dp-sec"><h3 class="dp-st">くわしく見る</h3><nav class="dp-nav" aria-label="ほかのタブへ">
-      <button type="button" class="dp-link" data-dpgo="4"><span>型・育成<small>使われている型と、計算で組んだ型</small></span><span aria-hidden="true">›</span></button>
-      <button type="button" class="dp-link" data-dpgo="2"><span>相性<small>受けるとき・攻めるときのタイプ相性</small></span><span aria-hidden="true">›</span></button>
-      <button type="button" class="dp-link" data-dpgo="5"><span>対策<small>相手にいるときの崩し方</small></span><span aria-hidden="true">›</span></button></nav></section>
+    <details class="dp-sec dp-evidence"><summary>特性・技・能力の詳しい根拠を見る</summary>${overviewPros.length?`<ul class="dp-points">${overviewPros.slice(0,2).map(([t,d])=>`<li><b>${esc(t)}</b>。 ${esc(d)}</li>`).join('')}</ul>`:''}${evidence.html}</details>
     <p class="dp-fn dp-fn-end">この概要は、当サイトのデータ（種族値・タイプ相性・覚える技・特性）から当サイトが組み立てたものです。</p></div>`;
 }
 /* ---- 3. 相性（攻めるとき）：タイプ一致技で弱点を突けるタイプ・半減以下のタイプ・いまの型の技の範囲 ---- */
@@ -173,7 +307,7 @@ function dpBuildsHTML(p,g){
     <div class="dp-bsec"><h3>当サイトが計算で組んだ提案（${f==='double'?'ダブル':'シングル'}）</h3>
       ${calc.length?calc.map(s=>g.setHTML(s,idx(s))).join(''):'<p class="note" style="padding:0">この形式の提案はありません。</p>'}</div>
     <div class="dp-bsec"><h3>自分で組む</h3><p class="note" style="padding:0">性格・能力ポイント・持ち物・特性・技4つは、パーティの育成の画面で決めます。実数値は「能力」タブでも試せます。</p>
-      <div class="btns" style="flex-wrap:wrap"><button class="btn btn-p" data-dpcustom>パーティに入れて育成を決める</button><button class="btn btn-s" data-dpgo-stats>能力タブで実数値を試す</button></div></div>
+      <div class="btns" style="flex-wrap:wrap"><button class="btn btn-p" data-dpcustom>パーティに入れて育成を決める</button><button class="btn btn-s" data-dpgo="1" data-dptarget="dp-real">能力タブで実数値を試す</button></div></div>
     ${g.partners.length?`<div class="dp-bsec"><h3>相性のいい味方の例</h3><p class="note" style="padding:0">${esc(p.n)}の弱点を受けられるか、天気・トリックルームで助け合えるポケモンです（タイプと特性から計算。実際の勝ち負けまでは見ていません）。</p>
       ${g.partners.map(({q,why})=>`<a class="row" href="#/p/${q.no}"><span class="av">${stamp(q)}</span><div class="row-m"><div class="row-t">${nm(q)}</div><div class="row-s">${why.slice(0,2).join('。')}</div></div><span class="chev">${SVG(I.chev,18)}</span></a>`).join('')}</div>`:''}
     ${g.axis}`;
@@ -181,21 +315,24 @@ function dpBuildsHTML(p,g){
 /* パーティに入れる：同じポケモンがいれば育成を置きかえる前に確かめる。6匹いれば何もしない（黙って入れかえない） */
 async function dpToParty(p,s){
   const no=p.base||p.no,name=byNo[no].n,i=team.findIndex(x=>x.no===no);
+  const party=team,slot=TEAMS.cur;
   const sv=s?{...toSaved(s),src:'copy'}:undefined;
   if(i>=0){
     if(!s){nav('#/edit/'+i);return}
-    if(team[i].set&&!(await askConfirm({title:`${name}の育成を置きかえますか？`,text:`いまのパーティ（${typeof teamName==='function'?teamName(TEAMS.cur):''}）にいる${name}の技・持ち物などが、この型に置きかわります。`,ok:'置きかえる',danger:true})))return;
-    team[i].set=sv;teamSaveToast(`${name}の育成をこの型にしました`);return}
+    const entry=team[i],previous=entry.set;
+    if(previous&&!(await askConfirm({title:`${name}の育成を置きかえますか？`,text:`いまのパーティ（${typeof teamName==='function'?teamName(TEAMS.cur):''}）にいる${name}の技・持ち物などが、この型に置きかわります。`,ok:'置きかえる',danger:true})))return;
+    if(team!==party||TEAMS.cur!==slot||team[i]!==entry||entry.set!==previous){toast('パーティが変更されました。もう一度選んでください');return}
+    entry.set=sv;teamSaveToast(`${name}の育成をこの型にしました`);return}
   if(team.length>=6){toast('パーティが6匹そろっています。入れかえる匹を外してから入れてください');return}
-  team.push({no,sel:team.filter(x=>x.sel).length<PICK(),...(sv?{set:sv}:{})});saveTeam();
-  if(!s){nav('#/edit/'+(team.length-1));return}
-  toast(`${name}をこの型でパーティに入れました`);
+  team.push({no,sel:team.filter(x=>x.sel).length<PICK(),...(sv?{set:sv}:{})});
+  if(s){teamSaveToast(`${name}をこの型でパーティに入れました`);return}
+  if(saveTeam()===false){toast(TEAM_FAIL_MSG());return}
+  nav('#/edit/'+(team.length-1));
 }
 function dpBuildsBind(el,p,g){
   el.querySelectorAll('[data-dpf]').forEach(b=>b.onclick=()=>{DPF=b.dataset.dpf;el.innerHTML=dpBuildsHTML(p,g);dpBuildsBind(el,p,g);
     const off=document.getElementById('dp-off');if(off&&off.innerHTML)off.innerHTML=dpOffenseHTML(p,g)});
   el.querySelectorAll('[data-useset]').forEach(b=>b.onclick=()=>{const s=g.sets[+b.dataset.useset];if(s)dpToParty(p,s)});
   const c=el.querySelector('[data-dpcustom]');if(c)c.onclick=()=>dpToParty(p,null);
-  const sg=el.querySelector('[data-dpgo-stats]');if(sg)sg.onclick=()=>{const b=document.querySelector('#seg [data-i="1"]');if(b)b.click();const r=document.getElementById('dp-real');if(r)r.scrollIntoView({block:'start'})};
   el.querySelectorAll('[data-axis]').forEach(b=>b.onclick=()=>{const d=AXIS_DATA[b.dataset.axis];if(d)useTeam(d.name,d.list)});
 }
