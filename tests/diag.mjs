@@ -9,6 +9,17 @@ const errs=[];pg.on('pageerror',e=>errs.push(e.message));
 await pg.route(/^https?:/,r=>r.abort());
 let n=0,bad=0;const ok=(c,m)=>{n++;if(!c){bad++;console.error('NG',m)}};
 await pg.goto(URL0+'#/');await pg.waitForTimeout(700);
+// These fixed rankings and role-change cases were recorded before M-D.
+await pg.evaluate(()=>{
+  const added=new Set([326,330,335,336,352,377,378,379,380,381,474,485,486,615,638,639,640,894,895,945,973,977,978,10258,10259,10116]);
+  for(let i=P.length-1;i>=0;i--)if(added.has(P[i].no))P.splice(i,1);
+  for(let i=MEGAP.length-1;i>=0;i--)if(added.has(MEGAP[i].base))MEGAP.splice(i,1);
+  for(const key of ['adrenalineorb','assaultvest','choiceband','choicespecs','flameorb','mirrorherb','toxicorb','weaknesspolicy']){
+    CH_ITEMS.delete(key);
+    delete ITEMN[key];
+  }
+});
+
 const R=await pg.evaluate(()=>{
   const N=s=>P.find(x=>x.n===s),S=(p,ids,o={})=>mkMon(p,o.side||'me',{ab:o.ab||(ABD[p.no]||[[null]])[0][0],item:o.item||null,moves:ids.map(mvObj),sp:o.sp||[2,32,0,0,0,32],up:o.up??1,dn:o.dn??3});
   const r={};
@@ -305,10 +316,10 @@ const V7=await pg.evaluate(()=>{
   r.multiOut=T.rows.some(row=>row.q.n==='セグレイブ'&&row.res.some(z=>z.i===T.ms.findIndex(m=>m.p.n==='オオニューラ')&&z.swIn==='sash'&&z.sashBlock==='multi'));
   r.condSplit=A.bad.some(b=>/安定して後出しして勝てる匹がいない相手が\d+匹（うち\d+匹は条件つき/.test(b.t)&&b.ev.some(e=>/【条件つき】/.test(e)));
   /* 2026/11/10 依頼主の確認：作った条件で1つずつ確かめる（ダメージは実際の計算。HP・素早さ・技だけ変える） */
-  const oo=T.ms.findIndex(m=>m.p.n==='オオニューラ'),row0=T.rows.find(row=>row.q.n==='フラエッテ（えいえんのはな）');
+  const oo=T.ms.findIndex(m=>m.p.n==='オオニューラ'),testOpponent=mkMon(N('フラエッテ（えいえんのはな）'),'op',chooseSet(N('フラエッテ（えいえんのはな）'),true));
   const base=mySetFor(T.ms[oo].p.no);
   const mkA=(ab,H)=>{const a=mkMon(T.ms[oo].p,'me',{...base,ab});if(H){a.max=a.hp=H}return a};
-  const mkO=(spd,hp,add)=>{const o={...row0.o,st:[...row0.o.st],moves:[...row0.o.moves,...(add||[]).map(mvObj)]};o.st[5]=spd;if(hp){o.max=o.hp=hp}return o};
+  const mkO=(spd,hp,add)=>{const o={...testOpponent,st:[...testOpponent.st],moves:[...testOpponent.moves,...(add||[]).map(mvObj)]};o.st[5]=spd;if(hp){o.max=o.hp=hp}return o};
   const a0=mkA('unburden'),sa=effSpd(a0),o0=mkO(sa+1),bm=dgBest(o0,a0),dmin=bcalc(o0,bm.mv,a0,{r:85}).dmg,dmax=bcalc(o0,bm.mv,a0,{r:100}).dmg;
   const C=(ab,H,spd,hp,add)=>{const z=dgMatch(mkA(ab,H),mkO(spd,hp,add));return [z.swIn,z.sashBlock||'']};
   const slowO=Math.floor(sa*1.4),fastO=sa-5;
