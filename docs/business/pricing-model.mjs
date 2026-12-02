@@ -110,7 +110,9 @@ export function requiredMonthlyGrowth(options={},annualTarget=10000000){
 }
 
 // Hypothetical AI cost sensitivity at fixed membership and price; not a usage forecast.
-export function aiCostSensitivity(options={},costs=[0,30,60,120,240],annualTarget=10000000){
+export function aiCostSensitivity(options={},costs=undefined,annualTarget=10000000){
+  // Include the current assumption in the default grid; preserve explicit grids.
+  if(costs===undefined)costs=[...new Set([0,30,60,120,240,options.aiPerMember===undefined?0:options.aiPerMember])].sort((a,b)=>a-b);
   if(!Array.isArray(costs)||costs.length===0||costs.length>20||new Set(costs).size!==costs.length||!costs.every(v=>Number.isFinite(v)&&v>=0))throw new RangeError('Invalid AI cost grid');
   if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
   scenario(options);
