@@ -282,11 +282,11 @@ async function oppReadApi(req,env,db,now){
   if(!me)return J({error:'スクショから読むには、ログインしてください。'},401);
   if(!env.GEMINI_API_KEY&&!env.ANTHROPIC_API_KEY)return J({error:'AIの読み取りがまだ設定されていません（運営者の設定が必要です）。'},503);
   await db.prepare(`CREATE TABLE IF NOT EXISTS opp_reads(uid TEXT NOT NULL,created_at INTEGER)`).run();
-  const c=await db.prepare(`SELECT COUNT(*) AS c FROM opp_reads WHERE uid=? AND created_at>?`).bind(me.uid,now-864e5).first();
-  if(c&&c.c>=100)return J({error:'1日に読み取れる回数（100回）を超えました。'},429);
   const buf=await req.arrayBuffer();
   if(buf.byteLength<200||buf.byteLength>4e6)return J({error:'画像を読めませんでした。'},400);
   const mt=mediaType(buf);if(!mt)return J({error:'JPEGかPNGの画像を選んでください。'},400);
+  /* AI を呼ぶ前に枠を取る（G05。画像の形が正しいと分かってから） */
+  const rs=await extAiReserve(db,env,me.uid,'opp',now);if(!rs.ok){const m=extAiMsg(rs,'opp');return J({error:m.error,busy:m.busy},m.status)}
   const key=env.ANTHROPIC_API_KEY?'anthropic':'gemini',t0=Date.now();
   /* AI が混み合っている・無料枠を使い切ったときは、もう1つの AI（ANTHROPIC_API_KEY があれば）に切りかえる。
      それでもだめなら busy を付けて返し、サイトは「タイプで探す」に案内する（2026/11/05 利用者が増えても使えなくならないように） */
@@ -295,8 +295,7 @@ async function oppReadApi(req,env,db,now){
   catch(e){busy=/混雑|回数制限|20秒/.test(String(e.message||e));
     const other=key==='gemini'?(env.ANTHROPIC_API_KEY&&'anthropic'):(env.GEMINI_API_KEY&&'gemini');
     if(other){try{list=checkOpp(await READERS[other].read(env,buf,mt,false));busy=false}catch(e2){}}
-    if(!list)return J({error:busy?'いまAIの読み取りが混み合っています。':String(e.message||e),busy},busy?503:502)}
-  await db.prepare(`INSERT INTO opp_reads(uid,created_at) VALUES(?,?)`).bind(me.uid,now).run();
+    if(!list){await rs.release();return J({error:busy?'いまAIの読み取りが混み合っています。':String(e.message||e),busy},busy?503:502)}}
   await usageSeen(db,me.uid,new URL(req.url).searchParams.get('fmt'),list.filter(o=>o.mon&&o.sure!==false).map(o=>o.mon.no),'read',now);
   if(Math.random()<.05)await db.prepare(`DELETE FROM opp_reads WHERE created_at<?`).bind(now-2*864e5).run();
   return J({opps:list.map(o=>({no:o.mon?o.mon.no:null,name:String(o.name||'').slice(0,20),sure:!!o.sure,types:o.types||[]})),sec:Math.round((Date.now()-t0)/100)/10});
