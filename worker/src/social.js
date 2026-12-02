@@ -567,6 +567,18 @@ async function socialDeleteUser(db,uid,env){
     try{await db.prepare(q[0]).bind(q[1]).run()}catch(e){}
   if(tg.length)await db.batch(tg.map(id=>recount(db,id)));
 }
+/* 検索用にそろえた本文を、前からの投稿・メッセージにも少しずつ入れる（2026/12/02、1時間に1回・1回に500件ずつ）。
+   まだ入っていない行は、本文の小文字でも探すので、入れている途中も検索の結果は欠けない。同じ行を2回書かない（bnorm IS NULL のときだけ） */
+async function searchBackfill(db,n=500){
+  await socialInit(db);if(typeof dmInit==='function')await dmInit(db);
+  const out={notes:0,dm:0};
+  for(const [t,norm,k] of [['notes',noteNorm,'notes'],['dm_msgs',typeof dmNorm==='function'?dmNorm:noteNorm,'dm']]){
+    try{await db.prepare(`CREATE INDEX IF NOT EXISTS ${t}_bnorm_todo ON ${t}(id) WHERE bnorm IS NULL`).run()}catch(e){}
+    const r=(await db.prepare(`SELECT id,body FROM ${t} WHERE bnorm IS NULL ORDER BY id LIMIT ?`).bind(n).all()).results;
+    if(r.length)await db.batch(r.map(x=>db.prepare(`UPDATE ${t} SET bnorm=? WHERE id=? AND bnorm IS NULL`).bind(norm(x.body||''),x.id)));
+    out[k]=r.length}
+  return out;
+}
 async function socialCleanup(db,env){
   const now=Date.now();
   await socialInit(db);await mediaInit(db);

@@ -348,6 +348,8 @@ export default{
     /* お知らせbot（2026/11/18）：見つけるのは1時間に1回（:47）、投稿はちょうどの時刻（:00）の回だけ（news.js の newsFetch／newsPublish） */
     const at=Number(ev.scheduledTime)||Date.now();
     if(!ev.cron||ev.cron==='47 * * * *')ctx.waitUntil(newsFetchCron(env,at));
+    /* 前からの投稿・メッセージに、検索用にそろえた本文を少しずつ入れる（2026/12/02） */
+    if(!ev.cron||ev.cron==='47 * * * *')ctx.waitUntil(searchBackfill(env.DB).catch(()=>{}));
     if(!ev.cron||ev.cron==='0 * * * *')ctx.waitUntil(newsPublishCron(env,at));
     /* ランキングbot：前と同じ回（毎日 3:23 と、日本時間 10:47・16:47・22:47）だけ。1日1回投稿する */
     const uh=new Date(at).getUTCHours();

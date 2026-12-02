@@ -59,4 +59,27 @@ const db=env.DB,c=async q=>(await db.prepare(q).first()).c;
   const team={game:'pokechamp',kind:'team',v:1,data:{name:'x',mons:[{no:445}]}};clock+=3e3;
   ok((await raw('/api/dm/send',{method:'POST',auth:TK.alice,body:{conv:gr[1].conv,body:'',att:team}}))[0]===404,'メンバーでない人は添付つきでも送れない');
   ok((await raw('/api/dm/send',{method:'POST',auth:TK.carol,body:{conv:gr[1].conv,body:'',att:team}}))[0]===200,'メンバーは送れる')}
+/* 5. 前からの投稿・メッセージにも、検索用にそろえた本文を少しずつ入れる（1時間に1回・500件ずつ）。入れている途中も結果は欠けない・権限はそのまま */
+{const N=1050,t0=clock;const st=[];
+  for(let i=0;i<N;i++)st.push(db.prepare(`INSERT INTO notes(uid,body,created_at,hidden,game) VALUES('u_bob',?,?,0,'pokechamp')`).bind(i%3===0?`ガブリアス古い投稿${i}`:`ほかの話${i}`,t0+i));
+  await db.batch(st);
+  await db.prepare(`UPDATE notes SET bnorm=NULL WHERE body LIKE '%古い投稿%' OR body LIKE 'ほかの話%'`).run();
+  const conv=(await db.prepare(`SELECT conv_id FROM dm_members WHERE uid='u_carol' LIMIT 1`).first()).conv_id;
+  await db.prepare(`INSERT INTO dm_msgs(conv_id,uid,body,created_at) VALUES(?,?,?,?)`).bind(conv,'u_bob','ガブリアスの古いメッセージ',t0).run();
+  const q=async s=>(await raw('/api/search?q='+encodeURIComponent(s),{}))[1];
+  ok(!(await q('がぶりあす古い')).notes.length,'入れる前は、ひらがなでは前の投稿が見つからない（前の作り）');
+  ok((await q('ガブリアス古い')).notes.length===20,'入れる前も、同じ書き方なら見つかる（欠けない）');
+  const waits=[];const run=()=>w.scheduled({cron:'47 * * * *',scheduledTime:Date.now()},env,{waitUntil(p){waits.push(p)}}).then(()=>Promise.all(waits.splice(0)));
+  await run();ok(await c(`SELECT COUNT(*) AS c FROM notes WHERE bnorm IS NULL`)>0,'1回に500件まで（全部を一度にしない）');
+  await run();await run();
+  ok(!await c(`SELECT COUNT(*) AS c FROM notes WHERE bnorm IS NULL`)&&!await c(`SELECT COUNT(*) AS c FROM dm_msgs WHERE bnorm IS NULL`),'数回で全部に入る');
+  const p1=await q('がぶりあす古い');ok(p1.notes.length===20&&p1.next,'入れたあとは、ひらがなで前の投稿も見つかる（20件ずつ）');
+  let seen=new Set(p1.notes.map(x=>x.id)),nx=p1.next,pages=1;
+  while(nx&&pages<30){const pj=(await raw('/api/search?q='+encodeURIComponent('がぶりあす古い')+'&before='+nx,{}))[1];pj.notes.forEach(x=>seen.add(x.id));nx=pj.next;pages++}
+  ok(seen.size===Math.ceil(N/3),'続きを読むと、重ならず全部そろう '+seen.size);
+  ok((await raw('/api/dm/search?q='+encodeURIComponent('がぶりあす'),{auth:TK.carol}))[1].results.some(r=>r.body.includes('古いメッセージ')),'前のメッセージもひらがなで見つかる');
+  ok(!(await raw('/api/dm/search?q='+encodeURIComponent('がぶりあす'),{auth:TK.alice}))[1].results.some(r=>r.body.includes('古いメッセージ')),'入っていない会話のメッセージは見つからない（権限はそのまま）');
+  const before=(await db.prepare(`SELECT bnorm FROM notes WHERE body='ガブリアス古い投稿0'`).first()).bnorm;await db.prepare(`UPDATE notes SET bnorm='手で入れた' WHERE body='ガブリアス古い投稿0'`).run();
+  await run();ok((await db.prepare(`SELECT bnorm FROM notes WHERE body='ガブリアス古い投稿0'`).first()).bnorm==='手で入れた','入っている行は書きかえない');
+  const t=performance.now();await q('がぶりあす古い');const dt=performance.now()-t;ok(dt<2000,'検索の速さ（1000件で2秒未満） '+Math.round(dt)+'ms')}
 console.log(process.exitCode?'reaudit: NG':`reaudit: OK（${n}項目）`);
