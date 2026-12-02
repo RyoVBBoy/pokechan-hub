@@ -10,10 +10,10 @@ try {
     const more = page.locator('.move-learners-more');
     const blaziken = more.getByText('バシャーモ', {exact: true});
     assert.equal(await page.locator('.gdoc h2').textContent(), 'みきり');
-    assert.equal(await more.locator('summary').textContent(), '残り19匹を表示');
+    assert.equal(await more.locator('summary').textContent(), '残り21匹を表示');
     assert.equal(await blaziken.isVisible(), false);
     await more.locator('summary').click();
-    assert.equal(await more.locator('a.row').count(), 19);
+    assert.equal(await more.locator('a.row').count(), 21);
     assert.equal(await blaziken.isVisible(), true);
     assert.equal(await blaziken.locator('xpath=ancestor::a').getAttribute('href'), '#/p/257');
     await page.close();
