@@ -249,9 +249,15 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     /* 引用：同じ会話のメッセージだけ */
     let rto=parseInt(body.reply_to,10)||0;
     if(rto){const q=conv&&await db.prepare(`SELECT id FROM dm_msgs WHERE id=? AND conv_id=?`).bind(rto,conv).first();if(!q)return J({error:'引用するメッセージが見つかりません。'},400)}
-    const rt=await db.prepare(`SELECT (SELECT COUNT(*) FROM dm_msgs WHERE uid=?1 AND created_at>?2) AS n,(SELECT COUNT(*) FROM dm_msgs WHERE uid=?1 AND created_at>?3) AS d`).bind(uid,now-2e3,now-864e5).first();
-    if(rt&&rt.n>0)return J({error:'少し時間をあけて送ってください。'},429);
-    if(rt&&rt.d>=300)return J({error:'1日に送れる数（300件）を超えました。'},429);
+    /* 2秒に1件・1日300件（G03・2026/12/02）：前は「数える→あとで保存」で、同時に送ると数える段を全部が通った（D1 互換の環境で25件同時に3件通った）。
+       いまは送る前に、1つの文で「前の送信から2秒たっていて、この24時間の数が300未満」のときだけ送信の枠を取る（dm_rate）。
+       1日の数は、24時間より前に始まった数えを捨てて数え直す（d0＝数えはじめ） */
+    const gap=env.DM_RATE_MS!=null&&env.DM_RATE_MS!==''?+env.DM_RATE_MS:2e3;
+    await db.prepare(`CREATE TABLE IF NOT EXISTS dm_rate(uid TEXT PRIMARY KEY,at INTEGER,d0 INTEGER,n INTEGER)`).run();
+    const slot=await db.prepare(`INSERT INTO dm_rate(uid,at,d0,n) VALUES(?1,?2,?2,1) ON CONFLICT(uid) DO UPDATE SET at=?2,d0=CASE WHEN dm_rate.d0<=?2-86400000 THEN ?2 ELSE dm_rate.d0 END,n=CASE WHEN dm_rate.d0<=?2-86400000 THEN 1 ELSE dm_rate.n+1 END WHERE dm_rate.at<=?2-?3 AND (dm_rate.d0<=?2-86400000 OR dm_rate.n<300)`).bind(uid,now,gap).run();
+    if(!(slot.meta&&slot.meta.changes)){const q=await db.prepare(`SELECT at,d0,n FROM dm_rate WHERE uid=?`).bind(uid).first();
+      if(q&&q.d0>now-864e5&&q.n>=300)return J({error:'1日に送れる数（300件）を超えました。'},429);
+      return J({error:'少し時間をあけて送ってください。'},429)}
     /* 保存は1つの取引（会話・メンバー・メッセージ・最後のメッセージ・未読・リクエストの状態）。途中で止まっても半端な状態は残らない。
        新しい会話は、断ったときに空の会話を残さないよう、確かめがすべて済んだあとで同じ取引の中で作る */
     const preview=text?text.slice(0,80):'（ゲームのデータを送りました）';

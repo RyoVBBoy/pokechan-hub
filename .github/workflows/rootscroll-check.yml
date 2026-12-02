@@ -11,6 +11,8 @@ permissions:
 concurrency:
   group: rootscroll-check-${{ github.ref }}
   cancel-in-progress: true
+env:
+  MINIFLARE_DIR: /tmp/mf
 jobs:
   full:
     runs-on: ubuntu-24.04
@@ -35,6 +37,9 @@ jobs:
           node tools/build.mjs
           python3 worker/build.py
           node tools/gen-pages.cjs
+      - name: D1 互換の実行環境（Miniflare）を別の場所に入れる（tests/d1real.mjs 用。package.json には入れない）
+        if: ${{ !cancelled() }}
+        run: mkdir -p /tmp/mf && cd /tmp/mf && npm init -y >/dev/null && npm i miniflare@4.20260730.0 --no-audit --no-fund
       - name: テスト（公開と同じ）
         run: node tests/run.mjs
   webkit:

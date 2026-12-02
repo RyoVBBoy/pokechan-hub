@@ -584,7 +584,7 @@ async function socialDeleteUser(db,uid,env){
   /* 2026/12/01 監査：ほかの表に残っていた uid も消す（表がまだないときは飛ばす）。
      読み取りの回数（opp_reads・replay_reads）・当サイトの集計のもと（usage_seen）・通知の重なりの記録（push_sent の鍵は uid|…）は消す。
      お問い合わせ（contacts）とグループの作った人（dm_convs.owner）は、中身は運営・ほかのメンバーのために残し、この人とのつながり（uid）だけ外す */
-  for(const q of [[`DELETE FROM opp_reads WHERE uid=?`,uid],[`DELETE FROM replay_reads WHERE uid=?`,uid],[`DELETE FROM usage_seen WHERE uid=?`,uid],[`DELETE FROM dm_req_log WHERE uid=?`,uid],[`DELETE FROM ext_ai_try WHERE uid=?`,uid],
+  for(const q of [[`DELETE FROM opp_reads WHERE uid=?`,uid],[`DELETE FROM replay_reads WHERE uid=?`,uid],[`DELETE FROM usage_seen WHERE uid=?`,uid],[`DELETE FROM dm_req_log WHERE uid=?`,uid],[`DELETE FROM dm_rate WHERE uid=?`,uid],[`DELETE FROM ext_ai_try WHERE uid=?`,uid],
     [`DELETE FROM push_sent WHERE k LIKE ? ESCAPE '\\'`,uid.replace(/[%_\\]/g,c=>'\\'+c)+'|%'],[`UPDATE contacts SET uid=NULL WHERE uid=?`,uid],[`UPDATE dm_convs SET owner=NULL WHERE owner=?`,uid]])
     try{await db.prepare(q[0]).bind(q[1]).run()}catch(e){}
   if(tg.length)await db.batch(tg.map(id=>recount(db,id)));

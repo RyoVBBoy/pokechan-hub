@@ -58,13 +58,14 @@ let sent=0;for(let i=0;i<24;i++){}
 const burst=[];
 /* 上限まで残り2人の状態を作る：sender2 = ben。r00〜r17 に18人 */
 for(let i=0;i<18;i++){r=await raw('/api/dm/send',{method:'POST',auth:TK.ben,body:{to:'r'+String(i).padStart(2,'0'),body:'ベンのはじめまして'+i}});ok(r[0]===200,'準備 '+i+' 人目（'+r[0]+'）')}
-/* 5つを同時に。2人だけ通る。時計は同じにして間隔の決まりを避ける */
-clock+=5e3;const rs=await Promise.all(['r18','r19','r20','r21','r22'].map(async(h,i)=>{
+/* 5つを同時に。2人だけ通る。2秒に1件の決まり（2026/12/02 から同時でも1件だけ通る）はここでは止めて、20人の上限だけを見る */
+env.DM_RATE_MS='0';clock+=5e3;const rs=await Promise.all(['r18','r19','r20','r21','r22'].map(async(h,i)=>{
   const hh={'content-type':'application/json','cf-connecting-ip':'10.6.0.'+i,origin:'null',authorization:'Bearer '+TK.ben};
   const x=await w.fetch(new Request('https://x.dev/api/dm/send',{method:'POST',headers:hh,body:JSON.stringify({to:h,body:'同時'+i})}),env,{waitUntil(){}});return x.status}));
 const okN=rs.filter(s=>s===200).length;
 ok(okN===2,'T12 同時の5件のうち通るのは残りの2件だけ（通った='+okN+' '+rs.join(',')+'）');
 ok(await c1(`SELECT COUNT(*) AS c FROM dm_req_log WHERE uid='u_ben'`)===20,'T12 記録は20件まで');
+delete env.DM_RATE_MS;
 
 /* 4. 送り直しと番号の使い回し・途中の失敗（T13） */
 const cidA='cid-retry-aaaaaaaa';

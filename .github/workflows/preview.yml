@@ -10,6 +10,8 @@ on:
 concurrency:
   group: preview
   cancel-in-progress: false
+env:
+  MINIFLARE_DIR: /tmp/mf
 jobs:
   preview:
     runs-on: ubuntu-24.04
@@ -36,6 +38,9 @@ jobs:
           case "$WK_PREV" in *-preview) ;; *) echo "::error::試し用の Worker の名前は -preview で終わること（$WK_PREV）"; exit 1;; esac
           case "$PG_PREV" in *-preview) ;; *) echo "::error::試し用の Pages は -preview で終わること（$PG_PREV）"; exit 1;; esac
           [ "$WK_PREV" != "$WK_PROD" ] && [ "$PG_PREV" != "$PG_PROD" ] || { echo "::error::本番と同じ名前です"; exit 1; }
+      - name: D1 互換の実行環境（Miniflare）を別の場所に入れる（tests/d1real.mjs 用。package.json には入れない）
+        if: ${{ !cancelled() }}
+        run: mkdir -p /tmp/mf && cd /tmp/mf && npm init -y >/dev/null && npm i miniflare@4.20260730.0 --no-audit --no-fund
       - name: 組み立てとテスト
         run: |
           npm install --no-audit --no-fund
