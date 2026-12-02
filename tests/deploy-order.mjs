@@ -10,4 +10,5 @@ ok(test>0&&wk>test&&pg>test,'テストのあとに公開する');
 ok(wk>0&&pg>wk,'サーバーを先、サイトをあと');
 ok(ver>pg,'サイトのあとに公開の確かめ');
 ok(/assets\\\.\[0-9a-f\]\*\\\.js|assets\\\\\.\[0-9a-f\]/.test(y)||y.includes("grep -o 'assets/app"),'確かめは、この版の app.js を見る');
+ok(/group: deploy\n\s+cancel-in-progress: false/.test(y),'G10 公開の実行は途中で打ち切らない（cancel-in-progress: false）');
 console.log(process.exitCode?'deploy-order: NG':`deploy-order: OK（${n}項目）`);
