@@ -203,7 +203,7 @@ function prDraw(){
       <p class="note" style="color:var(--mute)">ここは「相性のいい仲間」（パーティを埋めるための候補）で、6匹全体が良くなるかの計算ではありません（6匹そろうと、入れかえ前後を計算し直した入れかえ案が出ます）。点数は、タイプの受け合い（無効は半減より高く）・同じ受け役を2匹で崩す並び・交代技で仲間を無傷で出す流れ・場づくりから積みエースへのリレー・天気・仲間が苦手な相手への強さから計算しています。苦手な相手は、推定の型どうしのダメージ計算です。</p>`;
     el.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const no=+b.dataset.add;
       if(full){const i=team.findIndex(x=>PR_OUT.has(x.no));if(i<0)return;const old=byNo[team[i].no].n;prReplace(i,no);toast(`${old}を外して${byNo[no].n}を入れました`);PR_N=8;prDraw();scrTo(0,0);if(LIVE.files)liveMon(no).catch(()=>{});return}
-      if(team.length<6&&!team.some(x=>x.no===no)){team.push({no,sel:team.filter(x=>x.sel).length<PICK()});saveTeam();toast(`${byNo[no].n}を入れました`);PR_N=8;prDraw();scrTo(0,0);if(LIVE.files)liveMon(no).then(()=>{if(keyOf(cur)==='pair')prDraw()}).catch(()=>{})}});
+      if(team.length<6&&!team.some(x=>x.no===no)){team.push({no,sel:team.filter(x=>x.sel).length<PICK()});teamSaveToast(`${byNo[no].n}を入れました`);PR_N=8;prDraw();scrTo(0,0);if(LIVE.files)liveMon(no).then(()=>{if(keyOf(cur)==='pair')prDraw()}).catch(()=>{})}});
     document.getElementById('pr-more').onclick=()=>{PR_N+=8;prDraw()};
   },30);
 }

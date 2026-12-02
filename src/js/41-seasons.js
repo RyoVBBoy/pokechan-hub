@@ -31,7 +31,7 @@ async function useTeam(name,list){
     if(stone){o.set=o.set||{ab:null,it:null,mv:[],sp:null,up:-1,dn:-1,src:'copy'};o.set.it={n:ITEMN[stone]||stone,k:stone}}
     return o});
   if(!TEAMS.list[i].name)TEAMS.list[i].name=String(name||'').slice(0,20);
-  saveTeam();toast(`「${teamName(i)}」に入れました`);nav('#/team');
+  teamSaveToast(`「${teamName(i)}」に入れました`);nav('#/team');
 }
 const SEAS={list:null,formSlot:null};
 const today=()=>new Date().toISOString().slice(0,10);

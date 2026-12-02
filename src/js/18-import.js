@@ -239,7 +239,7 @@ async function imSave(){
       if(!byNo[s.no].ext){const o=v[s.no]||{};o.s=1;o.d=new Date().toISOString().slice(0,10);o.src='screenshot';v[s.no]=o}}
     return{no:s.no,sel:i<PICK(),set};
   });
-  setVer(v);saveTeam();toast('パーティを保存しました');
+  setVer(v);teamSaveToast('パーティを保存しました');
   if(back){SEAS.formSlot=TEAMS.cur;nav(back);return}
   nav('#/team');
 }

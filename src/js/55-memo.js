@@ -7,7 +7,10 @@
 const MEMO_MAX=400;
 const MEMO=(()=>{let m=null;try{m=JSON.parse(localStorage.getItem('pcmemo')||'null')}catch(e){}
   m=m&&typeof m==='object'?m:{};m.mon=m.mon||{};m.type=m.type||{};m.party=m.party&&typeof m.party==='object'?m.party:{};m.mode=m.mode==='manual'?'manual':'hybrid';return m})();
-const memoSave=()=>{try{localStorage.setItem('pcmemo',JSON.stringify(MEMO))}catch(e){storeWarn()}memoSyncSoon()};
+/* 端末に保存できたら true（G02・2026/12/02）。前は失敗しても呼んだ側が「保存しました」と出し、入力欄を閉じていた。
+   失敗したときの知らせは memoFailMsg（ログイン中ならサーバーには送る＝消えはしないが、端末には残っていない） */
+const memoSave=()=>{let ok=true;try{localStorage.setItem('pcmemo',JSON.stringify(MEMO))}catch(e){ok=false;storeWarn()}memoSyncSoon();return ok};
+const memoFailMsg=()=>typeof AUTH!=='undefined'&&AUTH.user?'この端末に保存できませんでした。サーバーには送りますが、念のため書いた文を控えてください（入力はそのまま残しています）':'この端末に保存できませんでした（空き容量が足りないか、保存が止められています）。入力はそのまま残しています';
 const memoKey=p=>p?(p.base&&byNo[p.base]?p.base:p.no):0;
 const memoOf=p=>{const e=MEMO.mon[memoKey(p)];return e&&e.t?e.t:''};
 const memoTypeOf=t=>{const e=MEMO.type[t];return e&&e.t?e.t:''};
@@ -107,9 +110,9 @@ function memoEdit(arg){
   <div class="btns"><button class="btn btn-p" id="mm-save">保存する</button>${auto?'<button class="btn btn-s" id="mm-auto" style="flex:none;padding:0 16px">下書きに戻す</button>':''}${cur0?'<button class="btn btn-s" id="mm-del" style="flex:none;padding:0 16px">消す</button>':''}</div>`;
   const ta=document.getElementById('mm-t');ta.oninput=()=>{document.getElementById('mm-n').textContent=`${ta.value.length}/${MEMO_MAX}`};
   document.getElementById('mm-save').onclick=()=>{const v=ta.value.trim().slice(0,MEMO_MAX);
-    if(v)box[key]={t:v,at:Date.now()};else box[key]={t:'',at:Date.now()};memoSave();toast('メモを保存しました');nav('#/memo')};
+    if(v)box[key]={t:v,at:Date.now()};else box[key]={t:'',at:Date.now()};if(!memoSave()){toast(memoFailMsg());return}toast('メモを保存しました');nav('#/memo')};
   const ra=document.getElementById('mm-auto');if(ra)ra.onclick=()=>{ta.value=auto;ta.oninput()};
-  const dl=document.getElementById('mm-del');if(dl)dl.onclick=async()=>{if(!await askConfirm({title:'メモを消しますか？',text:'このメモを消します。',ok:'消す'}))return;box[key]={t:'',at:Date.now()};memoSave();toast('消しました');nav('#/memo')};
+  const dl=document.getElementById('mm-del');if(dl)dl.onclick=async()=>{if(!await askConfirm({title:'メモを消しますか？',text:'このメモを消します。',ok:'消す'}))return;box[key]={t:'',at:Date.now()};if(!memoSave()){toast(memoFailMsg());return}toast('消しました');nav('#/memo')};
 }
 /* ---- PiP のカード ---- */
 function memoPipPages(opp){
@@ -315,7 +318,7 @@ function memoPartyEdit(){
     V.querySelectorAll('.mp-s').forEach(d=>{const k=d.dataset.k,v=d.querySelector('textarea').value.trim().slice(0,MP_MAX);
       /* 下書きのまま変えていない項目は保存しない（パーティを変えたら下書きも新しくなるように） */
       if(v&&!(v===(auto[k]||'').trim()&&!own[k]))s[k]=v});
-    MEMO.party[mpKey()]={s,at:Date.now(),sig:mpSig()};memoSave();toast('メモを保存しました');nav('#/memo')};
+    MEMO.party[mpKey()]={s,at:Date.now(),sig:mpSig()};if(!memoSave()){toast(memoFailMsg());return}toast('メモを保存しました');nav('#/memo')};
 }
 /* PiP：パーティのページ（①⑤ → ④⑥ → ⑦）。相手が分かっているときは、②③の行のうち相手の6匹の名前を含む行を、相手ごとのページへ */
 function mpPipPages(){

@@ -66,7 +66,10 @@ async function authFetch(path,body){
 async function loadProfile(force){
   if(!AUTH.user){AUTH.profile=null;refreshBrand();return null}
   if(AUTH.profile!==undefined&&!force)return AUTH.profile;
-  const j=await authFetch('/api/me');AUTH.profile=j.user||null;AUTH.email=j.email||AUTH.user.email;refreshBrand();return AUTH.profile;
+  const j=await authFetch('/api/me');AUTH.profile=j.user||null;AUTH.email=j.email||AUTH.user.email;AUTH.deleted=!!j.deleted;
+  /* 前にアカウントを削除した（サイトのデータは消えた）が、ログインの記録だけ残っている人に知らせる（G02） */
+  if(j.deleted&&!AUTH.delNoted){AUTH.delNoted=true;toast('このアカウントのデータは削除済みです。ログインの記録だけが残っています。続けて使うときは、プロフィールを作り直してください')}
+  refreshBrand();return AUTH.profile;
 }
 const authErr=e=>{const c=e&&e.code||'';return({
   'auth/popup-closed-by-user':'ログインの画面が閉じられました。','auth/cancelled-popup-request':'ログインの画面が閉じられました。',

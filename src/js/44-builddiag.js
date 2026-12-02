@@ -91,7 +91,7 @@ function bdFill(){
   const mons=axisTeam(byNo[ax.no],{}).filter(q=>!team.some(x=>formInfo(byNo[x.no]).base===formInfo(q).base));
   const add=mons.slice(0,6-team.length),ss=archSets(['axis'],add);
   add.forEach((q,i)=>team.push({no:q.no,sel:false,set:ss[i]?{...toSaved(ss[i]),src:'copy'}:undefined}));
-  saveTeam();toast(`${add.length}匹を足しました（育成は計算で組んだ例です）`);teamRender();
+  teamSaveToast(`${add.length}匹を足しました（育成は計算で組んだ例です）`);teamRender();
 }
 
 /* ===================== 選出の3ステップ（選出アシスト） =====================

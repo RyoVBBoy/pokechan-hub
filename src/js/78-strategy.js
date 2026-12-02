@@ -144,7 +144,7 @@ function stFill(entries){
   if(typeof dgMegaBind==='function')dgMegaBind(box);
   box.querySelectorAll('[data-dgu-tab]').forEach(b=>b.onclick=()=>ttJump(b.dataset.dguTab,'sel-box'));
   const stamp=teamActionStamp(entries);
-  const sb=box.querySelector('[data-stg-sel]');if(sb)sb.onclick=()=>{if(!sb.isConnected||!teamActionCurrent(stamp))return;const c=sb.dataset.stgSel.split(',').map(Number);entries.forEach((x,i)=>x.sel=c.includes(i));saveTeam();toast('この組み合わせを選出にしました');const y=scrY();teamRender();scrTo(0,y)};
+  const sb=box.querySelector('[data-stg-sel]');if(sb)sb.onclick=()=>{if(!sb.isConnected||!teamActionCurrent(stamp))return;const c=sb.dataset.stgSel.split(',').map(Number);entries.forEach((x,i)=>x.sel=c.includes(i));teamSaveToast('この組み合わせを選出にしました');const y=scrY();teamRender();scrTo(0,y)};
   const nmD=box.querySelector('#stg-nomega');if(nmD)nmD.addEventListener('toggle',()=>{if(!nmD.open||nmD.dataset.done)return;nmD.dataset.done=1;setTimeout(()=>{if(nmD.isConnected&&teamActionStamp()===stamp)stNoMegaFill(entries,T,nmD)},20)});
 }
 /* メガシンカしない場合：メガストーンを持つ匹は全員メガシンカしない姿（持ち物なし）で、同じ相手と計算し直す。上の結果とは別に並べるだけ */
@@ -169,7 +169,7 @@ let ST_LAST=null;
 const stTx=h=>{const d=document.createElement('div');d.innerHTML=String(h);return d.textContent.trim()};
 const stOwn=()=>{const s=mpOf();const o={};ST_KEYS.forEach(k=>{if(s[k])o[k]=s[k]});return o};
 function stSaveOwn(o){const k=mpKey(),e=MEMO.party[k]||{s:{}};const s={...(e.s||{})};ST_KEYS.forEach(x=>{if(o[x])s[x]=o[x];else delete s[x]});
-  MEMO.party[k]={s,at:Date.now(),sig:mpSig()};memoSave()}
+  MEMO.party[k]={s,at:Date.now(),sig:mpSig()};return memoSave()}
 const stLines=t=>esc(t).replace(/\n/g,'<br>');
 /* ===================== 戦い方の型の選び方（2026/11/15 依頼主「Improve Battle Strategy Type Selection」） =====================
    3つの分類（天気・フィールド／素早さの操作・展開／構築の方針）＋「その他」「明確な型なし」。いくつでも選べて、1つをメインにできる。
@@ -347,14 +347,14 @@ function stEdit(box){
     ta(k).value=last[k]=draftOf(k);grow(ta(k));status()});
   paint();
   box.querySelector('#stg-cancel').onclick=()=>stFill(ST_LAST.entries);
-  const cl=box.querySelector('#stg-clear');if(cl)cl.onclick=async()=>{if(!(await askConfirm({title:'書いた戦い方を消しますか？',text:'自動の診断の文に戻ります。',ok:'消す',danger:true})))return;stSaveOwn({});toast('書いた戦い方を消しました');stFill(ST_LAST.entries)};
+  const cl=box.querySelector('#stg-clear');if(cl)cl.onclick=async()=>{if(!(await askConfirm({title:'書いた戦い方を消しますか？',text:'自動の診断の文に戻ります。',ok:'消す',danger:true})))return;if(!stSaveOwn({})){toast(memoFailMsg());return}toast('書いた戦い方を消しました');stFill(ST_LAST.entries)};
   box.querySelector('#stg-save').onclick=()=>{const o={};
     if(!sel.length&&auto.tp){toast('型を1つ以上選ぶか、「明確な型なし」を選んでください');box.querySelector('#stg-tpbox').scrollIntoView({block:'center'});return}
     const tp=sel.join(',');if(tp!==auto.tp)o.tp=tp||'none';
     const a=ai.value.trim().slice(0,40);if(a)o.arch=a;
     /* 自動の下書きのまま（いまのパーティから作った文と同じ）なら保存しない＝パーティが変われば新しい下書きになる */
     fields.forEach(([k])=>{const v=ta(k).value.trim().slice(0,MP_MAX);if(v&&v!==(auto[k]||'').trim()&&!(isDraft(k)&&tp===auto.tp))o[k]=v});
-    stSaveOwn(o);toast(Object.keys(o).length?'戦い方を保存しました':'自動の診断のままにしました');stFill(ST_LAST.entries);
+    if(!stSaveOwn(o)){toast(memoFailMsg());return}toast(Object.keys(o).length?'戦い方を保存しました':'自動の診断のままにしました');stFill(ST_LAST.entries);
     const b=document.getElementById('st-box');if(b)b.scrollIntoView({block:'start'})};
   box.scrollIntoView({block:'start'});
 }

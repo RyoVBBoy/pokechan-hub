@@ -99,6 +99,20 @@ po=await pg.evaluate(async()=>{__srvDown=false;acAuthChanged(__user('A'));AUTH.p
   Object.defineProperty(window,'Notification',{value:{permission:'granted'},configurable:true});pushResync();await new Promise(r=>setTimeout(r,300));return localStorage.getItem('pcpushunsub')});
 ok(!po,'登録し直したら、その宛先の「外す」は取り消す '+po);
 ok(await pg.evaluate(async()=>(await pushOwnerOf('pa')).length===16),'持ち主の印は16文字');
+/* ⑦ G02：同じ人がログアウトしてまたログインした（その途中で前の通信が返った）：前のログインの答えは入れない */
+await pg.evaluate(()=>{__srvDown=false;acAuthChanged(__user('A'));for(const k of Object.keys(FAV))delete FAV[k];favSave()});
+await pg.evaluate(()=>{__srv.A.favs={'25':{on:1,at:99}};__delay=300;window.__p=favPull()});
+await pg.waitForTimeout(60);
+await pg.evaluate(()=>{acAuthChanged(null);acForget();acAuthChanged(__user('A'))});
+const fr2=await pg.evaluate(()=>window.__p);
+const has25=await pg.evaluate(()=>!!FAV['25']);
+ok(fr2===false&&!has25,'同じ人のログインし直し：前のログインの答えを入れない '+JSON.stringify([fr2,has25]));
+/* プロフィールの読み込みも同じ */
+await pg.evaluate(()=>{__delay=300;AUTH.profile=undefined;window.__p=loadProfile(true).then(()=>'ok',e=>e&&e.stale?'stale':'err')});
+await pg.waitForTimeout(60);
+await pg.evaluate(()=>{acAuthChanged(__user('B'))});
+ok(await pg.evaluate(()=>window.__p)==='stale','プロフィール：切りかえの途中の答えは捨てる');
+await pg.evaluate(()=>{__delay=0});
 ok(errs.length===0,'画面のエラー '+errs.join('|'));
 await b.close();
 console.log(ng?'acctswitch: NG':'acctswitch: OK（'+n+'項目）');process.exit(ng?1:0);

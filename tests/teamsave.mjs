@@ -48,4 +48,16 @@ const TKc=await tok('u_cat');await raw('/api/me',{method:'POST',auth:TKc,body:{h
 await raw('/api/me/favs',{method:'POST',auth:TKc,body:{favs:{'6':{on:1,at:5}}}});
 r=await raw('/api/me/teams',{method:'POST',auth:TKc,body:{teams:L([7],[]),updated_at:NOW+7,base:0}});ok(r[0]===200,'お気に入りだけある行に、はじめてのパーティが入る（'+r[0]+'）');
 ok(JSON.stringify((await raw('/api/me/favs',{auth:TKc}))[1].favs)===JSON.stringify({'6':{on:1,at:5}}),'お気に入りは消えない');
+/* 7. 前の版の端末（base なし）が、新しい版の端末がほかの枠に入れた変更を消さない（枠ごとに合わせる） */
+{const TKd=await tok('u_dan');await raw('/api/me',{method:'POST',auth:TKd,body:{handle:'dan',name:'dan',bio:'',agree:true}});
+  const S=(a,b,at0,at1)=>({cur:0,list:[{name:'',team:a.map(no=>({no})),at:at0},{name:'',team:b.map(no=>({no})),at:at1},{name:'',team:[],at:0}]});
+  let q=await raw('/api/me/teams',{method:'POST',auth:TKd,body:{teams:S([1],[2],NOW+1,NOW+1),updated_at:NOW+1,base:0}});ok(q[0]===200,'dan の最初の保存');
+  /* 新しい版の端末：枠1 を変える（時刻 NOW+50） */
+  q=await raw('/api/me/teams',{method:'POST',auth:TKd,body:{teams:S([1],[3],NOW+1,NOW+50),updated_at:NOW+50,base:NOW+1}});ok(q[0]===200,'新しい版：枠1 の変更');
+  /* 前の版の端末（2026/11/12〜12/02 の版＝枠の時刻 at は送るが base は送らない）：枠0 だけ変え、枠1 は古いまま全体を送る */
+  q=await raw('/api/me/teams',{method:'POST',auth:TKd,body:{teams:S([9],[2],NOW+60,NOW+1),updated_at:NOW+60}});
+  ok(q[0]===200,'前の版の保存は受け付ける（'+q[0]+'）');
+  const g2=(await raw('/api/me/teams',{auth:TKd}))[1].teams.list.map(s=>s.team.map(t=>t.no).join());
+  ok(g2[1]==='3','前の版の端末の保存で、新しい版がほかの枠に入れた変更を消さない '+JSON.stringify(g2));
+  ok(g2[0]==='9','前の版の端末が変えた枠は入る '+JSON.stringify(g2))}
 console.log(process.exitCode?'teamsave: NG':'teamsave: OK（'+n+'項目）');

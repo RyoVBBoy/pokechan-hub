@@ -355,5 +355,5 @@ function kdResBind(){
     if(team.length>=6&&typeof PR_OUT!=='undefined'&&PR_OUT.size){const out=team.filter(x=>PR_OUT.has(x.no));team=team.filter(x=>!PR_OUT.has(x.no));PR_OUT.clear()}
     const have=new Set(team.map(x=>kdBase(byNo[x.no]).no));let k=0;
     R.mons.forEach((m,i)=>{if(have.has(m.no)||team.length>=6)return;team.push({no:m.no,sel:team.filter(x=>x.sel).length<PICK(),set:toSaved(R.ss[i])});k++});
-    saveTeam();KD.res=null;toast(k?`${k}匹をパーティに入れました`:'パーティはもういっぱいです');nav('#/team')};
+    KD.res=null;teamSaveToast(k?`${k}匹をパーティに入れました`:'パーティはもういっぱいです');nav('#/team')};
 }

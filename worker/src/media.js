@@ -69,8 +69,21 @@ async function mediaAttach(db,uid,keys,noteId){
 async function mediaDrop(env,db,where,...args){
   const r=(await db.prepare(`SELECT key,store FROM media WHERE ${where}`).bind(...args).all()).results;
   if(!r.length)return;
-  if(env&&env.MEDIA){const r2=r.filter(x=>x.store==='r2').map(x=>x.key);if(r2.length)try{await env.MEDIA.delete(r2)}catch(e){}}
+  /* G02（2026/12/02）：R2 から消せなかった画像は、表の行を消す前に media_gone に残し、掃除（mediaGoneRetry）で消し直す。
+     前は R2 の失敗を黙って無視し、行だけ消していた＝画像は見えなくなるが、保存先には残り続けた */
+  const r2=r.filter(x=>x.store==='r2').map(x=>x.key);
+  if(r2.length){let done=false;if(env&&env.MEDIA){try{await env.MEDIA.delete(r2);done=true}catch(e){}}
+    if(!done){await mediaGoneInit(db);await db.batch(r2.map(k=>db.prepare(`INSERT OR IGNORE INTO media_gone(key,at) VALUES(?,?)`).bind(k,Date.now())))}}
   await db.batch(r.map(x=>db.prepare(`DELETE FROM media WHERE key=?`).bind(x.key)));
+}
+async function mediaGoneInit(db){await db.prepare(`CREATE TABLE IF NOT EXISTS media_gone(key TEXT PRIMARY KEY,at INTEGER)`).run()}
+/* 消し損ねた R2 の画像を消し直す（毎日の掃除から。1回に100件まで） */
+async function mediaGoneRetry(env,db){
+  if(!env||!env.MEDIA)return 0;await mediaGoneInit(db);
+  const ks=(await db.prepare(`SELECT key FROM media_gone ORDER BY at LIMIT 100`).all()).results.map(x=>x.key);
+  if(!ks.length)return 0;
+  try{await env.MEDIA.delete(ks)}catch(e){return 0}
+  await db.batch(ks.map(k=>db.prepare(`DELETE FROM media_gone WHERE key=?`).bind(k)));return ks.length;
 }
 /* G01：非公開アカウントの画像を <img> のまま安全に見せる署名つきの札。
    札＝「見ている人の uid . 期限 . 署名」。画像の鍵とは別で、その人・短い時間・（鍵のうえで）非公開の画像にしか使えない。

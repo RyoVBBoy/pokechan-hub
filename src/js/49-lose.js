@@ -174,7 +174,7 @@ async function loseFill(entries){
     el.querySelectorAll('[data-ls-memo]').forEach(b=>b.onclick=()=>{const r=top[+b.dataset.lsMemo];if(!r||typeof MEMO==='undefined')return;
       const k=mpKey(),e=MEMO.party[k]||{s:{}},cur0=(e.s&&e.s.lose)||'';
       if(cur0.split('\n').includes(r.t)){toast('もう書いてあります');return}
-      MEMO.party[k]={...e,s:{...(e.s||{}),lose:(cur0?cur0+'\n':'')+r.t},at:Date.now(),sig:mpSig()};memoSave();
+      MEMO.party[k]={...e,s:{...(e.s||{}),lose:(cur0?cur0+'\n':'')+r.t},at:Date.now(),sig:mpSig()};if(!memoSave()){toast(memoFailMsg());return}
       toast('戦術メモに残しました');b.textContent='書きました';b.disabled=true})};
   draw(R,[]);
   try{const more=await loseFromRecords(entries,fmt);if(more?.rec)draw(R,more)}catch(e){}

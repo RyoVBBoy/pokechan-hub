@@ -181,7 +181,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.c
   if(b.dataset.attact==='use'){await useTeam(d.name||'もらったパーティ',attTeamList(d));toast('パーティに入れました');nav('#/team')}
   /* 1匹の育成：いまのパーティの空いている所へ（6匹いれば入れない）。覚えない技などは cleanSet で外す */
   if(b.dataset.attact==='add'){if(team.length>=6){toast('パーティが6匹そろっています。1匹外してから入れてください');return}
-    const e=attMonEntry(d.mon),s=cleanSet(e.set,e.no);team.push({no:e.no,sel:false,...(s&&(s.sp||s.mv.length)?{set:{...s,src:'copy'}}:{})});saveTeam();toast('パーティに入れました');nav('#/team')}
+    const e=attMonEntry(d.mon),s=cleanSet(e.set,e.no);team.push({no:e.no,sel:false,...(s&&(s.sp||s.mv.length)?{set:{...s,src:'copy'}}:{})});teamSaveToast('パーティに入れました');nav('#/team')}
   /* ダメージ計算：送られた育成で開き直す（いまの計算で計算する） */
   if(b.dataset.attact==='calcA'||b.dataset.attact==='calc'){
     const mk=m=>{const e=attMonEntry(m),s=cleanSet(e.set,e.no);return calcFromSet(e.no,s)};

@@ -63,6 +63,6 @@ function teamStepsBind(root){
       if(!tsHas.sp(x)&&g.sp){s.sp=g.sp;s.up=g.up;s.dn=g.dn;ch=true}
       if(!s.ab&&g.ab){s.ab=g.ab;ch=true}
       if(ch){x.set={...s,src:x.set&&x.set.src||'copy'};filled++}});
-    saveTeam();toast(filled?`${filled}匹の育成を埋めました（あとから変えられます）`:'埋められるところがありませんでした');teamRender();
+    teamSaveToast(filled?`${filled}匹の育成を埋めました（あとから変えられます）`:'埋められるところがありませんでした');teamRender();
   };
 }

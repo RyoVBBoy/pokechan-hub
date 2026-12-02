@@ -603,6 +603,9 @@ async function socialCleanup(db,env){
   await socialInit(db);await mediaInit(db);
   /* 投稿に付かなかった画像は1日で消す */
   await mediaDrop(env,db,'note_id=0 AND created_at<?',now-864e5);
+  try{await mediaGoneRetry(env,db)}catch(e){}
+  /* 途中で止まったアカウントの削除を続ける（G02） */
+  try{await acctDelResume(db,env)}catch(e){}
   await db.batch([
     db.prepare(`UPDATE notes SET ip='' WHERE created_at<? AND ip!=''`).bind(now-90*864e5),
     db.prepare(`DELETE FROM notifs WHERE created_at<?`).bind(now-90*864e5)

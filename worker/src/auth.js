@@ -85,16 +85,41 @@ async function udMerge(db,uid,col,merge){
   }
   return{error:'ほかの端末の保存と重なりました。もう一度お試しください。',status:409};
 }
+async function acctDelInit(db){await db.prepare(`CREATE TABLE IF NOT EXISTS acct_del(uid TEXT PRIMARY KEY,started INTEGER,done INTEGER DEFAULT 0)`).run()}
+async function acctDelRun(db,env,uid){
+  await socialDeleteUser(db,uid,env);
+  await db.prepare(`DELETE FROM user_data WHERE uid=?`).bind(uid).run();
+  await pushInit(db);await db.prepare(`DELETE FROM push_subs WHERE uid=?`).bind(uid).run();
+  await db.prepare(`DELETE FROM users WHERE uid=?`).bind(uid).run();
+  if(typeof aiForgetUser==='function'&&env.AI_DB){try{await Promise.race([aiForgetUser(env,uid),new Promise(r=>setTimeout(r,3000))])}catch(e){}}
+}
+/* 削除の途中で止まった人がまたアクセスしたら、先に削除を終わらせる。終わっていれば deleted を返す（Firebase 側のアカウントが残っている場合の案内用） */
+async function acctDelCheck(db,env,uid){
+  await acctDelInit(db);const r=await db.prepare(`SELECT done FROM acct_del WHERE uid=?`).bind(uid).first();
+  if(!r)return null;
+  if(!r.done){await acctDelRun(db,env,uid);await db.prepare(`UPDATE acct_del SET done=1 WHERE uid=?`).bind(uid).run()}
+  return 'deleted';
+}
+async function acctDelResume(db,env){
+  await acctDelInit(db);
+  const rs=(await db.prepare(`SELECT uid FROM acct_del WHERE done=0 AND started<? LIMIT 5`).bind(Date.now()-10*60e3).all()).results;
+  for(const r of rs){try{await acctDelRun(db,env,r.uid);await db.prepare(`UPDATE acct_del SET done=1 WHERE uid=?`).bind(r.uid).run()}catch(e){}}
+  /* 終わった記録は30日で消す（同じ人がまた使いはじめても困らないように） */
+  await db.prepare(`DELETE FROM acct_del WHERE done=1 AND started<?`).bind(Date.now()-30*864e5).run();
+}
 async function userApi(req,env,db,path,body,now){
   /* 公開プロフィール（/api/u/…）は social.js */
   if(!path.startsWith('/api/me'))return null;
   if(!fbPid(env))return J({error:'ログイン機能は準備中です。'},503);
   const me=await authOf(req,env);
   if(!me)return J({error:'ログインし直してください。'},401);
+  const del=await acctDelCheck(db,env,me.uid);
   const row=await db.prepare(`SELECT * FROM users WHERE uid=?`).bind(me.uid).first();
+  /* 削除を終えた人（Firebase 側のアカウントだけ残った）が、もう一度プロフィールを作るときは、削除の記録を外す */
+  if(del&&!row&&path==='/api/me'&&req.method==='POST')await db.prepare(`DELETE FROM acct_del WHERE uid=?`).bind(me.uid).run();
   if(row&&row.banned)return J({error:'このアカウントは利用を停止しています。'},403);
   /* 自分の情報 */
-  if(path==='/api/me'&&req.method==='GET')return J({user:row?meUser(row):null,email:me.email,provider:me.provider});
+  if(path==='/api/me'&&req.method==='GET')return J({user:row?meUser(row):null,email:me.email,provider:me.provider,...(del&&!row?{deleted:true}:{})});
   /* プロフィールの作成・変更 */
   if(path==='/api/me'&&req.method==='POST'){
     const handle=String(body.handle||'').trim(),name=clean(body.name,20),bio=clean(body.bio,160);
@@ -217,11 +242,23 @@ async function userApi(req,env,db,path,body,now){
        ここで409にして、端末が読み直して枠ごとに合わせ直す（前は読む→書くの2段で、同時に来た2つが入れちがい、あとの方がもう一方を消していた）。
        base がない前の版の端末は、前と同じ決まり（いまの時刻より古くなければ入れる）で、これも1つの文で比べる */
     const hasBase=body.base!==undefined&&body.base!==null;const base=Math.max(0,Math.floor(+body.base||0));
-    let w;
+    let w,txt2=txt;
     if(hasBase)w=await db.prepare(`UPDATE user_data SET teams=?,updated_at=? WHERE uid=? AND COALESCE(updated_at,0)=?`).bind(txt,at,me.uid,base).run();
-    else w=await db.prepare(`UPDATE user_data SET teams=?,updated_at=? WHERE uid=? AND COALESCE(updated_at,0)<=?`).bind(txt,at,me.uid,at).run();
+    else{
+      /* base のない前の版の端末（G02・2026/12/02）：全体を置きかえず、枠ごとに時刻（at、なければ全体の時刻）の新しいほうを残して合わせる。
+         前は全体の時刻が新しければ全部を置きかえ、新しい版の端末がほかの枠に入れた変更を消していた */
+      const cur=await db.prepare(`SELECT teams,updated_at FROM user_data WHERE uid=?`).bind(me.uid).first();
+      let ct=null;try{ct=cur&&cur.teams?JSON.parse(cur.teams):null}catch(e){}
+      const v0=cur?Math.floor(+cur.updated_at||0):0;
+      if(cur&&v0>at)return J({ok:false,newer:true,updated_at:v0},409);
+      if(ct&&Array.isArray(ct.list)){const inc=JSON.parse(txt);
+        inc.list=inc.list.map((sl,i)=>{const c=ct.list[i];if(!c)return sl;const ia=sl.at||at,ca=c.at||v0;return ia>=ca?sl:c});
+        for(let i=inc.list.length;i<ct.list.length&&i<3;i++)inc.list.push(ct.list[i]);
+        txt2=JSON.stringify(inc)}
+      w=cur?await db.prepare(`UPDATE user_data SET teams=?,updated_at=? WHERE uid=? AND COALESCE(updated_at,0)=?`).bind(txt2,at,me.uid,v0).run():{meta:{changes:0}};
+    }
     if(!(w.meta&&w.meta.changes)){
-      const ins=(!hasBase||base===0)?await db.prepare(`INSERT OR IGNORE INTO user_data(uid,teams,updated_at) VALUES(?,?,?)`).bind(me.uid,txt,at).run():null;
+      const ins=(!hasBase||base===0)?await db.prepare(`INSERT OR IGNORE INTO user_data(uid,teams,updated_at) VALUES(?,?,?)`).bind(me.uid,txt2,at).run():null;
       if(!(ins&&ins.meta&&ins.meta.changes)){
         const r=await db.prepare(`SELECT updated_at FROM user_data WHERE uid=?`).bind(me.uid).first();
         return J({ok:false,newer:true,updated_at:r?r.updated_at:0},409);
@@ -249,12 +286,11 @@ async function userApi(req,env,db,path,body,now){
   }
   /* アカウントの削除（Firebase 側のアカウントはサイトから消す） */
   if(path==='/api/me/delete'&&req.method==='POST'){
-    await socialDeleteUser(db,me.uid,env);
-    await db.prepare(`DELETE FROM user_data WHERE uid=?`).bind(me.uid).run();
-    await pushInit(db);await db.prepare(`DELETE FROM push_subs WHERE uid=?`).bind(me.uid).run();
-    await db.prepare(`DELETE FROM users WHERE uid=?`).bind(me.uid).run();
-    /* AI の利用枠（AI_DB）も消す。AI 側の障害で退会を止めない（失敗しても90日の期限削除で消える）。3秒まで待つ */
-    if(typeof aiForgetUser==='function'&&env.AI_DB){try{await Promise.race([aiForgetUser(env,me.uid),new Promise(r=>setTimeout(r,3000))])}catch(e){}}
+    /* 途中で止まっても続けられるように、始めたことを先に残す（G02・2026/12/02）。終わったら done=1。
+       止まったときは、同じ人のつぎのアクセス（acctDelCheck）と毎日の掃除（acctDelResume）で最初からやり直す（どの段も何度やってもよい） */
+    await acctDelInit(db);await db.prepare(`INSERT INTO acct_del(uid,started,done) VALUES(?,?,0) ON CONFLICT(uid) DO UPDATE SET started=excluded.started,done=0`).bind(me.uid,now).run();
+    await acctDelRun(db,env,me.uid);
+    await db.prepare(`UPDATE acct_del SET done=1 WHERE uid=?`).bind(me.uid).run();
     return J({ok:true});
   }
   return J({error:'見つかりません。'},404);

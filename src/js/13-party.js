@@ -34,6 +34,10 @@ const saveTeam=fromServer=>{TEAMS.list[TEAMS.cur].team=team;
   if(ch){TEAMS.updated=Math.max(TEAMS.updated||0,...TEAMS.list.map(s=>s.at||0));if(typeof teamSyncSoon==='function')teamSyncSoon()}
   /* 端末に保存できたら true（2026/11/12、育成の画面の保存の表示に使う。前は失敗しても何も返さなかった） */
   try{localStorage.setItem('pcteams',JSON.stringify(TEAMS));localStorage.setItem('pcteam',JSON.stringify(team));return true}catch(e){if(typeof storeWarn==='function')storeWarn();return false}};
+/* 保存して「〜しました」と出す（G02・2026/12/02）。端末に保存できなかったときは、成功の知らせを出さず、そのことを知らせる。
+   変えた中身は画面（と、ログイン中ならサーバーへの同期）には残る。前は保存の失敗のすぐあとに「保存しました」と出していた */
+const TEAM_FAIL_MSG=()=>typeof AUTH!=='undefined'&&AUTH.user?'変更しましたが、この端末に保存できませんでした。ログイン中なのでサーバーには送ります':'変更しましたが、この端末に保存できませんでした（空き容量が足りないか、保存が止められています）。ページを読み直すと元に戻ります';
+function teamSaveToast(msg){const ok=saveTeam()!==false;toast(ok?msg:TEAM_FAIL_MSG());return ok}
 function switchTeam(i){if(i===TEAMS.cur||!TEAMS.list[i])return;saveTeam();TEAMS.cur=i;team=TEAMS.list[i].team.map(x=>({...x}));saveTeam()}
 /* 同じブラウザのほかのタブでパーティを変えたら、このタブの中身も読み直す（2026/11/12。前は古い中身のまま保存して、ほかのタブの変更を消していた）。
    選んでいる枠はタブごとのまま */
@@ -272,10 +276,10 @@ function teamRender(){
   out.querySelectorAll('[data-psw]').forEach(b=>b.onclick=async()=>{
     if(!b.isConnected||!teamActionCurrent(swapStamp))return;
     const [i,v]=b.dataset.psw.split(':'),o=team[+i];if(!o)return;
-    if(v[0]==='x'){const n=team[+v.slice(1)];if(!n)return;n.sel=o.sel;o.sel=false;saveTeam();toast(`${byNo[o.no].n} → ${byNo[n.no].n}（選出を付けかえました）`);teamRender();return}
+    if(v[0]==='x'){const n=team[+v.slice(1)];if(!n)return;n.sel=o.sel;o.sel=false;teamSaveToast(`${byNo[o.no].n} → ${byNo[n.no].n}（選出を付けかえました）`);teamRender();return}
     const q=byNo[+v],st=PC_SWSET[+v];if(!q||!await askConfirm({title:`${byNo[o.no].n}を${q.n}に入れかえますか？`,text:`${byNo[o.no].n}の育成は消えます。${st?`${q.n}は、計算に使った育成で入ります（あとで変えられます）。`:''}`,ok:'入れかえる',danger:false}))return;
     if(!teamActionCurrent(swapStamp)||!b.isConnected)return;
-    team[+i]={no:q.no,sel:o.sel,...(st?{set:JSON.parse(JSON.stringify(st))}:{})};saveTeam();toast(`${byNo[o.no].n} → ${q.n}に入れかえました`);teamRender()});
+    team[+i]={no:q.no,sel:o.sel,...(st?{set:JSON.parse(JSON.stringify(st))}:{})};teamSaveToast(`${byNo[o.no].n} → ${q.n}に入れかえました`);teamRender()});
 }
 /* パーティの画面のタブを切りかえて、中の場所（id）まで送る（2026/11/10 UI改善 第7段階：TTAB を変えて描き直すだけでは中身が隠れたままだったので、タブのボタンと同じ切りかえを使う） */
 /* くわしい分析（たたんだ枠）の中へ移動するときは開く */
@@ -302,12 +306,12 @@ function teamActionCurrent(stamp){
 function planBind(pl){
   pl.querySelectorAll('[data-psub]').forEach(b=>b.onclick=()=>psubGo(pl,b.dataset.psub));
   const fb=pl.querySelector('[data-bdfill]');if(fb)fb.onclick=()=>bdFill();
-  pl.querySelectorAll('[data-axis-pick]').forEach(b=>b.onclick=()=>{const i=+b.dataset.axisPick,on=!team[i].axis;team.forEach(x=>delete x.axis);if(on)team[i].axis=true;saveTeam();toast(on?`${byNo[team[i].no].n}を軸にしました`:'軸を外しました');teamRender()});
+  pl.querySelectorAll('[data-axis-pick]').forEach(b=>b.onclick=()=>{const i=+b.dataset.axisPick,on=!team[i].axis;team.forEach(x=>delete x.axis);if(on)team[i].axis=true;teamSaveToast(on?`${byNo[team[i].no].n}を軸にしました`:'軸を外しました');teamRender()});
   const stamp=teamActionStamp();
-  const pb=pl.querySelector('[data-plan]');if(pb)pb.onclick=()=>{if(!pb.isConnected||!teamActionCurrent(stamp))return;const b=pb.dataset.plan.split(',').map(Number);team.forEach((x,i)=>x.sel=b.includes(i));saveTeam();toast('基本選出を選出にしました');teamRender()};
+  const pb=pl.querySelector('[data-plan]');if(pb)pb.onclick=()=>{if(!pb.isConnected||!teamActionCurrent(stamp))return;const b=pb.dataset.plan.split(',').map(Number);team.forEach((x,i)=>x.sel=b.includes(i));teamSaveToast('基本選出を選出にしました');teamRender()};
   /* 関連画面（2026/11/10 UI改善 第7段階）：かんたんな計算の注意から、チェックタブのくわしい計算へ */
   pl.querySelectorAll('[data-go-check]').forEach(b=>b.onclick=()=>ttJump('check',b.dataset.goCheck));
-  pl.querySelectorAll('[data-plsw]').forEach(b=>b.onclick=()=>{if(!b.isConnected||!teamActionCurrent(stamp))return;const [o,i]=b.dataset.plsw.split(':').map(Number);const base=b.closest('[data-base]').dataset.base.split(',').map(Number);team.forEach((x,k)=>x.sel=base.includes(k)&&k!==o||k===i);saveTeam();toast(`${byNo[team[o].no].n} → ${byNo[team[i].no].n}を選出に入れました`);teamRender()});
+  pl.querySelectorAll('[data-plsw]').forEach(b=>b.onclick=()=>{if(!b.isConnected||!teamActionCurrent(stamp))return;const [o,i]=b.dataset.plsw.split(':').map(Number);const base=b.closest('[data-base]').dataset.base.split(',').map(Number);team.forEach((x,k)=>x.sel=base.includes(k)&&k!==o||k===i);teamSaveToast(`${byNo[team[o].no].n} → ${byNo[team[i].no].n}を選出に入れました`);teamRender()});
 }
 /* 「構築」タブ（2026/11/12）：中を「構築｜選出アシスト」の小さなタブに分ける。中身は planHTML0 のまま（<!--B--> と <!--S--> で分けるだけ） */
 function planHTML(entries){
