@@ -45,10 +45,10 @@ const db=env.DB,c=async q=>(await db.prepare(q).first()).c;
   await raw('/api/me/favs',{method:'POST',auth:TK.bob,body:{favs:{'6':{on:1,at:9000}}}});
   await raw('/api/me/favs',{method:'POST',auth:TK.bob,body:{favs:{'6':{on:0,at:100},'25':{on:1}}}});
   const f=(await raw('/api/me/favs',{auth:TK.bob}))[1].favs;ok(f['6'].on===1&&f['25'],'前の版の古い中身を送られても、新しいほうを残す '+JSON.stringify(f))}
-/* 3. 送信の番号の使い回し：同じ人が同じ番号で別の文を送っても、前の1件を返す（2つに増やさない・文を書きかえない） */
+/* 3. 送信の番号の使い回し：同じ人が同じ番号で別の文を送ったら断る（G03。2つに増やさない・文を書きかえない） */
 {clock+=3e3;const a=await raw('/api/dm/send',{method:'POST',auth:TK.bob,body:{to:'carol',body:'もとの文',cid:'reuseCID00001'}});
   clock+=3e3;const b=await raw('/api/dm/send',{method:'POST',auth:TK.bob,body:{to:'carol',body:'書きかえた文',cid:'reuseCID00001'}});
-  ok(b[1].dup&&b[1].msg.id===a[1].msg.id&&b[1].msg.body==='もとの文','同じ番号は前の1件（中身は変えない）');
+  ok(b[0]===409&&!b[1].dup&&(await env.DB.prepare(`SELECT COUNT(*) AS c FROM dm_msgs WHERE cid='reuseCID00001'`).first()).c===1&&(await env.DB.prepare(`SELECT body FROM dm_msgs WHERE cid='reuseCID00001'`).first()).body==='もとの文','G03 同じ番号で別の文は断る（2つに増やさない・もとの文は変えない）');
   clock+=16e3;const n=await raw('/api/notes',{method:'POST',auth:TK.bob,body:{body:'もとの投稿',cid:'noteReuse0001'}});
   clock+=16e3;const n2=await raw('/api/notes',{method:'POST',auth:TK.bob,body:{body:'別の投稿',cid:'noteReuse0001'}});
   ok(n2[1].dup&&n2[1].id===n[1].id&&(await raw('/api/notes/'+n[1].id,{}))[1].note.body==='もとの投稿','投稿も同じ（書きかえない）');

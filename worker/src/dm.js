@@ -31,9 +31,20 @@ async function dmInit(db){
   /* ゲームのデータの添付（social.js の attClean と同じ決まり） */
   try{await db.prepare(`ALTER TABLE dm_msgs ADD COLUMN att TEXT`).run()}catch(e){}
   await db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS dm_msgs_cid ON dm_msgs(uid,cid) WHERE cid IS NOT NULL`).run();
+  /* 知らない人への最初のメッセージの1日の上限（G03）：会話の状態（許可・断り・削除）ではなく、送った試みそのものを残して数える。
+     rk＝送った人と相手をまぜた短い印（相手の uid そのものは持たない）。同じ相手への送り直しは1件のまま。48時間より古いものは掃除する */
+  await db.prepare(`CREATE TABLE IF NOT EXISTS dm_req_log(uid TEXT NOT NULL,rk TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(uid,rk))`).run();
   DM_READY=true;
 }
 const DM_CID=/^[A-Za-z0-9_-]{8,40}$/;
+/* 保存済みのメッセージから、会話の最後のメッセージ・未読・リクエストの状態を整える（何度流しても同じ結果）。前の送信が途中で止まっていたときの回復 */
+async function dmFinalize(db,conv,uid,m){
+  const preview=m.body?String(m.body).slice(0,80):'（ゲームのデータを送りました）';
+  await db.batch([db.prepare(`UPDATE dm_members SET ok=1 WHERE conv_id=? AND uid=? AND COALESCE(ok,1)<>1`).bind(conv,uid),
+    db.prepare(`UPDATE dm_members SET ok=0 WHERE conv_id=? AND uid<>? AND ok=-1 AND ?>COALESCE((SELECT MAX(created_at) FROM dm_msgs WHERE conv_id=? AND uid<>?),0)`).bind(conv,uid,m.created_at,conv,uid),
+    db.prepare(`UPDATE dm_convs SET last_at=?,last_body=?,last_uid=? WHERE id=? AND last_at<=?`).bind(m.created_at,preview,uid,conv,m.created_at),
+    db.prepare(`UPDATE dm_members SET last_read=MAX(COALESCE(last_read,0),?) WHERE conv_id=? AND uid=?`).bind(m.id,conv,uid)]);
+}
 /* 検索用にそろえる：NFKC（全角半角）・カタカナ→ひらがな・小文字。サイトの kfold と同じ考え方 */
 const dmNorm=t=>String(t||'').normalize('NFKC').replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).toLowerCase();
 /* 外部のSNS・連絡先への誘導を見つける。見つけたら理由の文、なければ null。
@@ -202,9 +213,7 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     if(!text&&!ac.att)return J({error:'メッセージを入れてください。'},400);
     if([...text].length>DM_MAX)return J({error:`メッセージは${DM_MAX}文字までです。`},400);
     const cid=DM_CID.test(String(body.cid||''))?String(body.cid):null;
-    const dupOf=async()=>{if(!cid)return null;const d=await db.prepare(`SELECT id,conv_id,body,created_at FROM dm_msgs WHERE uid=? AND cid=?`).bind(uid,cid).first();
-      return d?J({ok:true,dup:true,conv:d.conv_id,msg:{id:d.id,body:d.body,created_at:d.created_at,mine:true,user:{handle:meRow.handle,name:meRow.name,av:null}}}):null};
-    {const d=await dupOf();if(d)return d}
+    /* 送り直しの番号は、まず記録だけ読む。送れる相手か確かめたあとで、同じ会話・同じ中身のときだけ前の1件を返す（G03） */
     let conv=0,others=[],url;
     if(body.to){
       const t=await db.prepare(`SELECT uid,handle,name,private,dm_from,banned FROM users WHERE handle=? COLLATE NOCASE`).bind(String(body.to)).first();
@@ -219,9 +228,20 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
       if(!c)return J({error:'この会話は見つかりません。'},404);
       others=(await db.prepare(`SELECT m.uid FROM dm_members m JOIN users s ON s.uid=m.uid AND s.banned=0 WHERE m.conv_id=? AND m.uid<>?`).bind(conv,uid).all()).results.map(x=>x.uid);
       /* 1対1の会話を番号で送るときも、相手が非公開になっていないか確かめる */
-      if(c.kind==='dm'){const t=others[0]&&await db.prepare(`SELECT uid,private,banned FROM users WHERE uid=?`).bind(others[0]).first();
-        const why=await dmBlock(db,uid,t);if(why)return J({error:why,locked:why===DM_LOCKED},403);url='#/messages/'+meRow.handle}
+      if(c.kind==='dm'){const t=others[0]&&await db.prepare(`SELECT uid,handle,name,private,dm_from,banned FROM users WHERE uid=?`).bind(others[0]).first();
+        const why=await dmBlock(db,uid,t);if(why)return J({error:why,locked:why===DM_LOCKED,limited:why===DM_FOLLOWING},403);url='#/messages/'+meRow.handle}
       else url='#/messages/g/'+conv;
+    }
+    /* 送り直し（同じ送り主・同じ番号）：会話と中身が前と同じなら安全な送り直し。違えば番号の使い回しとして断る。
+       前の送信が途中で止まっていても、ここで会話の最後のメッセージ・未読などを整える（同じ送りを何度流しても結果は同じ） */
+    if(cid){
+      const d0=await db.prepare(`SELECT id,conv_id,body,created_at,att FROM dm_msgs WHERE uid=? AND cid=?`).bind(uid,cid).first();
+      if(d0){
+        const sameConv=conv&&d0.conv_id===conv,sameBody=(d0.body||'')===text&&(d0.att||null)===(ac.att?JSON.stringify(ac.att):null);
+        if(!sameConv||!sameBody)return J({error:'この送信番号はすでに別のメッセージで使われています。もう一度送ってください。',cid_reused:true},409);
+        await dmFinalize(db,conv,uid,d0);
+        return J({ok:true,dup:true,conv:d0.conv_id,msg:{id:d0.id,body:d0.body,created_at:d0.created_at,mine:true,user:{handle:meRow.handle,name:meRow.name,av:null}}});
+      }
     }
     const ng=text&&(dmOutside(text)||ngCheck(text));if(ng)return J({error:ng,outside:true},400);
     /* 引用：同じ会話のメッセージだけ */
@@ -230,28 +250,40 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
     const rt=await db.prepare(`SELECT (SELECT COUNT(*) FROM dm_msgs WHERE uid=?1 AND created_at>?2) AS n,(SELECT COUNT(*) FROM dm_msgs WHERE uid=?1 AND created_at>?3) AS d`).bind(uid,now-2e3,now-864e5).first();
     if(rt&&rt.n>0)return J({error:'少し時間をあけて送ってください。'},429);
     if(rt&&rt.d>=300)return J({error:'1日に送れる数（300件）を超えました。'},429);
+    /* 保存は1つの取引（会話・メンバー・メッセージ・最後のメッセージ・未読・リクエストの状態）。途中で止まっても半端な状態は残らない。
+       新しい会話は、断ったときに空の会話を残さないよう、確かめがすべて済んだあとで同じ取引の中で作る */
+    const preview=text?text.slice(0,80):'（ゲームのデータを送りました）';
+    const stm=[];let C,cArgs=[];
     if(!conv){
       const pair=[uid,others[0]].sort().join('|');
       /* 相手がこちらをフォローしていなければ、相手の側はリクエスト（ok=0） */
       /* 非公開アカウントは、許可したフォロワーかフォローしている人からしか届かないので、許可したフォロワーもリクエストにしない */
       const fw=await db.prepare(`SELECT 1 AS x FROM follows WHERE (src=?1 AND dst=?2 AND ok=1) OR (src=?2 AND dst=?1 AND ok=1 AND EXISTS(SELECT 1 FROM users WHERE uid=?1 AND private=1)) LIMIT 1`).bind(others[0],uid).first();
-      /* 知らない人への最初のメッセージ（リクエスト）は1日20人まで（2026/12/02 再点検：大勢に送りつけるのを防ぐ）。フォローし合っている人は数えない */
-      if(!fw){const rq=await db.prepare(`SELECT COUNT(*) AS c FROM dm_convs c JOIN dm_members m ON m.conv_id=c.id AND m.uid<>?1 WHERE c.owner=?1 AND c.kind='dm' AND c.created_at>?2 AND COALESCE(m.ok,1)<>1`).bind(uid,now-864e5).first();
-        if(rq&&rq.c>=20)return J({error:'知らない人への最初のメッセージは、1日20人までです。'},429)}
-      /* 確かめたあとで会話を作る（断ったときに空の会話を残さない） */
-      await db.prepare(`INSERT OR IGNORE INTO dm_convs(kind,pair,owner,created_at,last_at) VALUES('dm',?,?,?,0)`).bind(pair,uid,now).run();
-      conv=(await db.prepare(`SELECT id FROM dm_convs WHERE pair=?`).bind(pair).first()).id;
-      await db.batch([db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at,ok) VALUES(?,?,0,?,1)`).bind(conv,uid,now),
-        db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at,ok) VALUES(?,?,0,?,?)`).bind(conv,others[0],now,fw?1:0)]);
-    }
-    const r=await db.prepare(`INSERT OR IGNORE INTO dm_msgs(conv_id,uid,body,created_at,cid,att,reply_to,bnorm) VALUES(?,?,?,?,?,?,?,?) RETURNING id`).bind(conv,uid,text,now,cid,ac.att?JSON.stringify(ac.att):null,rto,dmNorm(text)).first();
-    /* 同じ cid が同時に2回届いたとき：あとの方は前の1件を返す */
-    if(!r){const d=await dupOf();if(d)return d;return J({error:'送信できませんでした。もう一度お試しください。'},500)}
-    /* 自分が返事をしたら、自分の側のリクエストは許可したことにする。消したリクエストの相手からまた届いたら、リクエストに戻す */
-    await db.prepare(`UPDATE dm_members SET ok=1 WHERE conv_id=? AND uid=? AND COALESCE(ok,1)<>1`).bind(conv,uid).run();
-    await db.prepare(`UPDATE dm_members SET ok=0 WHERE conv_id=? AND uid<>? AND ok=-1`).bind(conv,uid).run();
-    await db.batch([db.prepare(`UPDATE dm_convs SET last_at=?,last_body=?,last_uid=? WHERE id=?`).bind(now,text?text.slice(0,80):'（ゲームのデータを送りました）',uid,conv),
-      db.prepare(`UPDATE dm_members SET last_read=? WHERE conv_id=? AND uid=?`).bind(r.id,conv,uid)]);
+      /* 知らない人への最初のメッセージ（リクエスト）は1日20人まで。フォローし合っている人は数えない。
+         上限は、送った試みの記録で数える（相手が許可・断り・削除をしても戻らない）。確かめと記録は1つの命令なので、同時に送っても20人を超えない。
+         同じ相手への送り直しは数えなおさない */
+      if(!fw){
+        const rk=(await sha('dmreq|'+pair+'|'+uid)).slice(0,24),cut=now-864e5;
+        const q=await db.prepare(`INSERT INTO dm_req_log(uid,rk,at) SELECT ?1,?2,?3 WHERE (SELECT COUNT(*) FROM dm_req_log WHERE uid=?1 AND at>?4 AND rk<>?2)<20
+          ON CONFLICT(uid,rk) DO UPDATE SET at=CASE WHEN dm_req_log.at>?4 THEN dm_req_log.at ELSE excluded.at END`).bind(uid,rk,now,cut).run();
+        if(!q.meta||!q.meta.changes)return J({error:'知らない人への最初のメッセージは、1日20人までです。'},429)}
+      stm.push(db.prepare(`INSERT OR IGNORE INTO dm_convs(kind,pair,owner,created_at,last_at) VALUES('dm',?,?,?,0)`).bind(pair,uid,now),
+        db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at,ok) SELECT id,?,0,?,1 FROM dm_convs WHERE pair=?`).bind(uid,now,pair),
+        db.prepare(`INSERT OR IGNORE INTO dm_members(conv_id,uid,last_read,joined_at,ok) SELECT id,?,0,?,? FROM dm_convs WHERE pair=?`).bind(others[0],now,fw?1:0,pair));
+      C='(SELECT id FROM dm_convs WHERE pair=?)';cArgs=[pair];
+    }else{C='?';cArgs=[conv]}
+    stm.push(db.prepare(`INSERT OR IGNORE INTO dm_msgs(conv_id,uid,body,created_at,cid,att,reply_to,bnorm) SELECT ${C},?,?,?,?,?,?,? `).bind(...cArgs,uid,text,now,cid,ac.att?JSON.stringify(ac.att):null,rto,dmNorm(text)),
+      /* 自分が返事をしたら、自分の側のリクエストは許可したことにする。消したリクエストの相手からまた届いたら、リクエストに戻す */
+      db.prepare(`UPDATE dm_members SET ok=1 WHERE conv_id=${C} AND uid=? AND COALESCE(ok,1)<>1`).bind(...cArgs,uid),
+      db.prepare(`UPDATE dm_members SET ok=0 WHERE conv_id=${C} AND uid<>? AND ok=-1`).bind(...cArgs,uid),
+      db.prepare(`UPDATE dm_convs SET last_at=?,last_body=?,last_uid=? WHERE id=${C} AND last_at<=?`).bind(now,preview,uid,...cArgs,now),
+      db.prepare(`UPDATE dm_members SET last_read=MAX(COALESCE(last_read,0),COALESCE((SELECT MAX(id) FROM dm_msgs WHERE conv_id=${C} AND uid=?),0)) WHERE conv_id=${C} AND uid=?`).bind(...cArgs,uid,...cArgs,uid));
+    await db.batch(stm);
+    const r=await db.prepare(`SELECT id,conv_id FROM dm_msgs WHERE uid=? AND created_at=? AND ${cid?'cid=?':'cid IS NULL AND ?'} ORDER BY id DESC LIMIT 1`).bind(uid,now,cid||1).first();
+    if(!r){const d0=cid&&await db.prepare(`SELECT id,conv_id,body,created_at,att FROM dm_msgs WHERE uid=? AND cid=?`).bind(uid,cid).first();
+      if(d0&&d0.conv_id===(conv||d0.conv_id)&&(d0.body||'')===text){await dmFinalize(db,d0.conv_id,uid,d0);return J({ok:true,dup:true,conv:d0.conv_id,msg:{id:d0.id,body:d0.body,created_at:d0.created_at,mine:true,user:{handle:meRow.handle,name:meRow.name,av:null}}})}
+      return J({error:'送信できませんでした。もう一度お試しください。'},500)}
+    if(!conv)conv=r.conv_id;
     /* 通知は同じ会話で10分に1回まで（中身は先頭だけ） */
     for(const o of others){
       /* ブロック（どちら向きでも）・ミュートしている人には知らせない */
