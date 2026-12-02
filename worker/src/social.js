@@ -129,6 +129,8 @@ async function socialInit(db){
   try{await db.prepare(`ALTER TABLE users ADD COLUMN push_preview INTEGER DEFAULT 1`).run()}catch(e){}
   /* 通知に中身を出すかを本人が選んだか（G04・2026/12/02）。選んでいない人は、名前も本文も出さない一般の通知にする（前は全員出していた） */
   try{await db.prepare(`ALTER TABLE users ADD COLUMN push_preview_set INTEGER DEFAULT 0`).run()}catch(e){}
+  /* 同意した利用規約・プライバシーポリシーの版（G10・2026/12/02）。LEGAL_VER と違う人は、書きこむ前に新しい版への同意が要る */
+  try{await db.prepare(`ALTER TABLE users ADD COLUMN agree_ver TEXT`).run()}catch(e){}
   /* 投稿の二重防止（2026/12/01 監査）：サイトが1回の投稿ごとに作る番号。返事が届かずに送り直しても前の1件を返す */
   try{await db.prepare(`ALTER TABLE notes ADD COLUMN cid TEXT`).run()}catch(e){}
   await db.batch([
@@ -194,9 +196,9 @@ async function socialApi(req,env,db,path,u,body,now,ip,ctx){
   let m;
   /* ログイン（見るだけなら不要）。書き込みにはプロフィールが必要 */
   const me=fbPid(env)?await authOf(req,env):null;
-  const meRow=me?await db.prepare(`SELECT uid,handle,name,banned FROM users WHERE uid=?`).bind(me.uid).first():null;
+  const meRow=me?await db.prepare(`SELECT uid,handle,name,banned,agree_ver FROM users WHERE uid=?`).bind(me.uid).first():null;
   const meUid=meRow&&!meRow.banned?meRow.uid:'';
-  const need=()=>!me?J({error:'ログインしてください。'},401):!meRow?J({error:'先にプロフィールを作ってください。'},403):meRow.banned?J({error:'このアカウントは利用を停止しています。'},403):null;
+  const need=()=>!me?J({error:'ログインしてください。'},401):!meRow?J({error:'先にプロフィールを作ってください。'},403):meRow.banned?J({error:'このアカウントは利用を停止しています。'},403):req.method==='POST'&&!consentOk(meRow)?consentNeed():null;
   const withMine=rows=>rows.map(r=>({...r,mine:meUid&&r.handle===meRow.handle}));
   /* 非公開アカウントの投稿の画像：見ている人に、短い時間だけ使える署名つきの札をつける（G01。ふつうの <img> でも見られ、ほかの人・あとの時間には使えない） */
   const signed=async rows=>{if(!meUid)return rows;for(const r of rows)if(r.pr&&r.media&&!r.media_hidden)r.mt=await mediaToken(env,meUid,Date.now());return rows};

@@ -115,9 +115,11 @@ async function dmApi(req,env,db,path,u,body,now,ip,ctx){
   const me=await authOf(req,env);
   if(!me)return J({error:'ログインしてください。'},401);
   await dmInit(db);
-  const meRow=await db.prepare(`SELECT uid,handle,name,banned,private,COALESCE(dm_receipts,0) AS dm_receipts FROM users WHERE uid=?`).bind(me.uid).first();
+  const meRow=await db.prepare(`SELECT uid,handle,name,banned,private,agree_ver,COALESCE(dm_receipts,0) AS dm_receipts FROM users WHERE uid=?`).bind(me.uid).first();
   if(!meRow)return J({error:'先にプロフィールを作ってください。'},403);
   if(meRow.banned)return J({error:'このアカウントは利用を停止しています。'},403);
+  /* 書きこむ操作（送る・作る）は、新しい版への同意が要る（読むことは止めない） */
+  if(req.method==='POST'&&!consentOk(meRow))return consentNeed();
   const uid=meRow.uid;let m;
 
   /* 非公開アカウントの切りかえ {on}。公開に戻すと、待っていたリクエストはすべて許可する */

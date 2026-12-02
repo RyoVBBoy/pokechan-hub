@@ -32,10 +32,11 @@ const mediaKey=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toSt
 async function mediaUpload(req,env,db,now){
   await mediaInit(db);
   const me=fbPid(env)?await authOf(req,env):null;
-  const row=me?await db.prepare(`SELECT uid,banned FROM users WHERE uid=?`).bind(me.uid).first():null;
+  const row=me?await db.prepare(`SELECT uid,banned,agree_ver FROM users WHERE uid=?`).bind(me.uid).first():null;
   if(!me)return J({error:'ログインしてください。'},401);
   if(!row)return J({error:'先にプロフィールを作ってください。'},403);
   if(row.banned)return J({error:'このアカウントは利用を停止しています。'},403);
+  if(!consentOk(row))return consentNeed();
   return mediaSave(req,env,db,row.uid,now);
 }
 /* 受け取った画像を確かめて保存する（2026/11/16：運営の Tips の画像〔tips.js〕も同じ決まりで受け取るため、利用者の画像の処理から分けた。中身は前と同じ）

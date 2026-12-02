@@ -72,7 +72,7 @@ function nameError(n){
 }
 const pubUser=u=>u&&{handle:u.handle,name:u.name,bio:u.bio||'',av:u.avatar||null,created_at:u.created_at,private:!!u.private};
 /* 本人にだけ返す項目（メッセージの設定） */
-const meUser=u=>u&&{...pubUser(u),dm_from:u.dm_from==='following'?'following':'all',dm_receipts:!!u.dm_receipts,push_preview:u.push_preview_set===1&&u.push_preview!==0};
+const meUser=u=>u&&{...pubUser(u),need_consent:!consentOk(u),legal_ver:LEGAL_VER,dm_from:u.dm_from==='following'?'following':'all',dm_receipts:!!u.dm_receipts,push_preview:u.push_preview_set===1&&u.push_preview!==0};
 /* user_data の1つの列を、読んで・合わせて・前と変わっていなければ書く（2026/12/01 監査：同時の保存で片方が消えないように）。
    merge(前の中身の文字列) → {txt} か {error}。ほかの保存とぶつかったら読み直して5回までやり直す */
 async function udMerge(db,uid,col,merge){
@@ -85,6 +85,10 @@ async function udMerge(db,uid,col,merge){
   }
   return{error:'ほかの端末の保存と重なりました。もう一度お試しください。',status:409};
 }
+/* 利用規約・プライバシーポリシーの版（G10）。中身を変えたら日付を進める（サイトの 30-legal.js の LEGAL_VER と同じ値。tests/consent.mjs で一致を確かめる） */
+const LEGAL_VER='2026-12-02';
+const consentOk=row=>!row||String(row.uid||'').startsWith('bot:')||row.agree_ver===LEGAL_VER;
+const consentNeed=()=>J({error:'利用規約・プライバシーポリシーが新しくなりました。アカウントの画面で内容を確かめて、同意してください。',consent:true,ver:LEGAL_VER},403);
 async function acctDelInit(db){await db.prepare(`CREATE TABLE IF NOT EXISTS acct_del(uid TEXT PRIMARY KEY,started INTEGER,done INTEGER DEFAULT 0)`).run()}
 async function acctDelRun(db,env,uid){
   await socialDeleteUser(db,uid,env);
@@ -132,9 +136,17 @@ async function userApi(req,env,db,path,body,now){
     const dup=await db.prepare(`SELECT uid FROM users WHERE handle=? COLLATE NOCASE`).bind(handle).first();
     if(dup&&dup.uid!==me.uid)return J({error:'このユーザーIDはすでに使われています。'},409);
     if(row)await db.prepare(`UPDATE users SET handle=?,name=?,bio=?,updated_at=? WHERE uid=?`).bind(handle,name,bio,now,me.uid).run();
-    else await db.prepare(`INSERT INTO users(uid,handle,name,bio,created_at,updated_at,agreed_at) VALUES(?,?,?,?,?,?,?)`).bind(me.uid,handle,name,bio,now,now,now).run();
+    else{await socialInit(db);await db.prepare(`INSERT INTO users(uid,handle,name,bio,created_at,updated_at,agreed_at,agree_ver) VALUES(?,?,?,?,?,?,?,?)`).bind(me.uid,handle,name,bio,now,now,now,LEGAL_VER).run()}
+    if(row&&body.agree)await db.prepare(`UPDATE users SET agreed_at=?,agree_ver=? WHERE uid=?`).bind(now,LEGAL_VER,me.uid).run();
     const u=await db.prepare(`SELECT * FROM users WHERE uid=?`).bind(me.uid).first();
     return J({ok:true,user:meUser(u)});
+  }
+  /* 新しい版の利用規約・プライバシーポリシーに同意する（G10）。サイトが見せた版 ver が、いまの版と同じときだけ */
+  if(path==='/api/me/consent'&&req.method==='POST'){
+    if(!row)return J({error:'先にプロフィールを作ってください。'},403);
+    if(String(body.ver||'')!==LEGAL_VER)return J({error:'利用規約が更新されました。ページを読み直してから同意してください。',ver:LEGAL_VER},409);
+    await socialInit(db);await db.prepare(`UPDATE users SET agreed_at=?,agree_ver=? WHERE uid=?`).bind(now,LEGAL_VER,me.uid).run();
+    const u=await db.prepare(`SELECT * FROM users WHERE uid=?`).bind(me.uid).first();return J({ok:true,user:meUser(u)});
   }
   /* トレーナーカード（2026/11/05）：相棒のポケモンと看板パーティ（6匹まで・名前20文字）をプロフィールに出す */
   if(path==='/api/me/card'&&req.method==='POST'){

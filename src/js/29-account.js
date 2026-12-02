@@ -61,13 +61,23 @@ async function authFetch(path,body){
   let r;try{r=await fetch(COMM_API+path,body?{method:'POST',headers:h,body:JSON.stringify(body)}:{headers:h})}catch(e){throw new Error('通信できませんでした。電波のよいところでもう一度試してください。')}
   const j=await r.json().catch(()=>({}));
   if(AUTH.gen!==g)throw stale();
-  if(!r.ok)throw Object.assign(new Error(j.error||'通信エラー'),{status:r.status});return j;
+  if(!r.ok){if(r.status===403&&j.consent&&AUTH.profile){AUTH.profile.need_consent=true;setTimeout(()=>acConsent(),0)}throw Object.assign(new Error(j.error||'通信エラー'),{status:r.status,consent:!!j.consent})}return j;
+}
+/* 新しい版の利用規約・プライバシーポリシーへの同意（G10）。同意しないあいだは、見ることはできるが書きこめない（サーバーが断る） */
+let AC_CONSENT_OPEN=false;
+async function acConsent(){
+  if(AC_CONSENT_OPEN||!AUTH.user||!AUTH.profile||!AUTH.profile.need_consent)return false;AC_CONSENT_OPEN=true;
+  try{const yes=await askConfirm({title:'利用規約・プライバシーポリシーが新しくなりました',text:'変更点：AI による読み取りを、運営者が外部の会社の利用条件を確かめるまで止めていること、メッセージ・通知・運営者の操作の記録の扱い、保存の期間などを書き足しました。内容は「利用規約」「プライバシーポリシー」の画面で読めます。同意すると、投稿・メッセージなどを続けて使えます（同意しなくても、見ることはできます）。',ok:'同意する',danger:false});
+    if(!yes)return false;
+    const j=await authFetch('/api/me/consent',{ver:LEGAL_VER});AUTH.profile=j.user||AUTH.profile;toast('同意しました');return true}
+  catch(e){toast(e.message||'同意を送れませんでした');return false}finally{AC_CONSENT_OPEN=false}
 }
 async function loadProfile(force){
   if(!AUTH.user){AUTH.profile=null;refreshBrand();return null}
   if(AUTH.profile!==undefined&&!force)return AUTH.profile;
   const j=await authFetch('/api/me');AUTH.profile=j.user||null;AUTH.email=j.email||AUTH.user.email;AUTH.deleted=!!j.deleted;
   /* 前にアカウントを削除した（サイトのデータは消えた）が、ログインの記録だけ残っている人に知らせる（G02） */
+  if(j.user&&j.user.need_consent)setTimeout(()=>acConsent(),0);
   if(j.deleted&&!AUTH.delNoted){AUTH.delNoted=true;toast('このアカウントのデータは削除済みです。ログインの記録だけが残っています。続けて使うときは、プロフィールを作り直してください')}
   refreshBrand();return AUTH.profile;
 }
