@@ -46,6 +46,8 @@ function hitSend(k){
   try{
     if(navigator.webdriver||/^file:|\/\/(localhost|127\.)/.test(location.href)||k==='admin'||typeof COMM_API==='undefined'||!COMM_API)return;
     const b={k:String(k||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)};
+    /* どのゲームの画面か（2026/12/01、多ゲームの段取り4）。ポケモンチャンピオンズの数え方は前と同じ（p:画面）で、ゲームごとの合計 g:ゲーム を足す */
+    if(typeof curGame==='function'&&curGame())b.g=curGame().id;
     let first=false;try{first=!sessionStorage.getItem('pcvis');sessionStorage.setItem('pcvis','1')}catch(e){}
     if(first){b.v=1;b.d=matchMedia('(min-width:700px)').matches?'pc':'sp';
       let h='';try{h=document.referrer?new URL(document.referrer).hostname:''}catch(e){}

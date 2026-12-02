@@ -92,7 +92,7 @@ function userLocalReset(){
   TEAM_SIG=TEAMS.list.map(slotSig);saveTeam(true);
   try{localStorage.removeItem('pcteams_backup')}catch(e){}
   /* 端末だけのミュート（ログイン前に入れたもの）も前の人のものなので消す（2026/12/01 監査：別の人のログインで残っていた） */
-  try{localStorage.removeItem('pcmute');localStorage.removeItem('pcdmdraft');localStorage.removeItem('pctwdraft')}catch(e){}if(typeof REL_MIG!=='undefined')REL_MIG=false;
+  try{localStorage.removeItem('pcmute');localStorage.removeItem('pcdmdraft');localStorage.removeItem('pctwdraft')}catch(e){}if(typeof REL_MIG!=='undefined')REL_MIG=false;if(typeof gsReset==='function')gsReset();
   if(typeof FAV!=='undefined'){const nos=Object.keys(FAV);nos.forEach(k=>delete FAV[k]);favSave();nos.forEach(n=>favPaint(+n))}
   if(typeof MEMO!=='undefined'){MEMO.mon={};MEMO.type={};MEMO.party={};try{localStorage.setItem('pcmemo',JSON.stringify(MEMO))}catch(e){}}
   SYNC.at=0;SYNC.state='';

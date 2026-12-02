@@ -73,6 +73,18 @@ function nameError(n){
 const pubUser=u=>u&&{handle:u.handle,name:u.name,bio:u.bio||'',av:u.avatar||null,created_at:u.created_at,private:!!u.private};
 /* 本人にだけ返す項目（メッセージの設定） */
 const meUser=u=>u&&{...pubUser(u),dm_from:u.dm_from==='following'?'following':'all',dm_receipts:!!u.dm_receipts,push_preview:u.push_preview!==0};
+/* user_data の1つの列を、読んで・合わせて・前と変わっていなければ書く（2026/12/01 監査：同時の保存で片方が消えないように）。
+   merge(前の中身の文字列) → {txt} か {error}。ほかの保存とぶつかったら読み直して5回までやり直す */
+async function udMerge(db,uid,col,merge){
+  for(let i=0;i<5;i++){
+    const r=await db.prepare(`SELECT ${col} AS v FROM user_data WHERE uid=?`).bind(uid).first();
+    const m=merge(r?r.v:null);if(m.error)return m;
+    const w=r?await db.prepare(`UPDATE user_data SET ${col}=? WHERE uid=? AND ${col} IS ?`).bind(m.txt,uid,r.v).run()
+      :await db.prepare(`INSERT OR IGNORE INTO user_data(uid,${col},updated_at) VALUES(?,?,0)`).bind(uid,m.txt).run();
+    if(w.meta&&w.meta.changes)return m;
+  }
+  return{error:'ほかの端末の保存と重なりました。もう一度お試しください。',status:409};
+}
 async function userApi(req,env,db,path,body,now){
   /* 公開プロフィール（/api/u/…）は social.js */
   if(!path.startsWith('/api/me'))return null;
@@ -141,11 +153,36 @@ async function userApi(req,env,db,path,body,now){
         out.party[id]={s,at:Math.min(Date.now()+864e5,Math.max(0,Math.floor(+e.at||0))),sig:String(e.sig||'').replace(/[^\d-]/g,'').slice(0,40)}}
       /* 2026/12/01 監査：前は送られた中身で丸ごと置きかえていたので、2つの端末がほぼ同時に送ると先に送った端末の変更が消えた。
          いまはサーバーの分と1つずつ at の新しいほうを残す（同じなら送られたほう） */
-      {const r=await db.prepare(`SELECT memo FROM user_data WHERE uid=?`).bind(me.uid).first();let old=null;try{old=r&&r.memo?JSON.parse(r.memo):null}catch(e){}
-        if(old&&typeof old==='object')for(const k of ['mon','type','party'])for(const [id,e] of Object.entries(old[k]||{})){if(e&&(!out[k][id]||(e.at||0)>(out[k][id].at||0)))out[k][id]=e}}
-      const txt=JSON.stringify(out);if(txt.length>200000)return J({error:'メモが多すぎます。'},400);
-      await db.prepare(`INSERT INTO user_data(uid,memo,updated_at) VALUES(?,?,0) ON CONFLICT(uid) DO UPDATE SET memo=excluded.memo`).bind(me.uid,txt).run();
+      const res=await udMerge(db,me.uid,'memo',oldTxt=>{let old=null;try{old=oldTxt?JSON.parse(oldTxt):null}catch(e){}
+        const o2={mon:{...out.mon},type:{...out.type},party:{...out.party}};
+        if(old&&typeof old==='object')for(const k of ['mon','type','party'])for(const [id,e] of Object.entries(old[k]||{})){if(e&&(!o2[k][id]||(e.at||0)>(o2[k][id].at||0)))o2[k][id]=e}
+        const txt=JSON.stringify(o2);return txt.length>200000?{error:'メモが多すぎます。',status:400}:{txt}});
+      if(res.error)return J({error:res.error},res.status||400);
       return J({ok:true})}
+  }
+  /* ゲームごとの保存（2026/12/01、多ゲームの段取り2・5）：ポケモンチャンピオンズは前からの列（favs・memo・teams）のまま。
+     ほかのゲームは user_data.gdata に {ゲーム:{種類:{鍵:{v,at}}}}。1つずつ at の新しいほうを残す（同時の保存で消えない）。本人だけが読める。
+     ゲームの一覧はサーバーが決める（テスト用の testgame は GK_TEST_GAME='1' のときだけ）。種類は favs・hist・teams・memo */
+  if(path==='/api/me/gdata'){
+    try{await db.prepare(`ALTER TABLE user_data ADD COLUMN gdata TEXT`).run()}catch(e){}
+    const u0=new URL(req.url),game=u0.searchParams.get('game')||'',kind=u0.searchParams.get('kind')||'';
+    const GD_GAMES=env.GK_TEST_GAME==='1'?['testgame']:[];
+    if(!GD_GAMES.includes(game))return J({error:'このゲームの保存はまだありません。'},400);
+    if(!['favs','hist','teams','memo'].includes(kind))return J({error:'保存の種類が正しくありません。'},400);
+    const parse=t=>{try{return t?JSON.parse(t)||{}:{}}catch(e){return{}}};
+    if(req.method==='GET'){const r=await db.prepare(`SELECT gdata FROM user_data WHERE uid=?`).bind(me.uid).first();const all=parse(r&&r.gdata);return J({items:(all[game]&&all[game][kind])||{}})}
+    if(req.method==='POST'){const m=body.items;if(!m||typeof m!=='object'||Array.isArray(m))return J({error:'形が正しくありません。'},400);
+      let out=null;
+      const res=await udMerge(db,me.uid,'gdata',oldTxt=>{const all=parse(oldTxt);const o2={...((all[game]&&all[game][kind])||{})};
+        for(const [id,e] of Object.entries(m).slice(0,500)){
+          if(!/^[A-Za-z0-9_.:-]{1,40}$/.test(id)||!e||typeof e!=='object')continue;
+          const at=Math.min(Date.now()+864e5,Math.max(0,Math.floor(+e.at||0))),v=e.v===undefined?null:e.v;
+          if(JSON.stringify(v).length>2000)continue;
+          if(!o2[id]||at>=(o2[id].at||0))o2[id]={v,at}}
+        all[game]={...(all[game]||{}),[kind]:o2};out=o2;
+        const txt=JSON.stringify(all);return txt.length>200000?{error:'保存が多すぎます。',status:400}:{txt}});
+      if(res.error)return J({error:res.error},res.status||400);
+      return J({ok:true,items:out})}
   }
   /* お気に入りのポケモン（2026/11/12 依頼主）：戦術メモと同じ形。1匹ずつ {on:1|0, at}。外したものも at 付きで残し（on:0）、
      ほかの端末で外したことが伝わるようにする。サイトが1匹ずつ at の新しいほうを残す */
@@ -158,10 +195,10 @@ async function userApi(req,env,db,path,body,now){
         if(!/^\d{1,5}$/.test(id)||!e||typeof e!=='object')continue;
         out[id]={on:e.on?1:0,at:Math.min(Date.now()+864e5,Math.max(0,Math.floor(+e.at||0)))}}
       /* サーバーの分と1つずつ at の新しいほうを残す（戦術メモと同じ。同時に送った2つの端末の変更を両方残す） */
-      {const r=await db.prepare(`SELECT favs FROM user_data WHERE uid=?`).bind(me.uid).first();let old=null;try{old=r&&r.favs?JSON.parse(r.favs):null}catch(e){}
-        if(old&&typeof old==='object')for(const [id,e] of Object.entries(old)){if(e&&/^\d{1,5}$/.test(id)&&(!out[id]||(e.at||0)>(out[id].at||0)))out[id]=e}}
-      const txt=JSON.stringify(out);if(txt.length>60000)return J({error:'お気に入りが多すぎます。'},400);
-      await db.prepare(`INSERT INTO user_data(uid,favs,updated_at) VALUES(?,?,0) ON CONFLICT(uid) DO UPDATE SET favs=excluded.favs`).bind(me.uid,txt).run();
+      const res=await udMerge(db,me.uid,'favs',oldTxt=>{let old=null;try{old=oldTxt?JSON.parse(oldTxt):null}catch(e){}
+        const o2={...out};if(old&&typeof old==='object')for(const [id,e] of Object.entries(old)){if(e&&/^\d{1,5}$/.test(id)&&(!o2[id]||(e.at||0)>(o2[id].at||0)))o2[id]=e}
+        const txt=JSON.stringify(o2);return txt.length>60000?{error:'お気に入りが多すぎます。',status:400}:{txt}});
+      if(res.error)return J({error:res.error},res.status||400);
       return J({ok:true})}
   }
   /* パーティ（3つまで）をどの端末でも同じにする。中身はその人だけが読める。新しい方（updated_at）を残す */

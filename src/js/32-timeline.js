@@ -325,15 +325,21 @@ async function tlView(a,home){
   const comp=prof?twComposer(prof,()=>{postSheetClose();tlShow(tlTab,true)}):null;
   V.innerHTML=`<div class="seg" id="tl-seg">${tabs.map(([k,l])=>`<button role="tab" data-tab="${k}">${l}</button>`).join('')}<span class="seg-i" style="width:50%"></span></div>
     ${comp?comp.html:`<div class="bnote" style="margin:12px 16px">${AUTH.user?'投稿するには、<a href="#/account" style="color:var(--acc)">プロフィールを作って</a>ください。':'<a href="#/account" style="color:var(--acc)">ログイン</a>すると、投稿・いいね・フォローができます。見るだけならログインは不要です。'}</div>`}
+    ${typeof readyGames==='function'&&readyGames().length>1?`<label class="tl-gonly"><input type="checkbox" id="tl-gonly"${tlGameOnly()?' checked':''}>${esc(typeof gameName==='function'?gameName(curGame()):curGame().name)}の投稿だけ</label>`:''}
     <div id="tl-list" class="tl-list"></div>`;
   V.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tlShow(b.dataset.tab));
+  {const g=document.getElementById('tl-gonly');if(g)g.onchange=()=>{try{localStorage.setItem('pctlgame',g.checked?'1':'0')}catch(e){}tlShow(tlTab,true)}}
   if(comp)comp.bind();
   tlShow(tlTab,true);
 }
 /* タブを切りかえる（一覧だけ入れかえて、横にすべらせる） */
 const TL_EMPTY=tab=>tab==='following'?'フォローしている人の投稿がここに出ます。<br>「みんな」から気になるトレーナーを探してフォローしてみましょう。':'まだ投稿がありません。最初の投稿をしてみましょう。';
 /* 引っぱって更新（46-ptr.js）：いまのタブの投稿を読み直す */
-function tlReload(){const el=document.getElementById('tl-list');return el?twFeed(el,'/api/tl?tab='+tlTab,TL_EMPTY(tlTab),{keep:true}):Promise.resolve()}
+/* ゲームごとのタイムライン（2026/12/01、多ゲームの段取り4）：対応しているゲームが2つ以上のときだけ「このゲームの投稿だけ」。
+   はじめは全部（いままでどおり）。選んだかは端末に覚える（pctlgame）。サーバーは ?game= でしぼる */
+const tlGameOnly=()=>{try{return localStorage.getItem('pctlgame')==='1'&&typeof readyGames==='function'&&readyGames().length>1}catch(e){return false}};
+const tlPath=tab=>'/api/tl?tab='+tab+(tlGameOnly()&&typeof curGame==='function'?'&game='+encodeURIComponent(curGame().id):'');
+function tlReload(){const el=document.getElementById('tl-list');return el?twFeed(el,tlPath(tlTab),TL_EMPTY(tlTab),{keep:true}):Promise.resolve()}
 function tlShow(tab,first){
   if(tab==='following'&&!TLP){toast('フォロー中を見るにはログインしてください');return false}
   const dir=tab==='following'?1:-1,changed=tab!==tlTab;tlTab=tab;
@@ -343,7 +349,7 @@ function tlShow(tab,first){
   if(keyOf(cur)==='tl'){const h='#/tl/'+tab;if(cur!==h){cur=h;setUrl(h)}}
   const el=document.getElementById('tl-list');if(!el)return false;
   if(changed&&!first&&!reduceMotion){el.animate([{transform:`translateX(${dir*40}px)`,opacity:.2},{transform:'none',opacity:1}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
-  twFeed(el,'/api/tl?tab='+tab,TL_EMPTY(tab));
+  twFeed(el,tlPath(tab),TL_EMPTY(tab));
   return true;
 }
 /* プロフィール（userView）は 53-profile.js（トレーナーカード） */

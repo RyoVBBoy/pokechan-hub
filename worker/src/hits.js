@@ -28,6 +28,8 @@ async function hitsApi(req,env,db,path,now,isAdmin){
     }
     const k=String(b.k||'').slice(0,24);if(!/^[a-z0-9_-]{0,24}$/.test(k))return new Response(null,{status:204});
     await hitsInit(db);const day=hitDay(now),keys=['p:'+(k||'home')];
+    /* ゲームごとの表示の合計（2026/12/01）：知っているゲームだけ。前の数え方（p:画面）は変えない */
+    if(typeof b.g==='string'&&(b.g==='pokechamp'||(env&&env.GK_TEST_GAME==='1'&&b.g==='testgame')))keys.push('g:'+b.g);
     if(b.v){keys.push('_visit');if(b.d==='pc'||b.d==='sp')keys.push('d:'+b.d);if(['search','social','direct','other'].includes(b.r))keys.push('r:'+b.r)}
     await db.batch(keys.map(x=>db.prepare(`INSERT INTO page_hits(day,k,n) VALUES(?,?,1) ON CONFLICT(day,k) DO UPDATE SET n=n+1`).bind(day,x)));
     return new Response(null,{status:204});
