@@ -125,7 +125,7 @@ function dgPrio(a,d,afterSwitch){
   for(const mv of a.moves||[]){
     if(!mv||mv.prot||!(mv.pow>0))continue;
     const pri=effPri(a,mv);
-    if(pri<=0||!moveUsable(mv,{a,d,turn:afterSwitch?'later':undefined}).ok)continue;
+    if(pri<=0||!moveUsable(mv,{a,d,turn:afterSwitch?'later':undefined,targetPri:afterSwitch?afterSwitch.ourPri:undefined}).ok)continue;
     if(afterSwitch){
       const {ourPri,spd,previousMove}=afterSwitch;
       if(pri<ourPri||(pri===ourPri&&spd>0))continue;
