@@ -1,9 +1,9 @@
 name: Party check integration verification (no deployment)
 on:
   pull_request:
-    branches: [ci/conditional-build-quality-20261203, main]
+    branches: [main]
   push:
-    branches: [release/party-check-integration-20261126, release/party-check-worker-fix-20261126]
+    branches: [ci/conditional-build-quality-20261203, release/party-check-integration-20261126, release/party-check-worker-fix-20261126]
 # Only superseded runs of this same verification workflow and PR/ref are cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
