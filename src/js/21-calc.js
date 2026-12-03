@@ -114,10 +114,12 @@ function calcX(no,src,o={}){
     moves:(c.moves||[]).filter(m=>!m.prot&&m.pow>0),stg:{atk:0,def:0,spa:0,spd:0,spe:0}};
 }
 /* 作り直す（形式の切りかえ・集計が届いたとき）：同じ出どころ・同じ姿のまま */
-const calcRe=X=>calcX(X.no,X.src,{ref:X.ref,form:X.form});
+/* 図鑑の型から開いた育成（src:'guide'、90-buildguide.js）は、形式の切りかえ・集計の読み込みでも入れかえない（だまって別の型にしない） */
+const calcRe=X=>X.src==='guide'?X:calcX(X.no,X.src,{ref:X.ref,form:X.form});
 /* 出どころの言い方（あなたの育成とどのパーティか／推定の型の種類） */
 function calcSrcLabel(X){
   /* この画面で変えたら「この画面だけの変更」（保存した育成は変わらない） */
+  if(X.src==='guide'&&X.guide)return L(`図鑑の型：${X.guide.label}${X.edited?'・この画面だけの変更':''}`,`Pokédex set: ${X.guide.label}${X.edited?' · edited here only':''}`);
   if(X.src==='mine'){const t=X.ref?X.ref.t:TEAMS.cur;return L(`あなたの育成（${teamName(t)}）${X.edited?'・この画面だけの変更':''}`,`Your set (${teamName(t)})${X.edited?' · edited here only':''}`)}
   const f=byNo[X.form]||byNo[X.no];return f?formSet(f).kind.s:'推定の型';
 }
@@ -226,7 +228,7 @@ function calcSide(key,X,isAtk){
   const st=bf&&bf.no===q.no&&(bf.always||isAtk)?calcStats({...q,s:bf.s},X.sp,X.up,X.dn):calcStats(q,X.sp,X.up,X.dn);
   const ks=[...Object.keys(MEGA).filter(k=>itemFor(X.no,k)),...Object.keys(ITEMN).filter(k=>!isStone(k))];
   return `<div class="cside">
-  <div class="pills" style="padding:2px 16px 8px">${team.some(t=>t.no===X.no)||calcMyBuilds().some(b=>b.no===X.no)?`<button class="pill" data-c="${key}.src" data-v="mine" aria-pressed="${X.src==='mine'}">あなたの育成</button>`:''}<button class="pill" data-c="${key}.src" data-v="common" aria-pressed="${X.src==='common'}">${esc(X.src==='common'?calcSrcLabel(X):calcSrcLabel({...X,src:'common',form:null}))}</button></div>
+  <div class="pills" style="padding:2px 16px 8px">${X.src==='guide'?`<button class="pill" aria-pressed="true" disabled>${esc(calcSrcLabel(X))}</button>`:''}${team.some(t=>t.no===X.no)||calcMyBuilds().some(b=>b.no===X.no)?`<button class="pill" data-c="${key}.src" data-v="mine" aria-pressed="${X.src==='mine'}">あなたの育成</button>`:''}<button class="pill" data-c="${key}.src" data-v="common" aria-pressed="${X.src==='common'}">${esc(X.src==='common'?calcSrcLabel(X):calcSrcLabel({...X,src:'common',form:null}))}</button></div>
   <div class="natr"><span style="width:62px">特性</span><select class="sel" data-c="${key}.ab">${abl.length?abl.map(([k,h])=>`<option value="${k}"${k===X.ab?' selected':''}>${ABN[k]||k}${h?'（隠れ）':''}</option>`).join(''):`<option value="">（なし）</option>`}</select></div>
   <div class="natr"><span style="width:62px">持ち物</span><select class="sel" data-c="${key}.item"><option value="">（なし）</option>${ks.map(k=>`<option value="${k}"${k===X.item?' selected':''}>${ITEMN[k]}</option>`).join('')}</select></div>
   ${megaOf(X.no,X.item)?`<p class="note" style="padding:0 16px 6px;color:var(--acc)">${megaOf(X.no,X.item).n}の姿（特性：${ABN[megaOf(X.no,X.item).ab]||megaOf(X.no,X.item).ab}）で計算します</p>`:''}

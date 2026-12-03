@@ -39,23 +39,23 @@ ok(!/大弱点/.test(Z)&&/タイプ一致技（\s*ドラゴン）/.test(Z.replac
 await tab(1);const ZS=await pg.evaluate(()=>[...document.querySelectorAll('[data-panel="1"] .stat b')].map(b=>+b.textContent).join()===byNo[10309].s.join());
 ok(ZS,'メガガブリアスZの種族値はその姿の値');
 await tab(0);ok(/メガシンカで変わるところ/.test(await pg.evaluate(()=>document.querySelector('[data-panel="0"]').innerText)),'メガの姿の概要にメガシンカで変わるところ');
-/* 型・育成：出典の札・シングルとダブルを分ける */
+/* 型・育成（2026/12/03 型ガイド）：型の札を選ぶと1枚のカード・出典の札・シングルとダブルを分ける・自分で組む */
 await open(445);await tab(4);
-const B1=await pg.evaluate(()=>({n:document.querySelectorAll('#bdpanel .gset').length,meta:[...document.querySelectorAll('#bdpanel .gset')].every(g=>g.querySelector('.gset-meta .gsm-v')),f:[...document.querySelectorAll('#bdpanel .gsm-f')].map(e=>e.textContent),sec:[...document.querySelectorAll('#bdpanel .dp-bsec>h3')].map(h=>h.textContent)}));
-ok(B1.n>=1&&B1.meta&&B1.f.every(x=>x==='シングル')&&/実際の使用データ/.test(B1.sec[0])&&/計算で組んだ提案/.test(B1.sec[1])&&/自分で組む/.test(B1.sec[2]),'型：3つに分け、出典の札、シングルだけ '+JSON.stringify(B1));
+const B1=await pg.evaluate(()=>({card:!!document.querySelector('#bdpanel .bg-card'),chips:document.querySelectorAll('#bdpanel .bg-chip').length,meta:!!document.querySelector('#bdpanel .bg-card .gset-meta .gsm-v'),f:document.querySelector('#bdpanel .bg-card .gsm-f')?.textContent,item:document.querySelector('#bdpanel .bg-item')?.textContent,acts:!!document.querySelector('#bdpanel [data-bgcalc]')&&!!document.querySelector('#bdpanel [data-bgparty]'),custom:!!document.querySelector('#bdpanel [data-dpcustom]')}));
+ok(B1.card&&B1.chips>=1&&B1.meta&&B1.f==='シングル'&&B1.item&&B1.acts&&B1.custom,'型：カード・型の札・出典の札・持ち物・計算とパーティのボタン・自分で組む '+JSON.stringify(B1));
 await pg.click('[data-dpf="double"]');await pg.waitForTimeout(300);
-const B2=await pg.evaluate(()=>[...document.querySelectorAll('#bdpanel .gsm-f')].map(e=>e.textContent));
-ok(B2.length&&B2.every(x=>x==='ダブル'),'ダブルに切りかえるとダブルの型だけ '+B2.join());
+const B2=await pg.evaluate(()=>document.querySelector('#bdpanel .bg-card .gsm-f')?.textContent||(document.querySelector('#bdpanel .bg-empty')?'empty':''));
+ok(B2==='ダブル'||B2==='empty','ダブルに切りかえるとダブルの型だけ（なければそう書く） '+B2);
 await pg.click('[data-dpf="single"]');await pg.waitForTimeout(300);
 /* パーティに入れる：同じポケモンの育成があれば確かめる（キャンセルで変わらない）・6匹なら入れない */
-await pg.evaluate(()=>{const N=s=>P.find(x=>x.n===s).no;team.length=0;team.push({no:445,sel:true,set:{it:{k:'focussash',n:'x'},mv:[],ab:null,sp:null,up:-1,dn:-1}});saveTeam()});
-await pg.click('#bdpanel [data-useset]');await pg.waitForSelector('.xc.on .xc-no');await pg.click('.xc-no');await pg.waitForTimeout(250);
-ok(await pg.evaluate(()=>team[0].set.it.k==='focussash'),'置きかえはキャンセルできる');
-await pg.click('#bdpanel [data-useset]');await pg.waitForSelector('.xc.on .xc-ok');await pg.click('.xc-ok');await pg.waitForTimeout(250);
+await pg.evaluate(()=>{team.length=0;team.push({no:445,sel:true,set:{it:{k:'focussash',n:'x'},mv:[],ab:null,sp:null,up:-1,dn:-1}});saveTeam()});
+await pg.click('#bdpanel [data-bgparty]');await pg.waitForSelector('.xc.on .xc-no');await pg.click('.xc-no');await pg.waitForTimeout(250);
+ok(await pg.evaluate(()=>team[0].set.it.k==='focussash'&&/変わっていません/.test(document.getElementById('bg-status').textContent)),'置きかえはキャンセルでき、変えていないと書く');
+await pg.click('#bdpanel [data-bgparty]');await pg.waitForSelector('.xc.on .xc-ok');await pg.click('.xc-ok');await pg.waitForTimeout(250);
 const U=await pg.evaluate(()=>({it:team[0].set.it.k,mv:team[0].set.mv.length,src:team[0].set.src,len:team.length}));
 ok(U.it!=='focussash'&&U.mv>=2&&U.src==='copy'&&U.len===1,'確かめてから型に置きかえる '+JSON.stringify(U));
 await pg.evaluate(()=>{team.length=0;[3,6,9,25,130,149].forEach(no=>team.push({no,sel:false}));saveTeam()});
-await pg.click('#bdpanel [data-useset]');await pg.waitForTimeout(300);
+await pg.click('#bdpanel [data-bgparty]');await pg.waitForTimeout(300);
 ok(await pg.evaluate(()=>team.length===6&&!team.some(x=>x.no===445)),'6匹そろっていれば入れない（黙って入れかえない）');
 /* 対策を見る（#/p/番号/break）は対策タブで開く */
 await pg.evaluate(()=>{location.hash='#/p/445/break'});await pg.waitForTimeout(700);

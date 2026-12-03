@@ -159,25 +159,8 @@ function dpMovesHTML(p,g){
         <p><b>良くなること：</b>${esc(r.why)}</p><p><b>失うこと：</b>${r.lost.length?`${esc(dpList(r.lost))}タイプに弱点を突けなくなる`:'弱点を突けるタイプの範囲は変わらない（威力や命中は変わる）'}</p></div>`).join('')}</div>`:''}
     ${abForm}`;
 }
-/* ---- 5. 型・育成：実際の使用データ／計算で組んだ提案／自分で組む。シングルとダブルを分ける ---- */
-function dpBuildsHTML(p,g){
-  const f=DPF||FMT;
-  const idx=s=>g.sets.indexOf(s),of=a=>a.filter(s=>(s.fmt||'single')===f);
-  const live=of(g.sets.filter(s=>s.live||s.usage)),calc=of(g.sets.filter(s=>!s.live&&!s.usage));
-  const usage=typeof usageGuideHTML==='function'&&!p.base?usageGuideHTML(p,f,h=>h):'';
-  return `<div class="dp-h"><h2>型・育成</h2><p>型は3種類に分けています：<b>実際の使用データ</b>・<b>当サイトが計算で組んだ提案</b>・<b>自分で組む</b>。</p></div>
-    <div class="pills dp-fmt" role="tablist" aria-label="対戦の形式">${[['single','シングル'],['double','ダブル']].map(([k,l])=>`<button class="pill" role="tab" data-dpf="${k}" aria-selected="${k===f}" aria-pressed="${k===f}">${l}</button>`).join('')}</div>
-    <div class="dp-bsec"><h3>実際の使用データから（${f==='double'?'ダブル':'シングル'}）</h3>
-      ${live.length?live.map(s=>g.setHTML(s,idx(s))).join(''):`<p class="note" style="padding:0">${p.base?'メガシンカの姿は、元の姿のページで集計を見られます。':'この形式の使用データはまだありません（集計の上位にいない・まだ読み込めていない）。'}</p>`}
-      ${g.liveF===f?g.live:''}${usage}</div>
-    <div class="dp-bsec"><h3>当サイトが計算で組んだ提案（${f==='double'?'ダブル':'シングル'}）</h3>
-      ${calc.length?calc.map(s=>g.setHTML(s,idx(s))).join(''):'<p class="note" style="padding:0">この形式の提案はありません。</p>'}</div>
-    <div class="dp-bsec"><h3>自分で組む</h3><p class="note" style="padding:0">性格・能力ポイント・持ち物・特性・技4つは、パーティの育成の画面で決めます。実数値は「能力」タブでも試せます。</p>
-      <div class="btns" style="flex-wrap:wrap"><button class="btn btn-p" data-dpcustom>パーティに入れて育成を決める</button><button class="btn btn-s" data-dpgo-stats>能力タブで実数値を試す</button></div></div>
-    ${g.partners.length?`<div class="dp-bsec"><h3>相性のいい味方の例</h3><p class="note" style="padding:0">${esc(p.n)}の弱点を受けられるか、天気・トリックルームで助け合えるポケモンです（タイプと特性から計算。実際の勝ち負けまでは見ていません）。</p>
-      ${g.partners.map(({q,why})=>`<a class="row" href="#/p/${q.no}"><span class="av">${stamp(q)}</span><div class="row-m"><div class="row-t">${nm(q)}</div><div class="row-s">${why.slice(0,2).join('。')}</div></div><span class="chev">${SVG(I.chev,18)}</span></a>`).join('')}</div>`:''}
-    ${g.axis}`;
-}
+/* ---- 5. 型・育成：2026/12/03 から 90-buildguide.js の型ガイド（1つの型ずつ・計算とパーティへ受けわたす）。中身の型は monGuide のまま ---- */
+function dpBuildsHTML(p,g){return bgHTML(p,g)}
 /* パーティに入れる：同じポケモンがいれば育成を置きかえる前に確かめる。6匹いれば何もしない（黙って入れかえない） */
 async function dpToParty(p,s){
   const no=p.base||p.no,name=byNo[no].n,i=team.findIndex(x=>x.no===no);
@@ -191,11 +174,4 @@ async function dpToParty(p,s){
   if(!s){nav('#/edit/'+(team.length-1));return}
   toast(`${name}をこの型でパーティに入れました`);
 }
-function dpBuildsBind(el,p,g){
-  el.querySelectorAll('[data-dpf]').forEach(b=>b.onclick=()=>{DPF=b.dataset.dpf;el.innerHTML=dpBuildsHTML(p,g);dpBuildsBind(el,p,g);
-    const off=document.getElementById('dp-off');if(off&&off.innerHTML)off.innerHTML=dpOffenseHTML(p,g)});
-  el.querySelectorAll('[data-useset]').forEach(b=>b.onclick=()=>{const s=g.sets[+b.dataset.useset];if(s)dpToParty(p,s)});
-  const c=el.querySelector('[data-dpcustom]');if(c)c.onclick=()=>dpToParty(p,null);
-  const sg=el.querySelector('[data-dpgo-stats]');if(sg)sg.onclick=()=>{const b=document.querySelector('#seg [data-i="1"]');if(b)b.click();const r=document.getElementById('dp-real');if(r)r.scrollIntoView({block:'start'})};
-  el.querySelectorAll('[data-axis]').forEach(b=>b.onclick=()=>{const d=AXIS_DATA[b.dataset.axis];if(d)useTeam(d.name,d.list)});
-}
+function dpBuildsBind(el,p,g){bgBind(el,p,g)}
