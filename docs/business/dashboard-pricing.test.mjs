@@ -58,20 +58,22 @@ try{
       await page.locator('#ai').fill('60');
       await page.locator('#fixed').fill('150000');
       await page.click('#calc');
-      const expected=priceSensitivity({price:480,members:2500,aiPerMember:60,fixed:150000}).map(r=>[fmt(r.price)+'円',fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
+      const expected=priceSensitivity({price:480,members:2500,aiPerMember:60,fixed:150000}).map(r=>[fmt(r.price)+'円'+(r.price===480?'（入力条件）':''),fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
       assert.equal(await rows.count(),4);
       for(let i=0;i<4;i++)assert.deepEqual(await rows.nth(i).locator('td').allTextContents(),expected[i]);
       // The entered price is included once, in ascending order, even outside the preset grid.
       for(const [price,grid] of [[350,[300,350,390,480,500]],[0,[0,300,390,480,500]],[480,[300,390,480,500]]]){
         await page.locator('#price').fill(String(price));
         await page.click('#calc');
-        const expectedRows=priceSensitivity({price,members:2500,aiPerMember:60,fixed:150000},grid).map(r=>[fmt(r.price)+'円',fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
+        const expectedRows=priceSensitivity({price,members:2500,aiPerMember:60,fixed:150000},grid).map(r=>[fmt(r.price)+'円'+(r.price===price?'（入力条件）':''),fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
         assert.equal(await rows.count(),grid.length);
+        assert.equal(await page.locator('#sensitivity tr.current-scenario').count(),1);
+        assert.equal(await page.locator('#sensitivity tr.current-scenario td').first().textContent(),fmt(price)+'円（入力条件）');
         for(let i=0;i<grid.length;i++)assert.deepEqual(await rows.nth(i).locator('td').allTextContents(),expectedRows[i]);
       }
       const opts={price:480,members:2500,aiPerMember:60,fixed:150000};
       const aiRows=page.locator('#aiSensitivity tr');
-      const aiExpected=aiCostSensitivity(opts).map(r=>[fmt(r.aiPerMember)+'円',fmt(Math.round(r.annualizedProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
+      const aiExpected=aiCostSensitivity(opts).map(r=>[fmt(r.aiPerMember)+'円'+(r.aiPerMember===60?'（入力条件）':''),fmt(Math.round(r.annualizedProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
       assert.equal(await aiRows.count(),aiExpected.length);
       for(let i=0;i<aiExpected.length;i++)assert.deepEqual(await aiRows.nth(i).locator('td').allTextContents(),aiExpected[i]);
       const aiRegion=page.getByRole('region',{name:'AI原価比較表（横スクロール可能）'});
@@ -98,10 +100,12 @@ try{
       await page.locator('#ai').fill('75');
       assert.equal(await aiRows.count(),0);
       await page.click('#calc');
-      assert.deepEqual(await aiRows.locator('td:first-child').allTextContents(),['0円','30円','60円','75円','120円','240円']);
+      assert.deepEqual(await aiRows.locator('td:first-child').allTextContents(),['0円','30円','60円','75円（入力条件）','120円','240円']);
       await page.locator('#ai').fill('60');
       await page.click('#calc');
-      assert.deepEqual(await aiRows.locator('td:first-child').allTextContents(),['0円','30円','60円','120円','240円']);
+      assert.deepEqual(await aiRows.locator('td:first-child').allTextContents(),['0円','30円','60円（入力条件）','120円','240円']);
+      assert.equal(await page.locator('#aiSensitivity tr.current-scenario').count(),1);
+      assert.equal(await page.locator('#aiSensitivity tr.current-scenario td').first().textContent(),'60円（入力条件）');
       const ceilingText=n=>n===null?'算出不可（会員数・収益条件を確認）':fmt(n)+'円/月';
       const profit=await page.locator('#profit').textContent();
       assert.ok(profit.includes('損益分岐の会員1人あたりAI原価上限：'+ceilingText(aiCostCeiling(opts,0))));
