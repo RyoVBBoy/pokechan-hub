@@ -161,8 +161,14 @@ try{
         assert.equal(await rows.count(),0);
         assert.equal(await page.locator('#profit').textContent(),'入力条件を確認してください：'+label);
         assert.equal(await page.locator('#'+id).evaluate(el=>el===document.activeElement),true);
+        assert.equal(await page.locator('input[aria-invalid="true"]').count(),1);
+        assert.equal(await page.locator('#'+id).getAttribute('aria-invalid'),'true');
+        assert.equal(await page.locator('#'+id).getAttribute('aria-describedby'),'profit');
+        assert.equal(await page.locator('#'+id).evaluate(el=>getComputedStyle(el).outlineStyle),'dashed');
         assert.equal(await aiRows.count(),0);
         await page.locator('#'+id).fill(good);
+        assert.equal(await page.locator('input[aria-invalid]').count(),0);
+        assert.equal(await page.locator('input[aria-describedby="profit"]').count(),0);
         await page.click('#calc');
         assert.equal(await rows.count(),4);
       }
