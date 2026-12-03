@@ -1,7 +1,7 @@
 name: Party check release verification (no deployment)
 on:
   pull_request:
-    branches: [main]
+    branches: [ci/conditional-build-quality-20261203, main]
   push:
     branches: [release/party-check-20261126, release/party-check-integration-20261126]
 # Only superseded runs of this same verification workflow and PR/ref are cancelled.
