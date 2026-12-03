@@ -381,6 +381,11 @@ const moveUsable=(mv,ctx)=>{const k=mkey(mv);
   if(ctx&&ctx.d&&mv&&effPri(ctx.a,mv)>0&&PRIO_BLOCK.has(ctx.d.ab)&&!(ctx.a&&ctx.a.ab==='mold-breaker'))return{ok:false,why:'blocked-priority',mechanics:'main-series-assumed'};
   if(MFAIL.has(k))return{ok:false,why:k==='steelroller'?'fails-without-terrain':'needs-condition',mechanics:'main-series-assumed'};
   if(MFIRST.has(k)&&ctx&&ctx.turn==='later')return{ok:false,why:'first-turn-only',mechanics:'main-series-assumed'};
+  /* はやてがえし（2026/12/03）：相手がこのターンに「先制技（実際の優先度が0.1より上・変化技でない）」を選んだときだけ成功する
+     （Pokémon Showdown の data/moves.ts の upperhand.onTry。champions の mod に変更なし。特性で上がった優先度も数える＝sim/battle.ts の getActionSpeed）。
+     1対1の計算（ctx.d あり）では相手が何を選ぶか分からないので、呼ぶ側が相手の技の優先度 ctx.targetPri（変化技なら ctx.targetStatus）を渡したときだけ使える。
+     前はここで止めず、いつでも当たる優先度+3の技として数えていた（改善案で「ばかぢから → はやてがえし」等を良い案に見せていた） */
+  if(k==='upperhand'&&ctx&&ctx.d&&!(ctx.targetPri>0&&!ctx.targetStatus))return{ok:false,why:'needs-target-priority',mechanics:'main-series-assumed'};
   return{ok:true}};
 /* 条件つきで威力2倍：計算画面のチェックで指定（模擬戦では使わない） */
 const MCOND={payback:'相手より後に動く',avalanche:'先に相手から攻撃を受けている',assurance:'このターン、相手がすでにダメージを受けている',stompingtantrum:'前のターンに自分の技が失敗した',temperflare:'前のターンに自分の技が失敗した',lashout:'このターンに能力を下げられた',boltbeak:'相手より先に動く',fishiousrend:'相手より先に動く',ficklebeam:'威力2倍が出た（30%の確率）'};

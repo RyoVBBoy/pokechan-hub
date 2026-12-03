@@ -301,10 +301,15 @@ try{
 
       team=slowTeam(true);
       const improvements=dgImprove(team);
-      const title='ローブシンの技：ばかぢから → はやてがえし';
-      const refused=improvements.dropped.find(x=>x.title===title);
+      /* 2026/12/03：前はこの実データで出る1つの案（ローブシンの技：ばかぢから → はやてがえし、通常時 +4.8点／トリックルーム中 -2.0点・セグレイブ）を名指ししていた。
+         M-D の名簿（bdd5536）で比べる相手が変わり、入れかえる技がばかぢからでなくなった（データの変化）。さらに、はやてがえしは相手が先制技を選んだときだけ
+         成功する技なのに、いつでも当たる優先度+3の技として数えていた（計算の誤り。直したので、はやてがえしの案はもう作らない）。
+         決まりの意図（通常時は良くなってもトリックルーム中に悪くなる案は出さず、両方の点と相手を見せる）は、実データでは「そういう案が1つ以上あり、
+         どれも出す案に入らず、両方の点と相手が理由に書かれ画面に出る」で確かめる。元の案そのものと正確な点は、固定の入力で tests/trickroom-improve.mjs が確かめる */
+      const trRefused=improvements.dropped.filter(x=>/^通常時 \+[\d.]+点／トリックルーム中 -[\d.]+点/.test(x.loss));
       impRender(panel,improvements);
-      check(!improvements.list.some(x=>x.title===title)&&/通常時 \+4\.8点／トリックルーム中 -2\.0点/.test(refused?.loss)&&/セグレイブ/.test(refused?.loss)&&panel.textContent.includes(refused?.loss),'P04 Trick Room regression is rejected and the normal and active scores are shown',refused);
+      check(trRefused.length>0&&trRefused.every(x=>!improvements.list.some(y=>y.title===x.title)&&/(勝てなくなる|倒されるようになる|対面)：\S/.test(x.loss)&&panel.textContent.includes(x.loss)),'P04 Trick Room regression is rejected and the normal and active scores are shown',trRefused);
+      check(![...improvements.list,...improvements.dropped].some(x=>/はやてがえし/.test(x.title)),'P04 Upper Hand is not proposed (it only works against a chosen priority move)',[...improvements.list,...improvements.dropped].map(x=>x.title).filter(t=>/はやてがえし/.test(t)));
       check(improvements.list.filter(x=>x.T1).every(x=>x.J.tr&&x.J.tr.gain>=0&&!x.J.tr.loss),'P04 recommended changes preserve Trick Room and show both scenarios');
 
       const candidates=[1.00150,1.00075,1.00000].map((sc,i)=>({sc,c:[i],cnt:{1:3-i,3:0,4:0},danger:[],sw:0,fast:0}));

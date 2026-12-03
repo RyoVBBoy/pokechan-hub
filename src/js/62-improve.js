@@ -7,7 +7,9 @@
    ・ゲームにある持ち物（CH_ITEMS）・覚える技・持てる特性だけを使う。メガストーンは変えない（メガシンカの形が変わるため） */
 const IMP_W={x:3,w:1.5,nosw:1,ohko:1,slow:.7,st:.3};
 /* 1対1の計算では正しく扱えない技は候補にしない：受けると失敗・ためる・反動で動けない・自分が倒れる・前のターンしだい・最後にしか出せない 等 */
-const IMP_NOMV=new Set(['focuspunch','solarbeam','solarblade','skyattack','meteorbeam','electroshot','hyperbeam','gigaimpact','blastburn','frenzyplant','hydrocannon','rockwrecker','explosion','selfdestruct','mistyexplosion','finalgambit','lastresort','belch','futuresight','doomdesire','counter','mirrorcoat','metalburst','spitup','fling','dig','dive','fly','bounce','phantomforce','beakblast','shellsidearm','uproar','thrash','petaldance','outrage','ragingfury','firstimpression','synchronoise','overheat','leafstorm','dracometeor','superpower','makeitrain','psychoboost','fleurcannon','hammerarm','icehammer','spinout','clangingscales','vcreate','headlongrush','armorcannon']);
+/* はやてがえし（2026/12/03）：相手が先制技を選んだときだけ成功する技。1対1の計算では相手の技選びを数えないので失敗として扱い（moveUsable）、
+   技の案の候補にもしない（失敗する技で枠を埋めると、ほかの候補が上位7つから外れるため） */
+const IMP_NOMV=new Set(['focuspunch','upperhand','solarbeam','solarblade','skyattack','meteorbeam','electroshot','hyperbeam','gigaimpact','blastburn','frenzyplant','hydrocannon','rockwrecker','explosion','selfdestruct','mistyexplosion','finalgambit','lastresort','belch','futuresight','doomdesire','counter','mirrorcoat','metalburst','spitup','fling','dig','dive','fly','bounce','phantomforce','beakblast','shellsidearm','uproar','thrash','petaldance','outrage','ragingfury','firstimpression','synchronoise','overheat','leafstorm','dracometeor','superpower','makeitrain','psychoboost','fleurcannon','hammerarm','icehammer','spinout','clangingscales','vcreate','headlongrush','armorcannon']);
 /* 入れかえ先にしない技（役目のある技）：ねこだまし・交代技・先制技・こうそくスピン等 */
 const IMP_KEEP=new Set(['fakeout','uturn','voltswitch','flipturn','rapidspin','mortalspin','knockoff']);
 /* 計算用の型 → 保存の形（技は番号、まもるは182） */
@@ -117,6 +119,28 @@ function impJointSaved(no,base,candidate,used){
   if(candidate.ab!==base.ab?.k||candidate.up!==base.up||candidate.dn!==base.dn)return null;
   return {...base,it:{k:item,n:ITEMN[item]},mv:candidate.moves.map(id=>({id,n:mName(id)})),sp:candidate.sp.slice(),src:'manual'};
 }
+/* 技の案の候補（2026/12/03：テストで候補の作り方を直接確かめられるように dgImprove0 から分けた。中身は前と同じ）。
+   比較対面で最善に選ばれた回数と採用率を区別し、採用率の高い攻撃技を保護する。
+   返り値：{slot（入れかえる技 {m,k,info}）, cands（[{id,m,v}] 上位7つ）, excluded（[{id,why}] 覚える攻撃技のうち候補にしない理由）, bestUse, use} */
+function impMoveCands(T0,entries,i,problem,main){
+  const x=entries[i],p=byNo[x.no],base=impBase(x),out={slot:null,cands:[],excluded:[],bestUse:{},use:{}};
+  const bestUse=out.bestUse;T0.rows.forEach(r=>{const z=r.res.find(q=>q.i===i);if(z&&z.me)bestUse[z.me.mv.id]=(bestUse[z.me.mv.id]||0)+1});
+  const atkIdx=base.mv.map((m,k)=>({m,k,info:MV[m.id]?mvObj(m.id):null})).filter(o=>o.info&&o.info.pow>0&&!(o.info.pri>0)&&!IMP_KEEP.has(MD[o.m.id]&&MD[o.m.id][3]));
+  if(!atkIdx.length)return out;
+  /* 2026/11/24 依頼主の指摘（メガグソクムシャのきゅうけつ＝使用データでは71.8%〔シングル〕・98.3%〔ダブル〕なのに「いちばん使われていない」）：
+     bestUse は使用率ではなく「比較対象との1対1で、倒すまでの回数・命中などで最善の技に選ばれた相手の数」。吸い取って回復する分なども数えない。
+     なので、使用データ（ランクバトルの集計・PokéKit のその姿の行）で IMP_USED 以上使われている技は入れかえ先にしない */
+  const stK=base.it&&isStone(base.it.k)?base.it.k:null,use=out.use=impUsePct(x.no,stK);
+  const slot=atkIdx.filter(o=>!((use[o.m.id]||0)>=IMP_USED)).sort((a,b)=>(bestUse[a.m.id]||0)-(bestUse[b.m.id]||0))[0];
+  if(!slot)return out;out.slot=slot;
+  const have=new Set(base.mv.map(m=>m.id)),ls=(lsOf(p)||[]);
+  const oppT=problem.map(r=>r.q.t||byNo[r.q.no].t);
+  ls.forEach(id=>{if(!have.has(id)&&MV[id]&&IMP_NOMV.has(MD[id]&&MD[id][3]))out.excluded.push({id,why:'IMP_NOMV'})});
+  out.cands=ls.filter(id=>!have.has(id)&&MV[id]&&!IMP_NOMV.has(MD[id]&&MD[id][3])).map(id=>{const m=mvObj(id);if(!(m.pow>0))return null;
+    const stab=p.t.includes(m.t)?1.5:1,cl=m.cls===(main===1?0:1)?1:.45,se=oppT.filter(t=>mult(m.t,t)>=2).length;
+    return{id,m,v:m.pow*Math.min(100,m.acc||100)/100*stab*cl*(1+.15*se)+(m.pri>0?40:0)}}).filter(Boolean).sort((a,b)=>b.v-a.v).slice(0,7);
+  return out;
+}
 function dgImprove(entries){const prev=DG_MEMO;DG_MEMO=prev||new Map();try{return impWith(entries,()=>dgImprove0(entries))}finally{DG_MEMO=prev}}
 function dgImprove0(entries){
   if(!entries||entries.length<3)return{list:[],note:'3匹以上入れると改善案を計算できます。'};
@@ -163,24 +187,12 @@ function dgImprove0(entries){
       }catch(e){dropped.push({title:nm(i)+'の統合育成候補',loss:'個体の統合比較を完了できませんでした。既存の改善案は引き続き計算します。'});}
     }
     /* ---- 技：比較対面で最善に選ばれた回数と採用率を区別し、採用率の高い攻撃技を保護する ---- */
-    const bestUse={};T0.rows.forEach(r=>{const z=r.res.find(q=>q.i===i);if(z&&z.me)bestUse[z.me.mv.id]=(bestUse[z.me.mv.id]||0)+1});
-    const atkIdx=base.mv.map((m,k)=>({m,k,info:MV[m.id]?mvObj(m.id):null})).filter(o=>o.info&&o.info.pow>0&&!(o.info.pri>0)&&!IMP_KEEP.has(MD[o.m.id]&&MD[o.m.id][3]));
-    if(atkIdx.length){
-      /* 2026/11/24 依頼主の指摘（メガグソクムシャのきゅうけつ＝使用データでは71.8%〔シングル〕・98.3%〔ダブル〕なのに「いちばん使われていない」）：
-         bestUse は使用率ではなく「比較対象との1対1で、倒すまでの回数・命中などで最善の技に選ばれた相手の数」。吸い取って回復する分なども数えない。
-         なので、使用データ（ランクバトルの集計・PokéKit のその姿の行）で IMP_USED 以上使われている技は入れかえ先にしない */
-      const stK=base.it&&isStone(base.it.k)?base.it.k:null,use=impUsePct(x.no,stK);
-      const slot=atkIdx.filter(o=>!((use[o.m.id]||0)>=IMP_USED)).sort((a,b)=>(bestUse[a.m.id]||0)-(bestUse[b.m.id]||0))[0];
-      if(slot){
-      const have=new Set(base.mv.map(m=>m.id)),ls=(lsOf(p)||[]);
-      const oppT=problem.map(r=>r.q.t||byNo[r.q.no].t);
-      const cands=ls.filter(id=>!have.has(id)&&MV[id]&&!IMP_NOMV.has(MD[id]&&MD[id][3])).map(id=>{const m=mvObj(id);if(!(m.pow>0))return null;
-        const stab=p.t.includes(m.t)?1.5:1,cl=m.cls===(main===1?0:1)?1:.45,se=oppT.filter(t=>mult(m.t,t)>=2).length;
-        return{id,m,v:m.pow*Math.min(100,m.acc||100)/100*stab*cl*(1+.15*se)+(m.pri>0?40:0)}}).filter(Boolean).sort((a,b)=>b.v-a.v).slice(0,7);
+    const MC=impMoveCands(T0,entries,i,problem,main);
+    if(MC.slot){const {slot,cands,bestUse,use}=MC;
       cands.forEach(c=>{const mv=base.mv.map((m,k)=>k===slot.k?{id:c.id,n:mName(c.id)}:m);
         const nUse=bestUse[slot.m.id]||0,pu=use[slot.m.id];
         tryEntry('move',i,set({mv}),`${nm(i)}の技：${mName(slot.m.id)} → ${mName(c.id)}`,`${mName(slot.m.id)}は、比較した${T0.rows.length}匹との1対1で、倒すまでの回数や命中を比べて最善の攻撃に選ばれた相手が${nUse}匹です${pu!=null?`（使用データでの採用率${pu}%）`:''}。${mName(c.id)}（${c.m.t}・威力${c.m.pow}${c.m.pri>0?'・先制技':''}）にかえる案です（回復・追加効果などダメージ以外の働きは比べていません）`)});
-    }}
+    }
     /* ---- 能力ポイント（合計66：32＋32＋2） ---- */
     const SPS=[[[main,5],'攻撃と素早さ'],[[0,main],'HPと攻撃'],[[0,2],'HPと防御'],[[0,4],'HPと特防'],[[0,5],'HPと素早さ']];
     SPS.forEach(([[a,b],lab])=>{if(atkRole&&a!==main&&b!==main)return;const sp=[0,0,0,0,0,0];sp[a]=32;sp[b]=32;const rest=[0,2,4,main].find(k=>!sp[k]);sp[rest]=2;
