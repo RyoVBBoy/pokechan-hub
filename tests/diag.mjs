@@ -545,7 +545,10 @@ const V12=await pg.evaluate(()=>{
   const gi=team.findIndex(x=>x.no===N('ガブリアス').no),gb=impSaved(team[gi].no,monGuide(N('ガブリアス'),{raw:true,}).make('bulky')||monGuide(N('カバルドン'),{raw:true}).make('bulky'));
   gb.it=team[gi].set.it;const es=team.map((x,k)=>k===gi?{...x,set:{...gb,sp:[32,0,32,0,2,0],up:2,dn:3,src:'manual'}}:x);
   const loss=impRoleLoss(R.T0,impRecalc(es),gi);window.__drop=[String(loss)];
-  r.dropped=![...R.list,...R.dropped].some(o=>/ガブリアスを耐久の型に/.test(o.title))&&/上から倒せる相手が\d+→0匹/.test(loss||'');
+  /* 前は「→0匹」を求めていた。2026/12/03 の M-D 監査で相手の型（ヌメルゴン：ひかえめ＋ばかぢから→HPと特攻に振る＝素早さ132→100）が変わり、
+     耐久の型のガブリアスでも1匹は上から倒せる。決まりの意図（大きく減る＝4分の1以下を見分ける）はそのまま確かめる */
+  const lm=/上から倒せる相手が(\d+)→(\d+)匹/.exec(loss||'');
+  r.dropped=![...R.list,...R.dropped].some(o=>/ガブリアスを耐久の型に/.test(o.title))&&!!lm&&+lm[1]>=8&&+lm[2]<=+lm[1]/4;
   /* ゲームにある持ち物・覚える技だけ・持ち物が重ならない・メガストーンは変えない */
   r.valid=L.every(o=>{const it=o.entries.map(x=>x.set&&x.set.it&&x.set.it.k).filter(Boolean);
     const okIt=it.every(k=>CH_ITEMS.has(k)||isStone(k))&&new Set(it).size===it.length;
