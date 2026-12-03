@@ -17,6 +17,12 @@ try{
     const page=await browser.newPage({viewport:{width,height:900}});
     try{
       await page.goto('http://127.0.0.1:'+server.address().port+'/dashboard-preview.html');
+      // Mobile input targets and live rejection summary.
+      for(const id of ['asof','end','price','members','ai','fixed','growth']){
+        assert.ok(await page.locator('#'+id).evaluate(el=>el.getBoundingClientRect().height>=44),id);
+      }
+      assert.ok(await page.locator('#scope').evaluate(el=>{const r=el.getBoundingClientRect();return r.width>=24&&r.height>=24;}));
+      assert.equal(await page.locator('#reject').getAttribute('role'),'status');
       // Manual aggregate input must reject non-objects and malformed JSON without stale rows.
       for(const invalid of ['null','[]','42','true','"text"','{','{"2026-11-29":null}','{"2026-11-29":[]}','{"2026-11-29":42}','{"invalid-date":{}}', '{"2026-02-30":{}}','{"2026-13-01":{}}','{"2026-04-31":{}}','{"2026-02-29":{}}']){
         await page.click('#sample');
