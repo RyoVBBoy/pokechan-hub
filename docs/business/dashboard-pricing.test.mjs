@@ -35,6 +35,23 @@ try{
         assert.equal(await page.locator('#source').textContent(),'未集計');
         assert.match(await page.locator('#error').textContent(),/集計できません/);
       }
+      // Invalid metric values must remain unknown, not zero or a stale weekly total.
+      for(const bad of [-1,1.5,'15',Number.MAX_SAFE_INTEGER+1,null,undefined,Number.MAX_SAFE_INTEGER]){
+        await page.click('#sample');
+        await page.click('#run');
+        assert.deepEqual(await page.locator('#rows tr').first().locator('td').allTextContents(),['訪問回数（ユニーク人数ではない）','70','105','50.0%']);
+        const payload=JSON.parse(await page.locator('#data').inputValue());
+        payload['2026-11-29'].visit=bad;
+        payload['2026-11-29'].ai_ng=bad;
+        await page.locator('#data').fill(JSON.stringify(payload));
+        assert.equal(await page.locator('#rows tr').count(),0);
+        assert.equal(await page.locator('#reject').textContent(),'');
+        await page.click('#run');
+        assert.deepEqual(await page.locator('#rows tr').first().locator('td').allTextContents(),['訪問回数（ユニーク人数ではない）','70','未確認','—']);
+        assert.deepEqual(await page.locator('#rows tr').nth(1).locator('td').allTextContents(),['閲覧回数','140','140','0.0%']);
+        assert.equal(await page.locator('#reject').textContent(),'AI拒否記録比率：未確認｜実請求額：未確認');
+        assert.equal(await page.locator('#error').textContent(),'');
+      }
       // Weekly report must remain accessible without page-level horizontal overflow.
       await page.click('#sample');
       await page.click('#run');
