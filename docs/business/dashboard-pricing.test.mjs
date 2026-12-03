@@ -18,7 +18,7 @@ try{
     try{
       await page.goto('http://127.0.0.1:'+server.address().port+'/dashboard-preview.html');
       // Manual aggregate input must reject non-objects and malformed JSON without stale rows.
-      for(const invalid of ['null','[]','42','true','"text"','{','{"2026-11-29":null}','{"2026-11-29":[]}','{"2026-11-29":42}','{"invalid-date":{}}']){
+      for(const invalid of ['null','[]','42','true','"text"','{','{"2026-11-29":null}','{"2026-11-29":[]}','{"2026-11-29":42}','{"invalid-date":{}}', '{"2026-02-30":{}}','{"2026-13-01":{}}','{"2026-04-31":{}}','{"2026-02-29":{}}']){
         await page.click('#sample');
         await page.click('#run');
         assert.ok(await page.locator('#rows tr').count()>0);
