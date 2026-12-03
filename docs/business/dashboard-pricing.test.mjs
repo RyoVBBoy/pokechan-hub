@@ -143,6 +143,16 @@ try{
       }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       assert.equal(await page.locator('#calc').evaluate(el=>el.getBoundingClientRect().height>=44),true);
+      // Simulate 200% root text enlargement, without claiming native browser zoom.
+      await page.evaluate(()=>{document.documentElement.style.fontSize='32px';});
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page overflow at enlarged text: '+width);
+      for(const id of ['asof','end','price','members','ai','fixed','growth','sample','run','calc']){
+        assert.ok(await page.locator('#'+id).evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.height>=44;}),id+' at enlarged text: '+width);
+      }
+      await page.click('#calc');
+      assert.equal(await rows.count(),4);
+      assert.equal(await page.locator('#sensitivity tr.current-scenario').count(),1);
+      await page.evaluate(()=>{document.documentElement.style.fontSize='';});
       for(const [id,bad,good] of [['price','501','480'],['members','1.5','2500'],['ai','','60'],['fixed','-1','150000']]){
         await page.locator('#'+id).fill(bad);
         assert.equal(await rows.count(),0);
