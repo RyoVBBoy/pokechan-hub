@@ -46,7 +46,8 @@ try{
       assert.equal(await weekly.evaluate(el=>el===document.activeElement),true);
       if(width===320){
         assert.equal(await weekly.evaluate(el=>el.scrollWidth>el.clientWidth),true);
-        await weekly.evaluate(el=>{el.scrollLeft=el.scrollWidth;});
+        await weekly.press('ArrowRight');
+        await page.waitForFunction(()=>document.querySelector('#rows').closest('.table-scroll').scrollLeft>0);
         assert.ok(await weekly.evaluate(el=>el.scrollLeft>0));
       }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
