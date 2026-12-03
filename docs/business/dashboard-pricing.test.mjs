@@ -54,6 +54,14 @@ try{
       const expected=priceSensitivity({price:480,members:2500,aiPerMember:60,fixed:150000}).map(r=>[fmt(r.price)+'円',fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
       assert.equal(await rows.count(),4);
       for(let i=0;i<4;i++)assert.deepEqual(await rows.nth(i).locator('td').allTextContents(),expected[i]);
+      // The entered price is included once, in ascending order, even outside the preset grid.
+      for(const [price,grid] of [[350,[300,350,390,480,500]],[0,[0,300,390,480,500]],[480,[300,390,480,500]]]){
+        await page.locator('#price').fill(String(price));
+        await page.click('#calc');
+        const expectedRows=priceSensitivity({price,members:2500,aiPerMember:60,fixed:150000},grid).map(r=>[fmt(r.price)+'円',fmt(Math.round(r.monthlyProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
+        assert.equal(await rows.count(),grid.length);
+        for(let i=0;i<grid.length;i++)assert.deepEqual(await rows.nth(i).locator('td').allTextContents(),expectedRows[i]);
+      }
       const opts={price:480,members:2500,aiPerMember:60,fixed:150000};
       const aiRows=page.locator('#aiSensitivity tr');
       const aiExpected=aiCostSensitivity(opts).map(r=>[fmt(r.aiPerMember)+'円',fmt(Math.round(r.annualizedProfit))+'円',fmt(r.breakEvenMembers),fmt(r.targetMembers),fmt(r.targetMonthlyGrowth)]);
