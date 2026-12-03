@@ -1,62 +1,53 @@
-/* M-D 監査（2026/12/03）：生成されるビルド全部の意味の検証。
-   ・新しく加わった26の姿・メガシンカ・全ロスターについて、chooseSet（計算用の自動の型）・monGuide の役ごとの型・mvpSet（PokéKit の項目別の使用率の再構成）の
-     すべてのビルドを bcCheck（88-buildcheck.js）に通し、エラー（s=2）が無いことを確かめる。
-   ・例外は理由つきの許可一覧だけ（下の ALLOW）。
-   ・優先して見る姿（ザングース・レジドラゴ・レジエレキ・レジギガス・ヘイラッシャ/シャリタツ・ヒードラン・ポリゴンZ）は、期待する組み合わせを個別に確かめる。 */
+/* M-D 監査（2026/12/03）：生成されるビルド全部の意味の検証。PR #39 のレビュー対応で次のように変えた（前のテストの意図は残す）。
+   ・数え方は tools/build-audit.mjs の enumerate と同じ（全ロスター × シングル/ダブル。chooseSet は形式を渡す）。件数は2072件（docs/md-build-audit.md の突き合わせ）。
+   ・判定は bcReport（88-buildcheck.js）の軸ごと：legal/semantic の s=2（エラー）が許可一覧を除いて0。
+     前のテストがエラーとして0を求めていた「性格が使う技の能力を下げる」「使わない能力への能力ポイント」等は、いまは strategy の軸だが、
+     生成元が直すべきものなので、これも0を求める（前の意図のまま）。
+   ・優先して見る姿：ザングース（どくぼうそう＋どくどくだま＋からげんき）・シャリタツ（シングルはコマンダーにしない、ダブルはコマンダーのまま）・
+     レジドラゴ（性格と能力ポイントが使う技と合う）・レジギガス（素早さの振り方は比べる相手との速さの比較に従う。前は「素早さに振らない」だったが、
+     スロースタートでも6ターン目からはもとの速さなので、無駄とは決めない＝レビューの指摘 4） */
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { enumerate, classify } from '../tools/build-audit.mjs';
 const NEW = [326, 330, 335, 336, 352, 377, 378, 379, 380, 381, 474, 485, 486, 615, 638, 639, 640, 894, 895, 945, 973, 977, 978, 10258, 10259, 10116];
-/* 直せない・直さないもの（理由つき）。chooseSet のメタモンは「へんしん」だけの型で技が無いのは仕様。
-   計算用の型（chooseSet）は攻撃技しか表せないので、変化技が要るいたずらごころ（メガジュペッタ）は直せない。 */
+/* 直せない・直さないもの（理由つき）。メタモンは「へんしん」だけの型で、計算用の型は攻撃技しか持てないので技が空。 */
 const ALLOW = [
-  { src: /^chooseSet$/, name: /^メタモン$/, why: 'へんしんだけの型（技を作らない）' },
-  { src: /^chooseSet$/, name: /^メガジュペッタ$/, code: /^ABILITY_UNUSED$/, why: '計算用の型は攻撃技だけ（変化技を入れられない）' },
+  { src: /^chooseSet$/, name: /^メタモン$/, why: 'へんしんだけの型（計算用の型は攻撃技しか持てない）' },
 ];
+const STRAT_ZERO = /^(NATURE_DROPS_USED_STAT|NATURE_BOOSTS_UNUSED_STAT|AP_ON_UNUSED_STAT|SPEED_NATURE_AP_CONFLICT|BODYPRESS_NO_DEF|TR_SETTER_SPEED|HP_HIGH_MOVE_SELF_DAMAGE)$/;
+const allowed = r => ALLOW.some(a => a.src.test(r.src) && a.name.test(r.name || ''));
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
 try {
-  const page = await browser.newPage({ locale: 'ja-JP' });
-  const errs = []; page.on('pageerror', e => errs.push(e.message));
-  await page.route(/^https?:/, r => r.abort());
-  await page.goto('file://' + process.cwd() + '/dist/index.html#/p/335');
-  await page.waitForFunction(() => typeof bcCheck === 'function' && typeof mvpSet === 'function');
-  const out = await page.evaluate((NEW) => {
-    const res = [];
-    const dflt = p => { const ph = p.s[1] >= p.s[3], ai = ph ? 1 : 3, sp = [2, 0, 0, 0, 0, 0]; sp[ai] = 32; sp[5] = 32; return { sp, up: ai, dn: ph ? 3 : 1 } };
-    const add = (src, fmt, form, b) => {
-      let is = []; try { is = bcCheck({ ...b, form, fmt }) } catch (e) { is = [{ c: 'CRASH', s: 2, m: e.message }] }
-      res.push({ src, fmt, form, name: (byNo[form] || {}).n, b: { ab: b.ab, item: b.item || null, moves: b.moves.map(id => id === 0 ? 'まもる' : mName(id)), sp: b.sp, up: b.up, dn: b.dn }, errs: is.filter(x => x.s === 2).map(x => [x.c, x.m]) });
-    };
-    for (const p of [...P, ...MEGAP]) {
-      let set = null; try { set = chooseSet(p, true) } catch (e) { }
-      if (set) { let m = null; try { m = mkMon(p, 'me', set) } catch (e) { }
-        if (m) { const d = dflt(m.p); for (const fmt of ['single', 'double']) add('chooseSet', fmt, m.p.no, { ab: m.ab, item: m.item, moves: set.moves.map(x => x.id), sp: set.sp || d.sp, up: set.up ?? d.up, dn: set.dn ?? d.dn }) } }
-      let g = null; try { g = monGuide(p, { parts: true }) } catch (e) { res.push({ src: 'monGuide', fmt: 'single', form: p.no, name: p.n, errs: [['CRASH', e.message]] }); continue }
-      if (g && g.sets) for (const s of g.sets) add('monGuide:' + (s.k || '?'), s.fmt || 'single', p.no, { ab: s.ab, item: s.item, moves: s.moves, sp: s.sp, up: s.up, dn: s.dn });
-    }
-    for (const fmt of ['single', 'double']) { const R = mvpRows(fmt); if (!R) continue;
-      for (const r of R.rows) { const m = mvpSet(fmt, r.no, { stone: r.stone, anyLegal: true, anyMv: true }); if (m.st !== 'ok') continue;
-        add('mvpSet', fmt, r.mega || r.no, { ab: m.sv.ab.k, item: m.sv.it && m.sv.it.k, moves: m.sv.mv.map(x => x.id), sp: m.sv.sp, up: m.sv.up, dn: m.sv.dn }) } }
-    /* 優先して見る姿 */
-    const q = n => { const p = byNo[n], s = chooseSet(p, true); return { ab: s.ab, item: s.item || null, mv: s.moves.map(x => x.id === 0 ? 'protect' : (MD[x.id] || [])[3]), sp: s.sp || null, up: s.up, dn: s.dn } };
-    const prio = { zangoose: q(335), regidrago: q(895), regieleki: q(894), regigigas: q(486), tatsugiri: q(978), dondozo: q(977), heatran: q(485), porygonz: q(474) };
-    return { res, prio };
-  }, NEW);
-  assert.equal(errs.length, 0, 'ページのエラー: ' + errs.join('|'));
-  /* 1) 全部のビルドにエラーが無い（許可一覧を除く） */
-  const bad = out.res.filter(r => r.errs.some(([c]) => !ALLOW.some(a => a.src.test(r.src) && a.name.test(r.name || '') && (!a.code || a.code.test(c)))));
-  if (bad.length) console.error(bad.slice(0, 30).map(r => `${r.src}/${r.fmt} ${r.name} ${JSON.stringify(r.b)} → ${r.errs.map(e => e.join(':')).join(' | ')}`).join('\n'));
+  const rows = await classify(browser, 'dist', await enumerate(browser, 'dist'));
+  const builds = rows.filter(r => r.b);
+  assert.equal(builds.length, 2072, '検証した件数（docs/md-build-audit.md の突き合わせと同じ）: ' + builds.length);
+  assert.ok(builds.every(r => r.rep && !r.rep.crash), 'crash: ' + builds.filter(r => !r.rep || r.rep.crash).map(r => r.key).slice(0, 5));
+  /* 1) legal/semantic のエラーが無い（許可一覧を除く） */
+  const bad = builds.filter(r => r.rep.hard && !allowed(r));
+  if (bad.length) console.error(bad.slice(0, 30).map(r => `${r.key} ${r.name} ${JSON.stringify(r.b.moves)} → ${r.rep.all.filter(x => x.s === 2).map(x => x.c + ':' + x.m).join(' | ')}`).join('\n'));
   assert.equal(bad.length, 0, `意味の合わないビルドが ${bad.length} 件`);
-  assert.ok(out.res.length > 1500, '検証した件数: ' + out.res.length);
-  /* 2) 新しい26の姿が全部、型を持つ（技が無い姿は無い） */
-  for (const n of NEW) assert.ok(out.res.some(r => r.src === 'chooseSet' && r.form === n && !r.b.moves.includes(undefined)), '型が組めない姿: ' + n);
-  const P = out.prio;
-  /* ザングース：どくぼうそう＋どくどくだま＋からげんき（状態異常の条件を満たす） */
-  assert.equal(P.zangoose.ab, 'toxic-boost'); assert.equal(P.zangoose.item, 'toxicorb'); assert.ok(P.zangoose.mv.includes('facade'));
-  /* シャリタツ：シングルの自動の型はコマンダー（ダブルでヘイラッシャが味方にいるときだけ働く）にしない */
-  assert.notEqual(P.tatsugiri.ab, 'commander');
-  /* レジギガス：スロースタート（最初の5ターン素早さ半分）なので素早さに能力ポイントを振らない */
-  assert.ok(!P.regigigas.sp || P.regigigas.sp[5] <= 8, 'レジギガスの素早さの能力ポイント: ' + JSON.stringify(P.regigigas.sp));
-  /* レジドラゴ・レジエレキ：特性が働く技がある（ドラゴン技・でんき技）。性格は使う技の側を下げない */
-  for (const k of ['regidrago', 'regieleki', 'heatran', 'porygonz', 'dondozo', 'tatsugiri']) assert.ok(P[k].mv.length >= 1, k);
-  console.log(`build-semantics: ${out.res.length} builds checked, 0 semantic errors (allowed exceptions: ${ALLOW.length})`);
+  /* 2) 生成元が直すべき strategy の問題も残さない（前のテストの意図） */
+  const strat = builds.filter(r => !allowed(r) && r.rep.strategy.some(x => STRAT_ZERO.test(x.c)));
+  if (strat.length) console.error(strat.slice(0, 30).map(r => `${r.key} ${r.name} ${JSON.stringify(r.b)} → ${r.rep.strategy.map(x => x.c).join(',')}`).join('\n'));
+  assert.equal(strat.length, 0, `性格・能力ポイント・持ち物の食い違いが残るビルドが ${strat.length} 件`);
+  /* 3) 計算に入っていない特性・持ち物は unverified のまま（「確かめた」にしない） */
+  for (const r of builds) for (const x of r.rep.all) if (/^ENGINE_UNMODELED|^SLOW_START_UNMODELED/.test(x.c)) assert.equal(x.ax, 'unverified', r.key);
+  /* 4) 新しい26の姿が全部、型を持つ */
+  for (const n of NEW) assert.ok(builds.some(r => r.src === 'chooseSet' && r.form === n && r.b.moves.length), '型が組めない姿: ' + n);
+  const C = (n, fmt) => builds.find(r => r.key === `chooseSet|${fmt}|${n}`).b;
+  /* ザングース：どくぼうそう＋どくどくだま＋からげんき */
+  const z = C(335, 'single'); assert.equal(z.ab, 'toxic-boost'); assert.equal(z.item, 'toxicorb'); assert.ok(z.moves.includes('facade'));
+  /* シャリタツ：シングルはコマンダーにしない／ダブルはコマンダー（ヘイラッシャが味方にいれば働く）のまま */
+  assert.notEqual(C(978, 'single').ab, 'commander'); assert.equal(C(978, 'double').ab, 'commander');
+  /* レジドラゴ：性格で上げる能力に能力ポイントを振っている（特攻を上げる性格なのに攻撃32・特攻0、は残さない） */
+  for (const fmt of ['single', 'double']) { const r = C(895, fmt); if (r.up === 1 || r.up === 3) assert.ok(r.sp[r.up] >= 32, 'レジドラゴ ' + JSON.stringify(r)) }
+  /* レジギガス：素早さの能力ポイントは、比べる相手との速さの比較（bcSlowStart）の結果どおり */
+  const g = await (async () => { const page = await browser.newPage({ locale: 'ja-JP' }); await page.route(/^https?:/, r => r.abort());
+    await page.goto('file://' + process.cwd() + '/dist/index.html#/p/486'); await page.waitForFunction(() => typeof chooseSet === 'function');
+    const v = await page.evaluate(() => { const s = chooseSet(byNo[486], true, 'single'); return { sp: s.sp || null, ev: (s.bcEvid || []).find(e => e.k === 'slow-start') || null } }); await page.close(); return v })();
+  assert.ok(g.ev, 'レジギガスの素早さの比べ方が残っていない');
+  const finalSp = g.sp || g.ev.rows.find(x => x.label === g.ev.pick).sp;
+  assert.equal(finalSp[5] > 2, g.ev.pick === '素早さに振る', 'レジギガス ' + JSON.stringify(g));
+  const sum = {}; builds.forEach(r => r.rep.all.filter(x => x.s > 0).forEach(x => { const k = x.ax; sum[k] = (sum[k] || 0) + 1 }));
+  console.log(`build-semantics: ${builds.length} builds checked, 0 legal/semantic errors, 0 nature/AP/item strategy conflicts (allowed exceptions: ${ALLOW.length}); remaining flags by axis ${JSON.stringify(sum)}`);
 } finally { await browser.close() }

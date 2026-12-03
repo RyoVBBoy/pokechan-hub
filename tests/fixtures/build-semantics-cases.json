@@ -1,0 +1,31 @@
+{
+  "_about": "Hand-written builds for tests/build-fixtures.mjs (PR #39 review). Written from game mechanics, not from generator output. moves are Showdown move ids (MD[id][3]); 'protect' = 0. has = codes that must appear; not = codes that must not appear; ax = expected axis of a code; hard = expected count of legal/semantic s=2 issues.",
+  "check": [
+    { "id": "guts-willowisp-is-not-self-status", "no": 136, "ab": "guts", "item": null, "moves": ["flareblitz", "facade", "willowisp", "protect"], "has": ["COND_ABILITY_UNMET"], "ax": { "COND_ABILITY_UNMET": "semantic" } },
+    { "id": "guts-thunderwave-is-not-self-status", "no": 405, "ab": "guts", "item": null, "moves": ["wildcharge", "crunch", "thunderwave", "protect"], "has": ["COND_ABILITY_UNMET"] },
+    { "id": "toxicboost-toxic-move-is-not-self-status", "no": 335, "ab": "toxic-boost", "item": null, "moves": ["facade", "closecombat", "knockoff", "protect"], "has": ["COND_ABILITY_UNMET"] },
+    { "id": "toxicboost-with-toxicorb", "no": 335, "ab": "toxic-boost", "item": "toxicorb", "moves": ["facade", "closecombat", "knockoff", "protect"], "not": ["COND_ABILITY_UNMET", "ORB_NO_SYNERGY"], "has": ["ENGINE_UNMODELED_ITEM"], "ax": { "ENGINE_UNMODELED_ITEM": "unverified" }, "hard": 0 },
+    { "id": "guts-flameorb", "no": 68, "ab": "guts", "item": "flameorb", "moves": ["facade", "closecombat", "knockoff", "protect"], "not": ["COND_ABILITY_UNMET", "ORB_NO_SYNERGY"], "hard": 0 },
+    { "id": "guts-rest-sleeptalk", "no": 68, "ab": "guts", "item": null, "moves": ["facade", "closecombat", "rest", "sleeptalk"], "not": ["COND_ABILITY_UNMET"], "hard": 0 },
+    { "id": "bodypress-swordsdance-no-benefit", "no": 227, "ab": "sturdy", "item": "leftovers", "moves": ["bodypress", "swordsdance", "roost", "protect"], "sp": [32, 0, 32, 0, 2, 0], "up": 2, "dn": 1, "has": ["SETUP_NO_BENEFIT"], "not": ["BODYPRESS_NO_DEF", "AP_ON_UNUSED_STAT"] },
+    { "id": "bodypress-irondefense-ok", "no": 227, "ab": "sturdy", "item": "leftovers", "moves": ["bodypress", "irondefense", "roost", "protect"], "sp": [32, 0, 32, 0, 2, 0], "up": 2, "dn": 1, "not": ["SETUP_NO_BENEFIT", "BODYPRESS_NO_DEF", "AP_ON_UNUSED_STAT", "NATURE_BOOSTS_UNUSED_STAT"], "hard": 0 },
+    { "id": "bodypress-attack-ap-wasted", "no": 227, "ab": "sturdy", "item": "leftovers", "moves": ["bodypress", "irondefense", "roost", "protect"], "sp": [2, 32, 0, 0, 0, 32], "up": 1, "dn": 3, "has": ["AP_ON_UNUSED_STAT", "NATURE_BOOSTS_UNUSED_STAT", "BODYPRESS_NO_DEF"], "ax": { "AP_ON_UNUSED_STAT": "strategy", "BODYPRESS_NO_DEF": "strategy" }, "hard": 0 },
+    { "id": "sash-on-support-lead-is-fine", "no": 142, "ab": "pressure", "item": "focussash", "moves": ["stealthrock", "taunt", "protect"], "not": ["ITEM_NO_PURPOSE", "SASH_REDUNDANT", "SASH_HP_COST"], "hard": 0 },
+    { "id": "sash-with-sturdy-redundant", "no": 227, "ab": "sturdy", "item": "focussash", "moves": ["stealthrock", "bodypress", "roost", "protect"], "has": ["SASH_REDUNDANT"], "ax": { "SASH_REDUNDANT": "strategy" }, "hard": 0 },
+    { "id": "high-hp-move-lifeorb", "no": 157, "ab": "blaze", "item": "lifeorb", "moves": ["eruption", "flamethrower", "focusblast", "protect"], "has": ["HP_HIGH_MOVE_SELF_DAMAGE"], "ax": { "HP_HIGH_MOVE_SELF_DAMAGE": "strategy" } },
+    { "id": "high-hp-move-substitute", "no": 157, "ab": "blaze", "item": null, "moves": ["eruption", "flamethrower", "substitute", "protect"], "has": ["HP_HIGH_MOVE_SELF_DAMAGE"] },
+    { "id": "low-hp-move-lifeorb-not-flagged", "no": 160, "ab": "torrent", "item": "lifeorb", "moves": ["flail", "swordsdance", "liquidation", "protect"], "not": ["HP_HIGH_MOVE_SELF_DAMAGE"] },
+    { "id": "low-hp-move-sash-not-flagged", "no": 160, "ab": "torrent", "item": "focussash", "moves": ["flail", "swordsdance", "liquidation", "protect"], "not": ["HP_HIGH_MOVE_SELF_DAMAGE", "SASH_HP_COST", "ITEM_NO_PURPOSE"] },
+    { "id": "commander-singles", "no": 978, "ab": "commander", "item": null, "fmt": "single", "moves": ["dracometeor", "muddywater", "protect"], "has": ["FORMAT_ONLY_DOUBLES"], "ax": { "FORMAT_ONLY_DOUBLES": "semantic" } },
+    { "id": "commander-doubles-is-warning-only", "no": 978, "ab": "commander", "item": null, "fmt": "double", "moves": ["dracometeor", "muddywater", "protect"], "has": ["NEEDS_PARTNER"], "not": ["FORMAT_ONLY_DOUBLES"], "hard": 0 },
+    { "id": "nature-conflict-is-strategy-not-error", "no": 895, "ab": "dragons-maw", "item": null, "moves": ["dragonenergy", "hammerarm", "earthpower", "protect"], "sp": [2, 32, 0, 0, 0, 32], "up": 1, "dn": 3, "has": ["NATURE_DROPS_USED_STAT"], "ax": { "NATURE_DROPS_USED_STAT": "strategy" }, "hard": 0 },
+    { "id": "choice-with-protect", "no": 212, "ab": "technician", "item": "choiceband", "moves": ["bulletpunch", "uturn", "closecombat", "protect"], "has": ["CHOICE_STATUS_MOVE"] }
+  ],
+  "fix": [
+    { "id": "fix-choice-protect-replaces-item", "no": 212, "ab": "technician", "item": "choiceband", "moves": ["bulletpunch", "uturn", "closecombat", "protect"], "expect": "item-replaced" },
+    { "id": "fix-guts-thunderwave", "no": 405, "ab": "guts", "item": null, "moves": ["wildcharge", "crunch", "thunderwave", "protect"], "expect": "ability-condition-met" },
+    { "id": "fix-eruption-lifeorb", "no": 157, "ab": "blaze", "item": "lifeorb", "moves": ["eruption", "flamethrower", "focusblast", "protect"], "expect": "item-replaced" },
+    { "id": "fix-regidrago-mixed", "no": 895, "ab": "dragons-maw", "item": null, "moves": ["dragonenergy", "hammerarm", "earthpower", "protect"], "sp": [2, 32, 0, 0, 0, 32], "up": 1, "dn": 3, "expect": "evaluated-nature" },
+    { "id": "fix-regigigas-slow-start", "no": 486, "ab": "slow-start", "item": null, "moves": ["superpower", "crushgrip", "highhorsepower", "protect"], "sp": [2, 32, 0, 0, 0, 32], "up": 1, "dn": 3, "expect": "slow-start-benchmarked" }
+  ]
+}

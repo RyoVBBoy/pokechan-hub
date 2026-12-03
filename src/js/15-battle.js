@@ -261,7 +261,7 @@ function genTeam(){
   return{name:'ランダム構築',src:'sample',nos:shuf(pool).slice(0,6).map(x=>x.no)};
 }
 /* 技構成と特性を自動で決める（使用率データがないため、威力・タイプ一致・攻め範囲から選びます） */
-function chooseSet(p,det){
+function chooseSet(p,det,fmt){
   const nz=()=>det?1:(.85+Math.random()*.3);
   /* メガシンカの姿は、元の姿の覚える技＋メガシンカ後の特性＋そのメガストーン（2026/11/20：前はメガの番号で技を探して見つからず、タイプの名前の仮の技「〇〇わざ」で計算していた） */
   const lb=learnBase(p),mg=lb!==p;
@@ -286,8 +286,9 @@ function chooseSet(p,det){
   if(ls[0])chosen.push(PROT);
   else{let best=null;pool.forEach(m=>{if(chosen.includes(m))return;const v=sc(m)*nz();if(!best||v>best.v)best={m,v}});if(best)chosen.push(best.m)}
   const out=mg?{ab:abk,item:p.stone,moves:chosen}:{ab:abk,moves:chosen};
-  /* 特性・持ち物・技・性格・能力ポイントを筋の通った組み合わせに直す（88-buildcheck.js、2026/12/03 M-D 監査） */
-  return typeof bcSet==='function'?bcSet(p,out):out;
+  /* 特性・持ち物・技・性格・能力ポイントを筋の通った組み合わせに直す（88-buildcheck.js、2026/12/03 M-D 監査）。
+     形式（シングル/ダブル）で働く特性が違う（コマンダー等）ので、形式を渡す。fmt を省くといまの形式（FMT） */
+  return typeof bcSet==='function'?bcSet(p,out,fmt||FMT,det):out;
 }
 /* 戦闘中にだけ変わる姿の能力（種族値） */
 const BATTLE_FORM={'zero-to-hero':{no:964,s:[100,160,97,106,87,100],always:true,name:'マイティフォルム'},'stance-change':{no:681,s:[60,140,50,140,50,60],name:'ブレードフォルム'}};
