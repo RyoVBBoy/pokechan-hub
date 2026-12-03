@@ -136,9 +136,13 @@ function impMoveCands(T0,entries,i,problem,main){
   const have=new Set(base.mv.map(m=>m.id)),ls=(lsOf(p)||[]);
   const oppT=problem.map(r=>r.q.t||byNo[r.q.no].t);
   ls.forEach(id=>{if(!have.has(id)&&MV[id]&&IMP_NOMV.has(MD[id]&&MD[id][3]))out.excluded.push({id,why:'IMP_NOMV'})});
+  /* 成功に条件がある技（mvCond、2026/12/03）：サイトが条件を持っていない・この匹では成功しない技（アイアンローラー・ゲップ・とっておき・いびき、
+     ほのおでない匹のもえつきる等）は候補にしない（理由つきで excluded）。先制技の +40 は、いつでも成功する先制技だけ（ふいうち・ねこだまし等には付けない＝
+     条件つきの技が、いつも成功する先制技として上位7つの枠を取らない）。条件つきの技も候補には残し、良いかは全部を計算し直して決める（1対1は dgMatch0 が条件つきとして扱う） */
   out.cands=ls.filter(id=>!have.has(id)&&MV[id]&&!IMP_NOMV.has(MD[id]&&MD[id][3])).map(id=>{const m=mvObj(id);if(!(m.pow>0))return null;
+    const cd=mvCond(m,{a:{p}});if(cd.state==='unmet'||cd.state==='unsupported'){out.excluded.push({id,why:cd.why,state:cd.state});return null}
     const stab=p.t.includes(m.t)?1.5:1,cl=m.cls===(main===1?0:1)?1:.45,se=oppT.filter(t=>mult(m.t,t)>=2).length;
-    return{id,m,v:m.pow*Math.min(100,m.acc||100)/100*stab*cl*(1+.15*se)+(m.pri>0?40:0)}}).filter(Boolean).sort((a,b)=>b.v-a.v).slice(0,7);
+    return{id,m,cond:cd.state==='none'?null:cd.cond,v:m.pow*Math.min(100,m.acc||100)/100*stab*cl*(1+.15*se)+(m.pri>0&&cd.state==='none'?40:0)}}).filter(Boolean).sort((a,b)=>b.v-a.v).slice(0,7);
   return out;
 }
 function dgImprove(entries){const prev=DG_MEMO;DG_MEMO=prev||new Map();try{return impWith(entries,()=>dgImprove0(entries))}finally{DG_MEMO=prev}}

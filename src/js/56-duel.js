@@ -43,9 +43,10 @@ function duTurns(p,h,att,def){
   return Math.min(9,acc<100?n*100/acc:n);
 }
 /* 先制技でいちばん強いもの（ダメージの割合） */
-function duPrio(a,d){
+/* t＝相手がこのターンに選ぶ技（ふいうち・はやてがえし等の成否を mvCond で決める。2026/12/03：前は相手の技選びを見ずに、いつも成功する先制技として数えていた） */
+function duPrio(a,d,t){
   let best=0;const dg=d.disg;d.disg=false;
-  try{a.moves.forEach(mv=>{if(!mv||mv.prot||!(effPri(a,mv)>0)||!(mv.pow>0)||!moveUsable(mv,{a,d}).ok)return;const r=bcalc(a,mv,d,{});best=Math.max(best,r.dmg/d.max*100)})}catch(e){}
+  try{a.moves.forEach(mv=>{if(!mv||mv.prot||!(effPri(a,mv)>0)||!(mv.pow>0)||!moveUsable(mv,{a,d,turn:'first',target:t}).ok)return;const r=bcalc(a,mv,d,{});best=Math.max(best,r.dmg/d.max*100)})}catch(e){}
   d.disg=dg;return best;
 }
 function duSetup(a){const k=a.boost;if(!k||!DU_BOOST[k]||k==='bellydrum')return null;const id=Object.keys(MD).find(i=>MD[i][3]===k);return{k,b:DU_BOOST[k],n:id?mName(+id):k}}
@@ -63,8 +64,10 @@ function duHit(x,y){if(y.ab==='multiscale'&&!duIg(x)){const hp=y.hp;y.hp=y.max-1
 function duel0(a,o){
   const h=duHit(a,o),r=duHit(o,a);
   let mt=duTurns(h.pct,h,a,o),ot=duTurns(r.pct,r,o,a);
-  const pa=duPrio(a,o),po=duPrio(o,a);
   const sa=effSpd(a,o),so=effSpd(o,a);
+  /* 相手はいちばん痛い技（estHit）を選ぶ前提。同じ優先度なら速い方が先（first） */
+  const tv=(x,hx,xf)=>hx&&hx.mv?{mv:hx.mv,pri:effPri(x,hx.mv),status:false,first:xf}:{none:true};
+  const pa=duPrio(a,o,tv(o,r,so>sa?1:so<sa?-1:0)),po=duPrio(o,a,tv(a,h,sa>so?1:sa<so?-1:0));
   let f=duFirst(sa,so,mt,ot,h.pct,r.pct,pa,po);
   let up=null;
   /* 積み技：相手の攻撃を2回以上耐えられるなら、1回積んでから */

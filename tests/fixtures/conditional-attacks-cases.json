@@ -1,0 +1,870 @@
+{
+  "_doc": "成功に条件がある攻撃技と、型の検証（88-buildcheck.js）の固定の入力と期待値（2026/12/03）。期待値はサイトの計算から作らず、下の reference（Pokémon Showdown の決まったコミット）の決まりから手で書いた。ゲーム内では未確認（本編の決まりを前提にする）。tests/conditional-attacks.mjs が読む。データの更新で作り直さない。",
+  "reference": {
+    "repo": "https://github.com/smogon/pokemon-showdown",
+    "commit": "dd7a835cdc34cc02cbbfbc5c2e5dd6e21179ed24",
+    "fetched": "2026-12-03",
+    "sha256": {
+      "data/moves.ts": "2f65fb16bc8431e14c6032149ae8790b8926562b44eda6cc47a9feee7a922fa2",
+      "data/mods/champions/moves.ts": "714ecbf5dd6f029b286dd944c5f6366d40a6f2958d624c737aefba461d6d3cc8",
+      "data/mods/champions/learnsets.ts": "174f01acb80d39e1a015b6dcb2597aad4d50fc6a5ca97305db96739da72eae14",
+      "data/abilities.ts": "d346058dc1bcee56f2d5cb0b44dbaca173f4ee2895288acf6c2b0fc12027a935",
+      "data/items.ts": "2e723c4972af88b555e30308e63b3ff2db405ff58cbc57e60490ef7afa6bae03",
+      "data/mods/champions/items.ts": "6ef65fb0c302465dd9e72036b0d3db2440bf6f572944e0e77c017999fa92b769",
+      "sim/team-validator.ts": "19c3c3d305cfe1247380c364bd48974220b9dccef1a8da53039e90c3b84c4a1d"
+    },
+    "rules": {
+      "suckerpunch": "onTry: queue.willMove(target) の技が無い・変化技（さきどり以外）・反動で動けない なら失敗",
+      "thunderclap": "suckerpunch と同じ。champions の learnsets に覚えるポケモンがいない（0匹）",
+      "upperhand": "onTry: queue.willMove(target) の技が無い・優先度0.1以下・変化技 なら失敗。champions の mod に上書きなし",
+      "fakeout": "onTry: activeMoveActions>1 なら失敗（champions は onDisableMove を足すだけ）",
+      "firstimpression": "fakeout と同じ（champions は威力100と onDisableMove）",
+      "poltergeist": "onTry: 相手が持ち物を持っていなければ失敗",
+      "steelroller": "onTry: フィールドが無ければ失敗",
+      "snore": "onTry: 自分がねむり・ぜったいねむりでなければ失敗",
+      "focuspunch": "beforeMoveCallback: このターンに攻撃を受けていれば失敗",
+      "belch": "きのみを食べていなければ選べない",
+      "lastresort": "ほかの技をすべて使っていなければ選べない（champions も同じ条件）",
+      "burnup": "onTryMove: ほのおタイプでなければ失敗。使うとほのおタイプがなくなる（champions は isNonstandard を外すだけ）",
+      "doubleshock": "onTryMove: でんきタイプでなければ失敗。使うとでんきタイプがなくなる"
+    }
+  },
+  "learners": {
+    "suckerpunch": [
+      94
+    ],
+    "upperhand": [
+      214,
+      534
+    ],
+    "fakeout": [
+      53
+    ],
+    "firstimpression": [
+      768
+    ],
+    "poltergeist": [
+      94
+    ],
+    "steelroller": [
+      208
+    ],
+    "snore": [
+      3
+    ],
+    "focuspunch": [
+      6
+    ],
+    "belch": [
+      143
+    ],
+    "lastresort": [
+      135
+    ],
+    "burnup": [
+      59
+    ],
+    "doubleshock": [
+      923
+    ],
+    "_counts_in_champions_learnsets": {
+      "suckerpunch": 45,
+      "thunderclap": 0,
+      "upperhand": 33,
+      "fakeout": 35,
+      "firstimpression": 8,
+      "poltergeist": 27,
+      "steelroller": 12,
+      "snore": 240,
+      "focuspunch": 67,
+      "belch": 20,
+      "lastresort": 26,
+      "burnup": 8,
+      "doubleshock": 1
+    }
+  },
+  "cond": [
+    {
+      "m": "suckerpunch",
+      "ctx": {},
+      "state": "unknown",
+      "assume": "met",
+      "ok": true
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1
+      },
+      "state": "unknown",
+      "ok": true
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "sure": true
+      },
+      "state": "unknown",
+      "ok": false
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 0,
+          "first": 1
+        }
+      },
+      "state": "met",
+      "ok": true,
+      "_why": "優先度+1のふいうちが先（相手は優先度0）"
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "status": true,
+          "pri": 0
+        }
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "none": true
+        }
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 2,
+          "first": -1
+        }
+      },
+      "state": "unmet",
+      "ok": false,
+      "_why": "相手の優先度+2（しんそく）が先に動く"
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 1,
+          "first": 1
+        }
+      },
+      "state": "unmet",
+      "ok": false,
+      "_why": "同じ優先度で相手が速い"
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 1,
+          "first": -1
+        }
+      },
+      "state": "met",
+      "ok": true
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 1,
+          "first": 0
+        }
+      },
+      "state": "unknown",
+      "ok": false,
+      "_why": "同速は五分なので見こみは unmet"
+    },
+    {
+      "m": "suckerpunch",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 0,
+          "acted": true
+        }
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "upperhand",
+      "ctx": {},
+      "state": "unknown",
+      "assume": "unmet",
+      "ok": true
+    },
+    {
+      "m": "upperhand",
+      "ctx": {
+        "d": 1
+      },
+      "state": "unknown",
+      "ok": false
+    },
+    {
+      "m": "upperhand",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 0,
+          "first": 1
+        }
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "upperhand",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 2,
+          "first": 1
+        }
+      },
+      "state": "met",
+      "ok": true
+    },
+    {
+      "m": "upperhand",
+      "ctx": {
+        "d": 1,
+        "target": {
+          "pri": 1,
+          "status": true
+        }
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "upperhand",
+      "ctx": {
+        "d": 1,
+        "targetPri": 2
+      },
+      "state": "met",
+      "ok": true,
+      "_why": "前の呼び方（targetPri）も同じ意味"
+    },
+    {
+      "m": "fakeout",
+      "ctx": {},
+      "state": "unknown",
+      "ok": true
+    },
+    {
+      "m": "fakeout",
+      "ctx": {
+        "turn": "first"
+      },
+      "state": "met",
+      "ok": true
+    },
+    {
+      "m": "fakeout",
+      "ctx": {
+        "turn": "later"
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "fakeout",
+      "ctx": {
+        "d": 1,
+        "sure": true
+      },
+      "state": "unknown",
+      "ok": false
+    },
+    {
+      "m": "firstimpression",
+      "ctx": {
+        "turn": "later"
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "poltergeist",
+      "ctx": {
+        "d": {
+          "item": "leftovers"
+        }
+      },
+      "state": "met",
+      "ok": true
+    },
+    {
+      "m": "poltergeist",
+      "ctx": {
+        "d": {
+          "item": null
+        }
+      },
+      "state": "unknown",
+      "ok": true,
+      "_why": "型の持ち物が空＝決めていない（自動の型）ことが多いので、分からない（見こみは成功）"
+    },
+    {
+      "m": "poltergeist",
+      "ctx": {
+        "d": {
+          "item": null
+        },
+        "itemKnown": true
+      },
+      "state": "unmet",
+      "ok": false,
+      "_why": "持っていないと分かっている（対戦の計算の場の状態）"
+    },
+    {
+      "m": "steelroller",
+      "ctx": {},
+      "state": "unsupported",
+      "ok": false
+    },
+    {
+      "m": "steelroller",
+      "ctx": {
+        "terrain": "electric"
+      },
+      "state": "met",
+      "ok": true
+    },
+    {
+      "m": "snore",
+      "ctx": {},
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "snore",
+      "ctx": {
+        "a": {
+          "status": "slp"
+        }
+      },
+      "state": "met",
+      "ok": true
+    },
+    {
+      "m": "focuspunch",
+      "ctx": {},
+      "state": "unsupported",
+      "ok": false
+    },
+    {
+      "m": "focuspunch",
+      "ctx": {
+        "hit": true
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "focuspunch",
+      "ctx": {
+        "hit": false
+      },
+      "state": "met",
+      "ok": true
+    },
+    {
+      "m": "belch",
+      "ctx": {
+        "d": 1
+      },
+      "state": "unsupported",
+      "ok": false
+    },
+    {
+      "m": "lastresort",
+      "ctx": {
+        "d": 1
+      },
+      "state": "unsupported",
+      "ok": false
+    },
+    {
+      "m": "burnup",
+      "ctx": {
+        "a": {
+          "t": [
+            "ほのお"
+          ]
+        },
+        "use": "first"
+      },
+      "state": "met",
+      "ok": true
+    },
+    {
+      "m": "burnup",
+      "ctx": {
+        "a": {
+          "t": [
+            "ほのお"
+          ]
+        },
+        "use": "later"
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "burnup",
+      "ctx": {
+        "a": {
+          "t": [
+            "みず"
+          ]
+        },
+        "use": "first"
+      },
+      "state": "unmet",
+      "ok": false
+    },
+    {
+      "m": "doubleshock",
+      "ctx": {
+        "a": {
+          "t": [
+            "でんき",
+            "かくとう"
+          ]
+        }
+      },
+      "state": "unknown",
+      "ok": true
+    },
+    {
+      "m": "closecombat",
+      "ctx": {
+        "d": 1,
+        "sure": true
+      },
+      "state": "none",
+      "ok": true
+    }
+  ],
+  "battle": [
+    {
+      "id": "sp-vs-attack",
+      "atk": {
+        "no": 94,
+        "moves": [
+          "suckerpunch"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "bodyslam"
+        ]
+      },
+      "fail": false
+    },
+    {
+      "id": "sp-vs-status",
+      "atk": {
+        "no": 94,
+        "moves": [
+          "suckerpunch"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "swordsdance"
+        ]
+      },
+      "fail": true
+    },
+    {
+      "id": "sp-vs-protect",
+      "atk": {
+        "no": 94,
+        "moves": [
+          "suckerpunch"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "protect"
+        ]
+      },
+      "fail": true
+    },
+    {
+      "id": "sp-vs-faster-prio",
+      "atk": {
+        "no": 94,
+        "moves": [
+          "suckerpunch"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "extremespeed"
+        ]
+      },
+      "fail": true
+    },
+    {
+      "id": "uh-vs-prio-attack",
+      "atk": {
+        "no": 534,
+        "moves": [
+          "upperhand"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "extremespeed"
+        ]
+      },
+      "fail": false
+    },
+    {
+      "id": "uh-vs-normal-attack",
+      "atk": {
+        "no": 534,
+        "moves": [
+          "upperhand"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "bodyslam"
+        ]
+      },
+      "fail": true
+    },
+    {
+      "id": "uh-vs-prio-status",
+      "atk": {
+        "no": 534,
+        "moves": [
+          "upperhand"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "babydolleyes"
+        ]
+      },
+      "fail": true
+    },
+    {
+      "id": "fp-not-hit",
+      "atk": {
+        "no": 6,
+        "moves": [
+          "focuspunch"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "bodyslam"
+        ],
+        "idle": true
+      },
+      "fail": false,
+      "_why": "相手は反動で動けない（このターンに攻撃を受けない）"
+    },
+    {
+      "id": "fp-hit",
+      "atk": {
+        "no": 6,
+        "moves": [
+          "focuspunch"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "bodyslam"
+        ]
+      },
+      "fail": true
+    },
+    {
+      "id": "polt-no-item",
+      "atk": {
+        "no": 94,
+        "moves": [
+          "poltergeist"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "item": null,
+        "moves": [
+          "swordsdance"
+        ]
+      },
+      "fail": true
+    },
+    {
+      "id": "polt-item",
+      "atk": {
+        "no": 94,
+        "moves": [
+          "poltergeist"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "item": "leftovers",
+        "moves": [
+          "swordsdance"
+        ]
+      },
+      "fail": false
+    },
+    {
+      "id": "burnup-twice",
+      "atk": {
+        "no": 59,
+        "moves": [
+          "burnup"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "swordsdance"
+        ]
+      },
+      "turns": 2,
+      "fail": [
+        false,
+        true
+      ]
+    }
+  ],
+  "validator": [
+    {
+      "id": "toxicboost-orb",
+      "no": 335,
+      "ab": "toxic-boost",
+      "item": "toxicorb",
+      "moves": [
+        "facade"
+      ],
+      "has": [],
+      "not": [
+        "COND_ABILITY_UNMET",
+        "ORB_NO_SYNERGY",
+        "ORB_IMMUNE_ABILITY"
+      ]
+    },
+    {
+      "id": "toxicboost-flameorb",
+      "no": 335,
+      "ab": "toxic-boost",
+      "item": "flameorb",
+      "moves": [
+        "facade"
+      ],
+      "has": [
+        "COND_ABILITY_UNMET"
+      ],
+      "_why": "どくぼうそうはどくのときだけ。かえんだまではどくにならない"
+    },
+    {
+      "id": "immunity-toxicorb",
+      "no": 335,
+      "ab": "immunity",
+      "item": "toxicorb",
+      "moves": [
+        "facade"
+      ],
+      "has": [
+        "ORB_IMMUNE_ABILITY"
+      ]
+    },
+    {
+      "id": "magicguard-orb",
+      "no": 36,
+      "ab": "magic-guard",
+      "item": "flameorb",
+      "moves": [
+        "moonblast"
+      ],
+      "has": [
+        "ORB_NO_SYNERGY"
+      ],
+      "_why": "マジックガードはだまで強くならない（前はだまに合う特性として通していた）"
+    },
+    {
+      "id": "guts-flameorb",
+      "no": 214,
+      "ab": "guts",
+      "item": "flameorb",
+      "moves": [
+        "closecombat"
+      ],
+      "has": [],
+      "not": [
+        "COND_ABILITY_UNMET",
+        "ORB_NO_SYNERGY"
+      ]
+    },
+    {
+      "id": "lightball-pikachu",
+      "no": 25,
+      "ab": "static",
+      "item": "lightball",
+      "moves": [
+        "thunderbolt"
+      ],
+      "has": [],
+      "not": [
+        "ITEM_SPECIES_ONLY"
+      ]
+    },
+    {
+      "id": "lightball-raichu",
+      "no": 26,
+      "ab": "static",
+      "item": "lightball",
+      "moves": [
+        "thunderbolt"
+      ],
+      "has": [
+        "ITEM_SPECIES_ONLY"
+      ]
+    },
+    {
+      "id": "nature-neutral",
+      "no": 143,
+      "ab": "thick-fat",
+      "item": "leftovers",
+      "moves": [
+        "bodyslam"
+      ],
+      "up": -1,
+      "dn": -1,
+      "has": [],
+      "not": [
+        "NATURE_INVALID"
+      ]
+    },
+    {
+      "id": "nature-ok",
+      "no": 143,
+      "ab": "thick-fat",
+      "item": "leftovers",
+      "moves": [
+        "bodyslam"
+      ],
+      "up": 1,
+      "dn": 3,
+      "has": [],
+      "not": [
+        "NATURE_INVALID"
+      ]
+    },
+    {
+      "id": "nature-string",
+      "no": 143,
+      "ab": "thick-fat",
+      "item": "leftovers",
+      "moves": [
+        "bodyslam"
+      ],
+      "up": "1",
+      "dn": 3,
+      "has": [
+        "NATURE_INVALID"
+      ]
+    },
+    {
+      "id": "nature-frac",
+      "no": 143,
+      "ab": "thick-fat",
+      "item": "leftovers",
+      "moves": [
+        "bodyslam"
+      ],
+      "up": 1.5,
+      "dn": 3,
+      "has": [
+        "NATURE_INVALID"
+      ]
+    },
+    {
+      "id": "nature-half",
+      "no": 143,
+      "ab": "thick-fat",
+      "item": "leftovers",
+      "moves": [
+        "bodyslam"
+      ],
+      "up": 1,
+      "has": [
+        "NATURE_INVALID"
+      ]
+    },
+    {
+      "id": "nature-same",
+      "no": 143,
+      "ab": "thick-fat",
+      "item": "leftovers",
+      "moves": [
+        "bodyslam"
+      ],
+      "up": 2,
+      "dn": 2,
+      "has": [
+        "NATURE_INVALID"
+      ]
+    },
+    {
+      "id": "nature-nosp",
+      "no": 143,
+      "ab": "thick-fat",
+      "item": "leftovers",
+      "moves": [
+        "bodyslam"
+      ],
+      "up": 0,
+      "dn": 3,
+      "nosp": true,
+      "has": [
+        "NATURE_INVALID"
+      ],
+      "_why": "能力ポイントが無い型でも性格を確かめる"
+    }
+  ]
+}

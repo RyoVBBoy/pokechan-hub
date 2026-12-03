@@ -14,7 +14,7 @@ s = ''.join(open(os.path.join(ROOT, 'src/js', f), encoding='utf-8').read() for f
 
 # 取り込む関数・定数（この順に並べる）
 NAMES = ('PICK LEADN FMTDIR stgM natM calcStats mvObj PROT ABSORB PINCH SKIN WSET WSPD ABIMPL ITEMN ITEMT CH_ITEMS RES_BERRY STI nrm rnd wpick '
-         'LF_BIND LF_CHOICE_OK LF_KEY lfId lfAtk lfDrain lfReq liveFit chooseSet buildSet digest MDK mkey WT wtOf MCHG MRECH mvTurnK MSELFKO MFIRST MFAIL MCOND MCOUNT simF varPow fixedDmg hitType '
+         'LF_BIND LF_CHOICE_OK LF_KEY lfId lfAtk lfDrain lfReq liveFit chooseSet buildSet digest MDK mkey WT wtOf MCHG MRECH mvTurnK MSELFKO MFIRST MCOND_ATK MONCE mvCond MCOND MCOUNT simF varPow fixedDmg hitType '
          'WX_SUPP wxEffK MOHKO PRIO_BLOCK moveUsable SF_SEC SF_POW_ONLY sfOn sfSup MB_REP mbSeq MACC nuOffK nextUseCould pR chM apM stgV disgLoss MEGA MEGAP isStone megaOf megasOf itemFor FORM_WHY resolveForm learnBase MFL mfl REVIEWED_ALWAYS_CRIT reviewedCritical bcalc mhCount hitStep hsInit bhits hitCountDist nextUse useSeq effPri accOf wxPairOptions WX_GAIN asWeatherChoices asWithWeather withWeatherKind withWx estHit0 estHit combos asMatchMatrix analyze effSpd BATTLE_FORM mkMon hitDist dmgRolls koInfo').split()
 DATA = ['MV', 'LSD', 'ABD', 'MVK', 'ABK', 'ABN']
 
@@ -89,7 +89,7 @@ for r in ledger['recs']:
     v = [_tcd[c] for c in row[2]] if r['field'] == 'types' else [int(x) for x in row[3:9]]
     if v != r['typedValue']: raise Exception('AI台帳: species.txt とサイトのデータが違います ' + r['evidenceId'])
     _chk += 1
-CALC_FN = ('mkMon REVIEWED_ALWAYS_CRIT reviewedCritical bcalc bhits hitDist mhCount varPow fixedDmg hitType dmgRolls koInfo ABSORB PINCH SKIN WSET WSPD ABIMPL BATTLE_FORM MCHG MRECH MSELFKO MFIRST MFAIL MCOND MCOUNT disgLoss stgV apM chM pR').split()
+CALC_FN = ('mkMon REVIEWED_ALWAYS_CRIT reviewedCritical bcalc bhits hitDist mhCount varPow fixedDmg hitType dmgRolls koInfo ABSORB PINCH SKIN WSET WSPD ABIMPL BATTLE_FORM MCHG MRECH MSELFKO MFIRST MCOND_ATK MONCE mvCond MCOND MCOUNT disgLoss stgV apM chM pR').split()
 calc_src = '\n'.join(get(n) for n in CALC_FN)
 engine_rev = 'e' + hashlib.sha256(calc_src.encode()).hexdigest()[:12]
 special = sorted(set(re.findall(r"['\"]([a-z][a-z0-9-]{2,30})['\"]", calc_src)) | set(re.findall(r"(?<![\w'\"-])([a-z][a-z0-9-]{2,30})(?=\s*:)", calc_src)))
