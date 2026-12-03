@@ -30,8 +30,9 @@ function impWith(entries,fn){
 }
 const impLv=rs=>{const st=rs.filter(r=>r.r>=4).length,ok=rs.filter(r=>r.r>=3).length,wk=rs.filter(r=>r.r===2).length;return st>=2?4:st===1?3:ok||wk?2:1};
 /* 変更後の全体を再計算する。素早さ・技・メガ・天気・相手の特性推定は他の列にも影響するため、古い列を流用しない。 */
-function impRecalc(entries){
-  return impWith(entries,()=>dgTeam0(entries,20));
+function impRecalc(entries,T0){
+  /* 変更前の T0 があれば、メガの匹が変わらない限り変更前と同じメガで比べる（dgMegaOpt）。無ければ自動 */
+  return impWith(entries,()=>dgTeam0(entries,20,T0?dgMegaOpt(T0,entries):undefined));
 }
 /* 計算したメガシンカ（変更前→変更後）。変わったときだけ文にする */
 function impMegaChg(T0,T1){const n=T=>T&&T.mega&&T.mega.i>=0?((T.M[T.mega.i]&&T.M[T.mega.i].p)||T.ms[T.mega.i].p).n:'メガシンカなし';
@@ -128,7 +129,7 @@ function dgImprove0(entries){
   const out=[],dropped=[],nm=i=>((T0.M[i]&&T0.M[i].p)||T0.ms[i].p).n;
   const used=i=>new Set(entries.filter((_,k)=>k!==i).map(x=>{const s=impBase(x);return s.it&&s.it.k}).filter(Boolean));
   const problem=T0.rows.filter(r=>r.lvl<=2||!r.res.some(z=>z.swIn==='win'));
-  const tryEntry=(kind,i,nx,title,why,badMv)=>{const es=entries.map((x,k)=>k===i?nx:x);let T1;try{T1=impRecalc(es)}catch(e){return}
+  const tryEntry=(kind,i,nx,title,why,badMv)=>{const es=entries.map((x,k)=>k===i?nx:x);let T1;try{T1=impRecalc(es,T0)}catch(e){return}
     if(feT1(T1))return;
     if(kind==='joint'&&!impJointComparable(T0,T1))return;/* 変えたあとに合わない持ち物の匹ができる案は出さない */
     const J=impEvaluate(T0,T1);if(!J.ok)return;
@@ -212,7 +213,7 @@ function dgImprove0(entries){
     outs.forEach(i=>{const rest=entries.filter((_,k)=>k!==i);
       const sc=pool.map(c=>{const S=dgSwapSet(c,rest);if(!S)return null;let a;try{a=mkMon(c,'me',savedToCalc(c.no,S.sv))}catch(e){return null}if(a.formErr)return null;
         const v=problem.reduce((t,r)=>{try{const z=dgMatch(a,r.o);return t+(z.r>=4?1:0)+(z.swIn==='win'?.6:0)}catch(e){return t}},0);return{c,S,v}}).filter(z=>z&&z.v>=1.5).sort((a,b)=>b.v-a.v).slice(0,4);
-      sc.forEach(({c,S})=>{const es=entries.map((x,k)=>k===i?{no:c.no,sel:!!x.sel,set:{...S.sv,src:'copy'}}:x);let T1;try{T1=impRecalc(es)}catch(e){return}if(feT1(T1))return;
+      sc.forEach(({c,S})=>{const es=entries.map((x,k)=>k===i?{no:c.no,sel:!!x.sel,set:{...S.sv,src:'copy'}}:x);let T1;try{T1=impRecalc(es,T0)}catch(e){return}if(feT1(T1))return;
         const J=impEvaluate(T0,T1);if(!J.ok)return;
         if(J.tr?.loss){dropped.push({title:`${nm(i)} → ${c.n}`,loss:`通常時 ${impGainLabel(J.gain)}／トリックルーム中 ${J.tr.gain==null?'比較不可':impGainLabel(J.tr.gain)}。 ${J.tr.loss}`});return}
         /* 2026/11/14 第3段階 P3-02：入れかえ案の計算（メガは1匹ずつ）でも確かめる。悪くなる案は理由つきで「出さなかった案」へ */

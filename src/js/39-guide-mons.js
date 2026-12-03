@@ -212,6 +212,12 @@ function monGuide(p,o={}){
   }
   // Validate display candidates from every source, including saved/aggregated builds.
   // Reject rather than silently change external builds, or assign an illegal item/form.
+  /* 役ごとの型は、特性・持ち物・技・性格・能力ポイントを別々に決めているので、筋の通った組み合わせに直してから確かめる
+     （88-buildcheck.js。実際の使用データ・上位パーティの型は書きかえない） */
+  if(!o.raw&&typeof bcApplyPlain==='function')SETS.forEach((x,i)=>{
+    if(x.live||x.usage||x.refs||!Array.isArray(x.moves)||!x.moves.length)return;
+    const y=bcApplyPlain(p.no,x);
+    if(y!==x){y.why=(y.why||'')+' ※自動で組み直した点：'+y.bcFixes.join('、')+'。';SETS[i]=y}});
   if(!o.raw){
     for(let i=SETS.length-1;i>=0;i--){
       const x=SETS[i],validMoves=Array.isArray(x.moves)&&x.moves.length>=1&&x.moves.length<=4&&new Set(x.moves).size===x.moves.length&&x.moves.every(id=>ls.includes(id)&&(MV[id]||MD[id]));

@@ -285,7 +285,9 @@ function chooseSet(p,det){
   }
   if(ls[0])chosen.push(PROT);
   else{let best=null;pool.forEach(m=>{if(chosen.includes(m))return;const v=sc(m)*nz();if(!best||v>best.v)best={m,v}});if(best)chosen.push(best.m)}
-  return mg?{ab:abk,item:p.stone,moves:chosen}:{ab:abk,moves:chosen};
+  const out=mg?{ab:abk,item:p.stone,moves:chosen}:{ab:abk,moves:chosen};
+  /* 特性・持ち物・技・性格・能力ポイントを筋の通った組み合わせに直す（88-buildcheck.js、2026/12/03 M-D 監査） */
+  return typeof bcSet==='function'?bcSet(p,out):out;
 }
 /* 戦闘中にだけ変わる姿の能力（種族値） */
 const BATTLE_FORM={'zero-to-hero':{no:964,s:[100,160,97,106,87,100],always:true,name:'マイティフォルム'},'stance-change':{no:681,s:[60,140,50,140,50,60],name:'ブレードフォルム'}};
