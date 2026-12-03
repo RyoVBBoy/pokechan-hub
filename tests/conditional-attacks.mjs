@@ -46,7 +46,7 @@ async function run(file) {
     /* ②対戦の計算：相手は決めた技を選ぶ。乱数は固定（0.5＝命中・急所なし） */
     const sim = (t) => {
       const sr = Math.random, sa = aiChoose, sv = { me: B.me, op: B.op, plan: B.plan, weather: B.weather, turn: B.turn, se: B.se, hit: B.hit, log: B.log };
-      const A = mkMon(byNo[t.atk.no], 'me', { ab: null, item: null, moves: t.atk.moves.map(mv), sp: [32, 32, 0, 0, 2, 0], up: 1, dn: 3 });
+      const A = mkMon(byNo[t.atk.no], 'me', { ab: t.atk.ab || null, item: null, moves: t.atk.moves.map(mv), sp: [32, 32, 0, 0, 2, 0], up: 1, dn: 3 });
       const D = mkMon(byNo[t.def.no], 'op', { ab: 'thick-fat', item: t.def.item === undefined ? 'leftovers' : t.def.item, moves: t.def.moves.map(mv), sp: [32, 0, 32, 0, 2, 0], up: 2, dn: 3 });
       A.inTurn = 1; D.inTurn = 1;
       const res = [];
@@ -59,7 +59,8 @@ async function run(file) {
           if (t.def.idle) D.recharge = true;
           const lg = runTurn(); const L = (Array.isArray(lg) ? lg : B.log || []).join('\n');
           const mine = L.split('\n'); const at = mine.findIndex(l => l.includes(A.moves[0].n));
-          res.push({ fail: at >= 0 && /うまく 決まらなかった/.test(mine[at + 1] || ''), hit: D.hp < D.max, log: L.slice(0, 300) });
+          const ia = mine.findIndex(l => l.includes(`<b>${A.moves[0].n}</b>`)), id2 = mine.findIndex(l => l.includes(`<b>${D.moves[0].n}</b>`) || l.includes('まもりの かまえ'));
+          res.push({ fail: at >= 0 && /うまく 決まらなかった/.test(mine[at + 1] || ''), hit: D.hp < D.max, spent: !!(A.spent && Object.keys(A.spent).length), first: ia < 0 ? 'def' : id2 < 0 || ia < id2 ? 'atk' : 'def', log: L.slice(0, 300) });
         }
       } finally { Math.random = sr; aiChoose = sa; Object.assign(B, sv) }
       return res };
@@ -67,6 +68,46 @@ async function run(file) {
       const r = sim(t), exp = Array.isArray(t.fail) ? t.fail : [t.fail];
       out.battle.push({ id: t.id, fail: r.map(x => x.fail), log: r.map(x => x.log) });
       ok(r.length === exp.length && r.every((x, i) => x.fail === exp[i]), '対戦の計算 ' + t.id, r.map(x => ({ fail: x.fail, log: x.log })));
+      /* もえつきる：当たったときだけタイプを失う（まもられたら次も出せる）。2026/12/04 */
+      if (t.spent !== undefined) ok(r[r.length - 1].spent === t.spent, '対戦の計算：もえつきるでタイプを失う印 ' + t.id, r.map(x => ({ spent: x.spent, log: x.log })));
+    }
+    /* ⑥ 2026/12/04 P0：行動の順は実際の優先度（はやてのつばさ）。はやてがえしの成否と同じ effPri を使う */
+    {
+      const E = FX.est.order, a0 = { ...E.atk };
+      const o1 = sim({ atk: a0, def: E.def })[0], o2 = sim({ atk: { ...a0, ab: null }, def: E.def })[0];
+      out.order = { gale: o1.first, none: o2.first };
+      ok(o1.first === E.first && o2.first === E.noAbFirst, '行動の順：はやてのつばさ（HP満タン）のブレイブバードは遅くても先、特性なしなら速い相手が先', out.order);
+    }
+    /* ⑦ estHit：1回だけ成功する技のくり返し（2回目からはくり返し使える技・もえつきるのあとはタイプ一致を失う） */
+    {
+      const E = FX.est.burnup, A = mkMon(byNo[E.atk], 'me', { ab: 'blaze', item: null, moves: E.moves.map(mv), sp: [2, 0, 0, 32, 0, 32], up: 3, dn: 1 });
+      const D = mkMon(byNo[E.def], 'op', { ab: 'immunity', item: 'leftovers', moves: [mv('bodyslam')], sp: [32, 0, 32, 0, 2, 0], up: 2, dn: 3 });
+      const h = estHit(A, D), ft = A.moves.find(m => mkey(m) === 'flamethrower');
+      const withStab = bhits(A, ft, D, {}).total / D.max * 100;
+      out.est = { mv: h.mv && mkey(h.mv), once: !!h.once, next: h.next && mkey(h.next.mv), seq: h.seq && h.seq.slice(0, 2).map(v => +v.toFixed(2)), withStab: +withStab.toFixed(2), name: estMvName(h), two: +estTwo(h).toFixed(2) };
+      ok(mkey(h.mv) === 'burnup' && h.once && h.next && mkey(h.next.mv) === 'flamethrower', 'estHit：もえつきるは1回目だけ、2回目からはかえんほうしゃ', out.est);
+      ok(h.seq && h.seq[0] === h.pct && withStab / h.seq[1] >= E.stabRatio[0] && withStab / h.seq[1] <= E.stabRatio[1], 'estHit：もえつきるのあとはほのおタイプがなく、かえんほうしゃのタイプ一致1.5倍が消える', out.est);
+      ok(A.p.t.includes('ほのお'), 'estHit のあと、ポケモンのタイプは元のまま（一時的に変えて戻す）', A.p.t);
+      ok(!!h.seq && Math.abs(estTwo(h) - (h.seq[0] + h.seq[1])) < 1e-9 && estTwo({ pct: 30, mv: ft }) === 60, 'estTwo：2回の合計', out.est);
+      ok(/^もえつきる（1回目だけ。2回目からはかえんほうしゃ 最大\d+%）$/.test(estMvName(h)), '画面の技の名前は数えた技どおり', out.est.name);
+      /* 倒すまでの回数は seq で数える（1回目もえつきる・2回目からかえんほうしゃ） */
+      let s = 0, n = 0; const sq = h.seq || [h.pct, h.pct]; while (n < 9 && s < 100) { s += n === 0 ? sq[0] : sq[1]; n++ }
+      ok(duTurns(h.pct, h, A, D) === n, '1対1の回数：もえつきるを何回も使える数にしない', [duTurns(h.pct, h, A, D), n]);
+      const F = FX.est.fakeOnly, A2 = mkMon(byNo[F.atk], 'me', { ab: 'thick-fat', item: null, moves: [mv('fakeout')], sp: [32, 32, 0, 0, 2, 0], up: 1, dn: 3 });
+      const D2 = mkMon(byNo[F.def], 'op', { ab: 'cursed-body', item: null, moves: [mv('shadowball')], sp: [2, 0, 0, 32, 0, 32], up: 3, dn: 1 });
+      /* ねこだましはゴーストに効かない → 使える技なし。ノーマルの相手で確かめる */
+      const D3 = mkMon(byNo[143], 'op', { ab: 'immunity', item: null, moves: [mv('bodyslam')], sp: [32, 0, 32, 0, 2, 0], up: 2, dn: 3 });
+      const h2 = estHit(A2, D3);
+      out.fake = { once: !!h2.once, seq: h2.seq, name: estMvName(h2), ghost: estHit(A2, D2).mv };
+      ok(h2.once && !!h2.seq && h2.seq[1] === 0 && /くり返し使える攻撃技がない/.test(estMvName(h2)) && duTurns(h2.pct, h2, A2, D3) === 9, 'ねこだましだけの型は、2回目から削れない', out.fake);
+    }
+    /* ⑧ 先に動く手段として数えるか（パーティのチェック・構築の診断・戦術メモ・崩し方） */
+    for (const [k, ab, want] of FX.est.prioKind) { const got = prioAtkKind(id(k), ab); ok(got === want, `先制技の種類 ${k} ${ab || ''}`, got) }
+    {
+      const K = P.find(p => p.n === 'ドドゲザン');
+      const bd = bdMon({ no: K.no, set: { ab: { k: 'defiant', n: '' }, it: null, mv: [id('suckerpunch'), id('ironhead')].map(i => ({ id: i, n: mName(i) })) } });
+      out.bd = { prio: bd.prio, prioC: bd.prioC };
+      ok(bd.prio === false && bd.prioC.length === 1 && /ふいうち（相手が攻撃技を選んだときだけ成功）/.test(bd.prioC[0]), '構築の診断：ふいうちだけでは「先制技がある」に数えず、条件を書く', out.bd);
     }
     /* ③-1 1対1の診断：ふいうちだけで勝てる相手には、ふつうの判定では勝ちに数えず、条件つきの説明を付ける。
        ドドゲザン（ふいうち・アイアンヘッド）対 ゲンガー（シャドーボール）：ゲンガーが速い。ふいうちが決まれば先に倒せる */
@@ -134,7 +175,16 @@ const MUT = [
   ['対戦の計算：はやてがえしは変化技の先制技では失敗', "status:!!ta.mv.prot||ta.mv.cls===2,acted:!!ta.done", "status:!!ta.mv.prot,acted:!!ta.done"],
   ['ポルターガイスト：持ち物が無いと分かっていても成功にする', "if(d&&x.itemKnown)return r('unmet','needs-target-item');", ""],
   ['きあいパンチを「いつも失敗」に戻す', "if(c==='not-hit'){if(x.hit!=null)return x.hit?r('unmet','lost-focus'):r('met');", "if(c==='not-hit'){"],
-  ['もえつきるの2回目', "(b.spent=b.spent||{})[mk]=1}", "0}"],
+  ['もえつきるの2回目', "if(didHit&&a.ownType)(b.spent=b.spent||{})[a.ownType]=1;", ""],
+  ['もえつきる：外れても・まもられてもタイプを失う', "if(didHit&&a.ownType)", "if(a.ownType)"],
+  ['行動の順を技の優先度の数字に戻す', "a.pri=a.mv?effPri(a.b,a.mv):0", "a.pri=a.mv?a.mv.pri:0"],
+  ['estHit：1回だけの技を何回も使える数にする', "if(best.mv&&MONCE.has(mkey(best.mv))){", "if(false){"],
+  ['estHit：もえつきるのあともタイプ一致のまま', "if(own&&a.p&&a.p.t&&a.p.t.includes(own)){", "if(false){"],
+  ['estTwo を1回のダメージの2倍に戻す', "h.once&&h.seq?h.seq[0]+h.seq[1]:h.pct*2", "h.pct*2"],
+  ['技の名前に2回目からの技を書かない', "if(h.once)s+=`（1回目だけ。", "if(false)s+=`（1回目だけ。"],
+  ['条件つきの先制技を、いつでも成功する先制技にする', "if(i.pri>0)return MCOND_ATK[k]?'cond':'sure';", "if(i.pri>0)return 'sure';"],
+  ['はやてのつばさを先制技に数えない', "return ab==='gale-wings'&&i.t==='ひこう'?'cond':null};", "return null};"],
+  ['構築の診断：条件つきの先制技も「先制技がある」に数える', "prio:info.some(z=>prioAtkKind(z.id,ab)==='sure')", "prio:info.some(z=>!!prioAtkKind(z.id,ab))"],
   ['診断でふいうちを確実な技にする', "const meS=dgBest(a,o,{sure:true})", "const meS=dgBest(a,o,{})"],
   ['duel で相手の技選びを見ない', "!moveUsable(mv,{a,d,turn:'first',target:t}).ok", "!moveUsable(mv,{a,d,turn:'first'}).ok"],
   ['改善案の +40 を条件つきの技にも付ける', "(m.pri>0&&cd.state==='none'?40:0)", "(m.pri>0?40:0)"],
@@ -154,7 +204,7 @@ for (const [name, from, to] of MUT) {
   if (cnt !== 1) { console.error(`NG 変異「${name}」の元の文が ${cnt} か所（1か所のはず）`); failed++; continue }
   const tag = `_mut_${k++}_${process.pid}`, jf = path.join(root, 'dist/assets', tag + '.js'), hf = path.join(root, 'dist', tag + '.html');
   fs.writeFileSync(jf, js.replace(from, to)); fs.writeFileSync(hf, html.replace(appRef, `assets/${tag}.js`));
-  try { const M = await run(hf); if (M.fails.length) mutCaught++; else { console.error(`NG 変異「${name}」を見つけられない`); failed++ } }
+  try { let M; try { M = await run(hf) } catch (e) { M = { fails: ['crash: ' + e.message.split('\n')[0]] } } if (M.fails.length) mutCaught++; else { console.error(`NG 変異「${name}」を見つけられない`); failed++ } }
   finally { fs.rmSync(jf, { force: true }); fs.rmSync(hf, { force: true }) }
 }
 await b.close();

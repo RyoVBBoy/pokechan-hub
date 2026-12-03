@@ -24,7 +24,7 @@ function bdMon(x){
   const wallSide=sp?(sp[2]>=sp[4]?'phys':'spec'):(B>=D?'phys':'spec');
   const atkCls=[...new Set(info.filter(z=>z.i.pow>0&&z.i.cls<2).map(z=>z.i.cls))];
   return{x,p,q,s,ids,keys,info,it,mg,ab,abs,sp,has,wall,wallSide,heal,atkCls,spe:S,
-    prio:info.some(z=>z.i.pri>0&&z.i.pow>0),piv:keys.some(k=>GM_PIV.includes(k)),
+    prio:info.some(z=>prioAtkKind(z.id,ab)==='sure'),prioC:info.filter(z=>prioAtkKind(z.id,ab)==='cond').map(z=>`${mName(z.id)}（${prioCondTxt(z.id,ab)}）`),piv:keys.some(k=>GM_PIV.includes(k)),
     haz:keys.filter(k=>BD_HAZ.includes(k)),anti:keys.some(k=>BD_ANTI.spin.includes(k))||abs.some(a=>BD_ANTI.ab.includes(a)),
     phaze:keys.some(k=>BD_PHAZE.includes(k))||abs.includes('unaware'),
     lowAcc:info.filter(z=>z.i.pow>0&&z.i.acc>0&&z.i.acc<85),def:monDef(q)};
@@ -56,7 +56,7 @@ function buildDiagHTML(entries,P0){
   const zero=typeRes.filter(x=>!x.r.length).map(x=>x.t);
   C(!zero.length,'半減以下で受けられないタイプがない',zero.length?`<b style="color:var(--w2)">${zero.join('・')}</b>タイプの技を、6匹のだれも半減以下で受けられません（いちばん重い欠点）。`:'18タイプすべてに、半減以下で受けられる匹がいます。',zero.length?`${zero.join('・')}技を半減以下で受けられるポケモンを1匹入れます。`:'');
   const pr=ms.filter(o=>o.prio);
-  C(pr.length>0||!withSet,'先制技がある',pr.length?`${names(pr)}が先制技を持っています。`:withSet?'登録した技に、先制技（優先度+1以上の攻撃技）がありません。':'育成が未登録のため、まだ判定できません。','削れた相手を先に倒せるよう、1匹は先制技を持たせます。');
+  C(pr.length>0||!withSet,'先制技がある',pr.length?`${names(pr)}が先制技を持っています。`:withSet?'登録した技に、いつでも先に出せる先制技（優先度+1以上の攻撃技）がありません。'+(ms.some(o=>o.prioC.length)?`条件つきの先制技（${ms.filter(o=>o.prioC.length).map(o=>`${N(o)}の${o.prioC.join('・')}`).join('、')}）は、相手の行動や場面しだいで失敗するので数えていません。`:''):'育成が未登録のため、まだ判定できません。','削れた相手を先に倒せるよう、1匹は先制技を持たせます。');
   C(megas.length<2||(megaRoute&&megaRoute.every(r=>r.opps.length)),'メガシンカの使い分けが決まっている',megas.length<2?(megas.length?`メガシンカは${N(megas[0])}の1匹です。`:'メガストーンを持つ匹はいません。'):megaRoute?.every(r=>r.opps.length)?'上の「メガシンカの切りかえ」のとおり、相手で選び分けられます。':`${names(megas)}のうち、メガシンカする選出で、有利な対面例を確認できない匹がいます。`,'2匹のメガシンカが同じ相手を見ているなら、片方の持ち物を変えるか、別の相手に強いメガシンカにします。');
   const apBad=ms.filter(o=>o.sp&&o.atkCls.length===1&&((o.atkCls[0]===0&&o.sp[3]>=20&&o.sp[1]<10)||(o.atkCls[0]===1&&o.sp[1]>=20&&o.sp[3]<10)));
   const trBad=ms.filter(o=>o.sp&&o.keys.includes('trickroom')&&o.sp[5]>=20);

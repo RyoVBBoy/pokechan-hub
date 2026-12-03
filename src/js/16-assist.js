@@ -88,19 +88,39 @@ function withWx(a,b,fn){if(typeof B==='undefined'||B.weather)return fn();const d
   if(!k)return fn();return withWeatherKind(k,fn,{team:by,tie:direct.length>1?direct:null})}
 function estHit(a,d){return withWx(a,d,()=>estHit0(a,d))}
 function estHit0(a,d){
-  let best={pct:0,mv:null,acc:100};
+  let best={pct:0,mv:null,acc:100},rep=null;
   /* ばけのかわは1回防ぐだけなので、ダメージは「はがれたあと」で見る（1回多くかかる分は duel が数える） */
   const dg=d.disg;d.disg=false;try{
   /* 2026/11/24：1回の使用を bhits（当たりごとの状態・トリプルアクセル・おやこあい）で。回数が変わる技はいつもの回数（mhCount）。
      かんたんな見積もり（乱数92%）なので、診断の「確定」とは別の数（意図して違う数）。使うごとに変われば seq（useSeq） */
-  a.moves.forEach(mv=>{if(mv.prot||!moveUsable(mv,{a,d}).ok)return;const b=bhits(a,mv,d,{});
+  const one=mv=>{const u=moveUsable(mv,{a,d});if(mv.prot||!u.ok)return null;const b=bhits(a,mv,d,{});
     const acc=accOf(a,mv,d);
     /* 一撃必殺は当たる確率（3割）の分だけ数える（「一撃で倒せる」と言い切らないように） */
     let pct=b.total/d.max*100;if(['guillotine','fissure','sheercold','horndrill'].includes(mkey(mv)))pct=pct*acc/100;
-    if(pct*acc>best.pct*best.acc)best={pct,mv,acc,type:hitType(a,mv,d),eff:b.eff,seq:typeof useSeq==='function'?useSeq(a,mv,d):(typeof mbSeq==='function'?mbSeq(a,mv,d):null)}});
+    return{pct,mv,acc,type:hitType(a,mv,d),eff:b.eff,cond:u.state==='unknown'?{k:u.cond,why:u.note}:null,seq:typeof useSeq==='function'?useSeq(a,mv,d):(typeof mbSeq==='function'?mbSeq(a,mv,d):null)}};
+  const better=(x,y)=>x&&x.pct*x.acc>y.pct*y.acc;
+  a.moves.forEach(mv=>{const x=one(mv);if(!x)return;if(better(x,best))best=x;if(!MONCE.has(mkey(mv))&&better(x,rep||{pct:0,acc:100}))rep=x});
+  /* 2026/12/04：1回しか成功しない技（ねこだまし・であいがしら＝出た最初の行動だけ、もえつきる・でんこうそうげき＝使うと自分のそのタイプがなくなる）が
+     いちばん強いとき、前は同じ技を何回でも使える数として数えていた（倒すまでの回数・対策の「強く出られる」）。
+     いまは1回目だけその技、2回目からはくり返し使える技でいちばん強いもの（seq）。もえつきる等のあとは、そのタイプを除いた姿で計算し直す（タイプ一致がなくなる） */
+  if(best.mv&&MONCE.has(mkey(best.mv))){
+    const own=MCOND_ATK[mkey(best.mv)]==='own-type'?(mkey(best.mv)==='burnup'?'ほのお':'でんき'):null;
+    let nx=rep;
+    if(own&&a.p&&a.p.t&&a.p.t.includes(own)){const p0=a.p;a.p={...p0,t:p0.t.filter(x=>x!==own)};
+      try{nx=null;a.moves.forEach(mv=>{if(MONCE.has(mkey(mv)))return;const x=one(mv);if(better(x,nx||{pct:0,acc:100}))nx=x})}finally{a.p=p0}}
+    best.once=true;best.next=nx?{mv:nx.mv,pct:nx.pct,acc:nx.acc}:null;
+    best.seq=[best.pct,...(nx?(nx.seq&&nx.seq.length?nx.seq:[nx.pct]):[0])]}
   }finally{d.disg=dg}
   return best;
 }
+/* 2回使ったときの合計（％）。1回しか成功しない技なら、2回目はくり返し使える技（estHit の next）で数える。2026/12/04 対策・相性の「2回で倒せる」の判定 */
+const estTwo=h=>!h||!h.mv?0:h.once&&h.seq?h.seq[0]+h.seq[1]:h.pct*2;
+/* 画面に出す技の名前（2026/12/04）：数えた技どおりに書く。1回しか成功しない技は2回目からの技も、成否が相手しだいの技は前提も書く */
+const EST_COND_TXT={'tgt-attack':'相手が攻撃技を選んだとき','tgt-prio':'相手が先制技を選んだとき','tgt-item':'相手が持ち物を持っているとき','first':'場に出た最初の行動のとき','own-type':'1回目だけ'};
+const estMvName=h=>{if(!h||!h.mv)return'';let s=h.mv.n;
+  if(h.once)s+=`（1回目だけ。2回目からは${h.next&&h.next.mv?h.next.mv.n+(h.next.pct>0?` 最大${Math.round(h.next.pct)}%`:''):'くり返し使える攻撃技がない'}）`;
+  else if(h.cond&&EST_COND_TXT[h.cond.k])s+=`（${EST_COND_TXT[h.cond.k]}）`;
+  return s};
 function combos(arr,k){const out=[];const rec=(s,c)=>{if(c.length===k){out.push(c.slice());return}for(let i=s;i<arr.length;i++){c.push(arr[i]);rec(i+1,c);c.pop()}};rec(0,[]);return out}
 /* 1対1の比較を、各選出のメガシンカと天気の前提ごとに共用する。 */
 function asMatchMatrix(M,O,W,wx,getPair){
@@ -246,7 +266,7 @@ function asReason(A,i){
   const hits=A.O.map((o,j)=>({o,j,d:A.D[i][j]})).filter(x=>!A.weatherTies?.[i]?.[x.j]&&x.d.pct>=50&&x.d.pct>=Math.max(...A.best.map(k=>A.D[k][x.j].pct))-1).sort((a,b)=>b.d.pct-a.d.pct);
   const o=[];
   if(A.weatherTies?.[i]?.some(Boolean))o.push('同速の天候役との対面は「天気の前提と比較」を参照');
-  if(hits.length)o.push(hits.slice(0,3).map(x=>`${x.o.p.n}に${x.d.mv?.n||'攻撃'}で約${Math.round(x.d.pct)}%`).join('／'));
+  if(hits.length)o.push(hits.slice(0,3).map(x=>`${x.o.p.n}に${estMvName(x.d)||'攻撃'}で約${Math.round(x.d.pct)}%`).join('／'));
   const f=A.fast[i].filter(Boolean).length;
   if(f>=Math.ceil(A.O.length*.6))o.push(`相手${A.O.length}匹中${f}匹より速い`);
   const w=A.O.filter((_,j)=>A.weatherTies?.[i]?.[j]?.some(x=>x.taken.pct>=100)||A.R[j][i].pct>=100).length;

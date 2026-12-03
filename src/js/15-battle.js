@@ -385,6 +385,14 @@ const MCOND_ATK={suckerpunch:'tgt-attack',thunderclap:'tgt-attack',upperhand:'tg
   steelroller:'terrain',snore:'asleep',focuspunch:'not-hit',belch:'berry',lastresort:'others-used',burnup:'own-type',doubleshock:'own-type'};
 /* 1回出てから1度しか成功しない技（ねこだまし・であいがしら＝出た最初の行動だけ、もえつきる・でんこうそうげき＝使うと自分のそのタイプがなくなる） */
 const MONCE=new Set(['fakeout','firstimpression','burnup','doubleshock']);
+/* 先に動く手段として数えてよい先制技か（2026/12/04。パーティのチェック・構築の診断・戦術メモの下書きが使う。前は優先度の数字だけで数えていた）：
+   'sure'＝いつでも先に出せる攻撃の先制技／'cond'＝条件つき（ねこだまし・であいがしら＝出た最初の行動だけ、ふいうち・かみなりのはどう＝相手が攻撃技を選んだとき、
+   はやてがえし＝相手が先制技を選んだとき、はやてのつばさのひこう技＝HPが満タンのときだけ優先度+1）／null＝先制技でない */
+const PRIO_COND_TXT={'tgt-attack':'相手が攻撃技を選んだときだけ成功','tgt-prio':'相手が先制技を選んだときだけ成功','first':'場に出た最初の行動だけ成功','gale-wings':'はやてのつばさ：HPが満タンのときだけ先制'};
+const prioAtkKind=(id,ab)=>{const i=typeof mvInfo==='function'?mvInfo(id):null;if(!i||!(i.pow>0)||i.cls===2)return null;const k=(MD[id]&&MD[id][3])||'';
+  if(i.pri>0)return MCOND_ATK[k]?'cond':'sure';
+  return ab==='gale-wings'&&i.t==='ひこう'?'cond':null};
+const prioCondTxt=(id,ab)=>{const k=(MD[id]&&MD[id][3])||'',i=typeof mvInfo==='function'?mvInfo(id):null;return i&&i.pri>0?PRIO_COND_TXT[MCOND_ATK[k]]||'':ab==='gale-wings'?PRIO_COND_TXT['gale-wings']:''};
 function mvCond(mv,ctx){
   const k=mkey(mv),c=MCOND_ATK[k];if(!c)return{state:'none'};
   const x=ctx||{},a=x.a,d=x.d;
@@ -1263,7 +1271,8 @@ function runTurn(){
   const lg=[];const log=x=>lg.push(x);B.turn++;B.hit=[];
   const acts=[...B.plan];
   alive(B.op).forEach(b=>{const ally=alive(B.op).find(x=>x!==b);acts.push(aiChoose(b,alive(B.me),ally))});
-  acts.forEach(a=>{a.pri=a.mv?a.mv.pri:0;a.r=Math.random()});
+  /* 行動の順は実際の優先度（effPri：はやてのつばさ等）で。2026/12/04：前は技の優先度の数字だけで、はやてがえしの成否（effPri）と食い違っていた */
+  acts.forEach(a=>{a.pri=a.mv?effPri(a.b,a.mv):0;a.r=Math.random()});
   acts.sort((x,y)=>y.pri-x.pri||effSpd(y.b)-effSpd(x.b)||x.r-y.r);
   for(const a of acts){
     if(a.b.fainted)continue;
@@ -1298,8 +1307,9 @@ function runTurn(){
       const tgt=ta&&ta.mv?{mv:ta.mv,pri:effPri(t0,ta.mv),status:!!ta.mv.prot||ta.mv.cls===2,acted:!!ta.done}:{none:true};
       const cd=mvCond(mv,{a:b,d:t0,itemKnown:true,turn:B.turn-(b.inTurn||0)>1?'later':'first',use:b.spent&&b.spent[mk]?'later':'first',hit:B.hit.includes(b),target:tgt});
       if(cd.state==='unmet'||cd.state==='unsupported'){log('しかし うまく 決まらなかった！');continue}
-      /* もえつきる・でんこうそうげき：使うと自分のそのタイプがなくなるので、2回目からは失敗（タイプが変わる表示はしていない） */
-      if(cd.cond==='own-type')(b.spent=b.spent||{})[mk]=1}
+      /* もえつきる・でんこうそうげき：当たると自分のそのタイプがなくなるので、2回目からは失敗（タイプが変わる表示はしていない）。
+         2026/12/04：外れた・まもられたときはタイプが残る（本編の決まり：onHit の self）ので、当たったときだけ印を付ける（下の didHit） */
+      a.ownType=cd.cond==='own-type'?mk:null}
     const spread=tgs.length>1;let didHit=false;
     for(const t of tgs){
       if(t.fainted)continue;
@@ -1360,6 +1370,7 @@ function runTurn(){
         if(t.status==='frz'&&hitType(b,mv)==='ほのお'){t.status=null;log(`${bn(t)}の こおりが 溶けた！`)}}
     }
     if(MSELFKO.has(mk)&&!b.fainted){b.hp=0;b.fainted=true;log(`<span class="ko">${bn(b)}は たおれた！</span>`)}
+    if(didHit&&a.ownType)(b.spent=b.spent||{})[a.ownType]=1;
     if(didHit&&MRECH.has(mk)&&!b.fainted)b.recharge=true;
     if(didHit&&!b.fainted&&mv.e&&mv.e.s)mv.e.s.forEach(([k,n,c])=>{if(n>0&&sfSup(b,mv))return;if(Math.random()*100<c)chg(b,k,n,log)});
     if(b.item==='lifeorb'&&!b.fainted&&b.hp>0&&didHit&&!sfSup(b,mv)){b.hp=Math.max(0,b.hp-Math.max(1,Math.floor(b.max/10)));if(!b.hp){b.fainted=true;log(`<span class="ko">${bn(b)}は いのちのたまで たおれた！</span>`)}}

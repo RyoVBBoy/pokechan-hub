@@ -670,6 +670,41 @@
         false,
         true
       ]
+    },
+    {
+      "id": "burnup-protected-keeps-type",
+      "atk": {
+        "no": 157,
+        "moves": [
+          "burnup"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "protect"
+        ]
+      },
+      "fail": false,
+      "spent": false,
+      "_why": "まもられた（当たらなかった）もえつきるはタイプを失わない＝2回目も出せる"
+    },
+    {
+      "id": "burnup-hit-spends",
+      "atk": {
+        "no": 157,
+        "moves": [
+          "burnup"
+        ]
+      },
+      "def": {
+        "no": 143,
+        "moves": [
+          "bodyslam"
+        ]
+      },
+      "fail": false,
+      "spent": true
     }
   ],
   "validator": [
@@ -866,5 +901,86 @@
       ],
       "_why": "能力ポイントが無い型でも性格を確かめる"
     }
-  ]
+  ],
+  "est": {
+    "_doc": "2026/12/04 P0：estHit（対策・1対1・相性の仲間・選出の理由・戦術メモ）での1回だけ成功する技と、名前の書き方。期待値は本編の決まり（もえつきる：当たると自分のほのおタイプがなくなる＝data/moves.ts の burnup の self.onHit）とタイプ一致1.5倍から手で決めた",
+    "burnup": {
+      "atk": 157,
+      "moves": [
+        "burnup",
+        "flamethrower"
+      ],
+      "def": 143,
+      "stabRatio": [
+        1.45,
+        1.55
+      ]
+    },
+    "fakeOnly": {
+      "atk": 143,
+      "moves": [
+        "fakeout"
+      ],
+      "def": 94
+    },
+    "prioKind": [
+      [
+        "aquajet",
+        null,
+        "sure"
+      ],
+      [
+        "suckerpunch",
+        null,
+        "cond"
+      ],
+      [
+        "fakeout",
+        null,
+        "cond"
+      ],
+      [
+        "upperhand",
+        null,
+        "cond"
+      ],
+      [
+        "firstimpression",
+        null,
+        "cond"
+      ],
+      [
+        "bravebird",
+        "gale-wings",
+        "cond"
+      ],
+      [
+        "bravebird",
+        "flame-body",
+        null
+      ],
+      [
+        "flamethrower",
+        null,
+        null
+      ]
+    ],
+    "order": {
+      "atk": {
+        "no": 663,
+        "ab": "gale-wings",
+        "moves": [
+          "bravebird"
+        ]
+      },
+      "def": {
+        "no": 887,
+        "moves": [
+          "shadowball"
+        ]
+      },
+      "first": "atk",
+      "noAbFirst": "def"
+    }
+  }
 }

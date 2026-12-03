@@ -179,12 +179,14 @@ function mpAutoCalc(){
   const w=opps.map((_,j)=>1-j/(opps.length*2)),avg=i=>S[i].reduce((t,v,j)=>t+v*w[j],0);
   const OPM={};const opm=j=>{if(OPM[j]!==undefined)return OPM[j];const q=opps[j];try{OPM[j]=mkMon(q,'op',q.base&&byNo[q.base]?{...detSet(byNo[q.base]),ab:q.ab,item:null}:detSet(q))}catch(e){OPM[j]=null}return OPM[j]};
   const hit=(a,d)=>{try{return estHit(a,d)}catch(e){return{pct:0,mv:null}}};
-  const mvName=h=>h&&h.mv?h.mv.n:'';
+  const mvName=h=>estMvName(h);
   const dm=h=>`${mvName(h)}${h.pct>=100?'で一撃':`で約${Math.round(h.pct)}%`}`;
   const bd=team.map(x=>{try{return bdMon(x)}catch(e){return null}});
   const SETS=[...GM_PSET,...GM_SSET,...GM_BSET];
   const setup=i=>keys(i).find(k=>SETS.includes(k));
-  const prio=i=>me[i]&&me[i].moves.find(m=>m&&m.pri>0&&m.pow>0);
+  /* 詰める先制技：いつでも先に出せるものを先に。条件つき（ふいうち等）しか無ければ、条件を名前に書く（2026/12/04） */
+  const prio=i=>{const M=me[i];if(!M)return null;const ms=M.moves.filter(m=>m&&m.id&&m.pow>0);const s=ms.find(m=>prioAtkKind(m.id,M.ab)==='sure');if(s)return s;
+    const c=ms.find(m=>prioAtkKind(m.id,M.ab)==='cond');return c?{...c,n:`${c.n}（${prioCondTxt(c.id,M.ab)}）`}:null};
   const guard=i=>item(i)==='focussash'?'きあいのタスキ':['sturdy','multiscale','shadow-shield','disguise'].includes(me[i]&&me[i].ab)?ABN[me[i].ab]:'';
   const megaI=ix.filter(i=>isStone(item(i)));
   const atk=i=>Math.max(me[i].st[1],me[i].st[3]);

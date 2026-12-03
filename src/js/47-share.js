@@ -119,12 +119,13 @@ function monCounters(p){
     if(seen.has(M.p.no))return null;seen.add(M.p.no);
     const a=estHit(M,T),b=estHit(T,M);
     /* 計算に入れた前提（2026/11/20）：素早さはこだわりスカーフを1.5倍で入れている。estHit は1回のダメージだけで、きあいのタスキ・がんじょう・ばけのかわは見ていない */
-    return{q:M.p,from:q,my:a.pct,their:b.pct,mv:a.mv&&a.mv.n,tmv:b.mv&&b.mv.n,fast:spd(M)>spd(T),scarf:M.item==='choicescarf',tScarf:T.item==='choicescarf',mHold:brHold(M)}}).filter(Boolean);
+    return{q:M.p,from:q,my:a.pct,their:b.pct,my2:estTwo(a),their2:estTwo(b),mv:estMvName(a),tmv:estMvName(b),fast:spd(M)>spd(T),scarf:M.item==='choicescarf',tScarf:T.item==='choicescarf',mHold:brHold(M)}}).filter(Boolean);
   const by=(f,s)=>rows.filter(f).sort(s).slice(0,8);
   return{
     ohko:by(r=>r.fast&&r.my>=100,(x,y)=>y.my-x.my),
-    strong:by(r=>r.my>=50&&r.their<50&&!(r.fast&&r.my>=100),(x,y)=>(y.my-y.their)-(x.my-x.their)),
+    /* 2回で倒せる・2回耐える：1回しか成功しない技（もえつきる等）は2回目をくり返し使える技で数える（estTwo。2026/12/04） */
+    strong:by(r=>r.my2>=100&&r.their2<100&&!(r.fast&&r.my>=100),(x,y)=>(y.my-y.their)-(x.my-x.their)),
     wall:by(r=>r.their<35,(x,y)=>x.their-y.their),
-    threat:by(r=>r.their>=50&&r.my<30,(x,y)=>(y.their-y.my)-(x.their-x.my)),
+    threat:by(r=>r.their2>=100&&r.my<30,(x,y)=>(y.their-y.my)-(x.their-x.my)),
     spd:Math.round(spd(T)),set:set0,kind,note,form:T.p,skipped,tHold:brHold(T)};
 }
