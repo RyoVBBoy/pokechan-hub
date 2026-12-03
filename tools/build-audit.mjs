@@ -13,8 +13,9 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null };
-const PRE = arg('--pre'), POST = arg('--post') || 'dist', OUT = arg('--out'), BENCH = process.argv.includes('--bench');
-/* --bench：修正前と修正後の型を、修正後のサイトの同じ相手（bcBench）で bcBenchmark にかけて比べる（型は変えない）。
+const PRE = arg('--pre'), POST = arg('--post') || 'dist', OUT = arg('--out'), SPEED = process.argv.includes('--speed'), BENCH = SPEED ? 'speed' : process.argv.includes('--bench');
+/* --speed（--bench を含む）：比べる相手だけを抜ける最小まで素早さを下げる案を bcSpeedAlt で比べる（2026/12/03 P2）。
+   --bench：修正前と修正後の型を、修正後のサイトの同じ相手（bcBench）で bcBenchmark にかけて比べる（型は変えない）。
    ダブルの味方を助ける技（DBL_UTIL）が修正前にあって修正後に無い型も数える */
 const DBL_UTIL = new Set(['helpinghand', 'followme', 'ragepowder', 'fakeout', 'tailwind', 'trickroom', 'wideguard', 'quickguard', 'allyswitch', 'icywind', 'electroweb', 'snarl', 'spore', 'coaching', 'decorate', 'pollenpuff', 'lifedew', 'beatup', 'reflect', 'lightscreen', 'auroraveil', 'thunderwave', 'willowisp', 'taunt', 'encore', 'haze', 'perishsong', 'instruct', 'afteryou', 'quash', 'feint', 'protect', 'detect', 'spikyshield', 'kingsshield', 'banefulbunker', 'silktrap', 'burningbulwark', 'obstruct']);
 export async function enumerate(browser, dist) {
@@ -62,8 +63,10 @@ export async function classify(browser, dist, rows, bench) {
     const fmt = r.fmt === 'double' ? 'double' : 'single';
     let rep; try { rep = bcReport({ form: r.form, no: r.form, ...r.b, moves: r.b.ids, fmt }) } catch (e) { rep = { crash: e.message } }
     let bm = null; if (bench) try { bm = bcBenchmark({ form: r.form, no: r.form, ...r.b, moves: r.b.ids, fmt }) } catch (e) { bm = { crash: e.message } }
-    return { ...r, rep, bm };
-  }), [rows, !!bench]);
+    /* 2026/12/03 P2：比べる相手だけを抜ける最小まで素早さを下げる案（4以上浮く型）を、全体の素早さの関係と受けるダメージで比べる（型は変えない） */
+    let sa = null; if (bench === 'speed' && bm && bm.spSpare >= 4 && typeof bcSpeedAlt === 'function') try { sa = bcSpeedAlt({ form: r.form, no: r.form, ...r.b, moves: r.b.ids, fmt }) } catch (e) { sa = { crash: e.message } }
+    return { ...r, rep, bm, sa };
+  }), [rows, bench === 'speed' ? 'speed' : !!bench]);
   await page.close();
   return out;
 }
@@ -84,6 +87,16 @@ async function whyRemoved(browser, dist, keys) {
   await page.close(); return r;
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function speedAltSummary(rows) {
+  const S = rows.filter(r => r.sa); if (!S.length) return null;
+  const by = k => { const o = {}; S.forEach(r => { const v = k(r); o[v] = (o[v] || 0) + 1 }); return o };
+  const src = r => r.src.split(':')[0];
+  const q = a => { a = a.slice().sort((x, y) => x - y); return a.length ? { min: a[0], med: a[a.length >> 1], max: a[a.length - 1] } : null };
+  const ok = S.filter(r => !r.sa.crash && !r.sa.none);
+  return { n: S.length, verdict: by(r => r.sa.crash ? 'crash' : r.sa.none ? 'none' : r.sa.verdict), role: by(r => r.sa.role || 'target'), bySrc: by(src),
+    verdictBySrc: by(r => src(r) + ':' + (r.sa.verdict || 'x')), lostSpecies: q(ok.map(r => r.sa.lostSpecies)), takeBetter: q(ok.map(r => r.sa.takeBetter)), giveWorse: ok.filter(r => r.sa.giveWorse).length,
+    crash: S.filter(r => r.sa.crash).slice(0, 5).map(r => r.key + ':' + r.sa.crash) };
+}
 function benchSummary(A, Z, changed, ms) {
   const K = ['ko1', 'ko2', 'sv1', 'sv2', 'fast'];
   const ok = r => r && r.bm && !r.bm.crash && !r.bm.noAtk && !r.bm.formErr && r.bm.n;
@@ -96,7 +109,11 @@ function benchSummary(A, Z, changed, ms) {
   return { opponents: { single: [...Z.values()].find(r => r.fmt === 'single' && ok(r))?.bm.src || null, double: [...Z.values()].find(r => r.fmt === 'double' && ok(r))?.bm.src || null },
     classifyMs: ms, comparedChanged: diff.length, changedNotComparable: changed.length - diff.length, totals: tot,
     worse: diff.filter(r => K.some(x => r.d[x] < 0)).map(r => ({ key: r.key, name: r.name, d: r.d })),
-    speedSpare4: { count: spare.length, of: post.length, examples: spare.slice(0, 40).map(r => ({ key: r.key, name: r.name, spAp: r.bm.spAp, spNeed: r.bm.spNeed, fast: r.bm.fast })) },
+    speedSpare4: { basis: 'bench（比べる相手24匹・相手の能力ポイントは仮定）', count: spare.length, of: post.length,
+      rosterFree: (() => { const h = {}; spare.forEach(r => { const f = r.bm.spFree ?? 'null'; h[f] = (h[f] || 0) + 1 }); return h })(),
+      rosterFreeAll: (() => { const h = {}; post.filter(r => r.bm.spFree != null && r.bm.spFree > 0).forEach(r => { h[r.bm.spFree] = (h[r.bm.spFree] || 0) + 1 }); return h })(),
+      alt: speedAltSummary(spare),
+      examples: spare.slice(0, 40).map(r => ({ key: r.key, name: r.name, spAp: r.bm.spAp, spNeed: r.bm.spNeed, spFloor: r.bm.spFloor, fast: r.bm.fast, alt: r.sa && { verdict: r.sa.verdict, lostSpecies: r.sa.lostSpecies, lostEx: r.sa.lostEx, takeBetter: r.sa.takeBetter, cases: r.sa.cases, role: r.sa.role } })) },
     doublesUtilityLost: util, notComparable: [...Z.values()].filter(r => r.bm && !ok(r)).map(r => r.key + ':' + (r.bm.crash ? 'crash ' + r.bm.crash : r.bm.noAtk ? 'noAtk' : r.bm.formErr ? 'formErr' : 'n0')).slice(0, 200) };
 }
 if (PRE) {
@@ -135,7 +152,7 @@ if (PRE) {
     if (total !== rep.counts.pre || rep.counts.same + rep.counts.changed + rep.counts.added !== rep.counts.post) throw new Error('reconciliation does not balance');
     const s = JSON.stringify(rep.counts) + `\nbuilds with legal/semantic errors: pre ${rep.preWithErrors} → post ${rep.postWithErrors}; semantic warnings ${rep.preSemanticWarn} → ${rep.postSemanticWarn}; strategy flags ${rep.preStrategyFlags} → ${rep.postStrategyFlags}`;
     console.log(s);
-    if (rep.bench) console.log('bench', JSON.stringify({ opponents: rep.bench.opponents && { s: rep.bench.opponents.single, d: rep.bench.opponents.double }, ms: rep.bench.classifyMs, compared: rep.bench.comparedChanged, totals: rep.bench.totals, worse: rep.bench.worse.length, speedSpare4: rep.bench.speedSpare4.count + '/' + rep.bench.speedSpare4.of, utilLost: rep.bench.doublesUtilityLost.length }));
+    if (rep.bench) console.log('bench', JSON.stringify({ opponents: rep.bench.opponents && { s: rep.bench.opponents.single, d: rep.bench.opponents.double }, ms: rep.bench.classifyMs, compared: rep.bench.comparedChanged, totals: rep.bench.totals, worse: rep.bench.worse.length, speedSpare4: rep.bench.speedSpare4.count + '/' + rep.bench.speedSpare4.of, rosterFree: rep.bench.speedSpare4.rosterFree, rosterFreeAll: rep.bench.speedSpare4.rosterFreeAll, alt: rep.bench.speedSpare4.alt && { verdict: rep.bench.speedSpare4.alt.verdict, role: rep.bench.speedSpare4.alt.role, lost: rep.bench.speedSpare4.alt.lostSpecies, take: rep.bench.speedSpare4.alt.takeBetter, crash: rep.bench.speedSpare4.alt.crash }, utilLost: rep.bench.doublesUtilityLost.length }));
     if (OUT) { fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(rep, null, 1)) }
   } finally { await browser.close() }
 }
