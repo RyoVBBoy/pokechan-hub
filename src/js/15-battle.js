@@ -368,7 +368,6 @@ const MRECH=new Set(['hyperbeam','gigaimpact','blastburn','frenzyplant','hydroca
 const mvTurnK=(a,mv,d)=>{const k=mkey(mv);if(MCHG.has(k)){const w=wxEffK(a,d);if((k==='solarbeam'||k==='solarblade')&&(w==='sun'||(a&&a.ab==='mega-sol')))return null;if(k==='electroshot'&&w==='rain')return null;return'charge'}return MRECH.has(k)?'recharge':null};
 const MSELFKO=new Set(['explosion','selfdestruct','mistyexplosion','finalgambit']);
 const MFIRST=new Set(['fakeout','firstimpression']);
-const MFAIL=new Set(['belch','lastresort','steelroller','snore','focuspunch']);
 /* 計算に入れてよい技か（2026/11/20 1か所にまとめる。対策・1対1・診断・ランキング・選出・メモが使う）。
    決まりはサイトの対戦の計算と同じ＝本編の決まり（チャンピオンズのゲーム内では未確認＝mechanics:'main-series-assumed'、Q8）。
    フィールドは計算に入れないので、アイアンローラーはいつも失敗。ねこだまし・であいがしら（ctx.turn）は依頼主の判断 D8 の待ちなので、turn を渡さない限り数える（前と同じ） */
@@ -377,24 +376,58 @@ const MFAIL=new Set(['belch','lastresort','steelroller','snore','focuspunch']);
 const PROTEAN_ASSUME='へんげんじざい・リベロは発動しない前提で計算しています（技と同じタイプにならず、タイプ一致の1.5倍は入れていません。ゲーム内での発動のしかたは未確認）。';
 /* 先制技を受けない特性（2026/11/24）：テイルアーマー（リキキリン）・じょおうのいげん（アマージョ）。本編（第9世代）の決まり＝前提、かたやぶりは無視できる */
 const PRIO_BLOCK=new Set(['armor-tail','queenly-majesty','dazzling']);
-const moveUsable=(mv,ctx)=>{const k=mkey(mv);
+/* 成功に条件がある攻撃技（2026/12/03、1か所にまとめる）。決まりは Pokémon Showdown（コミット dd7a835cdc34cc02cbbfbc5c2e5dd6e21179ed24）の data/moves.ts の
+   onTry・beforeMoveCallback と、champions の mod（data/mods/champions/moves.ts。ねこだまし・であいがしら・とっておき・ゲップは「選べるか」の上書きだけで、成否の決まりは同じ）。
+   ゲーム内では未確認＝mechanics:'main-series-assumed'。かみなりのはどう（thunderclap）はチャンピオンズで覚えるポケモンがいない（learnsets に無い）が、決まりはふいうちと同じなので入れておく。
+   state：met＝条件を満たす／unmet＝満たさない（失敗する）／unknown＝この計算では分からない（assume＝1対1の撃ち合いの前提〔相手はいちばん痛い攻撃技を選ぶ〕での見こみ）／
+   unsupported＝サイトがその状態（フィールド・きのみを食べたか・ほかの技を使ったか・攻撃を受けたか）を持っていない。none＝条件のない技 */
+const MCOND_ATK={suckerpunch:'tgt-attack',thunderclap:'tgt-attack',upperhand:'tgt-prio',fakeout:'first',firstimpression:'first',poltergeist:'tgt-item',
+  steelroller:'terrain',snore:'asleep',focuspunch:'not-hit',belch:'berry',lastresort:'others-used',burnup:'own-type',doubleshock:'own-type'};
+/* 1回出てから1度しか成功しない技（ねこだまし・であいがしら＝出た最初の行動だけ、もえつきる・でんこうそうげき＝使うと自分のそのタイプがなくなる） */
+const MONCE=new Set(['fakeout','firstimpression','burnup','doubleshock']);
+function mvCond(mv,ctx){
+  const k=mkey(mv),c=MCOND_ATK[k];if(!c)return{state:'none'};
+  const x=ctx||{},a=x.a,d=x.d;
+  const r=(state,why,assume)=>({state,why,cond:c,k,assume:assume||null,mechanics:'main-series-assumed'});
+  if(c==='tgt-attack'||c==='tgt-prio'){
+    const wy=c==='tgt-prio'?'needs-target-priority':'needs-target-attack';
+    /* 相手がこのターンに選んだ技（target）。前の呼び方 targetPri・targetStatus も同じ意味 */
+    const t=x.target||(x.targetPri!=null||x.targetStatus!=null?{pri:x.targetPri,status:!!x.targetStatus}:null);
+    if(!t)return r('unknown',wy,c==='tgt-prio'?'unmet':'met');
+    if(t.none||t.status)return r('unmet',wy);
+    if(c==='tgt-prio'&&!(t.pri>0))return r('unmet',wy);
+    /* 相手がもう動いていたら失敗（queue.willMove）。acted が無ければ、優先度と素早さ（first：+1 相手が先・0 同速・−1 こちらが先）から決める */
+    let acted=t.acted;
+    if(acted==null&&t.pri!=null){const mp=effPri(a,mv);acted=t.pri>mp?true:t.pri<mp?false:t.first>0?true:t.first<0?false:null}
+    if(acted==null)return r('unknown',wy+(t.first===0?'-speed-tie':''),'unmet');
+    return acted?r('unmet','target-already-moved'):r('met')}
+  if(c==='first'){if(x.turn==='later')return r('unmet','first-turn-only');if(x.turn==='first')return r('met');return r('unknown','first-turn-only','met')}
+  if(c==='own-type'){const T=k==='burnup'?'ほのお':'でんき';
+    if(a&&a.p&&a.p.t&&!a.p.t.includes(T))return r('unmet','needs-own-type');
+    if(x.use==='later')return r('unmet','needs-own-type');if(x.use==='first')return r('met');return r('unknown','needs-own-type','met')}
+  /* ポルターガイスト：計算用の型の item が空なのは「持ち物を決めていない（自動の型）」ことが多いので、持っていないと分かるとき（ctx.itemKnown＝対戦の計算の場の状態）だけ失敗 */
+  if(c==='tgt-item'){if(d&&d.item)return r('met');if(d&&x.itemKnown)return r('unmet','needs-target-item');return r('unknown','needs-target-item','met')}
+  if(c==='asleep'){if(!a)return r('unmet','needs-condition');/* いびき：サイトの計算で眠ったまま技を出す場面は無い（対戦の計算も、眠っている間は技を出さない） */return a.status==='slp'||a.ab==='comatose'?r('met'):r('unmet','needs-condition')}
+  if(c==='not-hit'){if(x.hit!=null)return x.hit?r('unmet','lost-focus'):r('met');return r('unsupported','needs-condition')}
+  if(c==='terrain')return x.terrain?r('met'):r('unsupported','fails-without-terrain');
+  return r('unsupported','needs-condition')}
+/* 計算に入れてよいか：met・none は使える。unmet・unsupported は使えない。unknown は見こみ（assume）が met のときだけ使える。
+   ただし ctx.sure（「確実に成功する技だけ」で数える：診断の確定の回数・先制技のとどめ・改善案）なら unknown は使わない */
+const moveUsable=(mv,ctx)=>{
   if(ctx&&ctx.d&&mv&&effPri(ctx.a,mv)>0&&PRIO_BLOCK.has(ctx.d.ab)&&!(ctx.a&&ctx.a.ab==='mold-breaker'))return{ok:false,why:'blocked-priority',mechanics:'main-series-assumed'};
-  if(MFAIL.has(k))return{ok:false,why:k==='steelroller'?'fails-without-terrain':'needs-condition',mechanics:'main-series-assumed'};
-  if(MFIRST.has(k)&&ctx&&ctx.turn==='later')return{ok:false,why:'first-turn-only',mechanics:'main-series-assumed'};
-  /* はやてがえし（2026/12/03）：相手がこのターンに「先制技（実際の優先度が0.1より上・変化技でない）」を選んだときだけ成功する
-     （Pokémon Showdown の data/moves.ts の upperhand.onTry。champions の mod に変更なし。特性で上がった優先度も数える＝sim/battle.ts の getActionSpeed）。
-     1対1の計算（ctx.d あり）では相手が何を選ぶか分からないので、呼ぶ側が相手の技の優先度 ctx.targetPri（変化技なら ctx.targetStatus）を渡したときだけ使える。
-     前はここで止めず、いつでも当たる優先度+3の技として数えていた（改善案で「ばかぢから → はやてがえし」等を良い案に見せていた） */
-  if(k==='upperhand'&&ctx&&ctx.d&&!(ctx.targetPri>0&&!ctx.targetStatus))return{ok:false,why:'needs-target-priority',mechanics:'main-series-assumed'};
-  return{ok:true}};
+  const c=mvCond(mv,ctx);
+  if(c.state==='none'||c.state==='met')return c.state==='met'?{ok:true,state:'met',cond:c.cond,mechanics:c.mechanics}:{ok:true};
+  /* 状況がまったく無い呼び方（説明の画面など）は、前と同じく「見こみ」で答える（はやてがえしは使える扱い＝技そのものは出せる） */
+  if(c.state==='unknown'&&(!ctx||(!ctx.sure&&(c.assume==='met'||!ctx.d))))return{ok:true,state:'unknown',note:c.why,cond:c.cond,mechanics:c.mechanics};
+  return{ok:false,why:c.why,state:c.state,cond:c.cond,mechanics:c.mechanics}};
 /* 条件つきで威力2倍：計算画面のチェックで指定（模擬戦では使わない） */
 const MCOND={payback:'相手より後に動く',avalanche:'先に相手から攻撃を受けている',assurance:'このターン、相手がすでにダメージを受けている',stompingtantrum:'前のターンに自分の技が失敗した',temperflare:'前のターンに自分の技が失敗した',lashout:'このターンに能力を下げられた',boltbeak:'相手より先に動く',fishiousrend:'相手より先に動く',ficklebeam:'威力2倍が出た（30%の確率）'};
 const MCOUNT={ragefist:['攻撃を受けた回数',6],lastrespects:['倒れた味方の数',5]};
 /* 自動の型づくり・相手の技選びでの使いやすさ（ためる・反動で動けない・自分が倒れる技などは下げる） */
 function simF(b,mv){
   const k=mkey(mv);
-  if(MFAIL.has(k)||k==='steelroller')return 0;
-  if(MFIRST.has(k))return b&&B.turn!=null&&b.inTurn!=null&&B.turn-b.inTurn>1?0:.3;
+  {const c=mvCond(mv,{a:b,turn:b&&B.turn!=null&&b.inTurn!=null&&B.turn-b.inTurn>1?'later':undefined});if(c.state==='unmet'||c.state==='unsupported')return 0}
+  if(MFIRST.has(k))return .3;
   if(k==='upperhand')return .2;
   if(MSELFKO.has(k))return .2;
   if(MCHG.has(k)){const w=B.weather&&B.weather.k;if((k==='solarbeam'||k==='solarblade')&&(w==='sun'||(b&&b.ab==='mega-sol')))return 1;if(k==='electroshot'&&w==='rain')return 1;return .45}
@@ -1259,12 +1292,14 @@ function runTurn(){
     const mk=mkey(mv);
     if(!wasCharging&&MCHG.has(mk)&&simF(b,mv)<1){b.charging=mv;log(`${bn(b)}の <b>${mv.n}</b>！ ${bn(b)}は 力を ためている！`);if(mk==='meteorbeam'||mk==='electroshot')chg(b,'spa',1,log);continue}
     log(`${bn(b)}の <b>${mv.n}</b>！`);
-    {const t0=tgs[0],ta=acts.find(x=>x.b===t0);let fail=MFAIL.has(mk)||mk==='steelroller'||(MFIRST.has(mk)&&B.turn-(b.inTurn||0)>1);
-      if(mk==='suckerpunch'&&(!ta||ta.done||!ta.mv||ta.mv.prot||ta.mv.cls===2))fail=true;
-      if(mk==='upperhand'&&(!ta||ta.done||!ta.mv||!(ta.mv.pri>0)))fail=true;
-      if(mk==='poltergeist'&&!t0.item)fail=true;
-      if(mk==='focuspunch'&&B.hit.includes(b))fail=true;
-      if(fail){log('しかし うまく 決まらなかった！');continue}}
+    {const t0=tgs[0],ta=acts.find(x=>x.b===t0);
+      /* 成功の条件は mvCond にまとめた（2026/12/03）。相手の行動 ta：まだ動いていないか（done）・選んだ技（まもる＝変化技）。
+         はやてがえしは相手の技の実際の優先度（effPri、はやてのつばさ等も入る）で見る（前は技の優先度の数字だけで、変化技の先制技でも成功していた） */
+      const tgt=ta&&ta.mv?{mv:ta.mv,pri:effPri(t0,ta.mv),status:!!ta.mv.prot||ta.mv.cls===2,acted:!!ta.done}:{none:true};
+      const cd=mvCond(mv,{a:b,d:t0,itemKnown:true,turn:B.turn-(b.inTurn||0)>1?'later':'first',use:b.spent&&b.spent[mk]?'later':'first',hit:B.hit.includes(b),target:tgt});
+      if(cd.state==='unmet'||cd.state==='unsupported'){log('しかし うまく 決まらなかった！');continue}
+      /* もえつきる・でんこうそうげき：使うと自分のそのタイプがなくなるので、2回目からは失敗（タイプが変わる表示はしていない） */
+      if(cd.cond==='own-type')(b.spent=b.spent||{})[mk]=1}
     const spread=tgs.length>1;let didHit=false;
     for(const t of tgs){
       if(t.fainted)continue;

@@ -55,20 +55,33 @@ const bcSetupUseful=(k,mv,form)=>{const st=BC_SETUP[k];if(!st)return true;const 
 /* 持ち物を先に消費して発動する特性が見る「消費する持ち物」 */
 const BC_CONSUME=new Set(['sitrusberry','focussash','whiteherb','mentalherb','electricseed','grassyseed','psychicseed','mistyseed','weaknesspolicy','redcard','ejectbutton','mirrorherb','adrenalineorb','cheriberry','chestoberry','pechaberry','rawstberry','aspearberry','leppaberry','oranberry','persimberry','lumberry']);
 const BC_STATUS_ORB={toxicorb:'psn',flameorb:'brn'};
+/* だまが自分を状態異常にできないとき（2026/12/03、Pokémon Showdown dd7a835 の data/abilities.ts の onSetStatus／タイプの決まり）：
+   どく＝どく・はがねタイプ、めんえき・パステルベール・きよめのしお・ぜったいねむり。やけど＝ほのおタイプ、みずのベール・すいほう・ねつこうかん・きよめのしお・ぜったいねむり */
+const BC_ORB_BLOCK={toxicorb:{t:['どく','はがね'],ab:['immunity','pastel-veil','purifying-salt','comatose']},flameorb:{t:['ほのお'],ab:['water-veil','water-bubble','thermal-exchange','purifying-salt','comatose']}};
+const bcOrbWorks=(it,form,ab)=>{const r=BC_ORB_BLOCK[it];if(!r)return false;const t=(form&&form.t)||[];return!r.t.some(x=>t.includes(x))&&!(ab&&r.ab.includes(ab))};
+/* だまと特性の組み合わせ（正確に）：どくどくだま＝どくぼうそう・ポイズンヒール、かえんだま＝ねつぼうそう、どちらでも＝こんじょう・はやあし・ふしぎなうろこ。
+   前は マジックガード・どくのくさり も「だまと合う特性」に入れていたが、どちらもだまで強くならない（マジックガードはダメージを受けないだけ、どくのくさりは相手をどくにする特性） */
+const BC_ORB_SYN={toxicorb:['toxic-boost','poison-heal','guts','quick-feet','marvel-scale'],flameorb:['flare-boost','guts','quick-feet','marvel-scale']};
+/* その種類のポケモンにしか働かない持ち物（Showdown の items.ts の itemUser。持たせること自体は決まり違反ではない＝ほかのポケモンでは何も起きない）。
+   サイトの stick はチャンピオンズのながねぎ（leek。カモネギ・ガラルのカモネギ・ネギガナイト） */
+const BC_ITEM_USER={lightball:n=>n==='ピカチュウ',stick:n=>/^カモネギ/.test(n)||n==='ネギガナイト'};
+const bcItemUserOk=(it,base)=>!BC_ITEM_USER[it]||!!(base&&BC_ITEM_USER[it](base.n||''));
 /* 自分を状態異常にする手段。どくどく・おにび・でんじは・へびにらみは「相手を」状態異常にする技なので数えない（レビューの指摘 2）。
    ねむる＋ねごと は自分が眠るので、こんじょう・はやあし・ふしぎなうろこは働く（ねごとが無いと眠っている間は動けない） */
-function bcSelfStatus(b,kind){
-  const it=b.item,mv=b.moves||[];
-  if(kind==='psn')return it==='toxicorb'?'toxicorb':null;
-  if(it==='toxicorb'||it==='flameorb')return it;
+function bcSelfStatus(b,kind,form){
+  const it=b.item,mv=b.moves||[],works=x=>it===x&&(!form||bcOrbWorks(x,form,b.ab));
+  if(kind==='psn')return works('toxicorb')?'toxicorb':null;
+  if(kind==='brn')return works('flameorb')?'flameorb':null;
+  if(works('toxicorb')||works('flameorb'))return it;
   if(bcHas(mv,'rest')&&bcHas(mv,'sleeptalk'))return 'rest+sleeptalk';
   return null}
 /* 特性が働くための条件（決まりを満たしていなければ、その特性は選ばない／条件を足す） */
 function bcAbilityReq(ab,b,form){
   const mv=b.moves,atk=mv.filter(bcIsAtk),types=atk.map(id=>MV[id][1]),own=form.t||[];
   switch(ab){
-    case 'toxic-boost':return bcSelfStatus(b,'psn')?null:{c:'COND_ABILITY_UNMET',m:'どくぼうそうは自分がどく状態のときだけ働きます。この型には自分をどく状態にする手段（どくどくだま）がありません（どくどく等は相手をどくにする技です）'};
-    case 'guts':case 'quick-feet':case 'marvel-scale':return bcSelfStatus(b,'any')?null:{c:'COND_ABILITY_UNMET',m:`${ABN[ab]}は自分が状態異常のときだけ働きます。この型には自分を状態異常にする手段（かえんだま・どくどくだま・ねむる＋ねごと）がありません（おにび・でんじは等は相手に使う技です）`};
+    case 'toxic-boost':return bcSelfStatus(b,'psn',form)?null:{c:'COND_ABILITY_UNMET',m:'どくぼうそうは自分がどく状態のときだけ働きます。この型には自分をどく状態にする手段（どくどくだま）がありません（どくどく等は相手をどくにする技です）'};
+    case 'flare-boost':return bcSelfStatus(b,'brn',form)?null:{c:'COND_ABILITY_UNMET',m:'ねつぼうそうは自分がやけどのときだけ働きます。この型には自分をやけどにする手段（かえんだま）がありません'};
+    case 'guts':case 'quick-feet':case 'marvel-scale':return bcSelfStatus(b,'any',form)?null:{c:'COND_ABILITY_UNMET',m:`${ABN[ab]}は自分が状態異常のときだけ働きます。この型には自分を状態異常にする手段（かえんだま・どくどくだま・ねむる＋ねごと）がありません（おにび・でんじは等は相手に使う技です）`};
     case 'unburden':return BC_CONSUME.has(b.item)?null:{c:'COND_ABILITY_UNMET',m:'かるわざは、持ち物を使い切ったあとに働きます。使い切る持ち物（オボンのみ・タスキ等）がありません'};
     case 'prankster':return mv.some(id=>id&&!bcIsAtk(id))?null:{c:'ABILITY_UNUSED',m:'いたずらごころは変化技の先制に働きますが、まもる以外の変化技がありません',w:bcHas(mv,'protect')?1:0};
     case 'dragons-maw':return types.includes('ドラゴン')?null:{c:'ABILITY_UNUSED',m:'ドラゴンのあご（ドラゴン技の威力が上がる）なのに、ドラゴン技がありません'};
@@ -102,7 +115,9 @@ function bcItemReq(b,form,abs){
     const own=form.t||[];
     if(it==='toxicorb'&&(own.includes('どく')||own.includes('はがね')))out.push({c:'ORB_IMMUNE_TYPE',m:'どく・はがねタイプはどく状態にならないので、どくどくだまは働きません'});
     if(it==='flameorb'&&own.includes('ほのお'))out.push({c:'ORB_IMMUNE_TYPE',m:'ほのおタイプはやけどしないので、かえんだまは働きません'});
-    const synergy=['toxic-boost','guts','quick-feet','marvel-scale','poison-heal','magic-guard','flare-boost','toxic-chain'].some(a=>abs.has(a))||bcHas(mv,'facade');
+    const blk=[...abs].find(a=>BC_ORB_BLOCK[it].ab.includes(a));
+    if(blk&&!BC_ORB_BLOCK[it].t.some(x=>own.includes(x)))out.push({c:'ORB_IMMUNE_ABILITY',m:`${ABN[blk]||blk}は${it==='toxicorb'?'どく':'やけど'}にならない特性なので、${ITEMN[it]}は働きません`});
+    const synergy=BC_ORB_SYN[it].some(a=>abs.has(a))||bcHas(mv,'facade');
     if(!synergy)out.push({c:'ORB_NO_SYNERGY',m:`${ITEMN[it]}は、状態異常で強くなる特性・技（どくぼうそう・こんじょう・からげんき等）が無いと自分が弱るだけです`})}
   /* きあいのタスキ（レビューの指摘 6）：前は「攻撃技の無い型には不向き」としていたが、場を作るだけの型（設置技・壁・トリックルーム等）にも
      よく持たせるので、それは問題にしない。問題にするのは、タスキが働く「HP満タン」を自分で崩す組み合わせと、がんじょうとの重なりだけ */
@@ -117,7 +132,7 @@ const BC_AX={
   NO_FORM:'legal',SPECIES_ILLEGAL:'legal',MOVE_NOT_LEARNED:'legal',DUP_MOVE:'legal',NO_MOVES:'legal',TOO_MANY_MOVES:'legal',ABILITY_NOT_AVAILABLE:'legal',
   ITEM_STONE_FORM_MISMATCH:'legal',ITEM_ILLEGAL:'legal',MEGA_NO_STONE:'legal',AP_BUDGET:'legal',NATURE_INVALID:'legal',
   NATURE_BOOSTS_UNUSED_STAT:'strategy',NATURE_DROPS_USED_STAT:'strategy',AP_ON_UNUSED_STAT:'strategy',SPEED_NATURE_AP_CONFLICT:'strategy',TR_SETTER_SPEED:'strategy',
-  BODYPRESS_NO_DEF:'strategy',HP_HIGH_MOVE_SELF_DAMAGE:'strategy',ORB_NO_SYNERGY:'semantic',SASH_REDUNDANT:'strategy',SASH_HP_COST:'strategy',
+  BODYPRESS_NO_DEF:'strategy',HP_HIGH_MOVE_SELF_DAMAGE:'strategy',ORB_NO_SYNERGY:'semantic',ORB_IMMUNE_ABILITY:'semantic',ITEM_SPECIES_ONLY:'semantic',SASH_REDUNDANT:'strategy',SASH_HP_COST:'strategy',
   SPECIES_UNVERIFIED:'unverified',STONE_UNVERIFIED:'unverified',ENGINE_UNMODELED_ABILITY:'unverified',ENGINE_UNMODELED_ITEM:'unverified',SLOW_START_UNMODELED:'unverified'};
 const BC_SEV={legal:2,semantic:2,strategy:1,unverified:0};
 /* 1つの型を確かめる。戻り値 [{c:コード,ax:軸,s:2|1|0,m:文}] */
@@ -150,14 +165,18 @@ function bcCheck(b){
         if(typeof mvpStoneSt==='function'&&mvpStoneSt(b.item,base.no)!=='ok')add('STONE_UNVERIFIED',`${ITEMN[b.item]}が M-D で使えるかは未確認`);
         if(!mega&&b.ab&&b.ab!==stoneForm.ab&&allowed.includes(b.ab))add('MEGA_AB_MISMATCH',`メガストーンを持つとメガシンカ後の特性（${ABN[stoneForm.ab]||stoneForm.ab}）になる。型の特性（${ABN[b.ab]||b.ab}）はメガシンカ前の特性`,1)}}
     else if(!CH_ITEMS.has(b.item))add('ITEM_ILLEGAL',`${ITEMN[b.item]||b.item}はゲームにない持ち物`);
+    else if(!bcItemUserOk(b.item,base))add('ITEM_SPECIES_ONLY',`${ITEMN[b.item]||b.item}は決まったポケモンにしか働かない持ち物（このポケモンでは何も起きない）`);
     else if(mega)add('MEGA_NO_STONE','メガシンカの姿の型の持ち物がメガストーンでない')}
   else if(mega)add('MEGA_NO_STONE','メガシンカの姿の型にメガストーンがない');
   /* 能力ポイントと性格（ボディプレスは防御で攻撃する＝攻撃の割り振りの根拠にならない） */
   const sp=b.sp,p=bcPhys(mv),s=bcSpec(mv),bp=bcBP(mv);
   const up=b.up??-1,dn=b.dn??-1;
+  /* 性格（2026/12/03 厳しく）：上がる・下がる能力は整数で、-1（補正なし＝まじめ）か 1〜5（攻撃・防御・特攻・特防・素早さ）。
+     両方 -1（補正なし）か、違う2つ。片方だけ書いてある・数でない値（'1'・1.5・NaN）も正しくない。能力ポイントが無い型でも確かめる（前は能力ポイントがあるときだけ） */
+  const natOk=v=>Number.isInteger(v)&&(v===-1||v>=1&&v<=5);
+  if(!natOk(up)||!natOk(dn)||(up===-1)!==(dn===-1)||up===dn&&up!==-1||(b.up==null)!==(b.dn==null))add('NATURE_INVALID','性格の上がる・下がる能力が正しくない');
   if(sp){
     if(!Array.isArray(sp)||sp.length!==6||sp.some(n=>!Number.isInteger(n)||n<0||n>32)||sp.reduce((a,c)=>a+c,0)>66)add('AP_BUDGET','能力ポイントが1つ32以下・合計66以下でない');
-    if((up===-1)!==(dn===-1)||up===dn&&up!==-1||up>5||dn>5||up===0||dn===0)add('NATURE_INVALID','性格の上がる・下がる能力が正しくない');
     if(up===1&&p===0)add('NATURE_BOOSTS_UNUSED_STAT','性格で攻撃を上げているのに、攻撃を使う技がない（ボディプレスは防御で攻撃する）');
     if(up===3&&s===0)add('NATURE_BOOSTS_UNUSED_STAT','性格で特攻を上げているのに、特攻を使う技がない');
     if(dn===1&&p>0)add('NATURE_DROPS_USED_STAT','性格で攻撃を下げているのに、物理技を使う');
@@ -338,6 +357,7 @@ function bcFixAbility(b,form,fixes,o){
   /* 条件を満たす持ち物：どくぼうそう＝どくどくだま、こんじょう等＝かえんだま（ほのおタイプでなければ）かどくどくだま */
   const orbFor=ab=>{
     if(ab==='toxic-boost')return own.includes('どく')||own.includes('はがね')?null:'toxicorb';
+    if(ab==='flare-boost')return own.includes('ほのお')?null:'flameorb';
     if(['guts','quick-feet','marvel-scale'].includes(ab))return!own.includes('ほのお')?'flameorb':(!own.includes('どく')&&!own.includes('はがね')?'toxicorb':null);
     return null};
   const abErr=c=>bcCheck({...c,form:form.no}).filter(x=>x.s===2&&/ABILITY|COND_ABILITY|ORB|FORMAT_ONLY/.test(x.c)).length;
@@ -399,7 +419,7 @@ function bcFixItem(b,form,fixes,evid,o){
   const base=form.base?byNo[form.base]:form,own=form.t||[],avoid=o.avoid||new Set();
   const main=bcMain(form,b.moves);
   const tb=Object.keys(typeof ITEMT!=='undefined'?ITEMT:{}).filter(k=>own.includes(ITEMT[k])&&b.moves.some(id=>MV[id]&&MV[id][1]===ITEMT[k]));
-  const legal=it=>it&&it!==b.item&&CH_ITEMS.has(it)&&!isStone(it)&&itemFor(base.no,it)&&!avoid.has(it);
+  const legal=it=>it&&it!==b.item&&CH_ITEMS.has(it)&&!isStone(it)&&itemFor(base.no,it)&&bcItemUserOk(it,base)&&!avoid.has(it);
   const cand=[],seen=new Set(),addC=(it,src)=>{if(!legal(it)||seen.has(it))return;seen.add(it);cand.push({it,src})};
   (o.prefer||[]).forEach(it=>addC(it,'usage'));
   [...tb,...BC_ITEM_POOL].forEach(it=>addC(it,'pool'));
