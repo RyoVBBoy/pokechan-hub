@@ -79,7 +79,13 @@ try{
       assert.equal(await aiRegion.locator('th[scope="col"]').count(),5);
       await aiRegion.focus();
       assert.equal(await aiRegion.evaluate(el=>el===document.activeElement),true);
-      if(width===320)assert.ok(await aiRegion.evaluate(el=>el.scrollWidth>el.clientWidth));
+      if(width===320){
+        assert.ok(await aiRegion.evaluate(el=>el.scrollWidth>el.clientWidth));
+        await aiRegion.press('ArrowRight');
+        await page.waitForFunction(()=>document.querySelector('#aiSensitivity').closest('.table-scroll').scrollLeft>0);
+        await aiRegion.press('ArrowLeft');
+        await page.waitForFunction(()=>document.querySelector('#aiSensitivity').closest('.table-scroll').scrollLeft===0);
+      }
       await page.locator('#ai').fill('');
       assert.equal(await aiRows.count(),0);
       await page.click('#calc');
@@ -124,7 +130,13 @@ try{
       const region=page.getByRole('region',{name:'料金比較表（横スクロール可能）'});
       await region.focus();
       assert.equal(await region.evaluate(el=>el===document.activeElement),true);
-      if(width===320)assert.equal(await region.evaluate(el=>el.scrollWidth>el.clientWidth),true);
+      if(width===320){
+        assert.ok(await region.evaluate(el=>el.scrollWidth>el.clientWidth));
+        await region.press('ArrowRight');
+        await page.waitForFunction(()=>document.querySelector('#sensitivity').closest('.table-scroll').scrollLeft>0);
+        await region.press('ArrowLeft');
+        await page.waitForFunction(()=>document.querySelector('#sensitivity').closest('.table-scroll').scrollLeft===0);
+      }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       assert.equal(await page.locator('#calc').evaluate(el=>el.getBoundingClientRect().height>=44),true);
       for(const [id,bad,good] of [['price','501','480'],['members','1.5','2500'],['ai','','60'],['fixed','-1','150000']]){
