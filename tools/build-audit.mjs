@@ -13,7 +13,10 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null };
-const PRE = arg('--pre'), POST = arg('--post') || 'dist', OUT = arg('--out');
+const PRE = arg('--pre'), POST = arg('--post') || 'dist', OUT = arg('--out'), BENCH = process.argv.includes('--bench');
+/* --bench：修正前と修正後の型を、修正後のサイトの同じ相手（bcBench）で bcBenchmark にかけて比べる（型は変えない）。
+   ダブルの味方を助ける技（DBL_UTIL）が修正前にあって修正後に無い型も数える */
+const DBL_UTIL = new Set(['helpinghand', 'followme', 'ragepowder', 'fakeout', 'tailwind', 'trickroom', 'wideguard', 'quickguard', 'allyswitch', 'icywind', 'electroweb', 'snarl', 'spore', 'coaching', 'decorate', 'pollenpuff', 'lifedew', 'beatup', 'reflect', 'lightscreen', 'auroraveil', 'thunderwave', 'willowisp', 'taunt', 'encore', 'haze', 'perishsong', 'instruct', 'afteryou', 'quash', 'feint', 'protect', 'detect', 'spikyshield', 'kingsshield', 'banefulbunker', 'silktrap', 'burningbulwark', 'obstruct']);
 export async function enumerate(browser, dist) {
   const page = await browser.newPage({ locale: 'ja-JP' });
   const errs = []; page.on('pageerror', e => errs.push(e.message));
@@ -49,17 +52,18 @@ export async function enumerate(browser, dist) {
   return res;
 }
 /* 修正後のサイトで、型をすべて同じ検証器で判定する */
-export async function classify(browser, dist, rows) {
+export async function classify(browser, dist, rows, bench) {
   const page = await browser.newPage({ locale: 'ja-JP' });
   await page.route(/^https?:/, r => r.abort());
   await page.goto('file://' + path.resolve(dist, 'index.html') + '#/p/335');
   await page.waitForFunction(() => typeof bcReport === 'function');
-  const out = await page.evaluate(rows => rows.map(r => {
+  const out = await page.evaluate(([rows, bench]) => rows.map(r => {
     if (!r.b) return r;
     const fmt = r.fmt === 'double' ? 'double' : 'single';
     let rep; try { rep = bcReport({ form: r.form, no: r.form, ...r.b, moves: r.b.ids, fmt }) } catch (e) { rep = { crash: e.message } }
-    return { ...r, rep };
-  }), rows);
+    let bm = null; if (bench) try { bm = bcBenchmark({ form: r.form, no: r.form, ...r.b, moves: r.b.ids, fmt }) } catch (e) { bm = { crash: e.message } }
+    return { ...r, rep, bm };
+  }), [rows, !!bench]);
   await page.close();
   return out;
 }
@@ -80,11 +84,26 @@ async function whyRemoved(browser, dist, keys) {
   await page.close(); return r;
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function benchSummary(A, Z, changed, ms) {
+  const K = ['ko1', 'ko2', 'sv1', 'sv2', 'fast'];
+  const ok = r => r && r.bm && !r.bm.crash && !r.bm.noAtk && !r.bm.formErr && r.bm.n;
+  const diff = changed.filter(k => ok(A.get(k)) && ok(Z.get(k))).map(k => { const a = A.get(k).bm, z = Z.get(k).bm, d = {}; K.forEach(x => d[x] = z[x] - a[x]); return { key: k, name: Z.get(k).name, d, before: a, after: z } });
+  const tot = {}; K.forEach(x => { tot[x] = { up: diff.filter(r => r.d[x] > 0).length, down: diff.filter(r => r.d[x] < 0).length, sum: diff.reduce((s, r) => s + r.d[x], 0) } });
+  const post = [...Z.values()].filter(ok);
+  const spare = post.filter(r => r.bm.spSpare != null && r.bm.spSpare >= 4);
+  const util = changed.filter(k => (A.get(k).fmt === 'double')).map(k => { const a = A.get(k).b.moves.filter(m => DBL_UTIL.has(m)), z = new Set(Z.get(k).b.moves); return { key: k, name: Z.get(k).name, lost: a.filter(m => !z.has(m)) } }).filter(r => r.lost.length);
+  const src = post.length ? post[0].bm.src : null;
+  return { opponents: { single: [...Z.values()].find(r => r.fmt === 'single' && ok(r))?.bm.src || null, double: [...Z.values()].find(r => r.fmt === 'double' && ok(r))?.bm.src || null },
+    classifyMs: ms, comparedChanged: diff.length, changedNotComparable: changed.length - diff.length, totals: tot,
+    worse: diff.filter(r => K.some(x => r.d[x] < 0)).map(r => ({ key: r.key, name: r.name, d: r.d })),
+    speedSpare4: { count: spare.length, of: post.length, examples: spare.slice(0, 40).map(r => ({ key: r.key, name: r.name, spAp: r.bm.spAp, spNeed: r.bm.spNeed, fast: r.bm.fast })) },
+    doublesUtilityLost: util, notComparable: [...Z.values()].filter(r => r.bm && !ok(r)).map(r => r.key + ':' + (r.bm.crash ? 'crash ' + r.bm.crash : r.bm.noAtk ? 'noAtk' : r.bm.formErr ? 'formErr' : 'n0')).slice(0, 200) };
+}
 if (PRE) {
   const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
   try {
     const pre0 = await enumerate(browser, PRE), post0 = await enumerate(browser, POST);
-    const pre = await classify(browser, POST, pre0), post = await classify(browser, POST, post0);
+    const t0 = Date.now(); const pre = await classify(browser, POST, pre0, BENCH), post = await classify(browser, POST, post0, BENCH); const classifyMs = Date.now() - t0;
     const B = rs => new Map(rs.filter(r => r.b).map(r => [r.key, r]));
     const A = B(pre), Z = B(post);
     const removed = [...A.keys()].filter(k => !Z.has(k)), added = [...Z.keys()].filter(k => !A.has(k));
@@ -109,12 +128,14 @@ if (PRE) {
       removed: removed.map((k, i) => ({ key: k, name: A.get(k).name, before: A.get(k).b, beforeIssues: sev(A.get(k)), ...why[i] })),
       added: added.map(k => ({ key: k, name: Z.get(k).name, after: Z.get(k).b, fixes: Z.get(k).fixes || null })),
       changed: changed.map(k => ({ key: k, name: A.get(k).name, before: A.get(k).b, after: Z.get(k).b, beforeIssues: iss(A.get(k)), afterIssues: iss(Z.get(k)), fixes: Z.get(k).fixes || Z.get(k).notes || null })),
+      bench: BENCH ? benchSummary(A, Z, changed, classifyMs) : null,
       skipped: { pre: pre.filter(r => r.skipped).map(r => r.key + ':' + r.skipped), post: post.filter(r => r.skipped).map(r => r.key + ':' + r.skipped) },
     };
     const total = rep.counts.same + rep.counts.changed + rep.counts.removed;
     if (total !== rep.counts.pre || rep.counts.same + rep.counts.changed + rep.counts.added !== rep.counts.post) throw new Error('reconciliation does not balance');
     const s = JSON.stringify(rep.counts) + `\nbuilds with legal/semantic errors: pre ${rep.preWithErrors} → post ${rep.postWithErrors}; semantic warnings ${rep.preSemanticWarn} → ${rep.postSemanticWarn}; strategy flags ${rep.preStrategyFlags} → ${rep.postStrategyFlags}`;
     console.log(s);
+    if (rep.bench) console.log('bench', JSON.stringify({ opponents: rep.bench.opponents && { s: rep.bench.opponents.single, d: rep.bench.opponents.double }, ms: rep.bench.classifyMs, compared: rep.bench.comparedChanged, totals: rep.bench.totals, worse: rep.bench.worse.length, speedSpare4: rep.bench.speedSpare4.count + '/' + rep.bench.speedSpare4.of, utilLost: rep.bench.doublesUtilityLost.length }));
     if (OUT) { fs.mkdirSync(path.dirname(OUT), { recursive: true }); fs.writeFileSync(OUT, JSON.stringify(rep, null, 1)) }
   } finally { await browser.close() }
 }

@@ -1,0 +1,10712 @@
+{
+ "generated": "2026-12-03",
+ "counts": {
+  "pre": 2072,
+  "post": 2072,
+  "preBySrc": {
+   "chooseSet": 756,
+   "monGuide": 1028,
+   "mvpSet": 288
+  },
+  "postBySrc": {
+   "chooseSet": 756,
+   "monGuide": 1028,
+   "mvpSet": 288
+  },
+  "same": 1925,
+  "changed": 147,
+  "removed": 0,
+  "added": 0
+ },
+ "preWithErrors": 2,
+ "postWithErrors": 2,
+ "preSemanticWarn": 8,
+ "postSemanticWarn": 8,
+ "preStrategyFlags": 2,
+ "preCodes": {
+  "legal:NO_MOVES": 2,
+  "strategy:NATURE_BOOSTS_UNUSED_STAT": 2,
+  "strategy:AP_ON_UNUSED_STAT": 2,
+  "semantic:NEEDS_PARTNER": 6,
+  "semantic:ABILITY_UNUSED": 2
+ },
+ "postCodes": {
+  "legal:NO_MOVES": 2,
+  "strategy:NATURE_BOOSTS_UNUSED_STAT": 2,
+  "strategy:AP_ON_UNUSED_STAT": 2,
+  "semantic:NEEDS_PARTNER": 6,
+  "semantic:ABILITY_UNUSED": 2
+ },
+ "postStrategyFlags": 2,
+ "removed": [],
+ "added": [],
+ "changed": [
+  {
+   "key": "chooseSet|single|9",
+   "name": "カメックス",
+   "before": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "waterspout",
+     "outrage",
+     "focusblast",
+     "protect"
+    ],
+    "ids": [
+     323,
+     200,
+     411,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "waterspout",
+     "surf",
+     "focusblast",
+     "protect"
+    ],
+    "ids": [
+     323,
+     57,
+     411,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（げきりん → なみのり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.17（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|26",
+   "name": "ライチュウ",
+   "before": {
+    "ab": "static",
+    "item": null,
+    "moves": [
+     "volttackle",
+     "focusblast",
+     "playrough",
+     "protect"
+    ],
+    "ids": [
+     344,
+     411,
+     583,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "static",
+    "item": null,
+    "moves": [
+     "volttackle",
+     "wildcharge",
+     "playrough",
+     "protect"
+    ],
+    "ids": [
+     344,
+     528,
+     583,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（きあいだま → ワイルドボルト）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.65（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|71",
+   "name": "ウツボット",
+   "before": {
+    "ab": "chlorophyll",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "sludgebomb",
+     "sludgewave",
+     "protect"
+    ],
+    "ids": [
+     437,
+     188,
+     482,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "sludgebomb",
+     "sludgewave",
+     "protect"
+    ],
+    "ids": [
+     437,
+     188,
+     482,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（きゅうけつ → ヘドロウェーブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.72（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|71",
+   "name": "ウツボット",
+   "before": {
+    "ab": "chlorophyll",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "sludgebomb",
+     "sludgewave",
+     "protect"
+    ],
+    "ids": [
+     437,
+     188,
+     482,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "sludgebomb",
+     "sludgewave",
+     "protect"
+    ],
+    "ids": [
+     437,
+     188,
+     482,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（きゅうけつ → ヘドロウェーブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.71（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|71|setup#1",
+   "name": "ウツボット",
+   "before": {
+    "ab": "chlorophyll",
+    "item": "lifeorb",
+    "moves": [
+     "swordsdance",
+     "leafstorm",
+     "sludgebomb",
+     "leechlife"
+    ],
+    "ids": [
+     14,
+     437,
+     188,
+     141
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": "lifeorb",
+    "moves": [
+     "swordsdance",
+     "leafstorm",
+     "sludgebomb",
+     "leechlife"
+    ],
+    "ids": [
+     14,
+     437,
+     188,
+     141
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|71|support#1",
+   "name": "ウツボット",
+   "before": {
+    "ab": "chlorophyll",
+    "item": "focussash",
+    "moves": [
+     "reflect",
+     "toxicspikes",
+     "toxic",
+     "leafstorm"
+    ],
+    "ids": [
+     115,
+     390,
+     92,
+     437
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": "focussash",
+    "moves": [
+     "reflect",
+     "toxicspikes",
+     "toxic",
+     "leafstorm"
+    ],
+    "ids": [
+     115,
+     390,
+     92,
+     437
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|71|double#1",
+   "name": "ウツボット",
+   "before": {
+    "ab": "chlorophyll",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "leafstorm",
+     "sludgebomb",
+     "sludgewave"
+    ],
+    "ids": [
+     182,
+     437,
+     188,
+     482
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "leafstorm",
+     "sludgebomb",
+     "sludgewave"
+    ],
+    "ids": [
+     182,
+     437,
+     188,
+     482
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（きゅうけつ → ヘドロウェーブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.71（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10165",
+   "name": "ヤドラン（ガラル）",
+   "before": {
+    "ab": "quick-draw",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "gunkshot",
+     "focusblast",
+     "protect"
+    ],
+    "ids": [
+     248,
+     441,
+     411,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "quick-draw",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "sludgewave",
+     "focusblast",
+     "protect"
+    ],
+    "ids": [
+     248,
+     482,
+     411,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ダストシュート → ヘドロウェーブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.01（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10165",
+   "name": "ヤドラン（ガラル）",
+   "before": {
+    "ab": "quick-draw",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "gunkshot",
+     "focusblast",
+     "protect"
+    ],
+    "ids": [
+     248,
+     441,
+     411,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "quick-draw",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "sludgewave",
+     "focusblast",
+     "protect"
+    ],
+    "ids": [
+     248,
+     482,
+     411,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ダストシュート → ヘドロウェーブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.09（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10165|bulky#1",
+   "name": "ヤドラン（ガラル）",
+   "before": {
+    "ab": "regenerator",
+    "item": "leftovers",
+    "moves": [
+     "slackoff",
+     "thunderwave",
+     "futuresight",
+     "gunkshot"
+    ],
+    "ids": [
+     303,
+     86,
+     248,
+     441
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "regenerator",
+    "item": "leftovers",
+    "moves": [
+     "slackoff",
+     "thunderwave",
+     "doubleedge",
+     "gunkshot"
+    ],
+    "ids": [
+     303,
+     86,
+     38,
+     441
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（みらいよち → すてみタックル）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|10165|double#1",
+   "name": "ヤドラン（ガラル）",
+   "before": {
+    "ab": "quick-draw",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "futuresight",
+     "gunkshot",
+     "focusblast"
+    ],
+    "ids": [
+     182,
+     248,
+     441,
+     411
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "quick-draw",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "futuresight",
+     "sludgewave",
+     "focusblast"
+    ],
+    "ids": [
+     182,
+     248,
+     482,
+     411
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ダストシュート → ヘドロウェーブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.09（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|154",
+   "name": "メガニウム",
+   "before": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "petaldance",
+     "earthpower",
+     "outrage",
+     "protect"
+    ],
+    "ids": [
+     80,
+     414,
+     200,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "petaldance",
+     "earthpower",
+     "outrage",
+     "protect"
+    ],
+    "ids": [
+     80,
+     414,
+     200,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.15（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|154",
+   "name": "メガニウム",
+   "before": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "petaldance",
+     "earthpower",
+     "outrage",
+     "protect"
+    ],
+    "ids": [
+     80,
+     414,
+     200,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "petaldance",
+     "earthpower",
+     "outrage",
+     "protect"
+    ],
+    "ids": [
+     80,
+     414,
+     200,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.56（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|154|bulky#1",
+   "name": "メガニウム",
+   "before": {
+    "ab": "leaf-guard",
+    "item": "leftovers",
+    "moves": [
+     "synthesis",
+     "energyball",
+     "petaldance",
+     "earthpower"
+    ],
+    "ids": [
+     235,
+     412,
+     80,
+     414
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "leaf-guard",
+    "item": "leftovers",
+    "moves": [
+     "synthesis",
+     "energyball",
+     "petaldance",
+     "earthpower"
+    ],
+    "ids": [
+     235,
+     412,
+     80,
+     414
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（はたきおとす → エナジーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|197|double#1",
+   "name": "ブラッキー",
+   "before": {
+    "ab": "inner-focus",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "crunch",
+     "playrough",
+     "doubleedge"
+    ],
+    "ids": [
+     182,
+     242,
+     583,
+     38
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "inner-focus",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "crunch",
+     "playrough",
+     "doubleedge"
+    ],
+    "ids": [
+     182,
+     242,
+     583,
+     38
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（サイコキネシス → すてみタックル）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.37（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|317",
+   "name": "マルノーム",
+   "before": {
+    "ab": "liquid-ooze",
+    "item": null,
+    "moves": [
+     "gunkshot",
+     "earthquake",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     441,
+     89,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "liquid-ooze",
+    "item": null,
+    "moves": [
+     "gunkshot",
+     "earthquake",
+     "doubleedge",
+     "protect"
+    ],
+    "ids": [
+     441,
+     89,
+     38,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（れいとうビーム → すてみタックル）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.49（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|317|double#1",
+   "name": "マルノーム",
+   "before": {
+    "ab": "liquid-ooze",
+    "item": "sitrusberry",
+    "moves": [
+     "sludgewave",
+     "protect",
+     "gunkshot",
+     "earthquake"
+    ],
+    "ids": [
+     482,
+     182,
+     441,
+     89
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "liquid-ooze",
+    "item": "sitrusberry",
+    "moves": [
+     "doubleedge",
+     "protect",
+     "gunkshot",
+     "earthquake"
+    ],
+    "ids": [
+     38,
+     182,
+     441,
+     89
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（ヘドロウェーブ → すてみタックル）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.24（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|323",
+   "name": "バクーダ",
+   "before": {
+    "ab": "magma-armor",
+    "item": null,
+    "moves": [
+     "eruption",
+     "earthpower",
+     "doubleedge",
+     "protect"
+    ],
+    "ids": [
+     284,
+     414,
+     38,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "magma-armor",
+    "item": null,
+    "moves": [
+     "eruption",
+     "earthpower",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     284,
+     414,
+     126,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（すてみタックル → だいもんじ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.10（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|323",
+   "name": "バクーダ",
+   "before": {
+    "ab": "magma-armor",
+    "item": null,
+    "moves": [
+     "eruption",
+     "earthpower",
+     "doubleedge",
+     "protect"
+    ],
+    "ids": [
+     284,
+     414,
+     38,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "magma-armor",
+    "item": null,
+    "moves": [
+     "eruption",
+     "earthpower",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     284,
+     414,
+     126,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（すてみタックル → だいもんじ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.04（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|323|setup#1",
+   "name": "バクーダ",
+   "before": {
+    "ab": "solid-rock",
+    "item": "wiseglasses",
+    "moves": [
+     "curse",
+     "eruption",
+     "earthpower",
+     "bodypress"
+    ],
+    "ids": [
+     174,
+     284,
+     414,
+     776
+    ],
+    "sp": [
+     32,
+     0,
+     2,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "solid-rock",
+    "item": "focussash",
+    "moves": [
+     "curse",
+     "eruption",
+     "earthpower",
+     "bodypress"
+    ],
+    "ids": [
+     174,
+     284,
+     414,
+     776
+    ],
+    "sp": [
+     32,
+     0,
+     2,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "いのちのたまをきあいのタスキに変えた（ふんかはHPが多いほど強い技なのに、いのちのたまで攻撃のたびにHPが減る。代わりの候補を計算で比べて選んだ：点 +0.34（24匹・変化技は計算に入らない））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|324",
+   "name": "コータス",
+   "before": {
+    "ab": "white-smoke",
+    "item": null,
+    "moves": [
+     "eruption",
+     "superpower",
+     "earthpower",
+     "protect"
+    ],
+    "ids": [
+     284,
+     276,
+     414,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "white-smoke",
+    "item": null,
+    "moves": [
+     "eruption",
+     "fireblast",
+     "earthpower",
+     "protect"
+    ],
+    "ids": [
+     284,
+     126,
+     414,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → だいもんじ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.19（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|324",
+   "name": "コータス",
+   "before": {
+    "ab": "white-smoke",
+    "item": null,
+    "moves": [
+     "eruption",
+     "superpower",
+     "earthpower",
+     "protect"
+    ],
+    "ids": [
+     284,
+     276,
+     414,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "white-smoke",
+    "item": null,
+    "moves": [
+     "eruption",
+     "fireblast",
+     "earthpower",
+     "protect"
+    ],
+    "ids": [
+     284,
+     126,
+     414,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → だいもんじ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.11（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|324|double#1",
+   "name": "コータス",
+   "before": {
+    "ab": "white-smoke",
+    "item": "sitrusberry",
+    "moves": [
+     "eruption",
+     "protect",
+     "superpower",
+     "earthpower"
+    ],
+    "ids": [
+     284,
+     182,
+     276,
+     414
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "white-smoke",
+    "item": "sitrusberry",
+    "moves": [
+     "eruption",
+     "protect",
+     "fireblast",
+     "earthpower"
+    ],
+    "ids": [
+     284,
+     182,
+     126,
+     414
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → だいもんじ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.11（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|336|double#1",
+   "name": "ハブネーク",
+   "before": {
+    "ab": "shed-skin",
+    "item": "sitrusberry",
+    "moves": [
+     "sludgewave",
+     "protect",
+     "gunkshot",
+     "earthquake"
+    ],
+    "ids": [
+     482,
+     182,
+     441,
+     89
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "shed-skin",
+    "item": "sitrusberry",
+    "moves": [
+     "doubleedge",
+     "protect",
+     "gunkshot",
+     "earthquake"
+    ],
+    "ids": [
+     38,
+     182,
+     441,
+     89
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（ヘドロウェーブ → すてみタックル）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.68（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|351|attacker#1",
+   "name": "ポワルン",
+   "before": {
+    "ab": "forecast",
+    "item": "choicescarf",
+    "moves": [
+     "futuresight",
+     "fireblast",
+     "icebeam",
+     "bodyslam"
+    ],
+    "ids": [
+     248,
+     126,
+     58,
+     34
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "forecast",
+    "item": "choicescarf",
+    "moves": [
+     "futuresight",
+     "fireblast",
+     "icebeam",
+     "bodyslam"
+    ],
+    "ids": [
+     248,
+     126,
+     58,
+     34
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る：計算の点 -0.52（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|362",
+   "name": "オニゴーリ",
+   "before": {
+    "ab": "inner-focus",
+    "item": null,
+    "moves": [
+     "icebeam",
+     "earthquake",
+     "crunch",
+     "protect"
+    ],
+    "ids": [
+     58,
+     89,
+     242,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "inner-focus",
+    "item": null,
+    "moves": [
+     "icebeam",
+     "earthquake",
+     "crunch",
+     "protect"
+    ],
+    "ids": [
+     58,
+     89,
+     242,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る：計算の点 -0.81（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|362|support#1",
+   "name": "オニゴーリ",
+   "before": {
+    "ab": "inner-focus",
+    "item": "sitrusberry",
+    "moves": [
+     "lightscreen",
+     "spikes",
+     "taunt",
+     "icebeam"
+    ],
+    "ids": [
+     113,
+     191,
+     269,
+     58
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "inner-focus",
+    "item": "sitrusberry",
+    "moves": [
+     "lightscreen",
+     "spikes",
+     "taunt",
+     "icebeam"
+    ],
+    "ids": [
+     113,
+     191,
+     269,
+     58
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|362|double#1",
+   "name": "オニゴーリ",
+   "before": {
+    "ab": "inner-focus",
+    "item": "sitrusberry",
+    "moves": [
+     "blizzard",
+     "protect",
+     "icebeam",
+     "earthquake"
+    ],
+    "ids": [
+     59,
+     182,
+     58,
+     89
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "inner-focus",
+    "item": "sitrusberry",
+    "moves": [
+     "blizzard",
+     "protect",
+     "icebeam",
+     "freezedry"
+    ],
+    "ids": [
+     59,
+     182,
+     58,
+     573
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じしん → フリーズドライ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.65（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|379|support#1",
+   "name": "レジスチル",
+   "before": {
+    "ab": "clear-body",
+    "item": "sitrusberry",
+    "moves": [
+     "stealthrock",
+     "thunderwave",
+     "steelbeam",
+     "superpower"
+    ],
+    "ids": [
+     446,
+     86,
+     796,
+     276
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "clear-body",
+    "item": "sitrusberry",
+    "moves": [
+     "stealthrock",
+     "thunderwave",
+     "steelroller",
+     "superpower"
+    ],
+    "ids": [
+     446,
+     86,
+     798,
+     276
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（てっていこうせん → アイアンローラー）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "chooseSet|single|411",
+   "name": "トリデプス",
+   "before": {
+    "ab": "sturdy",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "stoneedge",
+     "outrage",
+     "protect"
+    ],
+    "ids": [
+     796,
+     444,
+     200,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "sturdy",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "stoneedge",
+     "outrage",
+     "protect"
+    ],
+    "ids": [
+     796,
+     444,
+     200,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（物理と特殊の両方に振る：計算の点 -0.71（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|411",
+   "name": "トリデプス",
+   "before": {
+    "ab": "sturdy",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "stoneedge",
+     "outrage",
+     "protect"
+    ],
+    "ids": [
+     796,
+     444,
+     200,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "sturdy",
+    "item": null,
+    "moves": [
+     "steelroller",
+     "stoneedge",
+     "outrage",
+     "protect"
+    ],
+    "ids": [
+     798,
+     444,
+     200,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（てっていこうせん → アイアンローラー）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.29（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|411|double#1",
+   "name": "トリデプス",
+   "before": {
+    "ab": "sturdy",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "steelbeam",
+     "stoneedge",
+     "earthquake"
+    ],
+    "ids": [
+     182,
+     796,
+     444,
+     89
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "sturdy",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "steelroller",
+     "stoneedge",
+     "earthquake"
+    ],
+    "ids": [
+     182,
+     798,
+     444,
+     89
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（てっていこうせん → アイアンローラー）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.35（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|442",
+   "name": "ミカルゲ",
+   "before": {
+    "ab": "pressure",
+    "item": null,
+    "moves": [
+     "poltergeist",
+     "darkpulse",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     809,
+     399,
+     94,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "pressure",
+    "item": null,
+    "moves": [
+     "shadowball",
+     "darkpulse",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     247,
+     399,
+     94,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ポルターガイスト → シャドーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.57（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|442",
+   "name": "ミカルゲ",
+   "before": {
+    "ab": "pressure",
+    "item": null,
+    "moves": [
+     "poltergeist",
+     "darkpulse",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     809,
+     399,
+     94,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "pressure",
+    "item": null,
+    "moves": [
+     "poltergeist",
+     "darkpulse",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     809,
+     399,
+     94,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.54（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|442|double#1",
+   "name": "ミカルゲ",
+   "before": {
+    "ab": "pressure",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "poltergeist",
+     "darkpulse",
+     "psychic"
+    ],
+    "ids": [
+     182,
+     809,
+     399,
+     94
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "pressure",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "poltergeist",
+     "darkpulse",
+     "psychic"
+    ],
+    "ids": [
+     182,
+     809,
+     399,
+     94
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.54（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|448",
+   "name": "ルカリオ",
+   "before": {
+    "ab": "steadfast",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "focusblast",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     796,
+     411,
+     94,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "steadfast",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "focusblast",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     796,
+     411,
+     94,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（インファイト → きあいだま）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.39（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|448",
+   "name": "ルカリオ",
+   "before": {
+    "ab": "steadfast",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "focusblast",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     796,
+     411,
+     94,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "steadfast",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "focusblast",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     796,
+     411,
+     94,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（インファイト → きあいだま）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.28（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|448|attacker#1",
+   "name": "ルカリオ",
+   "before": {
+    "ab": "inner-focus",
+    "item": "choicescarf",
+    "moves": [
+     "steelbeam",
+     "closecombat",
+     "psychic",
+     "icepunch"
+    ],
+    "ids": [
+     796,
+     370,
+     94,
+     8
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "inner-focus",
+    "item": "choicescarf",
+    "moves": [
+     "steelbeam",
+     "focusblast",
+     "psychic",
+     "aurasphere"
+    ],
+    "ids": [
+     796,
+     411,
+     94,
+     396
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（インファイト・れいとうパンチ → きあいだま・はどうだん）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.17（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|448|double#1",
+   "name": "ルカリオ",
+   "before": {
+    "ab": "inner-focus",
+    "item": "lifeorb",
+    "moves": [
+     "protect",
+     "steelbeam",
+     "closecombat",
+     "psychic"
+    ],
+    "ids": [
+     182,
+     796,
+     370,
+     94
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "inner-focus",
+    "item": "lifeorb",
+    "moves": [
+     "protect",
+     "steelbeam",
+     "focusblast",
+     "psychic"
+    ],
+    "ids": [
+     182,
+     796,
+     411,
+     94
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（インファイト → きあいだま）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.27（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|460|attacker#1",
+   "name": "ユキノオー",
+   "before": {
+    "ab": "soundproof",
+    "item": "expertbelt",
+    "moves": [
+     "leafstorm",
+     "icebeam",
+     "earthpower",
+     "focusblast"
+    ],
+    "ids": [
+     437,
+     58,
+     414,
+     411
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "soundproof",
+    "item": "expertbelt",
+    "moves": [
+     "leafstorm",
+     "icebeam",
+     "earthpower",
+     "focusblast"
+    ],
+    "ids": [
+     437,
+     58,
+     414,
+     411
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.09（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|478",
+   "name": "ユキメノコ",
+   "before": {
+    "ab": "snow-cloak",
+    "item": null,
+    "moves": [
+     "icebeam",
+     "shadowball",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     58,
+     247,
+     94,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "snow-cloak",
+    "item": null,
+    "moves": [
+     "icebeam",
+     "shadowball",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     58,
+     247,
+     94,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ポルターガイスト → シャドーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.53（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|478",
+   "name": "ユキメノコ",
+   "before": {
+    "ab": "snow-cloak",
+    "item": null,
+    "moves": [
+     "icebeam",
+     "shadowball",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     58,
+     247,
+     94,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "snow-cloak",
+    "item": null,
+    "moves": [
+     "icebeam",
+     "shadowball",
+     "psychic",
+     "protect"
+    ],
+    "ids": [
+     58,
+     247,
+     94,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ポルターガイスト → シャドーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.69（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|478|double#1",
+   "name": "ユキメノコ",
+   "before": {
+    "ab": "cursed-body",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "icebeam",
+     "shadowball",
+     "psychic"
+    ],
+    "ids": [
+     182,
+     58,
+     247,
+     94
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "cursed-body",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "icebeam",
+     "shadowball",
+     "psychic"
+    ],
+    "ids": [
+     182,
+     58,
+     247,
+     94
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ポルターガイスト → シャドーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.69（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|497",
+   "name": "ジャローダ",
+   "before": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "outrage",
+     "doubleedge",
+     "protect"
+    ],
+    "ids": [
+     348,
+     200,
+     38,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "outrage",
+     "doubleedge",
+     "protect"
+    ],
+    "ids": [
+     348,
+     200,
+     38,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.56（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|497",
+   "name": "ジャローダ",
+   "before": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "outrage",
+     "doubleedge",
+     "protect"
+    ],
+    "ids": [
+     348,
+     200,
+     38,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "outrage",
+     "doubleedge",
+     "protect"
+    ],
+    "ids": [
+     348,
+     200,
+     38,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.81（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|497|bulky#1",
+   "name": "ジャローダ",
+   "before": {
+    "ab": "contrary",
+    "item": "leftovers",
+    "moves": [
+     "synthesis",
+     "taunt",
+     "leafstorm",
+     "dragonpulse"
+    ],
+    "ids": [
+     235,
+     269,
+     437,
+     406
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "contrary",
+    "item": "leftovers",
+    "moves": [
+     "synthesis",
+     "taunt",
+     "leafstorm",
+     "dragonpulse"
+    ],
+    "ids": [
+     235,
+     269,
+     437,
+     406
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|497|support#1",
+   "name": "ジャローダ",
+   "before": {
+    "ab": "contrary",
+    "item": "sitrusberry",
+    "moves": [
+     "reflect",
+     "lightscreen",
+     "taunt",
+     "leafstorm"
+    ],
+    "ids": [
+     115,
+     113,
+     269,
+     437
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "contrary",
+    "item": "sitrusberry",
+    "moves": [
+     "reflect",
+     "lightscreen",
+     "taunt",
+     "leafstorm"
+    ],
+    "ids": [
+     115,
+     113,
+     269,
+     437
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|497|double#1",
+   "name": "ジャローダ",
+   "before": {
+    "ab": "contrary",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "leafstorm",
+     "dragonpulse",
+     "energyball"
+    ],
+    "ids": [
+     182,
+     437,
+     406,
+     412
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "contrary",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "leafstorm",
+     "dragonpulse",
+     "irontail"
+    ],
+    "ids": [
+     182,
+     437,
+     406,
+     231
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -1.15（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|503",
+   "name": "ダイケンキ",
+   "before": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "hydropump",
+     "superpower",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     56,
+     276,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "hydropump",
+     "surf",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     56,
+     57,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → なみのり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.35（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|503",
+   "name": "ダイケンキ",
+   "before": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "hydropump",
+     "superpower",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     56,
+     276,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "hydropump",
+     "surf",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     56,
+     57,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → なみのり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.30（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|503|setup#1",
+   "name": "ダイケンキ",
+   "before": {
+    "ab": "shell-armor",
+    "item": "leftovers",
+    "moves": [
+     "swordsdance",
+     "hydropump",
+     "superpower",
+     "icebeam"
+    ],
+    "ids": [
+     14,
+     56,
+     276,
+     58
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "shell-armor",
+    "item": "leftovers",
+    "moves": [
+     "swordsdance",
+     "hydropump",
+     "superpower",
+     "icebeam"
+    ],
+    "ids": [
+     14,
+     56,
+     276,
+     58
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|503|bulky#1",
+   "name": "ダイケンキ",
+   "before": {
+    "ab": "shell-armor",
+    "item": "leftovers",
+    "moves": [
+     "taunt",
+     "flipturn",
+     "hydropump",
+     "superpower"
+    ],
+    "ids": [
+     269,
+     812,
+     56,
+     276
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "shell-armor",
+    "item": "leftovers",
+    "moves": [
+     "taunt",
+     "flipturn",
+     "hydropump",
+     "surf"
+    ],
+    "ids": [
+     269,
+     812,
+     56,
+     57
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → なみのり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|503|double#1",
+   "name": "ダイケンキ",
+   "before": {
+    "ab": "shell-armor",
+    "item": "sitrusberry",
+    "moves": [
+     "surf",
+     "protect",
+     "hydropump",
+     "icebeam"
+    ],
+    "ids": [
+     57,
+     182,
+     56,
+     58
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "shell-armor",
+    "item": "sitrusberry",
+    "moves": [
+     "surf",
+     "protect",
+     "hydropump",
+     "icebeam"
+    ],
+    "ids": [
+     57,
+     182,
+     56,
+     58
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → れいとうビーム）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.30（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|512",
+   "name": "ヤナッキー",
+   "before": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "superpower",
+     "gunkshot",
+     "protect"
+    ],
+    "ids": [
+     437,
+     276,
+     441,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "seedbomb",
+     "superpower",
+     "gunkshot",
+     "protect"
+    ],
+    "ids": [
+     402,
+     276,
+     441,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から しんりょく に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → タネばくだん）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.85（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|512",
+   "name": "ヤナッキー",
+   "before": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "superpower",
+     "gunkshot",
+     "protect"
+    ],
+    "ids": [
+     437,
+     276,
+     441,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "seedbomb",
+     "superpower",
+     "gunkshot",
+     "protect"
+    ],
+    "ids": [
+     402,
+     276,
+     441,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から しんりょく に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を物理技に入れかえる（リーフストーム → タネばくだん）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえる：計算の点 -1.03（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|512|attacker#1",
+   "name": "ヤナッキー",
+   "before": {
+    "ab": "overgrow",
+    "item": "lifeorb",
+    "moves": [
+     "leafstorm",
+     "superpower",
+     "gunkshot",
+     "crunch"
+    ],
+    "ids": [
+     437,
+     276,
+     441,
+     242
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": "lifeorb",
+    "moves": [
+     "seedbomb",
+     "superpower",
+     "gunkshot",
+     "crunch"
+    ],
+    "ids": [
+     402,
+     276,
+     441,
+     242
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から しんりょく に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → タネばくだん）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.21（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|512|double#1",
+   "name": "ヤナッキー",
+   "before": {
+    "ab": "overgrow",
+    "item": "focussash",
+    "moves": [
+     "fakeout",
+     "protect",
+     "leafstorm",
+     "superpower"
+    ],
+    "ids": [
+     252,
+     182,
+     437,
+     276
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": "focussash",
+    "moves": [
+     "fakeout",
+     "protect",
+     "seedbomb",
+     "superpower"
+    ],
+    "ids": [
+     252,
+     182,
+     402,
+     276
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から しんりょく に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を物理技に入れかえる（リーフストーム → タネばくだん）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえる：計算の点 -1.05（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|514",
+   "name": "バオッキー",
+   "before": {
+    "ab": "blaze",
+    "item": null,
+    "moves": [
+     "overheat",
+     "superpower",
+     "gunkshot",
+     "protect"
+    ],
+    "ids": [
+     315,
+     276,
+     441,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "blaze",
+    "item": null,
+    "moves": [
+     "flareblitz",
+     "superpower",
+     "gunkshot",
+     "protect"
+    ],
+    "ids": [
+     394,
+     276,
+     441,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から もうか に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート → フレアドライブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.28（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|514",
+   "name": "バオッキー",
+   "before": {
+    "ab": "blaze",
+    "item": null,
+    "moves": [
+     "overheat",
+     "superpower",
+     "gunkshot",
+     "protect"
+    ],
+    "ids": [
+     315,
+     276,
+     441,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "blaze",
+    "item": null,
+    "moves": [
+     "flareblitz",
+     "superpower",
+     "gunkshot",
+     "protect"
+    ],
+    "ids": [
+     394,
+     276,
+     441,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から もうか に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート → フレアドライブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.02（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|514|support#1",
+   "name": "バオッキー",
+   "before": {
+    "ab": "blaze",
+    "item": "focussash",
+    "moves": [
+     "taunt",
+     "willowisp",
+     "yawn",
+     "overheat"
+    ],
+    "ids": [
+     269,
+     261,
+     281,
+     315
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "blaze",
+    "item": "focussash",
+    "moves": [
+     "taunt",
+     "willowisp",
+     "yawn",
+     "overheat"
+    ],
+    "ids": [
+     269,
+     261,
+     281,
+     315
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から もうか に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "chooseSet|single|516",
+   "name": "ヒヤッキー",
+   "before": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "superpower",
+     "hydropump",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     276,
+     56,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "surf",
+     "hydropump",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     57,
+     56,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から げきりゅう に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → なみのり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.71（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|516",
+   "name": "ヒヤッキー",
+   "before": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "superpower",
+     "hydropump",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     276,
+     56,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "torrent",
+    "item": null,
+    "moves": [
+     "surf",
+     "hydropump",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     57,
+     56,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から げきりゅう に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → なみのり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.49（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|516|attacker#1",
+   "name": "ヒヤッキー",
+   "before": {
+    "ab": "torrent",
+    "item": "lifeorb",
+    "moves": [
+     "superpower",
+     "hydropump",
+     "icebeam",
+     "gunkshot"
+    ],
+    "ids": [
+     276,
+     56,
+     58,
+     441
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "torrent",
+    "item": "lifeorb",
+    "moves": [
+     "superpower",
+     "liquidation",
+     "waterfall",
+     "gunkshot"
+    ],
+    "ids": [
+     276,
+     710,
+     127,
+     441
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から げきりゅう に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（ハイドロポンプ・れいとうビーム → アクアブレイク・たきのぼり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.40（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|516|double#1",
+   "name": "ヒヤッキー",
+   "before": {
+    "ab": "torrent",
+    "item": "focussash",
+    "moves": [
+     "fakeout",
+     "liquidation",
+     "protect",
+     "superpower"
+    ],
+    "ids": [
+     252,
+     710,
+     182,
+     276
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "torrent",
+    "item": "focussash",
+    "moves": [
+     "fakeout",
+     "liquidation",
+     "protect",
+     "superpower"
+    ],
+    "ids": [
+     252,
+     710,
+     182,
+     276
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を くいしんぼう から げきりゅう に変えた（くいしんぼうはこの型の技・持ち物では働かない）",
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（なみのり → アクアブレイク）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.72（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|531",
+   "name": "タブンネ",
+   "before": {
+    "ab": "healer",
+    "item": null,
+    "moves": [
+     "doubleedge",
+     "fireblast",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     38,
+     126,
+     58,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "healer",
+    "item": null,
+    "moves": [
+     "hypervoice",
+     "fireblast",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     304,
+     126,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（すてみタックル → ハイパーボイス）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.57（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|531",
+   "name": "タブンネ",
+   "before": {
+    "ab": "healer",
+    "item": null,
+    "moves": [
+     "doubleedge",
+     "fireblast",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     38,
+     126,
+     58,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "healer",
+    "item": null,
+    "moves": [
+     "doubleedge",
+     "fireblast",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     38,
+     126,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.68（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|531|bulky#1",
+   "name": "タブンネ",
+   "before": {
+    "ab": "regenerator",
+    "item": "leftovers",
+    "moves": [
+     "lifedew",
+     "thunderwave",
+     "doubleedge",
+     "fireblast"
+    ],
+    "ids": [
+     791,
+     86,
+     38,
+     126
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "regenerator",
+    "item": "leftovers",
+    "moves": [
+     "lifedew",
+     "thunderwave",
+     "doubleedge",
+     "megakick"
+    ],
+    "ids": [
+     791,
+     86,
+     38,
+     25
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（だいもんじ → メガトンキック）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|531|double#1",
+   "name": "タブンネ",
+   "before": {
+    "ab": "regenerator",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "doubleedge",
+     "fireblast",
+     "icebeam"
+    ],
+    "ids": [
+     182,
+     38,
+     126,
+     58
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "regenerator",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "doubleedge",
+     "fireblast",
+     "icebeam"
+    ],
+    "ids": [
+     182,
+     38,
+     126,
+     58
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.68（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|587|support#1",
+   "name": "エモンガ",
+   "before": {
+    "ab": "static",
+    "item": "focussash",
+    "moves": [
+     "lightscreen",
+     "taunt",
+     "thunderwave",
+     "thunderbolt"
+    ],
+    "ids": [
+     113,
+     269,
+     86,
+     85
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "static",
+    "item": "focussash",
+    "moves": [
+     "lightscreen",
+     "taunt",
+     "thunderwave",
+     "thunderbolt"
+    ],
+    "ids": [
+     113,
+     269,
+     86,
+     85
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10180",
+   "name": "マッギョ（ガラル）",
+   "before": {
+    "ab": "mimicry",
+    "item": null,
+    "moves": [
+     "earthquake",
+     "steelbeam",
+     "crunch",
+     "protect"
+    ],
+    "ids": [
+     89,
+     796,
+     242,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "mimicry",
+    "item": null,
+    "moves": [
+     "earthquake",
+     "steelbeam",
+     "crunch",
+     "protect"
+    ],
+    "ids": [
+     89,
+     796,
+     242,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.07（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|638",
+   "name": "コバルオン",
+   "before": {
+    "ab": "justified",
+    "item": null,
+    "moves": [
+     "superpower",
+     "steelbeam",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     276,
+     796,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "justified",
+    "item": null,
+    "moves": [
+     "superpower",
+     "steelbeam",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     276,
+     796,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（物理と特殊の両方に振る：計算の点 -0.27（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|638",
+   "name": "コバルオン",
+   "before": {
+    "ab": "justified",
+    "item": null,
+    "moves": [
+     "superpower",
+     "steelbeam",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     276,
+     796,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "justified",
+    "item": null,
+    "moves": [
+     "superpower",
+     "steelbeam",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     276,
+     796,
+     224,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.25（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|638|bulky#1",
+   "name": "コバルオン",
+   "before": {
+    "ab": "justified",
+    "item": "leftovers",
+    "moves": [
+     "stealthrock",
+     "voltswitch",
+     "superpower",
+     "steelbeam"
+    ],
+    "ids": [
+     446,
+     521,
+     276,
+     796
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "justified",
+    "item": "leftovers",
+    "moves": [
+     "stealthrock",
+     "voltswitch",
+     "superpower",
+     "closecombat"
+    ],
+    "ids": [
+     446,
+     521,
+     276,
+     370
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（てっていこうせん → インファイト）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|638|double#1",
+   "name": "コバルオン",
+   "before": {
+    "ab": "justified",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "superpower",
+     "steelbeam",
+     "megahorn"
+    ],
+    "ids": [
+     182,
+     276,
+     796,
+     224
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "justified",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "superpower",
+     "steelbeam",
+     "megahorn"
+    ],
+    "ids": [
+     182,
+     276,
+     796,
+     224
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.25（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|640",
+   "name": "ビリジオン",
+   "before": {
+    "ab": "justified",
+    "item": null,
+    "moves": [
+     "superpower",
+     "closecombat",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     276,
+     370,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "justified",
+    "item": null,
+    "moves": [
+     "superpower",
+     "leafstorm",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     276,
+     437,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る：計算の点 -0.32（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|640",
+   "name": "ビリジオン",
+   "before": {
+    "ab": "justified",
+    "item": null,
+    "moves": [
+     "superpower",
+     "closecombat",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     276,
+     370,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "justified",
+    "item": null,
+    "moves": [
+     "superpower",
+     "leafstorm",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     276,
+     437,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る：計算の点 -0.80（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|640|bulky#1",
+   "name": "ビリジオン",
+   "before": {
+    "ab": "justified",
+    "item": "leftovers",
+    "moves": [
+     "synthesis",
+     "taunt",
+     "superpower",
+     "closecombat"
+    ],
+    "ids": [
+     235,
+     269,
+     276,
+     370
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "justified",
+    "item": "leftovers",
+    "moves": [
+     "synthesis",
+     "taunt",
+     "superpower",
+     "closecombat"
+    ],
+    "ids": [
+     235,
+     269,
+     276,
+     370
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → インファイト）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|640|double#1",
+   "name": "ビリジオン",
+   "before": {
+    "ab": "justified",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "superpower",
+     "closecombat",
+     "megahorn"
+    ],
+    "ids": [
+     182,
+     276,
+     370,
+     224
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "justified",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "superpower",
+     "leafstorm",
+     "megahorn"
+    ],
+    "ids": [
+     182,
+     276,
+     437,
+     224
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る：計算の点 -0.80（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|673",
+   "name": "ゴーゴート",
+   "before": {
+    "ab": "sap-sipper",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "superpower",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     348,
+     276,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "sap-sipper",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "superpower",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     348,
+     276,
+     224,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.33（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|673",
+   "name": "ゴーゴート",
+   "before": {
+    "ab": "sap-sipper",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "superpower",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     348,
+     276,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "sap-sipper",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "superpower",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     348,
+     276,
+     224,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.73（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|673|bulky#1",
+   "name": "ゴーゴート",
+   "before": {
+    "ab": "sap-sipper",
+    "item": "leftovers",
+    "moves": [
+     "milkdrink",
+     "protect",
+     "leafblade",
+     "superpower"
+    ],
+    "ids": [
+     208,
+     182,
+     348,
+     276
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "sap-sipper",
+    "item": "leftovers",
+    "moves": [
+     "milkdrink",
+     "protect",
+     "leafblade",
+     "superpower"
+    ],
+    "ids": [
+     208,
+     182,
+     348,
+     276
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|673|double#1",
+   "name": "ゴーゴート",
+   "before": {
+    "ab": "sap-sipper",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "leafblade",
+     "superpower",
+     "megahorn"
+    ],
+    "ids": [
+     182,
+     348,
+     276,
+     224
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "sap-sipper",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "leafblade",
+     "superpower",
+     "megahorn"
+    ],
+    "ids": [
+     182,
+     348,
+     276,
+     224
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.73（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|681",
+   "name": "ギルガルド",
+   "before": {
+    "ab": "stance-change",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "poltergeist",
+     "closecombat",
+     "protect"
+    ],
+    "ids": [
+     796,
+     809,
+     370,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "stance-change",
+    "item": null,
+    "moves": [
+     "ironhead",
+     "poltergeist",
+     "closecombat",
+     "protect"
+    ],
+    "ids": [
+     442,
+     809,
+     370,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（てっていこうせん → アイアンヘッド）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +0.67（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|681|setup#1",
+   "name": "ギルガルド",
+   "before": {
+    "ab": "stance-change",
+    "item": "leftovers",
+    "moves": [
+     "swordsdance",
+     "steelbeam",
+     "poltergeist",
+     "closecombat"
+    ],
+    "ids": [
+     14,
+     796,
+     809,
+     370
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "stance-change",
+    "item": "leftovers",
+    "moves": [
+     "swordsdance",
+     "ironhead",
+     "poltergeist",
+     "closecombat"
+    ],
+    "ids": [
+     14,
+     442,
+     809,
+     370
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえる（てっていこうせん → アイアンヘッド）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえる）"
+   ]
+  },
+  {
+   "key": "chooseSet|single|685",
+   "name": "ペロリーム",
+   "before": {
+    "ab": "sweet-veil",
+    "item": null,
+    "moves": [
+     "dazzlinggleam",
+     "flamethrower",
+     "energyball",
+     "protect"
+    ],
+    "ids": [
+     605,
+     53,
+     412,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "sweet-veil",
+    "item": null,
+    "moves": [
+     "dazzlinggleam",
+     "flamethrower",
+     "energyball",
+     "protect"
+    ],
+    "ids": [
+     605,
+     53,
+     412,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じゃれつく → マジカルシャイン）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.03（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|685",
+   "name": "ペロリーム",
+   "before": {
+    "ab": "sweet-veil",
+    "item": null,
+    "moves": [
+     "dazzlinggleam",
+     "flamethrower",
+     "energyball",
+     "protect"
+    ],
+    "ids": [
+     605,
+     53,
+     412,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "sweet-veil",
+    "item": null,
+    "moves": [
+     "dazzlinggleam",
+     "flamethrower",
+     "energyball",
+     "protect"
+    ],
+    "ids": [
+     605,
+     53,
+     412,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じゃれつく → マジカルシャイン）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.60（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|685|double#1",
+   "name": "ペロリーム",
+   "before": {
+    "ab": "unburden",
+    "item": "sitrusberry",
+    "moves": [
+     "dazzlinggleam",
+     "protect",
+     "surf",
+     "flamethrower"
+    ],
+    "ids": [
+     605,
+     182,
+     57,
+     53
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "unburden",
+    "item": "sitrusberry",
+    "moves": [
+     "dazzlinggleam",
+     "protect",
+     "surf",
+     "flamethrower"
+    ],
+    "ids": [
+     605,
+     182,
+     57,
+     53
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じゃれつく → なみのり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.55（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|706",
+   "name": "ヌメルゴン",
+   "before": {
+    "ab": "sap-sipper",
+    "item": null,
+    "moves": [
+     "dracometeor",
+     "superpower",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     434,
+     276,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "sap-sipper",
+    "item": null,
+    "moves": [
+     "dracometeor",
+     "dragonpulse",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     434,
+     406,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → りゅうのはどう）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.35（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|706",
+   "name": "ヌメルゴン",
+   "before": {
+    "ab": "sap-sipper",
+    "item": null,
+    "moves": [
+     "dracometeor",
+     "superpower",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     434,
+     276,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "sap-sipper",
+    "item": null,
+    "moves": [
+     "dracometeor",
+     "dragonpulse",
+     "icebeam",
+     "protect"
+    ],
+    "ids": [
+     434,
+     406,
+     58,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → りゅうのはどう）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.08（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10242|bulky#1",
+   "name": "ヌメルゴン（ヒスイ）",
+   "before": {
+    "ab": "shell-armor",
+    "item": "leftovers",
+    "moves": [
+     "lifedew",
+     "knockoff",
+     "steelbeam",
+     "dracometeor"
+    ],
+    "ids": [
+     791,
+     282,
+     796,
+     434
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "shell-armor",
+    "item": "leftovers",
+    "moves": [
+     "lifedew",
+     "dragonpulse",
+     "steelbeam",
+     "dracometeor"
+    ],
+    "ids": [
+     791,
+     406,
+     796,
+     434
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（はたきおとす → りゅうのはどう）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "chooseSet|double|707",
+   "name": "クレッフィ",
+   "before": {
+    "ab": "magician",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "playrough",
+     "futuresight",
+     "protect"
+    ],
+    "ids": [
+     796,
+     583,
+     248,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "magician",
+    "item": null,
+    "moves": [
+     "steelbeam",
+     "flashcannon",
+     "futuresight",
+     "protect"
+    ],
+    "ids": [
+     796,
+     430,
+     248,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "特性を いたずらごころ から マジシャン に変えた（いたずらごころはこの型の技・持ち物では働かない）",
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じゃれつく → ラスターカノン）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.11（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|707|double#1",
+   "name": "クレッフィ",
+   "before": {
+    "ab": "prankster",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "steelbeam",
+     "playrough",
+     "futuresight"
+    ],
+    "ids": [
+     182,
+     796,
+     583,
+     248
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "prankster",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "steelbeam",
+     "flashcannon",
+     "futuresight"
+    ],
+    "ids": [
+     182,
+     796,
+     430,
+     248
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じゃれつく → ラスターカノン）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.11（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|724",
+   "name": "ジュナイパー",
+   "before": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "poltergeist",
+     "bravebird",
+     "protect"
+    ],
+    "ids": [
+     437,
+     809,
+     413,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "poltergeist",
+     "bravebird",
+     "protect"
+    ],
+    "ids": [
+     348,
+     809,
+     413,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +0.15（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|724",
+   "name": "ジュナイパー",
+   "before": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "poltergeist",
+     "bravebird",
+     "protect"
+    ],
+    "ids": [
+     437,
+     809,
+     413,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": null,
+    "moves": [
+     "leafblade",
+     "poltergeist",
+     "bravebird",
+     "protect"
+    ],
+    "ids": [
+     348,
+     809,
+     413,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.41（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|724|bulky#1",
+   "name": "ジュナイパー",
+   "before": {
+    "ab": "overgrow",
+    "item": "leftovers",
+    "moves": [
+     "roost",
+     "uturn",
+     "leafstorm",
+     "poltergeist"
+    ],
+    "ids": [
+     355,
+     369,
+     437,
+     809
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": "leftovers",
+    "moves": [
+     "roost",
+     "uturn",
+     "leafblade",
+     "poltergeist"
+    ],
+    "ids": [
+     355,
+     369,
+     348,
+     809
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|724|setup#1",
+   "name": "ジュナイパー",
+   "before": {
+    "ab": "overgrow",
+    "item": "leftovers",
+    "moves": [
+     "swordsdance",
+     "leafstorm",
+     "poltergeist",
+     "bravebird"
+    ],
+    "ids": [
+     14,
+     437,
+     809,
+     413
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": "leftovers",
+    "moves": [
+     "swordsdance",
+     "leafblade",
+     "poltergeist",
+     "bravebird"
+    ],
+    "ids": [
+     14,
+     348,
+     809,
+     413
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえる（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえる）"
+   ]
+  },
+  {
+   "key": "monGuide|double|724|double#1",
+   "name": "ジュナイパー",
+   "before": {
+    "ab": "overgrow",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "leafstorm",
+     "poltergeist",
+     "bravebird"
+    ],
+    "ids": [
+     182,
+     437,
+     809,
+     413
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "overgrow",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "leafblade",
+     "poltergeist",
+     "bravebird"
+    ],
+    "ids": [
+     182,
+     348,
+     809,
+     413
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（リーフストーム → リーフブレード）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.41（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|842",
+   "name": "タルップル",
+   "before": {
+    "ab": "ripen",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "dracometeor",
+     "superpower",
+     "protect"
+    ],
+    "ids": [
+     437,
+     434,
+     276,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "ripen",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "dracometeor",
+     "energyball",
+     "protect"
+    ],
+    "ids": [
+     437,
+     434,
+     412,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → エナジーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.59（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|842",
+   "name": "タルップル",
+   "before": {
+    "ab": "ripen",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "dracometeor",
+     "superpower",
+     "protect"
+    ],
+    "ids": [
+     437,
+     434,
+     276,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "ripen",
+    "item": null,
+    "moves": [
+     "leafstorm",
+     "dracometeor",
+     "energyball",
+     "protect"
+    ],
+    "ids": [
+     437,
+     434,
+     412,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → エナジーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.88（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|894",
+   "name": "レジエレキ",
+   "before": {
+    "ab": "transistor",
+    "item": null,
+    "moves": [
+     "supercellslam",
+     "thrash",
+     "ancientpower",
+     "protect"
+    ],
+    "ids": [
+     916,
+     37,
+     246,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "transistor",
+    "item": null,
+    "moves": [
+     "supercellslam",
+     "thrash",
+     "wildcharge",
+     "protect"
+    ],
+    "ids": [
+     916,
+     37,
+     528,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（げんしのちから → ワイルドボルト）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.46（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|894",
+   "name": "レジエレキ",
+   "before": {
+    "ab": "transistor",
+    "item": null,
+    "moves": [
+     "supercellslam",
+     "thrash",
+     "ancientpower",
+     "protect"
+    ],
+    "ids": [
+     916,
+     37,
+     246,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "transistor",
+    "item": null,
+    "moves": [
+     "supercellslam",
+     "thrash",
+     "wildcharge",
+     "protect"
+    ],
+    "ids": [
+     916,
+     37,
+     528,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（げんしのちから → ワイルドボルト）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.76（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|894|double#1",
+   "name": "レジエレキ",
+   "before": {
+    "ab": "transistor",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "supercellslam",
+     "ancientpower",
+     "assurance"
+    ],
+    "ids": [
+     182,
+     916,
+     246,
+     372
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "transistor",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "supercellslam",
+     "wildcharge",
+     "assurance"
+    ],
+    "ids": [
+     182,
+     916,
+     528,
+     372
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（げんしのちから → ワイルドボルト）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.83（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|895",
+   "name": "レジドラゴ",
+   "before": {
+    "ab": "dragons-maw",
+    "item": null,
+    "moves": [
+     "dragonenergy",
+     "dragonpulse",
+     "earthpower",
+     "protect"
+    ],
+    "ids": [
+     820,
+     406,
+     414,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "dragons-maw",
+    "item": null,
+    "moves": [
+     "dragonenergy",
+     "dragonpulse",
+     "earthpower",
+     "protect"
+    ],
+    "ids": [
+     820,
+     406,
+     414,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（アームハンマー → りゅうのはどう）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.77（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|895",
+   "name": "レジドラゴ",
+   "before": {
+    "ab": "dragons-maw",
+    "item": null,
+    "moves": [
+     "dragonenergy",
+     "dragonpulse",
+     "earthpower",
+     "protect"
+    ],
+    "ids": [
+     820,
+     406,
+     414,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "dragons-maw",
+    "item": null,
+    "moves": [
+     "dragonenergy",
+     "dragonpulse",
+     "earthpower",
+     "protect"
+    ],
+    "ids": [
+     820,
+     406,
+     414,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（アームハンマー → りゅうのはどう）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.49（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|895|support#1",
+   "name": "レジドラゴ",
+   "before": {
+    "ab": "dragons-maw",
+    "item": "sitrusberry",
+    "moves": [
+     "reflect",
+     "lightscreen",
+     "dragonclaw",
+     "hammerarm"
+    ],
+    "ids": [
+     115,
+     113,
+     337,
+     359
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "dragons-maw",
+    "item": "sitrusberry",
+    "moves": [
+     "reflect",
+     "lightscreen",
+     "dragonclaw",
+     "hammerarm"
+    ],
+    "ids": [
+     115,
+     113,
+     337,
+     359
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（ドラゴンエナジー → ドラゴンクロー）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|895|double#1",
+   "name": "レジドラゴ",
+   "before": {
+    "ab": "dragons-maw",
+    "item": "sitrusberry",
+    "moves": [
+     "dragonenergy",
+     "protect",
+     "dragonpulse",
+     "earthpower"
+    ],
+    "ids": [
+     820,
+     182,
+     406,
+     414
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "dragons-maw",
+    "item": "sitrusberry",
+    "moves": [
+     "dragonenergy",
+     "protect",
+     "dragonpulse",
+     "earthpower"
+    ],
+    "ids": [
+     820,
+     182,
+     406,
+     414
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（アームハンマー → りゅうのはどう）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.49（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|899",
+   "name": "アヤシシ",
+   "before": {
+    "ab": "intimidate",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "thrash",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     248,
+     37,
+     224,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "intimidate",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "thrash",
+     "megahorn",
+     "protect"
+    ],
+    "ids": [
+     248,
+     37,
+     224,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（物理と特殊の両方に振る：計算の点 -0.36（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|899|setup#1",
+   "name": "アヤシシ",
+   "before": {
+    "ab": "intimidate",
+    "item": "leftovers",
+    "moves": [
+     "curse",
+     "futuresight",
+     "thrash",
+     "megahorn"
+    ],
+    "ids": [
+     174,
+     248,
+     37,
+     224
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "intimidate",
+    "item": "leftovers",
+    "moves": [
+     "curse",
+     "doubleedge",
+     "thrash",
+     "megahorn"
+    ],
+    "ids": [
+     174,
+     38,
+     37,
+     224
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（みらいよち → すてみタックル）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|899|double#1",
+   "name": "アヤシシ",
+   "before": {
+    "ab": "intimidate",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "futuresight",
+     "thrash",
+     "megahorn"
+    ],
+    "ids": [
+     182,
+     248,
+     37,
+     224
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "intimidate",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "futuresight",
+     "thrash",
+     "megahorn"
+    ],
+    "ids": [
+     182,
+     248,
+     37,
+     224
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（物理と特殊の両方に振る：計算の点 -0.36（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10248",
+   "name": "イダイトウ（メス）",
+   "before": {
+    "ab": "swift-swim",
+    "item": null,
+    "moves": [
+     "wavecrash",
+     "shadowball",
+     "headsmash",
+     "protect"
+    ],
+    "ids": [
+     834,
+     247,
+     457,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "swift-swim",
+    "item": null,
+    "moves": [
+     "wavecrash",
+     "liquidation",
+     "headsmash",
+     "protect"
+    ],
+    "ids": [
+     834,
+     710,
+     457,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（シャドーボール → アクアブレイク）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.64（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10248",
+   "name": "イダイトウ（メス）",
+   "before": {
+    "ab": "swift-swim",
+    "item": null,
+    "moves": [
+     "wavecrash",
+     "shadowball",
+     "headsmash",
+     "protect"
+    ],
+    "ids": [
+     834,
+     247,
+     457,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "swift-swim",
+    "item": null,
+    "moves": [
+     "wavecrash",
+     "liquidation",
+     "headsmash",
+     "protect"
+    ],
+    "ids": [
+     834,
+     710,
+     457,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（シャドーボール → アクアブレイク）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 -0.31（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|10248|double#1",
+   "name": "イダイトウ（メス）",
+   "before": {
+    "ab": "adaptability",
+    "item": "sitrusberry",
+    "moves": [
+     "surf",
+     "protect",
+     "wavecrash",
+     "shadowball"
+    ],
+    "ids": [
+     57,
+     182,
+     834,
+     247
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "adaptability",
+    "item": "sitrusberry",
+    "moves": [
+     "surf",
+     "protect",
+     "hydropump",
+     "shadowball"
+    ],
+    "ids": [
+     57,
+     182,
+     56,
+     247
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ウェーブタックル → ハイドロポンプ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.12（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|952",
+   "name": "スコヴィラン",
+   "before": {
+    "ab": "chlorophyll",
+    "item": null,
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     126,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": null,
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     126,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じだんだ → だいもんじ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.10（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|952",
+   "name": "スコヴィラン",
+   "before": {
+    "ab": "chlorophyll",
+    "item": null,
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     126,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": null,
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "stompingtantrum",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     707,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.33（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|952|setup#1",
+   "name": "スコヴィラン",
+   "before": {
+    "ab": "moody",
+    "item": "lifeorb",
+    "moves": [
+     "growth",
+     "overheat",
+     "leafstorm",
+     "stompingtantrum"
+    ],
+    "ids": [
+     74,
+     315,
+     437,
+     707
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "moody",
+    "item": "lifeorb",
+    "moves": [
+     "growth",
+     "overheat",
+     "leafstorm",
+     "stompingtantrum"
+    ],
+    "ids": [
+     74,
+     315,
+     437,
+     707
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|952|attacker#1",
+   "name": "スコヴィラン",
+   "before": {
+    "ab": "chlorophyll",
+    "item": "choicescarf",
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "stompingtantrum",
+     "crunch"
+    ],
+    "ids": [
+     315,
+     437,
+     707,
+     242
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": "choicescarf",
+    "moves": [
+     "flareblitz",
+     "seedbomb",
+     "stompingtantrum",
+     "crunch"
+    ],
+    "ids": [
+     394,
+     402,
+     707,
+     242
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート・リーフストーム → フレアドライブ・タネばくだん）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +0.13（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|952|dsup#1",
+   "name": "スコヴィラン",
+   "before": {
+    "ab": "chlorophyll",
+    "item": "sitrusberry",
+    "moves": [
+     "ragepowder",
+     "protect",
+     "helpinghand",
+     "overheat"
+    ],
+    "ids": [
+     476,
+     182,
+     270,
+     315
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "chlorophyll",
+    "item": "sitrusberry",
+    "moves": [
+     "ragepowder",
+     "protect",
+     "helpinghand",
+     "overheat"
+    ],
+    "ids": [
+     476,
+     182,
+     270,
+     315
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10034",
+   "name": "メガリザードンX",
+   "before": {
+    "ab": "tough-claws",
+    "item": "charizarditex",
+    "moves": [
+     "flareblitz",
+     "outrage",
+     "earthquake",
+     "protect"
+    ],
+    "ids": [
+     394,
+     200,
+     89,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "tough-claws",
+    "item": "charizarditex",
+    "moves": [
+     "flareblitz",
+     "outrage",
+     "earthquake",
+     "protect"
+    ],
+    "ids": [
+     394,
+     200,
+     89,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート → フレアドライブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +1.08（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10034",
+   "name": "メガリザードンX",
+   "before": {
+    "ab": "tough-claws",
+    "item": "charizarditex",
+    "moves": [
+     "flareblitz",
+     "outrage",
+     "earthquake",
+     "protect"
+    ],
+    "ids": [
+     394,
+     200,
+     89,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "tough-claws",
+    "item": "charizarditex",
+    "moves": [
+     "flareblitz",
+     "outrage",
+     "earthquake",
+     "protect"
+    ],
+    "ids": [
+     394,
+     200,
+     89,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート → フレアドライブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +1.09（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10034|attacker#1",
+   "name": "メガリザードンX",
+   "before": {
+    "ab": "tough-claws",
+    "item": "charizarditex",
+    "moves": [
+     "flareblitz",
+     "outrage",
+     "earthquake",
+     "doubleedge"
+    ],
+    "ids": [
+     394,
+     200,
+     89,
+     38
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "tough-claws",
+    "item": "charizarditex",
+    "moves": [
+     "flareblitz",
+     "outrage",
+     "earthquake",
+     "doubleedge"
+    ],
+    "ids": [
+     394,
+     200,
+     89,
+     38
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート・きあいだま → フレアドライブ・すてみタックル）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +1.08（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|10034|double#1",
+   "name": "メガリザードンX",
+   "before": {
+    "ab": "tough-claws",
+    "item": "charizarditex",
+    "moves": [
+     "protect",
+     "flareblitz",
+     "outrage",
+     "earthquake"
+    ],
+    "ids": [
+     182,
+     394,
+     200,
+     89
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "tough-claws",
+    "item": "charizarditex",
+    "moves": [
+     "protect",
+     "flareblitz",
+     "outrage",
+     "earthquake"
+    ],
+    "ids": [
+     182,
+     394,
+     200,
+     89
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート → フレアドライブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +1.09（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10059|setup#1",
+   "name": "メガルカリオ",
+   "before": {
+    "ab": "adaptability",
+    "item": "lucarionite",
+    "moves": [
+     "swordsdance",
+     "closecombat",
+     "steelbeam",
+     "earthquake"
+    ],
+    "ids": [
+     14,
+     370,
+     796,
+     89
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "adaptability",
+    "item": "lucarionite",
+    "moves": [
+     "swordsdance",
+     "closecombat",
+     "highjumpkick",
+     "earthquake"
+    ],
+    "ids": [
+     14,
+     370,
+     136,
+     89
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を物理技に入れかえる（てっていこうせん → とびひざげり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえる）"
+   ]
+  },
+  {
+   "key": "monGuide|single|10060|setup#1",
+   "name": "メガユキノオー",
+   "before": {
+    "ab": "snow-warning",
+    "item": "abomasite",
+    "moves": [
+     "growth",
+     "leafstorm",
+     "icebeam",
+     "earthpower"
+    ],
+    "ids": [
+     74,
+     437,
+     58,
+     414
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "snow-warning",
+    "item": "abomasite",
+    "moves": [
+     "growth",
+     "leafstorm",
+     "icebeam",
+     "earthpower"
+    ],
+    "ids": [
+     74,
+     437,
+     58,
+     414
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "つるぎのまいをせいちょうに入れかえた（つるぎのまいで上がる能力を使う技がない）",
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10066",
+   "name": "メガヤミラミ",
+   "before": {
+    "ab": "magic-bounce",
+    "item": "sablenite",
+    "moves": [
+     "poltergeist",
+     "energyball",
+     "darkpulse",
+     "protect"
+    ],
+    "ids": [
+     809,
+     412,
+     399,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "magic-bounce",
+    "item": "sablenite",
+    "moves": [
+     "shadowball",
+     "energyball",
+     "darkpulse",
+     "protect"
+    ],
+    "ids": [
+     247,
+     412,
+     399,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ポルターガイスト → シャドーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.23（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10066",
+   "name": "メガヤミラミ",
+   "before": {
+    "ab": "magic-bounce",
+    "item": "sablenite",
+    "moves": [
+     "poltergeist",
+     "energyball",
+     "darkpulse",
+     "protect"
+    ],
+    "ids": [
+     809,
+     412,
+     399,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "magic-bounce",
+    "item": "sablenite",
+    "moves": [
+     "shadowball",
+     "energyball",
+     "darkpulse",
+     "protect"
+    ],
+    "ids": [
+     247,
+     412,
+     399,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ポルターガイスト → シャドーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.60（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10067",
+   "name": "メガチルタリス",
+   "before": {
+    "ab": "pixilate",
+    "item": "altarianite",
+    "moves": [
+     "outrage",
+     "moonblast",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     200,
+     585,
+     126,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "pixilate",
+    "item": "altarianite",
+    "moves": [
+     "dragonpulse",
+     "moonblast",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     406,
+     585,
+     126,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（げきりん → りゅうのはどう）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.73（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10067|bulky#1",
+   "name": "メガチルタリス",
+   "before": {
+    "ab": "pixilate",
+    "item": "altarianite",
+    "moves": [
+     "roost",
+     "willowisp",
+     "outrage",
+     "moonblast"
+    ],
+    "ids": [
+     355,
+     261,
+     200,
+     585
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 4
+   },
+   "after": {
+    "ab": "pixilate",
+    "item": "altarianite",
+    "moves": [
+     "roost",
+     "willowisp",
+     "outrage",
+     "playrough"
+    ],
+    "ids": [
+     355,
+     261,
+     200,
+     583
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（ムーンフォース → じゃれつく）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|10067|setup#1",
+   "name": "メガチルタリス",
+   "before": {
+    "ab": "pixilate",
+    "item": "altarianite",
+    "moves": [
+     "dragondance",
+     "outrage",
+     "moonblast",
+     "fireblast"
+    ],
+    "ids": [
+     349,
+     200,
+     585,
+     126
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "after": {
+    "ab": "pixilate",
+    "item": "altarianite",
+    "moves": [
+     "dragondance",
+     "outrage",
+     "moonblast",
+     "fireblast"
+    ],
+    "ids": [
+     349,
+     200,
+     585,
+     126
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 4
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|10074|double#1",
+   "name": "メガオニゴーリ",
+   "before": {
+    "ab": "refrigerate",
+    "item": "glalitite",
+    "moves": [
+     "blizzard",
+     "protect",
+     "icebeam",
+     "earthquake"
+    ],
+    "ids": [
+     59,
+     182,
+     58,
+     89
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "refrigerate",
+    "item": "glalitite",
+    "moves": [
+     "blizzard",
+     "protect",
+     "icebeam",
+     "freezedry"
+    ],
+    "ids": [
+     59,
+     182,
+     58,
+     573
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じしん → フリーズドライ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.17（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10279",
+   "name": "メガウツボット",
+   "before": {
+    "ab": "innards-out",
+    "item": "victreebelite",
+    "moves": [
+     "leafstorm",
+     "sludgebomb",
+     "leechlife",
+     "protect"
+    ],
+    "ids": [
+     437,
+     188,
+     141,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "innards-out",
+    "item": "victreebelite",
+    "moves": [
+     "leafstorm",
+     "sludgebomb",
+     "sludgewave",
+     "protect"
+    ],
+    "ids": [
+     437,
+     188,
+     482,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（きゅうけつ → ヘドロウェーブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.33（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10279",
+   "name": "メガウツボット",
+   "before": {
+    "ab": "innards-out",
+    "item": "victreebelite",
+    "moves": [
+     "leafstorm",
+     "sludgebomb",
+     "leechlife",
+     "protect"
+    ],
+    "ids": [
+     437,
+     188,
+     141,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "innards-out",
+    "item": "victreebelite",
+    "moves": [
+     "leafstorm",
+     "sludgebomb",
+     "sludgewave",
+     "protect"
+    ],
+    "ids": [
+     437,
+     188,
+     482,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（きゅうけつ → ヘドロウェーブ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 -0.29（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10281",
+   "name": "メガカイリュー",
+   "before": {
+    "ab": "multiscale",
+    "item": "dragoninite",
+    "moves": [
+     "dracometeor",
+     "hurricane",
+     "superpower",
+     "protect"
+    ],
+    "ids": [
+     434,
+     542,
+     276,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "multiscale",
+    "item": "dragoninite",
+    "moves": [
+     "dracometeor",
+     "hurricane",
+     "dragonpulse",
+     "protect"
+    ],
+    "ids": [
+     434,
+     542,
+     406,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（ばかぢから → りゅうのはどう）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.97（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10281",
+   "name": "メガカイリュー",
+   "before": {
+    "ab": "multiscale",
+    "item": "dragoninite",
+    "moves": [
+     "dracometeor",
+     "hurricane",
+     "superpower",
+     "protect"
+    ],
+    "ids": [
+     434,
+     542,
+     276,
+     0
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "multiscale",
+    "item": "dragoninite",
+    "moves": [
+     "dracometeor",
+     "hurricane",
+     "superpower",
+     "protect"
+    ],
+    "ids": [
+     434,
+     542,
+     276,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 +0.98（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10282|bulky#1",
+   "name": "メガメガニウム",
+   "before": {
+    "ab": "mega-sol",
+    "item": "meganiumite",
+    "moves": [
+     "synthesis",
+     "energyball",
+     "petaldance",
+     "dazzlinggleam"
+    ],
+    "ids": [
+     235,
+     412,
+     80,
+     605
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "mega-sol",
+    "item": "meganiumite",
+    "moves": [
+     "synthesis",
+     "energyball",
+     "petaldance",
+     "dazzlinggleam"
+    ],
+    "ids": [
+     235,
+     412,
+     80,
+     605
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（はたきおとす → エナジーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|10294|attacker#1",
+   "name": "メガゲッコウガ",
+   "before": {
+    "ab": "protean",
+    "item": "greninjite",
+    "moves": [
+     "hydropump",
+     "darkpulse",
+     "icebeam",
+     "brickbreak"
+    ],
+    "ids": [
+     56,
+     399,
+     58,
+     280
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "protean",
+    "item": "greninjite",
+    "moves": [
+     "hydropump",
+     "darkpulse",
+     "icebeam",
+     "surf"
+    ],
+    "ids": [
+     56,
+     399,
+     58,
+     57
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（かわらわり → なみのり）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.02（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10297",
+   "name": "メガカラマネロ",
+   "before": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "futuresight",
+     "superpower",
+     "throatchop",
+     "protect"
+    ],
+    "ids": [
+     248,
+     276,
+     675,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "futuresight",
+     "superpower",
+     "throatchop",
+     "protect"
+    ],
+    "ids": [
+     248,
+     276,
+     675,
+     0
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.10（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10297",
+   "name": "メガカラマネロ",
+   "before": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "futuresight",
+     "superpower",
+     "throatchop",
+     "protect"
+    ],
+    "ids": [
+     248,
+     276,
+     675,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "futuresight",
+     "superpower",
+     "throatchop",
+     "protect"
+    ],
+    "ids": [
+     248,
+     276,
+     675,
+     0
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る：計算の点 -0.03（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10297|setup#1",
+   "name": "メガカラマネロ",
+   "before": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "nastyplot",
+     "futuresight",
+     "superpower",
+     "throatchop"
+    ],
+    "ids": [
+     417,
+     248,
+     276,
+     675
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "nastyplot",
+     "futuresight",
+     "superpower",
+     "throatchop"
+    ],
+    "ids": [
+     417,
+     248,
+     276,
+     675
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|10297|support#1",
+   "name": "メガカラマネロ",
+   "before": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "reflect",
+     "lightscreen",
+     "taunt",
+     "futuresight"
+    ],
+    "ids": [
+     115,
+     113,
+     269,
+     248
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "reflect",
+     "lightscreen",
+     "taunt",
+     "futuresight"
+    ],
+    "ids": [
+     115,
+     113,
+     269,
+     248
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|double|10297|double#1",
+   "name": "メガカラマネロ",
+   "before": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "protect",
+     "futuresight",
+     "superpower",
+     "throatchop"
+    ],
+    "ids": [
+     182,
+     248,
+     276,
+     675
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "contrary",
+    "item": "malamarite",
+    "moves": [
+     "protect",
+     "futuresight",
+     "superpower",
+     "throatchop"
+    ],
+    "ids": [
+     182,
+     248,
+     276,
+     675
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る：計算の点 -0.03（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10320",
+   "name": "メガスコヴィラン",
+   "before": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "stompingtantrum",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     707,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     126,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じだんだ → だいもんじ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.34（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10320|setup#1",
+   "name": "メガスコヴィラン",
+   "before": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "growth",
+     "overheat",
+     "leafstorm",
+     "stompingtantrum"
+    ],
+    "ids": [
+     74,
+     315,
+     437,
+     707
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "growth",
+     "overheat",
+     "leafstorm",
+     "stompingtantrum"
+    ],
+    "ids": [
+     74,
+     315,
+     437,
+     707
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "monGuide|single|10320|attacker#1",
+   "name": "メガスコヴィラン",
+   "before": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "flareblitz",
+     "seedbomb",
+     "stompingtantrum",
+     "crunch"
+    ],
+    "ids": [
+     394,
+     402,
+     707,
+     242
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "flareblitz",
+     "seedbomb",
+     "stompingtantrum",
+     "crunch"
+    ],
+    "ids": [
+     394,
+     402,
+     707,
+     242
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート・リーフストーム → フレアドライブ・タネばくだん）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +0.47（24匹））"
+   ]
+  },
+  {
+   "key": "mvpSet|single|730|-",
+   "name": "アシレーヌ",
+   "before": {
+    "ab": "torrent",
+    "item": "sitrusberry",
+    "moves": [
+     "moonblast",
+     "aquajet",
+     "sparklingaria",
+     "encore"
+    ],
+    "ids": [
+     585,
+     453,
+     664,
+     227
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "torrent",
+    "item": "sitrusberry",
+    "moves": [
+     "moonblast",
+     "aquajet",
+     "sparklingaria",
+     "encore"
+    ],
+    "ids": [
+     585,
+     453,
+     664,
+     227
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "使用率の組み合わせを筋が通るよう直した：性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "mvpSet|single|952|scovillainite",
+   "name": "メガスコヴィラン",
+   "before": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "flamethrower",
+     "leechseed",
+     "protect",
+     "superfang"
+    ],
+    "ids": [
+     53,
+     73,
+     182,
+     162
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "after": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "flamethrower",
+     "leechseed",
+     "protect",
+     "superfang"
+    ],
+    "ids": [
+     53,
+     73,
+     182,
+     162
+    ],
+    "sp": [
+     2,
+     32,
+     0,
+     0,
+     0,
+     32
+    ],
+    "up": 1,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "使用率の組み合わせを筋が通るよう直した：性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "mvpSet|single|334|altarianite",
+   "name": "メガチルタリス",
+   "before": {
+    "ab": "pixilate",
+    "item": "altarianite",
+    "moves": [
+     "roost",
+     "cottonguard",
+     "hypervoice",
+     "flamethrower"
+    ],
+    "ids": [
+     355,
+     538,
+     304,
+     53
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "pixilate",
+    "item": "altarianite",
+    "moves": [
+     "roost",
+     "cottonguard",
+     "hypervoice",
+     "flamethrower"
+    ],
+    "ids": [
+     355,
+     538,
+     304,
+     53
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "使用率の組み合わせを筋が通るよう直した：性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  },
+  {
+   "key": "mvpSet|double|700|-",
+   "name": "ニンフィア",
+   "before": {
+    "ab": "pixilate",
+    "item": "fairyfeather",
+    "moves": [
+     "hypervoice",
+     "detect",
+     "hyperbeam",
+     "quickattack"
+    ],
+    "ids": [
+     304,
+     197,
+     63,
+     98
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "pixilate",
+    "item": "fairyfeather",
+    "moves": [
+     "hypervoice",
+     "detect",
+     "hyperbeam",
+     "quickattack"
+    ],
+    "ids": [
+     304,
+     197,
+     63,
+     98
+    ],
+    "sp": [
+     2,
+     0,
+     0,
+     32,
+     0,
+     32
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [],
+   "afterIssues": [],
+   "fixes": [
+    "使用率の組み合わせを筋が通るよう直した：性格・能力ポイントを使う技に合わせた（主な能力と素早さに振る）"
+   ]
+  }
+ ],
+ "bench": {
+  "opponents": {
+   "single": {
+    "kind": "usage",
+    "reg": "M-C",
+    "n": 24
+   },
+   "double": {
+    "kind": "usage",
+    "reg": "M-C",
+    "n": 24
+   }
+  },
+  "classifyMs": 5158,
+  "comparedChanged": 147,
+  "changedNotComparable": 0,
+  "totals": {
+   "ko1": {
+    "up": 24,
+    "down": 10,
+    "sum": 37
+   },
+   "ko2": {
+    "up": 36,
+    "down": 27,
+    "sum": 20
+   },
+   "sv1": {
+    "up": 96,
+    "down": 21,
+    "sum": 195
+   },
+   "sv2": {
+    "up": 79,
+    "down": 21,
+    "sum": 162
+   },
+   "fast": {
+    "up": 23,
+    "down": 50,
+    "sum": -172
+   }
+  },
+  "worse": [
+   {
+    "key": "chooseSet|single|9",
+    "name": "カメックス",
+    "d": {
+     "ko1": 0,
+     "ko2": -2,
+     "sv1": 1,
+     "sv2": 1,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|71",
+    "name": "ウツボット",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 1,
+     "fast": -5
+    }
+   },
+   {
+    "key": "chooseSet|double|71",
+    "name": "ウツボット",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 0,
+     "fast": -6
+    }
+   },
+   {
+    "key": "monGuide|single|71|setup#1",
+    "name": "ウツボット",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -4,
+     "sv2": -1,
+     "fast": 5
+    }
+   },
+   {
+    "key": "monGuide|single|71|support#1",
+    "name": "ウツボット",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": 1,
+     "fast": -5
+    }
+   },
+   {
+    "key": "monGuide|double|71|double#1",
+    "name": "ウツボット",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 0,
+     "fast": -6
+    }
+   },
+   {
+    "key": "monGuide|single|10165|bulky#1",
+    "name": "ヤドラン（ガラル）",
+    "d": {
+     "ko1": -2,
+     "ko2": -11,
+     "sv1": 8,
+     "sv2": 2,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|154",
+    "name": "メガニウム",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 2,
+     "sv2": 4,
+     "fast": -3
+    }
+   },
+   {
+    "key": "chooseSet|double|154",
+    "name": "メガニウム",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 4,
+     "fast": -9
+    }
+   },
+   {
+    "key": "monGuide|single|154|bulky#1",
+    "name": "メガニウム",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 2,
+     "sv2": 4,
+     "fast": -3
+    }
+   },
+   {
+    "key": "monGuide|double|197|double#1",
+    "name": "ブラッキー",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": 4,
+     "fast": -5
+    }
+   },
+   {
+    "key": "chooseSet|single|317",
+    "name": "マルノーム",
+    "d": {
+     "ko1": 0,
+     "ko2": -2,
+     "sv1": 3,
+     "sv2": 2,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|323|setup#1",
+    "name": "バクーダ",
+    "d": {
+     "ko1": -2,
+     "ko2": -1,
+     "sv1": 5,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|324",
+    "name": "コータス",
+    "d": {
+     "ko1": 0,
+     "ko2": -1,
+     "sv1": 0,
+     "sv2": 2,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|double|336|double#1",
+    "name": "ハブネーク",
+    "d": {
+     "ko1": 0,
+     "ko2": -1,
+     "sv1": 4,
+     "sv2": 1,
+     "fast": -5
+    }
+   },
+   {
+    "key": "monGuide|single|351|attacker#1",
+    "name": "ポワルン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -3,
+     "sv2": -1,
+     "fast": 12
+    }
+   },
+   {
+    "key": "chooseSet|double|362",
+    "name": "オニゴーリ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -1,
+     "sv2": -3,
+     "fast": 9
+    }
+   },
+   {
+    "key": "monGuide|single|362|support#1",
+    "name": "オニゴーリ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 5,
+     "sv2": 0,
+     "fast": -3
+    }
+   },
+   {
+    "key": "chooseSet|single|411",
+    "name": "トリデプス",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": -2,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|double|411",
+    "name": "トリデプス",
+    "d": {
+     "ko1": 0,
+     "ko2": -1,
+     "sv1": 0,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|double|411|double#1",
+    "name": "トリデプス",
+    "d": {
+     "ko1": 0,
+     "ko2": -1,
+     "sv1": 0,
+     "sv2": 4,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|448",
+    "name": "ルカリオ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 1,
+     "fast": -6
+    }
+   },
+   {
+    "key": "chooseSet|double|448",
+    "name": "ルカリオ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 5,
+     "fast": -14
+    }
+   },
+   {
+    "key": "monGuide|single|448|attacker#1",
+    "name": "ルカリオ",
+    "d": {
+     "ko1": -3,
+     "ko2": -3,
+     "sv1": 3,
+     "sv2": 1,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|double|448|double#1",
+    "name": "ルカリオ",
+    "d": {
+     "ko1": -1,
+     "ko2": -1,
+     "sv1": 3,
+     "sv2": 5,
+     "fast": -14
+    }
+   },
+   {
+    "key": "monGuide|single|460|attacker#1",
+    "name": "ユキノオー",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 2,
+     "fast": -4
+    }
+   },
+   {
+    "key": "chooseSet|single|478",
+    "name": "ユキメノコ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 0,
+     "fast": -8
+    }
+   },
+   {
+    "key": "chooseSet|double|478",
+    "name": "ユキメノコ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 3,
+     "fast": -8
+    }
+   },
+   {
+    "key": "monGuide|double|478|double#1",
+    "name": "ユキメノコ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 3,
+     "fast": -8
+    }
+   },
+   {
+    "key": "chooseSet|single|497",
+    "name": "ジャローダ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 1,
+     "sv2": 2,
+     "fast": -8
+    }
+   },
+   {
+    "key": "chooseSet|double|497",
+    "name": "ジャローダ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 4,
+     "fast": -5
+    }
+   },
+   {
+    "key": "monGuide|single|497|bulky#1",
+    "name": "ジャローダ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 1,
+     "sv2": 2,
+     "fast": -8
+    }
+   },
+   {
+    "key": "monGuide|single|497|support#1",
+    "name": "ジャローダ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -1,
+     "sv2": -2,
+     "fast": 8
+    }
+   },
+   {
+    "key": "monGuide|double|497|double#1",
+    "name": "ジャローダ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 3,
+     "fast": -5
+    }
+   },
+   {
+    "key": "monGuide|single|503|setup#1",
+    "name": "ダイケンキ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -2,
+     "sv2": -4,
+     "fast": 5
+    }
+   },
+   {
+    "key": "monGuide|double|503|double#1",
+    "name": "ダイケンキ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": 3,
+     "fast": -6
+    }
+   },
+   {
+    "key": "chooseSet|double|512",
+    "name": "ヤナッキー",
+    "d": {
+     "ko1": 0,
+     "ko2": 3,
+     "sv1": 0,
+     "sv2": -1,
+     "fast": 10
+    }
+   },
+   {
+    "key": "monGuide|single|514|support#1",
+    "name": "バオッキー",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": -1,
+     "fast": 7
+    }
+   },
+   {
+    "key": "monGuide|single|516|attacker#1",
+    "name": "ヒヤッキー",
+    "d": {
+     "ko1": -1,
+     "ko2": 1,
+     "sv1": 3,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|double|516|double#1",
+    "name": "ヒヤッキー",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": 1,
+     "fast": -10
+    }
+   },
+   {
+    "key": "chooseSet|single|531",
+    "name": "タブンネ",
+    "d": {
+     "ko1": 0,
+     "ko2": -4,
+     "sv1": 4,
+     "sv2": 5,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|double|531",
+    "name": "タブンネ",
+    "d": {
+     "ko1": 0,
+     "ko2": -6,
+     "sv1": 4,
+     "sv2": 6,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|double|531|double#1",
+    "name": "タブンネ",
+    "d": {
+     "ko1": 0,
+     "ko2": -6,
+     "sv1": 4,
+     "sv2": 6,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|638",
+    "name": "コバルオン",
+    "d": {
+     "ko1": 0,
+     "ko2": -1,
+     "sv1": 0,
+     "sv2": 0,
+     "fast": -7
+    }
+   },
+   {
+    "key": "chooseSet|double|638",
+    "name": "コバルオン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 3,
+     "fast": -8
+    }
+   },
+   {
+    "key": "monGuide|single|638|bulky#1",
+    "name": "コバルオン",
+    "d": {
+     "ko1": 0,
+     "ko2": 1,
+     "sv1": 3,
+     "sv2": 2,
+     "fast": -7
+    }
+   },
+   {
+    "key": "monGuide|double|638|double#1",
+    "name": "コバルオン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 3,
+     "fast": -8
+    }
+   },
+   {
+    "key": "chooseSet|single|640",
+    "name": "ビリジオン",
+    "d": {
+     "ko1": 0,
+     "ko2": 1,
+     "sv1": -2,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|double|640",
+    "name": "ビリジオン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -1,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|640|bulky#1",
+    "name": "ビリジオン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 1,
+     "sv2": 3,
+     "fast": -7
+    }
+   },
+   {
+    "key": "monGuide|double|640|double#1",
+    "name": "ビリジオン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -1,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|673",
+    "name": "ゴーゴート",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 1,
+     "sv2": 3,
+     "fast": -5
+    }
+   },
+   {
+    "key": "chooseSet|double|673",
+    "name": "ゴーゴート",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 2,
+     "sv2": 3,
+     "fast": -6
+    }
+   },
+   {
+    "key": "monGuide|single|673|bulky#1",
+    "name": "ゴーゴート",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 1,
+     "sv2": 3,
+     "fast": -5
+    }
+   },
+   {
+    "key": "monGuide|double|673|double#1",
+    "name": "ゴーゴート",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 2,
+     "sv2": 3,
+     "fast": -6
+    }
+   },
+   {
+    "key": "monGuide|single|681|setup#1",
+    "name": "ギルガルド",
+    "d": {
+     "ko1": 0,
+     "ko2": 2,
+     "sv1": -1,
+     "sv2": -1,
+     "fast": 4
+    }
+   },
+   {
+    "key": "chooseSet|single|685",
+    "name": "ペロリーム",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 1,
+     "fast": -5
+    }
+   },
+   {
+    "key": "chooseSet|double|685",
+    "name": "ペロリーム",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 4,
+     "fast": -6
+    }
+   },
+   {
+    "key": "monGuide|double|685|double#1",
+    "name": "ペロリーム",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 4,
+     "fast": -6
+    }
+   },
+   {
+    "key": "monGuide|single|10242|bulky#1",
+    "name": "ヌメルゴン（ヒスイ）",
+    "d": {
+     "ko1": 0,
+     "ko2": -2,
+     "sv1": 1,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|724|setup#1",
+    "name": "ジュナイパー",
+    "d": {
+     "ko1": 2,
+     "ko2": 1,
+     "sv1": 0,
+     "sv2": -3,
+     "fast": 5
+    }
+   },
+   {
+    "key": "chooseSet|single|842",
+    "name": "タルップル",
+    "d": {
+     "ko1": 0,
+     "ko2": -1,
+     "sv1": 2,
+     "sv2": 3,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|double|842",
+    "name": "タルップル",
+    "d": {
+     "ko1": 0,
+     "ko2": -2,
+     "sv1": 4,
+     "sv2": 2,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|895",
+    "name": "レジドラゴ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": 5,
+     "fast": -3
+    }
+   },
+   {
+    "key": "chooseSet|double|895",
+    "name": "レジドラゴ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 2,
+     "sv2": 3,
+     "fast": -9
+    }
+   },
+   {
+    "key": "monGuide|single|895|support#1",
+    "name": "レジドラゴ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": 4,
+     "fast": -3
+    }
+   },
+   {
+    "key": "monGuide|double|895|double#1",
+    "name": "レジドラゴ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 2,
+     "sv2": 3,
+     "fast": -9
+    }
+   },
+   {
+    "key": "chooseSet|double|899",
+    "name": "アヤシシ",
+    "d": {
+     "ko1": 1,
+     "ko2": 3,
+     "sv1": -2,
+     "sv2": -3,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|899|setup#1",
+    "name": "アヤシシ",
+    "d": {
+     "ko1": 0,
+     "ko2": -4,
+     "sv1": 2,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|double|899|double#1",
+    "name": "アヤシシ",
+    "d": {
+     "ko1": 1,
+     "ko2": 3,
+     "sv1": -2,
+     "sv2": -3,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|10248",
+    "name": "イダイトウ（メス）",
+    "d": {
+     "ko1": 0,
+     "ko2": -2,
+     "sv1": 3,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|double|10248",
+    "name": "イダイトウ（メス）",
+    "d": {
+     "ko1": 0,
+     "ko2": -2,
+     "sv1": 1,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|double|10248|double#1",
+    "name": "イダイトウ（メス）",
+    "d": {
+     "ko1": 0,
+     "ko2": -1,
+     "sv1": 1,
+     "sv2": 0,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|952",
+    "name": "スコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 4,
+     "sv2": 1,
+     "fast": -4
+    }
+   },
+   {
+    "key": "chooseSet|double|952",
+    "name": "スコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 1,
+     "sv1": 4,
+     "sv2": 0,
+     "fast": -5
+    }
+   },
+   {
+    "key": "monGuide|single|952|setup#1",
+    "name": "スコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -3,
+     "sv2": -1,
+     "fast": 4
+    }
+   },
+   {
+    "key": "monGuide|double|952|dsup#1",
+    "name": "スコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 6,
+     "sv2": 0,
+     "fast": -5
+    }
+   },
+   {
+    "key": "chooseSet|single|10034",
+    "name": "メガリザードンX",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 3,
+     "fast": -7
+    }
+   },
+   {
+    "key": "chooseSet|double|10034",
+    "name": "メガリザードンX",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 1,
+     "sv2": 5,
+     "fast": -10
+    }
+   },
+   {
+    "key": "monGuide|single|10034|attacker#1",
+    "name": "メガリザードンX",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 3,
+     "fast": -7
+    }
+   },
+   {
+    "key": "monGuide|double|10034|double#1",
+    "name": "メガリザードンX",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 1,
+     "sv2": 5,
+     "fast": -10
+    }
+   },
+   {
+    "key": "monGuide|single|10059|setup#1",
+    "name": "メガルカリオ",
+    "d": {
+     "ko1": 1,
+     "ko2": 2,
+     "sv1": -5,
+     "sv2": 0,
+     "fast": 8
+    }
+   },
+   {
+    "key": "monGuide|single|10060|setup#1",
+    "name": "メガユキノオー",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -2,
+     "sv2": -2,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|10067|bulky#1",
+    "name": "メガチルタリス",
+    "d": {
+     "ko1": -2,
+     "ko2": -4,
+     "sv1": 2,
+     "sv2": 1,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|10067|setup#1",
+    "name": "メガチルタリス",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -4,
+     "sv2": -2,
+     "fast": 3
+    }
+   },
+   {
+    "key": "chooseSet|single|10281",
+    "name": "メガカイリュー",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 1,
+     "sv2": 3,
+     "fast": -7
+    }
+   },
+   {
+    "key": "chooseSet|double|10281",
+    "name": "メガカイリュー",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": 4,
+     "fast": -10
+    }
+   },
+   {
+    "key": "monGuide|single|10282|bulky#1",
+    "name": "メガメガニウム",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 2,
+     "sv2": 3,
+     "fast": -3
+    }
+   },
+   {
+    "key": "chooseSet|single|10297",
+    "name": "メガカラマネロ",
+    "d": {
+     "ko1": -1,
+     "ko2": -4,
+     "sv1": 4,
+     "sv2": 1,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|double|10297",
+    "name": "メガカラマネロ",
+    "d": {
+     "ko1": -1,
+     "ko2": -4,
+     "sv1": 0,
+     "sv2": 0,
+     "fast": 14
+    }
+   },
+   {
+    "key": "monGuide|single|10297|setup#1",
+    "name": "メガカラマネロ",
+    "d": {
+     "ko1": -1,
+     "ko2": -4,
+     "sv1": 0,
+     "sv2": 0,
+     "fast": 6
+    }
+   },
+   {
+    "key": "monGuide|single|10297|support#1",
+    "name": "メガカラマネロ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -3,
+     "sv2": -3,
+     "fast": 6
+    }
+   },
+   {
+    "key": "monGuide|double|10297|double#1",
+    "name": "メガカラマネロ",
+    "d": {
+     "ko1": -1,
+     "ko2": -4,
+     "sv1": 0,
+     "sv2": 0,
+     "fast": 14
+    }
+   },
+   {
+    "key": "chooseSet|single|10320",
+    "name": "メガスコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": -1,
+     "sv1": 1,
+     "sv2": 3,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|10320|setup#1",
+    "name": "メガスコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -4,
+     "sv2": -1,
+     "fast": 4
+    }
+   },
+   {
+    "key": "monGuide|single|10320|attacker#1",
+    "name": "メガスコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 3,
+     "sv2": 3,
+     "fast": -4
+    }
+   },
+   {
+    "key": "mvpSet|single|730|-",
+    "name": "アシレーヌ",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -1,
+     "sv2": -2,
+     "fast": 4
+    }
+   },
+   {
+    "key": "mvpSet|single|952|scovillainite",
+    "name": "メガスコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -4,
+     "sv2": -1,
+     "fast": 4
+    }
+   },
+   {
+    "key": "mvpSet|single|334|altarianite",
+    "name": "メガチルタリス",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -5,
+     "sv2": -3,
+     "fast": 3
+    }
+   },
+   {
+    "key": "mvpSet|double|700|-",
+    "name": "ニンフィア",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": -1,
+     "sv2": -2,
+     "fast": 2
+    }
+   }
+  ],
+  "speedSpare4": {
+   "count": 1035,
+   "of": 2068,
+   "examples": [
+    {
+     "key": "chooseSet|single|3",
+     "name": "フシギバナ",
+     "spAp": 32,
+     "spNeed": 18,
+     "fast": 7
+    },
+    {
+     "key": "chooseSet|double|6",
+     "name": "リザードン",
+     "spAp": 32,
+     "spNeed": 18,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|single|6|attacker#1",
+     "name": "リザードン",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 15
+    },
+    {
+     "key": "monGuide|double|6|double#1",
+     "name": "リザードン",
+     "spAp": 32,
+     "spNeed": 18,
+     "fast": 18
+    },
+    {
+     "key": "chooseSet|single|15",
+     "name": "スピアー",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 7
+    },
+    {
+     "key": "chooseSet|double|15",
+     "name": "スピアー",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 8
+    },
+    {
+     "key": "monGuide|double|15|double#1",
+     "name": "スピアー",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 8
+    },
+    {
+     "key": "chooseSet|double|18",
+     "name": "ピジョット",
+     "spAp": 32,
+     "spNeed": 17,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|single|18|attacker#1",
+     "name": "ピジョット",
+     "spAp": 32,
+     "spNeed": 27,
+     "fast": 15
+    },
+    {
+     "key": "monGuide|double|18|double#1",
+     "name": "ピジョット",
+     "spAp": 32,
+     "spNeed": 17,
+     "fast": 18
+    },
+    {
+     "key": "chooseSet|single|24",
+     "name": "アーボック",
+     "spAp": 32,
+     "spNeed": 18,
+     "fast": 7
+    },
+    {
+     "key": "chooseSet|double|25",
+     "name": "ピカチュウ",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|double|25|double#1",
+     "name": "ピカチュウ",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|single|26|support#1",
+     "name": "ライチュウ",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 19
+    },
+    {
+     "key": "chooseSet|double|10100",
+     "name": "ライチュウ（アローラ）",
+     "spAp": 32,
+     "spNeed": 8,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|single|10100|support#1",
+     "name": "ライチュウ（アローラ）",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 19
+    },
+    {
+     "key": "monGuide|double|10100|double#1",
+     "name": "ライチュウ（アローラ）",
+     "spAp": 32,
+     "spNeed": 8,
+     "fast": 18
+    },
+    {
+     "key": "chooseSet|single|36",
+     "name": "ピクシー",
+     "spAp": 32,
+     "spNeed": 20,
+     "fast": 4
+    },
+    {
+     "key": "chooseSet|double|36",
+     "name": "ピクシー",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 4
+    },
+    {
+     "key": "chooseSet|double|38",
+     "name": "キュウコン",
+     "spAp": 32,
+     "spNeed": 18,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|single|38|support#1",
+     "name": "キュウコン",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 15
+    },
+    {
+     "key": "monGuide|double|38|double#1",
+     "name": "キュウコン",
+     "spAp": 32,
+     "spNeed": 18,
+     "fast": 18
+    },
+    {
+     "key": "chooseSet|single|10104",
+     "name": "キュウコン（アローラ）",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 14
+    },
+    {
+     "key": "chooseSet|double|10104",
+     "name": "キュウコン（アローラ）",
+     "spAp": 32,
+     "spNeed": 9,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|double|10104|double#1",
+     "name": "キュウコン（アローラ）",
+     "spAp": 32,
+     "spNeed": 9,
+     "fast": 18
+    },
+    {
+     "key": "chooseSet|single|40",
+     "name": "プクリン",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 3
+    },
+    {
+     "key": "chooseSet|double|40",
+     "name": "プクリン",
+     "spAp": 32,
+     "spNeed": 28,
+     "fast": 3
+    },
+    {
+     "key": "chooseSet|double|45",
+     "name": "ラフレシア",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 3
+    },
+    {
+     "key": "chooseSet|single|53",
+     "name": "ペルシアン",
+     "spAp": 32,
+     "spNeed": 27,
+     "fast": 15
+    },
+    {
+     "key": "chooseSet|double|53",
+     "name": "ペルシアン",
+     "spAp": 32,
+     "spNeed": 3,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|single|53|support#1",
+     "name": "ペルシアン",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 19
+    },
+    {
+     "key": "monGuide|double|53|double#1",
+     "name": "ペルシアン",
+     "spAp": 32,
+     "spNeed": 3,
+     "fast": 18
+    },
+    {
+     "key": "chooseSet|single|10108",
+     "name": "ペルシアン（アローラ）",
+     "spAp": 32,
+     "spNeed": 27,
+     "fast": 15
+    },
+    {
+     "key": "chooseSet|double|10108",
+     "name": "ペルシアン（アローラ）",
+     "spAp": 32,
+     "spNeed": 3,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|single|10108|support#1",
+     "name": "ペルシアン（アローラ）",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 19
+    },
+    {
+     "key": "monGuide|double|10108|double#1",
+     "name": "ペルシアン（アローラ）",
+     "spAp": 32,
+     "spNeed": 3,
+     "fast": 18
+    },
+    {
+     "key": "chooseSet|single|59",
+     "name": "ウインディ",
+     "spAp": 32,
+     "spNeed": 25,
+     "fast": 10
+    },
+    {
+     "key": "chooseSet|double|59",
+     "name": "ウインディ",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 18
+    },
+    {
+     "key": "monGuide|single|59|attacker#1",
+     "name": "ウインディ",
+     "spAp": 32,
+     "spNeed": 24,
+     "fast": 14
+    },
+    {
+     "key": "monGuide|double|59|double#1",
+     "name": "ウインディ",
+     "spAp": 32,
+     "spNeed": 23,
+     "fast": 18
+    }
+   ]
+  },
+  "doublesUtilityLost": [],
+  "notComparable": [
+   "chooseSet|single|132:noAtk",
+   "chooseSet|double|132:noAtk",
+   "monGuide|single|132|transform#1:noAtk",
+   "monGuide|double|132|transform#1:noAtk"
+  ]
+ },
+ "skipped": {
+  "pre": [
+   "mvpSet|single|132|-:insufficient",
+   "mvpSet|single|930|-:insufficient",
+   "mvpSet|single|687|-:insufficient",
+   "mvpSet|single|302|-:insufficient",
+   "mvpSet|double|302|-:insufficient",
+   "mvpSet|double|334|-:insufficient",
+   "mvpSet|double|531|-:insufficient",
+   "mvpSet|double|531|audinite:insufficient"
+  ],
+  "post": [
+   "mvpSet|single|132|-:insufficient",
+   "mvpSet|single|930|-:insufficient",
+   "mvpSet|single|687|-:insufficient",
+   "mvpSet|single|302|-:insufficient",
+   "mvpSet|double|302|-:insufficient",
+   "mvpSet|double|334|-:insufficient",
+   "mvpSet|double|531|-:insufficient",
+   "mvpSet|double|531|audinite:insufficient"
+  ]
+ }
+}

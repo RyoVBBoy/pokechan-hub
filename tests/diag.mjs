@@ -290,7 +290,13 @@ ok(V6.first,'トリックルーム向きのパーティのバッジ '+JSON.strin
 ok(V6.warn,'トリックルームの技が入っていない注意が出ない');
 ok(V6.fill,'トリックルームの型で組むとトリックルームが入らない');
 /* 2026/11/10 依頼主の検証⑤：攻撃偏重のパーティ（固定した型）で弱点を見つけられるか */
+/* 2026/12/03 P1：相手のヌメルゴンの型を、この場面を作ったときの型（ひかえめ＋ばかぢから）に固定する。
+   生成元が比べる相手を使用データにしてから、ヌメルゴンの理論上の型は ばかぢから→りゅうのはどう（振っていない攻撃の技を残さない）になり、
+   ばかぢからの無いヌメルゴンにはドドゲザンも受けに回れるので、この6匹は「受け役が1匹だけ」の場面ではなくなった（生成した型での結果は下の V7g で確かめる）。
+   この場面で確かめたいのは「攻撃に偏ったパーティで弱点と入れかえ案を見つける」ことなので、相手の型を固定して残す */
 const V7=await pg.evaluate(()=>{
+  const ts0=topSetCalc;topSetCalc=p=>p&&p.no===706?{ab:'sap-sipper',moves:[434,276,58].map(mvObj).concat([PROT]),sp:[32,0,0,32,0,0],up:3,dn:2}:ts0(p);
+  try{
   const N=s=>P.find(x=>x.n===s),r={};
   const D=[['ドラパルト','clear-body','lifeorb',['dragondarts','phantomforce','uturn','suckerpunch'],[2,32,0,0,0,32],1,3],
     ['オオニューラ','unburden','focussash',['closecombat','direclaw','fakeout','throatchop'],[2,32,0,0,0,32],5,3],
@@ -346,7 +352,12 @@ const V7=await pg.evaluate(()=>{
     return sv.mv.length>=3&&sv.mv.every(m=>m.id===182||ls.includes(m.id))&&!sv.mv.some(m=>out.mv.some(o=>o.id===m.id)&&!ls.includes(m.id))&&(ABD[x.c.no]||[]).some(a=>a[0]===sv.ab.k)&&sv.it&&(CH_ITEMS.has(sv.it.k)||isStone(sv.it.k))&&!rest.includes(sv.it.k)&&sv.sp.reduce((a,b)=>a+b,0)>=60&&sv.up>=0});
   r.swDiff=S.every(x=>Array.isArray(x.D.up)&&Array.isArray(x.D.dn)&&/共通の相手/.test(x.D.note)&&x.a.n===x.b.n);
   const pc=partyCheck(team);r.pcSw=pc.fix.some(x=>x.k==='calc'&&x.sw&&x.sw.some(w=>/計算し直すと/.test(w.calc||'')));
-  return r});
+  return r}finally{topSetCalc=ts0}});
+/* 生成した型のままの相手：ヌメルゴンにばかぢからが無く、ドドゲザンも受けに回れる（受け役2匹）。そのとき「受け役が1匹だけ」とは言わない */
+const V7g=await pg.evaluate(()=>{const T=dgTeam0(team,20),A=dgAnalyze(T);
+  const g=T.rows.find(row=>row.q.no===706),dd=T.ms.findIndex(m=>m.p.n==='ドドゲザン');
+  return{noSp:!detSet(byNo[706]).moves.some(m=>m.id===276),bias1:A.bad.some(b=>/攻撃に偏っている：受けに回れるのが.*の1匹だけ/.test(b.t)),
+    ddRecv:!!g&&g.res.some(z=>z.i===dd&&(['tank','wall','switch'].includes(z.k)||z.swIn==='win'||(z.op&&z.op.fmax<50)))}});
 ok(R4.piv&&R4.piv0,'受けの3つの数え方（受けて有利0匹だけで受け役0にしない） '+[R4.piv,R4.piv0]);
 ok(V7.valid,'攻撃偏重の型に覚えない技・ない持ち物がある');
 ok(V7.bias,'攻撃偏重（受け役がいない）を深刻で出さない');
@@ -366,6 +377,8 @@ ok(V7.notCounted&&V7.hasLoseWithMove,'攻撃技を持っているだけで対策
 ok(V7.sw,'入れかえ案を計算し直すと良くならない '+JSON.stringify(V7));
 ok(V7.swSingle,'後出しできる相手が1匹増える入れかえ案を、全体を再計算しても改善する場合に表示する');
 ok(V7.pcSw,'パーティのチェックに計算し直した入れかえ案が出ない');
+console.log('V7g',JSON.stringify(V7g));
+ok(V7g.noSp&&V7g.ddRecv&&!V7g.bias1,'生成した型の相手（ばかぢからの無いヌメルゴン）：ドドゲザンも受けに回れ、受け役が1匹だけとは言わない '+JSON.stringify(V7g));
 /* 第5段階：選出の比較（シングル20通り・ダブル15通り・メガは1匹まで・軸・パーティの天気・トリックルーム） */
 const V8=await pg.evaluate(()=>{
   const N=s=>P.find(x=>x.n===s),r={};

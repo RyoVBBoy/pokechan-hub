@@ -51,6 +51,12 @@ try {
   assert.notEqual(C(978, 'single').ab, 'commander'); assert.equal(C(978, 'double').ab, 'commander');
   /* レジドラゴ：性格で上げる能力に能力ポイントを振っている（特攻を上げる性格なのに攻撃32・特攻0、は残さない） */
   for (const fmt of ['single', 'double']) { const r = C(895, fmt); if (r.up === 1 || r.up === 3) assert.ok(r.sp[r.up] >= 32, 'レジドラゴ ' + JSON.stringify(r)) }
+  /* 2026/12/03 P1：レジドラゴはHPと特攻に振るなら、振っていない攻撃で使う物理技（アームハンマー）を残さない（入れかえた技とHPの組も候補にした） */
+  for (const fmt of ['single', 'double']) { const r = C(895, fmt); if (r.sp[1] <= 2 && r.up !== 1) assert.ok(!r.moves.includes('hammerarm'), 'レジドラゴ ' + JSON.stringify(r)) }
+  /* 変化技（まもる以外）を持つ型は1対1の計算で性格・能力ポイントを選ばず、もとの振り方を保つ：コータスのあくび・おにび型はHP、ユキメノコのオーロラベール型は素早さ */
+  const G = (no, fmt, k) => builds.find(r => r.key === `monGuide|${fmt}|${no}|${k}#1`).b;
+  { const t = G(324, 'single', 'support'); assert.ok(t.sp[0] >= 32 && t.sp[5] <= 2, 'コータス ' + JSON.stringify(t)) }
+  { const t = G(478, 'single', 'support'); assert.ok(t.sp[5] >= 32 && t.moves.includes('auroraveil'), 'ユキメノコ ' + JSON.stringify(t)) }
   /* レジギガス：素早さの能力ポイントは、比べる相手との速さの比較（bcSlowStart）の結果どおり */
   const g = await (async () => { const page = await browser.newPage({ locale: 'ja-JP' }); await page.route(/^https?:/, r => r.abort());
     await page.goto('file://' + process.cwd() + '/dist/index.html#/p/486'); await page.waitForFunction(() => typeof chooseSet === 'function');
@@ -58,6 +64,28 @@ try {
   assert.ok(g.ev, 'レジギガスの素早さの比べ方が残っていない');
   const finalSp = g.sp || g.ev.rows.find(x => x.label === g.ev.pick).sp;
   assert.equal(finalSp[5] > 2, g.ev.pick === '素早さに振る', 'レジギガス ' + JSON.stringify(g));
+  /* 5) 比べる相手（2026/12/03 P1）：種族値だけの相手ではなく、その形式の使用データの相手（M-D で使えると確認できた匹・確認済みのメガストーンだけ）。
+     出どころ（前のレギュレーション M-C の集計）を説明に書く。使用データが無いときだけ理論上の相手で、そう書く。ダブルは1対1の点だと書く */
+  const bn = await (async () => { const page = await browser.newPage({ locale: 'ja-JP' }); await page.route(/^https?:/, r => r.abort());
+    await page.goto('file://' + process.cwd() + '/dist/index.html#/p/895'); await page.waitForFunction(() => typeof bcBench === 'function');
+    const v = await page.evaluate(() => {
+      const one = f => { const L = bcBench(f); return { src: L.src, n: L.length, legal: L.every(m => mvpLegal(m.p.base || m.p.no).st === 'ok'), stones: L.filter(m => m.p.mega).every(m => mvpStoneSt(m.item, m.p.base) === 'ok'),
+        nos: L.map(m => m.p.no), rows: L.map(m => m.bcRank) } };
+      const s = one('single'), d = one('double');
+      const rd = chooseSet(byNo[895], true, 'double'), ev = (rd.bcEvid || []).map(e => e.t).join(' ');
+      const bm = bcBenchmark({ form: 895, no: 895, ab: rd.ab, item: rd.item, moves: rd.moves.map(m => m.id), sp: rd.sp, up: rd.up, dn: rd.dn, fmt: 'double' });
+      /* 使用データが無いとき：理論上の相手と書く（元に戻す） */
+      const keep = MVP_DATA.sets.single, b0 = BC_BENCH.single, r0 = MVP_ROWS.single; delete BC_BENCH.single; delete MVP_ROWS.single; MVP_DATA.sets.single = null;
+      let th; try { th = bcBench('single').src } finally { MVP_DATA.sets.single = keep; BC_BENCH.single = b0; MVP_ROWS.single = r0 }
+      return { s, d, ev, bm, th } }); await page.close(); return v })();
+  for (const f of ['s', 'd']) { const x = bn[f];
+    assert.equal(x.src.kind, 'usage', f); assert.equal(x.src.reg, 'M-C', f); assert.equal(x.n, 24, f); assert.ok(x.legal, 'M-D で使えない相手: ' + f); assert.ok(x.stones, '未確認のメガストーンの相手: ' + f);
+    assert.match(x.src.txt, /前のレギュレーション M-C/); assert.match(x.src.txt, /能力ポイントは仮定/);
+    assert.deepEqual(x.rows, [...x.rows].sort((a, b) => a - b), '使用率の順でない: ' + f) }
+  assert.notDeepEqual(bn.s.nos, bn.d.nos, 'シングルとダブルで同じ相手（形式ごとでない）');
+  assert.match(bn.ev, /ダブルの使用データ/); assert.match(bn.ev, /ダブルの戦い方の評価ではない/); assert.doesNotMatch(bn.ev, /合計種族値の上位/);
+  assert.equal(bn.bm.dbl1v1, true); assert.equal(bn.bm.n, 24); assert.equal(bn.bm.src.kind, 'usage');
+  assert.equal(bn.th.kind, 'theory'); assert.match(bn.th.txt, /理論上の相手/); assert.match(bn.th.txt, /使用データではない/);
   const sum = {}; builds.forEach(r => r.rep.all.filter(x => x.s > 0).forEach(x => { const k = x.ax; sum[k] = (sum[k] || 0) + 1 }));
   console.log(`build-semantics: ${builds.length} builds checked, 0 legal/semantic errors, 0 nature/AP/item strategy conflicts (allowed exceptions: ${ALLOW.length}); remaining flags by axis ${JSON.stringify(sum)}`);
 } finally { await browser.close() }

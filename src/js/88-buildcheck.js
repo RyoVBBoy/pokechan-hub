@@ -215,16 +215,32 @@ function bcReport(b){
   return{all:R,legal,semantic,strategy:by('strategy'),unverified:by('unverified'),
     hard:R.filter(x=>x.s===2).length,ok:!R.some(x=>x.s===2)}}
 /* ---------- 計算で比べる（当サイトの1対1 duel の範囲だけ） ---------- */
-/* 比べる相手：合計種族値の上位（gmOpps）から24匹。相手の型は当サイトの自動の型（このファイルの比較を入れずに作る） */
+/* 比べる相手（2026/12/03）：その形式の使用データ（PokéKit・MVP_DATA）の使用率の上位から、M-D で使える（mvpLegal が ok、メガストーンは mvpStoneSt が ok）24匹。
+   相手の型はその行の型（mvpSet。能力ポイントは集計に無いので MVP_SP の仮定）。使用データは前のレギュレーション（M-C）の集計で、M-D の集計ではない（出どころ src に書く）。
+   使用データが無い形式だけ、合計種族値の上位（gmOpps）と当サイトの自動の型＝理論上の相手（src.kind='theory'）。どちらもこのファイルの比較を入れずに作る */
 let BC_NOEVAL=0;const BC_BENCH={},BC_MEMO=new Map();
-const BC_BENCH_N=24;
+const BC_BENCH_N=24,BC_BENCH_BUSY={};
 function bcBench(fmt){
   if(BC_BENCH[fmt])return BC_BENCH[fmt];
-  BC_NOEVAL++;const L=[];
-  try{const ops=typeof gmOpps==='function'?gmOpps():[];
-    for(const o of ops){if(L.length>=BC_BENCH_N)break;try{const set=chooseSet(o,true,fmt);if(!set)continue;const m=mkMon(o,'op',set);if(!m.formErr)L.push(m)}catch(e){}}}
-  finally{BC_NOEVAL--}
-  return BC_BENCH[fmt]=L}
+  if(BC_BENCH_BUSY[fmt])return[];/* 相手の型を作る途中で呼ばれたとき（比べない） */
+  BC_NOEVAL++;BC_BENCH_BUSY[fmt]=1;const L=[];let src=null;
+  try{
+    const R=typeof mvpRows==='function'?mvpRows(fmt):null;
+    if(R){const skip={illegal:0,stone:0,set:0};
+      for(const r of [...R.rows].sort((a,b)=>a.rank-b.rank)){if(L.length>=BC_BENCH_N)break;
+        if(mvpLegal(r.no).st!=='ok'){skip.illegal++;continue}
+        if(r.stone&&mvpStoneSt(r.stone,r.no)!=='ok'){skip.stone++;continue}
+        const S=mvpSetRaw(fmt,r);if(!S){skip.set++;continue}
+        try{const m=mkMon(byNo[r.no],'op',savedToCalc(r.no,S));if(m.formErr){skip.set++;continue}m.bcRank=r.rank;L.push(m)}catch(e){skip.set++}}
+      const meta=mvpMeta(fmt);
+      if(L.length)src={kind:'usage',fmt,reg:'M-C',version:MVP_DATA.version,month:meta&&meta.month,n:L.length,skip,
+        txt:`${fmt==='double'?'ダブル':'シングル'}の使用データ（${mvpSrcTxt(fmt)}。前のレギュレーション M-C の集計）の使用率の上位のうち、M-D で使えると確認できた${L.length}匹。相手の能力ポイントは仮定`}}
+    if(!L.length){const ops=typeof gmOpps==='function'?gmOpps():[];
+      for(const o of ops){if(L.length>=BC_BENCH_N)break;try{const set=chooseSet(o,true,fmt);if(!set)continue;const m=mkMon(o,'op',set);if(!m.formErr)L.push(m)}catch(e){}}
+      src={kind:'theory',fmt,n:L.length,txt:`理論上の相手：合計種族値の上位${L.length}匹と当サイトの自動の型（使用データではない）`}}}
+  finally{BC_NOEVAL--;BC_BENCH_BUSY[fmt]=0}
+  L.src=src;return BC_BENCH[fmt]=L}
+const bcBenchTxt=fmt=>{const s=bcBench(fmt==='double'?'double':'single').src;return s?s.txt:'比べる相手なし'};
 /* duel の点に入る持ち物（15-battle.js の bcalc・56-duel.js の duTurns が見るもの）。ここに無い持ち物は比べた点を出さない */
 const BC_DUEL_ITEMS=new Set(['lifeorb','expertbelt','choiceband','choicespecs','choicescarf','muscleband','wiseglasses','focussash','assaultvest','normalgem','lightball',...Object.keys(typeof ITEMT!=='undefined'?ITEMT:{})]);
 const bcModeledItem=it=>!it||isStone(it)||BC_DUEL_ITEMS.has(it)||(typeof RES_BERRY!=='undefined'&&RES_BERRY[it]);
@@ -244,6 +260,29 @@ function bcEval(b){
       if(n)r={s:s/n,t:t/n,n,partial,modeled:bcModeledItem(b.item)&&!(typeof CALC_UNIMPL!=='undefined'&&CALC_UNIMPL.includes(b.ab))}}
   }catch(e){r=null}finally{BC_NOEVAL--}
   BC_MEMO.set(key,r);return r}
+/* 型のベンチマーク（2026/12/03。監査と説明のため。型は変えない）：比べる相手（bcBench）それぞれとの1対1（duel・effSpd）で
+   火力＝一撃（mt<=1）・2回以内（mt<=2）で倒せる相手の数／耐久＝相手のいちばん痛い技を1回（ot>=2）・2回（ot>=3）耐えられる相手の数／
+   素早さ＝同じ優先度で先に動ける相手の数（相手の能力ポイントは仮定）と、その相手を全部抜いたままにできる最小の素早さの能力ポイント（spNeed。余り＝spSpare）。
+   ダブルでも1対1の数で、ダブルの戦い方（味方の補助・範囲技・まもる）の評価ではない（dbl1v1） */
+function bcBenchmark(b){
+  const form=byNo[b.form||b.no];if(!form)return null;
+  const fmt=b.fmt==='double'?'double':'single',bench=bcBench(fmt);
+  const src=bench.src?{kind:bench.src.kind,reg:bench.src.reg||null,n:bench.length}:null;
+  const set=bcToSet(b);if(!set.moves.some(m=>m!==PROT))return{src,noAtk:true};
+  BC_NOEVAL++;
+  try{
+    const mk=sp=>mkMon(form,'me',{...set,sp});
+    const a=mk(set.sp);if(a.formErr)return{src,formErr:true};
+    let ko1=0,ko2=0,sv1=0,sv2=0,n=0;const outs=[];
+    bench.forEach((o,i)=>{try{const d=duel(a,o);n++;if(d.mt<=1)ko1++;if(d.mt<=2)ko2++;if(d.ot>=2)sv1++;if(d.ot>=3)sv2++;if(effSpd(a,o)>effSpd(o,a))outs.push(i)}catch(e){}});
+    let spNeed=null;
+    if(b.sp&&outs.length){const keeps=k=>{const sp=b.sp.slice();sp[5]=k;const x=mk(sp);return outs.every(i=>effSpd(x,bench[i])>effSpd(bench[i],x))};
+      let lo=0,hi=b.sp[5];if(keeps(hi)){while(lo<hi){const m=(lo+hi)>>1;if(keeps(m))hi=m;else lo=m+1}spNeed=lo}}
+    else if(b.sp)spNeed=0;
+    return{src,n,ko1,ko2,sv1,sv2,fast:outs.length,spe:a.st[5],spAp:b.sp?b.sp[5]:null,spNeed,spSpare:spNeed==null?null:b.sp[5]-spNeed,
+      partial:set.moves.length<b.moves.length,modeled:bcModeledItem(b.item)&&!(typeof CALC_UNIMPL!=='undefined'&&CALC_UNIMPL.includes(b.ab)),dbl1v1:fmt==='double'}
+  }catch(e){return{src,crash:e.message}}finally{BC_NOEVAL--}}
+const bcStatusMoves=mv=>(mv||[]).filter(id=>id!==0&&!MV[id]&&bcKey(id)!=='protect');
 const bcBetter=(x,y)=>!y||x.s>y.s+1e-9||Math.abs(x.s-y.s)<=1e-9&&x.t>y.t+1e-9;
 const bcFmtScore=e=>e?`${e.s>=0?'+':''}${e.s.toFixed(2)}（${e.n}匹${e.partial?'・変化技は計算に入らない':''}）`:'計算できない';
 /* ---------- 筋の通し方 ---------- */
@@ -311,17 +350,28 @@ function bcFixNature(b,form,fixes,evid,o){
       const mvx=mv.slice();let n=0;
       mvx.forEach((id,i)=>{if(!bcOff(id))return;if((MV[id][4]===0?1:3)===main)return;
         const rep=bcPickAtk(form,mvx,main,x=>mvx.includes(x));if(rep){mvx[i]=rep;n++}});
-      if(n&&!o.keepMoves)fit('fast',`少ない方の技を${main===1?'物理':'特殊'}技に入れかえる`,mvx)}
+      if(n&&!o.keepMoves)fit('fast',`少ない方の技を${main===1?'物理':'特殊'}技に入れかえる`,mvx);
+      /* 2026/12/03 P1：入れかえた技と「主な能力とHP」の組も候補にする（前は素早さとの組だけで、HPに振る型が使わない能力の技を残していた。例：レジドラゴのアームハンマー） */
+      if(n&&!o.keepMoves)fit('bulk',`少ない方の技を${main===1?'物理':'特殊'}技に入れかえ、主な能力とHPに振る`,mvx)}
     fit('bulk','主な能力とHPに振る')}
   const ok=C.filter(c=>{const r=bcReport({...c.b,form:form.no});return!r.hard&&!r.strategy.some(x=>BC_SP_STRAT.test(x.c))});
   if(!ok.length)return b;
   let pick=ok[0];
   if(o.keepNature&&ok[0].keep){/* 集計の性格を保てる */}
+  /* 2026/12/03 P1：まもる以外の変化技（壁・おいかぜ・あくび等）を持つ型は、1対1の計算（攻撃技だけ）で役わりを測れないので、計算で選ばない。
+     問題の消える候補のうち、もとの型の能力ポイントと性格からの変更がいちばん小さいもの（同じなら候補の順）＝役わりを保つ。
+     計算で比べると素早さを削ってHPに回しがちで、順番どおりの候補では遅い受けの型に素早さを振ってしまう */
+  else if(ok.length>1&&bcStatusMoves(mv).length&&b.sp){
+    /* 比べる順（重みを付けない）：①動かした能力ポイントの合計 ②性格の変わった数 ③技を変えたか */
+    const dist=c=>[c.b.sp.reduce((t,v,i)=>t+Math.abs(v-b.sp[i]),0),(c.b.up!==b.up)+(c.b.dn!==b.dn),c.b.moves.join()!==mv.join()?1:0];
+    const lt=(x,y)=>{for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]<y[i];return false};
+    pick=ok.reduce((a,c)=>lt(dist(c),dist(a))?c:a,ok[0]);
+    evid.push({k:'nature',t:`変化技（${bcStatusMoves(mv).map(mName).join('・')}）の働きは1対1の計算に入らないので、計算では選ばず、もとの能力ポイント・性格からの変更がいちばん小さい候補にした`,c:ok.map(c=>({label:c.label,sp:c.b.sp,up:c.b.up,dn:c.b.dn,change:dist(c)}))})}
   else if(o.eval&&!BC_NOEVAL&&ok.length>1){
     ok.forEach(c=>c.e=bcEval({...c.b,form:form.no}));
     const sc=ok.filter(c=>c.e);
     if(sc.length){pick=sc.reduce((a,c)=>bcBetter(c.e,a.e)?c:a,sc[0]);
-      evid.push({k:'nature',t:'性格・能力ポイントの候補を1対1の計算で比べた（比べた相手は合計種族値の上位、点は−2〜+2の平均）'+(b.fmt==='double'?'。ダブルの味方の補助・範囲技・まもるの読み合いは点に入っていない':''),c:ok.map(c=>({label:c.label,moves:c.b.moves.slice(),sp:c.b.sp,up:c.b.up,dn:c.b.dn,score:c.e?+c.e.s.toFixed(3):null,pick:c===pick}))})}}
+      evid.push({k:'nature',t:'性格・能力ポイントの候補を1対1の計算で比べた（比べた相手は'+bcBenchTxt(b.fmt)+'、点は−2〜+2の平均）'+(b.fmt==='double'?'。1対1の点はダブルの戦い方の評価ではない（味方の補助・範囲技・まもるの読み合いは点に入っていない）':''),c:ok.map(c=>({label:c.label,moves:c.b.moves.slice(),sp:c.b.sp,up:c.b.up,dn:c.b.dn,score:c.e?+c.e.s.toFixed(3):null,pick:c===pick}))})}}
   const nb=pick.b;
   if(nb.moves.join()!==mv.join())fixes.push(`${pick.label}（${mv.filter(id=>!nb.moves.includes(id)).map(mName).join('・')} → ${nb.moves.filter(id=>!mv.includes(id)).map(mName).join('・')}）`);
   fixes.push(`性格・能力ポイントを使う技に合わせた（${pick.label}${pick.e?`：計算の点 ${bcFmtScore(pick.e)}`:''}）`);
@@ -342,7 +392,7 @@ function bcSlowStart(b,form,fixes,evid,o){
   const withSpe=a.spe>=z.spe?{sp:cur,r:a}:{sp:alt,r:z},noSpe=a.spe>=z.spe?{sp:alt,r:z}:{sp:cur,r:a};
   const gain=withSpe.r.full-noSpe.r.full;
   const choose=gain>=2?withSpe:noSpe;
-  evid.push({k:'slow-start',t:'スロースタートの素早さの振り方を、比べる相手（自動の型）の素早さで比べた。最初の5ターンは半分の値',n:bench.length,
+  evid.push({k:'slow-start',t:'スロースタートの素早さの振り方を、比べる相手（'+bcBenchTxt(b.fmt)+'）の素早さで比べた。最初の5ターンは半分の値',n:bench.length,
     rows:[{label:'素早さに振る',sp:withSpe.sp,spe:withSpe.r.spe,halfSpe:Math.floor(withSpe.r.spe/2),outFull:withSpe.r.full,outHalf:withSpe.r.half,hp:withSpe.r.hp},
           {label:'HPに回す',sp:noSpe.sp,spe:noSpe.r.spe,halfSpe:Math.floor(noSpe.r.spe/2),outFull:noSpe.r.full,outHalf:noSpe.r.half,hp:noSpe.r.hp}],pick:choose===withSpe?'素早さに振る':'HPに回す',rule:'6ターン目から抜ける相手が2匹以上増えるなら素早さ'});
   if(choose.sp.join()===cur.join())return b;
@@ -433,7 +483,7 @@ function bcFixItem(b,form,fixes,evid,o){
     ok.forEach(c=>{c.e=canEval&&bcModeledItem(c.it)?bcEval({...c.b,form:form.no}):null});
     const sc=ok.filter(c=>c.e);
     pick=sc.length?sc.reduce((a,c)=>bcBetter(c.e,a.e)?c:a,sc[0]):ok[0];
-    evid.push({k:'item',t:`${ITEMN[was]||was}の代わりの持ち物を1対1の計算で比べた（計算に入っていない持ち物は点なし${b.fmt==='double'?'。ダブルの補助は点に入っていない':''}）`,c:ok.map(c=>({item:c.it,score:c.e?+c.e.s.toFixed(3):null,modeled:bcModeledItem(c.it),pick:c===pick}))})}
+    evid.push({k:'item',t:`${ITEMN[was]||was}の代わりの持ち物を1対1の計算で比べた（比べた相手は${bcBenchTxt(b.fmt)}。計算に入っていない持ち物は点なし${b.fmt==='double'?'。1対1の点はダブルの戦い方の評価ではない（味方の補助・範囲技・まもるの読み合いは点に入っていない）':''}）`,c:ok.map(c=>({item:c.it,score:c.e?+c.e.s.toFixed(3):null,modeled:bcModeledItem(c.it),pick:c===pick}))})}
   fixes.push(`${ITEMN[was]||was}を${ITEMN[pick.it]||pick.it}に変えた（${errs[0].m}。${pick.src==='usage'?'集計でこの型に使われている持ち物のうち決まりに合うもの':pick.e?`代わりの候補を計算で比べて選んだ：点 ${bcFmtScore(pick.e)}`:'計算で比べられない持ち物しか合わなかった'}）`);
   return pick.b}
 const BC_SETUP_PREF=['nastyplot','swordsdance','calmmind','bulkup','dragondance','quiverdance','irondefense','cottonguard','tailglow','shiftgear','coil','honeclaws','workup','growth','agility','rockpolish'];
