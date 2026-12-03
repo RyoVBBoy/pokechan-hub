@@ -153,13 +153,15 @@ try{
       assert.equal(await rows.count(),4);
       assert.equal(await page.locator('#sensitivity tr.current-scenario').count(),1);
       await page.evaluate(()=>{document.documentElement.style.fontSize='';});
-      for(const [id,bad,good] of [['price','501','480'],['members','1.5','2500'],['ai','','60'],['fixed','-1','150000']]){
+      for(const [id,bad,good,label] of [['price','501','480','月額料金'],['members','1.5','2500','有料会員数'],['ai','','60','会員1人あたりAI原価'],['fixed','-1','150000','月間固定費・無料AI原価'],['growth','-1','0','毎月の純増会員数']]){
         await page.locator('#'+id).fill(bad);
         assert.equal(await rows.count(),0);
         assert.match(await page.locator('#profit').textContent(),/未試算/);
         await page.click('#calc');
         assert.equal(await rows.count(),0);
-        assert.match(await page.locator('#profit').textContent(),/入力条件/);
+        assert.equal(await page.locator('#profit').textContent(),'入力条件を確認してください：'+label);
+        assert.equal(await page.locator('#'+id).evaluate(el=>el===document.activeElement),true);
+        assert.equal(await aiRows.count(),0);
         await page.locator('#'+id).fill(good);
         await page.click('#calc');
         assert.equal(await rows.count(),4);
