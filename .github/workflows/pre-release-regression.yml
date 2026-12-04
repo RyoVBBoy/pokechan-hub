@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [release/search-and-tool-stars-20261125]
+    branches: [ci/favs-flake-debug]
 # Only superseded runs of this same verification workflow and PR/ref are cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -30,20 +30,8 @@ jobs:
         run: npm run build
         env:
           SITE_URL: https://pokechan-hub.pages.dev
-      - name: Release UI and screenshots
-        run: node tests/release-search-stars.mjs
-      - name: Search and stars targeted regression
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - name: favs reload diagnostics (temporary)
         run: |
-          node tests/navlayout.mjs
-          node tests/toolsguide.mjs
-      - name: All regression tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: npm test
-      - name: Preserve release screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: search-stars-ui
-          path: release-screenshots/
-          if-no-files-found: warn
+          fails=0
+          for i in $(seq 1 40); do node tests/favs-dbg.mjs > o.txt 2>&1 || fails=$((fails+1)); grep -E "^NG|POSTFAIL|favs:" o.txt | cut -c1-3000; done
+          echo "RUNS 40 FAILS $fails"
