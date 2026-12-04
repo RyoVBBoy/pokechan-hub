@@ -181,11 +181,22 @@ res('tools','パーティがなければ作らない',/パーティがまだあ�
 await pg.evaluate(()=>{FMT='single';team.push(...[445,149,6,887,1000,778].filter(n=>byNo[n]).map(no=>({no,set:null})));aiView()});await pg.waitForTimeout(300);
 t=await localClick('diag');
 res('tools','未計算なら結果を作らず画面へ案内',/まだこの端末で計算されていません/.test(t)&&/パーティの診断を開く/.test(t));
-const exp=await pg.evaluate(()=>{const T=dgTeam(team,20);dgSelect(team);return{n:T.rows.length,c:[4,3,2,1].map(l=>T.rows.filter(r=>r.lvl===l).length),live:T.rows.filter(r=>r.live).length,meta:!!(META.rank&&META.rank.length>=20)}});
-t=await localClick('diag');
+/* 2026/12/04：CI で、期待値を計算したあと・押す前に使用率の集計が届き、診断の鍵（dgDataSig）が変わって「まだ計算されていません」になることがあった
+   （集計の応答を期待値の計算のあとまで止めると、PR と main の両方で同じ3件が必ず落ちる）。
+   ①画面と同じ準備（dgPrepare・dgState。dgdet.mjs と同じ __DG_STRICT）で、診断に要るデータの読み込みが終わるまで待つ
+   ②期待値の計算と押す操作を1つの同期の処理で行い、その間に読み込みが割りこまないようにする（決まった時間は待たない） */
+const dataReady=()=>pg.evaluate(async()=>{const prev=window.__DG_STRICT;window.__DG_STRICT=true;
+  try{for(let i=0;i<6&&dgState(team)==='loading';i++)await new Promise(r=>dgPrepare(team,r));return dgState(team)}finally{window.__DG_STRICT=prev}});
+const calcAndClick=k=>pg.evaluate(k=>{const T=dgTeam(team,20),S=dgSelect(team);
+  const exp={n:T.rows.length,c:[4,3,2,1].map(l=>T.rows.filter(r=>r.lvl===l).length),live:T.rows.filter(r=>r.live).length,meta:!!(META.rank&&META.rank.length>=20),sel:S.best.c.map(i=>byNo[team[i].no].n)};
+  document.querySelector(`#ai-log .ai-msg.bot:first-child [data-ailocal="${k}"]`).click();
+  return {exp,t:document.querySelector('#ai-log .ai-msg.bot:last-child').textContent}},k);
+const ready=await dataReady();
+res('tools','診断に要るデータの読み込みが終わってから確かめる',ready!=='loading',ready);
+let exp;({exp,t}=await calcAndClick('diag'));
 res('tools','計算済みの診断の数（元の結果と同じ）',t.includes(`◎${exp.c[0]}・○${exp.c[1]}・△${exp.c[2]}・×${exp.c[3]}`)&&/サーバーでは確かめていません/.test(t),{t,exp});
 res('tools','診断のラベルは実際に使った相手のデータ',exp.meta?/ランクバトルの使用率の集計で上位の/.test(t):(/合計種族値の高い\d+匹（使用率の集計を読めなかったための代わり）/.test(t)&&t.includes(`使用率の集計の型 ${exp.live}匹`)),{t,exp});
-t=await localClick('select');const sel=await pg.evaluate(()=>{const S=dgSelect(team);return S.best.c.map(i=>byNo[team[i].no].n)});
+let sel;({exp:{sel},t}=await calcAndClick('select'));
 res('tools','計算済みの選出（元の結果と同じ）',sel.every(n=>t.includes(n))&&/シングル/.test(t)&&/相手：/.test(t),{t,sel});
 res('tools','構築は「パーティ構築を開く」',(await pg.$eval('#ai-log .ai-msg.bot:first-child [data-ailocal="build"]',e=>e.textContent))==='パーティ構築を開く');
 t=await askUI('ダブルの選出は？');res('tools','形式が違う結果は出さない',/違うため表示しません/.test(t),t);
