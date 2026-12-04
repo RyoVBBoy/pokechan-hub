@@ -4310,3 +4310,107 @@ body:has(#view .dxd-h:not(.dxd-out)) #hdr h1{opacity:0}
   #view .dxa-hero:has(.dxc-wx){grid-template-columns:minmax(0,2.1fr) minmax(0,1fr)}
 }
 #view .dxa .dxc-wn small,#view .dxa .dxc-wa{word-break:keep-all;overflow-wrap:anywhere}
+/* ===== A++（2026/12/04）：空の上の帯をなくす・役割と型を詰める・数字を図の前に ===== */
+/* 上の帯：名前が見えている間は場所をとらず（重ねて隠す）、戻るボタンは名前の行に。名前が隠れたら帯が出る */
+body:has(#view .dxd-h.dxd-a) #hdr{margin-bottom:calc(-1 * var(--dxa-hd,53px))}
+body:has(#view .dxd-h.dxd-a:not(.dxd-out)) #hdr{visibility:hidden}
+body:has(#view .dxd-h.dxd-a:not(.dxd-out)) #view #seg{top:env(safe-area-inset-top,0px)}
+#view .dxd-h.dxd-a{margin-top:max(10px,env(safe-area-inset-top,0px))}
+#view .dxa-back{flex:0 0 44px;width:44px;height:44px;margin:0 -8px 0 -10px;display:grid;place-items:center;border-radius:50%;color:var(--fg)}
+#view .dxa-back:hover{background:var(--line)}
+@media (min-width:700px){#view .dxd-h.dxd-a{margin-top:12px}}
+/* 1匹ごとの印：種族値の形をタイプの2色の面に */
+#view .dxd-a .dxd-art{background:linear-gradient(135deg,color-mix(in srgb,var(--t1) 26%,var(--bg)),color-mix(in srgb,var(--t2) 26%,var(--bg)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--t1) 45%,transparent)}
+/* 役割：札の並びの最後に「なぜ？」 */
+#view .dxa-roles{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+#view .dxa-roles>ul{display:flex;flex-wrap:wrap;gap:6px}
+#view .dxa-why{flex-basis:auto}
+#view .dxa-why[open]{flex-basis:100%}
+#view .dxa-why>summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;margin:0;border-radius:999px;font-size:14px;font-weight:700;color:var(--acc);cursor:pointer;list-style:none}
+#view .dxa-why>summary::-webkit-details-marker{display:none}
+#view .dxa-why>summary::after{content:"›";font-size:16px;transition:transform .2s}
+#view .dxa-why[open]>summary::after{transform:rotate(90deg)}
+#view .dxa-why .dxa-n{font-weight:500;color:var(--dxdim)}
+#view .dxa-why>ul{margin:4px 0 0}
+/* おすすめの型：出どころは見出しの行の右・持ち物/特性/技を1つの表に */
+#view .dxa-b{padding:12px 14px 14px}
+#view .dxa-bh{display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;min-height:32px}
+#view .dxa-bh .dxa-prov{margin-left:auto}
+#view .dxa-bh .dxa-prov[open]{flex-basis:100%;margin-left:0}
+#view .dxa-bh .dxa-prov>summary{min-height:44px;margin:-6px 0;font-size:13px}
+#view .dxa-bh .dxa-prov>summary b{font-weight:700;color:var(--dxdim)}
+#view .dxa-bt{margin:2px 0 6px}
+#view dl.dxa-it{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0 0 12px;font-size:15px}
+#view dl.dxa-it>div{display:contents}
+#view dl.dxa-it dt{font-size:13px;color:var(--dxdim);padding-top:2px}
+#view dl.dxa-it dd{margin:0;font-weight:800;color:var(--fg)}
+#view .dxa-mvr dd{display:flex;flex-wrap:wrap;gap:2px 0;font-weight:600}
+#view .dxa-mvr dd span{white-space:nowrap}
+#view .dxa-mvr dd span+span::before{content:"・";color:var(--dxdim);font-weight:400}
+/* 数字を図の前に（スマホ）。広い画面は図と数字を横に */
+#view .dxa-hero>.dxa-kpi{margin:8px 0 12px;padding:0 0 12px;border-top:0;border-bottom:1px solid var(--line)}
+@container dxo (min-width:34em){#view .dxa-hero>.dxa-kpi{border-bottom:0;padding:0 0 0 20px}}
+/* 押したときの手ごたえ・キーボードの印 */
+#view .dxa .btn:active,#view .dxa-back:active{transform:scale(.97)}
+@media (prefers-reduced-motion:reduce){#view .dxa .btn:active,#view .dxa-back:active{transform:none}#view .dxa-why>summary::after{transition:none}}
+#view .dxa :focus-visible,#view .dxd-a :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#view .dxa-mvr dd span+span::before{content:none}
+#view .dxa-mvr dd span:not(:last-child)::after{content:"・";color:var(--dxdim);font-weight:400}
+#view .dxa-pvr dd{font-weight:600}
+#view .dxa-pvr .dxa-prov>summary{min-height:44px;margin:-12px 0;display:inline-flex;align-items:center;font-size:15px;color:var(--fg)}
+#view .dxa-pvr .dxa-prov>summary b{font-weight:600;color:var(--fg)}
+#view .dxa-pvr .dxa-prov>p{margin:12px 0 0;font-weight:400}
+#view .dxd-a .dxd-art{width:48px;height:48px;flex-basis:48px}
+#view .dxd-a .dxd-art svg{width:44px;height:44px}
+#view .dxa .dxd-hl{font-size:clamp(20px,5.5vw,24px);line-height:1.3;letter-spacing:-.01em}
+#view .dxa-hero>.dxa-kpi{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr)}
+#view .dxa-kpi dd.dxa-kt{font-size:15px;letter-spacing:-.02em}
+@container dxo (min-width:34em){#view .dxa-hero>.dxa-kpi{grid-template-columns:minmax(0,1fr)}}
+#view .dxd-a .dxd-id{flex-wrap:nowrap}
+#view .dxd-a .dxd-nm{flex:1 1 auto;min-width:0}
+#view .dxd-a .dxd-no{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+#view .dxd-a .dxd-no .dxd-zk{margin-left:auto;width:44px;height:44px;margin-block:-12px;display:grid;place-items:center}
+#view .dxd-a .ph-nm{flex-wrap:nowrap}
+#view .dxa{margin-top:4px}
+#view .dxa .dxd-lead{padding-top:6px}
+#view .dxd-h.dxd-a{position:relative}
+#view .dxd-a .dxd-no{padding-right:40px}
+#view .dxd-a .dxd-no .dxd-zk{position:absolute;right:-10px;top:-8px;margin:0}
+#view .dxd-a .dxd-no{padding-right:0}
+#view .dxd-a .ph-nm{padding-right:36px}
+#view .dxd-h.dxd-a{position:static}
+#view .dxd-a .dxd-nm{position:relative}
+#view .dxd-a .dxd-no .dxd-zk{top:auto;bottom:0;right:-10px}
+@media (max-width:359px){#view .dxd-a .ph-nm{padding-right:0}#view .dxd-a .dxd-no{padding-right:36px}#view .dxd-a .dxd-no .dxd-zk{top:-10px;bottom:auto}}
+#view .dxa .dxo-tt,#view .dxa .dxo-tc,#view .dxa .dxo-plan{text-wrap:pretty}
+#view .dxa .dxd-hl,#view .dxa .dxa-bt{text-wrap:balance}
+/* 文字を大きくしたとき：名前の列が狭くなりすぎたら、図形の下の行へ */
+#view .dxd-a .dxd-id{flex-wrap:wrap}
+#view .dxd-a .dxd-nm{flex:1 1 10em}
+#view .dxd-a .dxd-no .dxd-ty{display:inline-flex;flex-wrap:wrap;gap:4px}
+#view .dxa .dxd-hl{font-size:22px}
+@media (max-width:359px){
+  #view .dxd-a .ph-nm{padding-right:36px}
+  #view .dxd-a .dxd-no{padding-right:0}
+  #view .dxd-a .dxd-no .dxd-zk{top:auto;bottom:0}
+  #view .dxd-a .dxd-art{width:40px;height:40px;flex-basis:40px}
+  #view .dxd-a .dxd-art svg{width:36px;height:36px}
+  #view .dxd-a .ph-nm h2{font-size:22px}
+}
+#view .dxa-mvr dd span{white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+#view .dxd-a .dxd-nm{max-width:100%}
+#view .dxd-a .dxd-no .dxd-zk{right:0}
+#view .dxd-a .dxa-back{margin:0 -6px 0 -6px}
+#view .dxd-h.dxd-a{grid-template-columns:minmax(0,1fr)}
+#view .dxd-a .dxd-ctl,#view .dxd-a .dxd-seg{flex-wrap:wrap;max-width:100%}
+#view .dxd-a .ph-nm{flex-wrap:wrap}
+@media (max-width:359px){#view .dxd-a .dxd-id{column-gap:8px}#view .dxd-a .ph-nm{padding-right:32px;column-gap:0}}
+@media (max-width:359px){#view .dxd-a .ph-nm h2{font-size:20px}}
+/* 数字の下の細い棒：全ポケモンの中の位置（右ほど上位） */
+#view .dxa-kpi dd.dxa-kb{order:9;height:4px;margin:6px 8px 0;border-radius:2px;background:color-mix(in srgb,var(--fg) 12%,transparent);overflow:hidden}
+#view .dxa-kpi dd.dxa-kb>i{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,var(--t2),var(--t1))}
+@container dxo (min-width:34em){#view .dxa-kpi dd.dxa-kb{margin:6px 0 0;max-width:160px}}
+#view .dxa-kpi dd.dxa-ks>span{white-space:nowrap;display:inline-block}
+#view .dxa-kpi dd.dxa-ks>span+span::before{content:"・"}
+#view .dxa-kpi dd.dxa-ks>span{display:block}
+#view .dxa-kpi dd.dxa-ks>span+span::before{content:none}

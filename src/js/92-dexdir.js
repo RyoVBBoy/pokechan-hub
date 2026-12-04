@@ -22,11 +22,11 @@ function dxHeadHTML(p,fam){
   const f=DPF||FMT,r=typeof bgReg==='function'?bgReg(p):null,u=typeof zukanUrl==='function'?zukanUrl(p):'';
   const c1=COL[p.t[0]],c2=COL[p.t[1]||p.t[0]];
   return `<section class="dxd-h dxd-${DX_DIR}" style="--t1:${c1};--t2:${c2}">
-    <div class="dxd-id">
+    <div class="dxd-id">${DX_DIR==='a'?`<a class="ibtn dxa-back" href="#/dex" data-back aria-label="戻る">${SVG(I.back,22)}</a>`:''}
       <div class="dxd-art" id="artslot" aria-hidden="true">${artHTML(p)}</div>
       <div class="dxd-nm">
-        <p class="dxd-no">No.${String(p.dno).padStart(4,'0')}<span class="dxd-ty">${p.t.map(chip).join('')}</span>${r?`<span class="dxd-reg bg-reg-${r.st}" title="${esc(r.t)}">${esc(r.s.replace(' 参加一覧に掲載',''))}<span class="dxo-sr">（${esc(r.t)}）</span></span>`:''}</p>
-        <div class="ph-nm"><h2 class="jwrap">${nm(p,{no:false,big:true})}</h2>${typeof favBtn==='function'?favBtn(p.no,{cls:'fav-big',size:22}):''}${u?`<a class="dxd-zk" href="${u}" target="_blank" rel="noopener noreferrer nofollow" aria-label="ポケモンずかん（公式）で姿を見る（新しいタブ）" title="ポケモンずかん（公式）で姿を見る">${SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',18)}</a>`:''}</div>
+        <p class="dxd-no">No.${String(p.dno).padStart(4,'0')}<span class="dxd-ty">${p.t.map(chip).join('')}</span>${DX_DIR==='a'?u?`<a class="dxd-zk" href="${u}" target="_blank" rel="noopener noreferrer nofollow" aria-label="ポケモンずかん（公式）で姿を見る（新しいタブ）" title="ポケモンずかん（公式）で姿を見る">${SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',18)}</a>`:'':''}${r&&DX_DIR!=='a'?`<span class="dxd-reg bg-reg-${r.st}" title="${esc(r.t)}">${esc(r.s.replace(' 参加一覧に掲載',''))}<span class="dxo-sr">（${esc(r.t)}）</span></span>`:''}</p>
+        <div class="ph-nm"><h2 class="jwrap">${nm(p,{no:false,big:true})}</h2>${typeof favBtn==='function'?favBtn(p.no,{cls:'fav-big',size:22}):''}${DX_DIR==='a'?'':u?`<a class="dxd-zk" href="${u}" target="_blank" rel="noopener noreferrer nofollow" aria-label="ポケモンずかん（公式）で姿を見る（新しいタブ）" title="ポケモンずかん（公式）で姿を見る">${SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',18)}</a>`:''}</div>
       </div>
     </div>
     <div class="dxd-ctl">
@@ -161,7 +161,7 @@ const DX_ROLE_ORDER_AP=['天候フィールド','特殊ギミック','物理','�
 function dxRolesAP(tags){
   const main=tags.filter(x=>x.main).sort((a,b)=>DX_ROLE_ORDER_AP.indexOf(a.t)-DX_ROLE_ORDER_AP.indexOf(b.t)),pri=main.slice(0,3),sec=[...main.slice(3),...tags.filter(x=>!x.main)];
   return `<div class="dxa-roles"><ul aria-label="主な役割">${pri.map(x=>`<li><b>${esc(x.t)}</b><span class="dxo-sr">（${esc(x.why)}）</span></li>`).join('')}</ul>
-    <details class="dxd-more"><summary>役割の根拠${sec.length?`とほかの役割（${sec.length}）`:''}を見る</summary><ul class="dxd-sec">${pri.map(x=>`<li><b>${esc(x.t)}</b>：${esc(x.why)}</li>`).join('')}${sec.map(x=>`<li><b>${esc(x.t)}</b>${x.main?'':'（覚える技から）'}：${esc(x.why)}</li>`).join('')}</ul></details></div>`;
+    <details class="dxd-more dxa-why"><summary><span>なぜ？</span>${sec.length?`<span class="dxa-n">ほか${sec.length}</span>`:''}<span class="dxo-sr">役割の根拠${sec.length?`とほかの役割${sec.length}つ`:''}を見る</span></summary><ul class="dxd-sec">${pri.map(x=>`<li><b>${esc(x.t)}</b>：${esc(x.why)}</li>`).join('')}${sec.map(x=>`<li><b>${esc(x.t)}</b>${x.main?'':'（覚える技から）'}：${esc(x.why)}</li>`).join('')}</ul></details></div>`;
 }
 /* おすすめの型（A の1行を、C のはっきりした操作の言葉と出どころつきに） */
 function dxBuildAP(p,g){
@@ -173,9 +173,7 @@ function dxBuildAP(p,g){
   return `<section class="dxa-b" aria-labelledby="dxa-bt">
     <div class="dxa-bh"><span class="dxa-bk">${e.kind==='mine'?'あなたの育成':'おすすめの型'}</span><span class="dxa-ctx">${fl}${reg?`・${esc(reg)}`:''}</span></div>
     <p class="dxa-bt" id="dxa-bt">${jaWrapHTML(e.title)}</p>
-    <p class="dxa-it"><span class="dxa-itk">持ち物</span><b>${esc(it?ITEMN[it]||it:'なし')}</b>${ab?`<span class="dxa-itk">特性</span><b>${esc(ABN[ab]||ab)}</b>`:''}</p>
-    <details class="dxa-prov"><summary><span class="dxa-itk">出どころ</span><b>${esc(src)}</b></summary><p>${esc(note||'')}${e.kind==='mine'?'':' 計算の画面に、この型の持ち物・特性・性格・能力ポイント・技をそのまま入れます。'}</p></details>
-    <p class="dxo-sr">技：${(v.mv||[]).filter(m=>m&&m.id).map(m=>esc(mName(m.id))).join('、')}</p>
+    <dl class="dxa-it"><div><dt>持ち物</dt><dd>${esc(it?ITEMN[it]||it:'なし')}</dd></div>${ab?`<div><dt>特性</dt><dd>${esc(ABN[ab]||ab)}</dd></div>`:''}${(v.mv||[]).some(m=>m&&m.id)?`<div class="dxa-mvr"><dt>技</dt><dd>${(v.mv||[]).filter(m=>m&&m.id).map(m=>`<span>${esc(mName(m.id))}</span>`).join('')}</dd></div>`:''}<div class="dxa-pvr"><dt>出どころ</dt><dd><details class="dxa-prov"><summary><b>${esc(src)}</b></summary><p>${esc(note||'')}${e.kind==='mine'?'':' 計算の画面に、この型の持ち物・特性・性格・能力ポイント・技をそのまま入れます。'}</p></details></dd></div></dl>
     <div class="dxa-ba"><button type="button" class="btn btn-p" data-dxacalc="${esc(dxSig(e))}">この型で計算する</button><button type="button" class="btn btn-s" data-dpgo="4"><span class="jwrap">ほかの<wbr>型を見る${L.length>1?`<span style="white-space:nowrap">（${L.length-1}）</span>`:''}</span></button></div>
   </section>`;
 }
@@ -211,10 +209,11 @@ function dxHeroAP(p){const abs=dxAbs(p),wx=abs.find(k=>WSET[k]),hp=abs.find(k=>k
 function dxKpiAP(p,g){
   const f=DPF||FMT;let L=[];try{L=bgEntries(p,g,f)}catch(e){}
   const pr=dxPrioIn(dxPick(L)),pl=dxPrioLearn(p);
+  const N=RANKP.length,rb=RANKP.filter(x=>x.bst>p.bst).length+1,bar=r=>`<dd class="dxa-kb" aria-hidden="true"><i style="width:${Math.round((1-(r-1)/Math.max(1,N-1))*100)}%"></i></dd>`;
   const prTxt=pr.length?pr.map(m=>mName(m.id)).join('・'):'型になし',prSub=pr.length?'優先度が高い技':pl.length?`${pl.length}つ覚える`:'覚えない';
   return `<dl class="dxd-kpi dxa-kpi">
-    <div><dt>合計種族値</dt><dd>${p.bst}</dd><dd class="dxa-ks">${dxPos(RANKP.filter(x=>x.bst>p.bst).length+1)}</dd></div>
-    <div><dt>最速の素早さ</dt><dd>${maxSpe(p)}</dd><dd class="dxa-ks">種族値 ${p.s[5]}</dd></div>
+    <div><dt>合計種族値</dt><dd>${p.bst}</dd><dd class="dxa-ks">${dxPos(rb)}</dd>${bar(rb)}</div>
+    <div><dt>最速の素早さ</dt><dd>${maxSpe(p)}</dd><dd class="dxa-ks"><span>種族値 ${p.s[5]}</span><span>${dxPos(p.rank[5])}</span></dd>${bar(p.rank[5])}</div>
     <div><dt>先制技</dt><dd class="dxa-kt${pr.length?'':' is-none'}">${jaWrapHTML(prTxt)}</dd><dd class="dxa-ks">${prSub}</dd></div>
   </dl>`;
 }
@@ -223,13 +222,14 @@ function dxAPOverviewHTML(p,g,rest){
   return `<div class="dxo dxd-o dxd-oa dxa" style="--t1:${COL[p.t[0]]};--t2:${COL[p.t[1]||p.t[0]]}">
     <section class="dxd-lead"><h2 class="dxd-hl" id="dxo-h">${dxHeadAP(p.no)}</h2>${dxRolesAP(dxTagsAP(p,g,f))}</section>
     ${dxBuildAP(p,g)}
-    <section class="dxd-card dxa-hero" aria-labelledby="dxa-cap"><h3 class="dxd-cap" id="dxa-cap">${dxHeroLabel(p)}</h3>${dxHeroAP(p)}${dxKpiAP(p,g)}</section>
+    <section class="dxd-card dxa-hero" aria-labelledby="dxa-cap"><h3 class="dxd-cap" id="dxa-cap">${dxHeroLabel(p)}</h3>${dxKpiAP(p,g)}${dxHeroAP(p)}</section>
     <p class="dxo-plan">${dxPlan(p)}</p>${dxRestHTML(p,g,rest)}</div>`;
 }
 /* 名前を1回だけ・型を正確に計算へ。detail()（09-pokemon.js）から呼ぶ */
 let DXA_CTX=null,DXA_IO=null;
 function dxDirBind(p,getG){
   DXA_CTX={p,getG};
+  {const hb=document.querySelector('#hdr [data-back]'),mb=document.querySelector('#view .dxa-back');if(hb&&mb)mb.setAttribute('href',hb.getAttribute('href'));const hd=document.getElementById('hdr');if(hd)document.documentElement.style.setProperty('--dxa-hd',hd.offsetHeight+'px')}
   if(DXA_IO){DXA_IO.disconnect();DXA_IO=null}
   const h=document.querySelector('#view .dxd-nm h2'),box=document.querySelector('#view .dxd-h');
   if(h&&box&&'IntersectionObserver' in window){DXA_IO=new IntersectionObserver(es=>es.forEach(x=>box.classList.toggle('dxd-out',!x.isIntersecting)),{rootMargin:'-64px 0px 0px 0px'});DXA_IO.observe(h)}

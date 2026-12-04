@@ -19,21 +19,47 @@ async function apChecks(pg,tag,W,th,fs,no){
   const dk=document.querySelector('.fabwrap.dock .fab');let ov=[];
   if(dk&&getComputedStyle(dk).display!=='none'){const D=dk.getBoundingClientRect();if(D.width)ov=[...document.querySelectorAll('.dxd-h *,.dxd-o *')].filter(e=>{const R=e.getBoundingClientRect();return R.width&&R.right>D.left&&R.left<D.right&&R.bottom>D.top&&R.top<D.bottom}).map(e=>String(e.className&&e.className.baseVal!==undefined?e.className.baseVal:e.className)||e.tagName).slice(0,4)}
   const hd=document.querySelector('#hdr h1');
-  return {roles,kpi,bad,ov,hdOp:hd?getComputedStyle(hd).opacity:'1',nameN:document.querySelector('.dxd-nm h2').textContent}},no);
+  /* A++：空の上の帯がない（名前が見えている間は帯が隠れて場所をとらない）・戻るは名前の行に */
+  const H=document.getElementById('hdr'),bk=document.querySelector('#view .dxa-back'),hb=document.querySelector('#hdr [data-back]');
+  const top=Math.round(document.querySelector('.dxd-h').getBoundingClientRect().top);
+  const kOrder=(()=>{const k=document.querySelector('.dxa-hero .dxa-kpi'),f=document.querySelector('.dxa-hero .dxc-fig');return !!(k&&f&&(k.compareDocumentPosition(f)&Node.DOCUMENT_POSITION_FOLLOWING))})();
+  const kpiY=Math.round((document.querySelector('.dxa-kpi dd')||{getBoundingClientRect:()=>({bottom:9999})}).getBoundingClientRect().bottom);
+  const tb=document.querySelector('.tabbar'),fold=tb&&getComputedStyle(tb).display!=='none'?tb.getBoundingClientRect().top:innerHeight;
+  return {hdVis:getComputedStyle(H).visibility,top,bk:!!bk&&bk.getBoundingClientRect().width>=44&&bk.getAttribute('href')===(hb?hb.getAttribute('href'):bk.getAttribute('href')),kOrder,kpiY,fold:Math.round(fold),pv:!!document.querySelector('.dxa-pvr .dxa-prov summary'),roles,kpi,bad,ov,hdOp:hd?getComputedStyle(hd).opacity:'1',nameN:document.querySelector('.dxd-nm h2').textContent}},no);
  ok(!r.roles.includes('高速先制'),tag+' A+：高速先制を使わない '+r.roles);
  ok(r.kpi.includes('最速の素早さ')&&r.kpi.includes('先制技'),tag+' A+：素早さと先制技を別に '+r.kpi);
  if(fs===1&&W<1000)ok(!r.bad.length,tag+' A+：見出しを言葉の途中で折り返さない '+r.bad);
  ok(!r.ov.length,tag+' A+：⚡のつまみと重ならない '+r.ov);
+ ok(r.hdVis==='hidden'&&r.top<40,tag+' A++：名前が見えている間は上の帯が場所をとらない '+r.hdVis+' '+r.top);
+ ok(r.bk,tag+' A++：戻るボタンが名前の行にあり、上の帯と同じ戻り先・44px');
+ ok(r.kOrder,tag+' A++：数字（合計・素早さ・先制技）を図の前に');
+ ok(r.pv,tag+' A++：出どころは型の表の1行');
+ if(fs===1&&W>=390&&W<700)ok(r.kpiY<=r.fold,tag+' A++：数字が最初の画面に入る '+r.kpiY+'/'+r.fold);
  ok(r.hdOp==='0',tag+' A+：名前が見えている間は上の帯の題名を出さない '+r.hdOp);
  if(W===390&&fs===1){
   await pg.evaluate(()=>{const S=document.scrollingElement;S.scrollTop=600;document.body.scrollTop=600});await pg.waitForTimeout(500);
   ok(await pg.evaluate(()=>getComputedStyle(document.querySelector('#hdr h1')).opacity)==='1',tag+' A+：名前が隠れたら上の帯に題名');
+  ok(await pg.evaluate(()=>getComputedStyle(document.getElementById('hdr')).visibility)==='visible',tag+' A++：名前が隠れたら上の帯（戻る）が出る');
   await pg.evaluate(()=>{document.scrollingElement.scrollTop=0;document.body.scrollTop=0});await pg.waitForTimeout(300);
+ }
+ if((W===390||W===1280)&&fs===1){
+  /* キーボード：Tab で戻る→形式→なぜ？→計算 の順に届き、焦点の部品が上の帯・タブ・下のメニュー・⚡に隠れない（WCAG 2.4.11） */
+  await pg.evaluate(()=>{document.activeElement&&document.activeElement.blur();document.scrollingElement.scrollTop=0;document.body.scrollTop=0});
+  const seen=[],hidden=[];
+  for(let i=0;i<40;i++){await pg.keyboard.press('Tab');const x=await pg.evaluate(()=>{const e=document.activeElement;if(!e||e===document.body)return null;
+    const k=e.matches('.dxa-back')?'back':e.matches('[data-dxf]')?'fmt':e.closest('.dxa-why')?'why':e.matches('[data-dxacalc]')?'calc':null;if(!k)return {k:null};
+    const R=e.getBoundingClientRect(),cov=['#hdr','#seg','.tabbar','.fabwrap.dock .fab'].map(s=>document.querySelector(s)).filter(o=>o&&getComputedStyle(o).visibility!=='hidden'&&getComputedStyle(o).display!=='none'&&!o.contains(e)).some(o=>{const Q=o.getBoundingClientRect();return Q.width&&R.top<Q.bottom-1&&R.bottom>Q.top+1&&R.left<Q.right&&R.right>Q.left&&(Math.min(R.bottom,Q.bottom)-Math.max(R.top,Q.top))>=R.height-1});
+    const fv=getComputedStyle(e).outlineStyle!=='none'||getComputedStyle(e).boxShadow!=='none';
+    return {k,cov,fv,inV:R.top>=0&&R.bottom<=innerHeight}});
+   if(x&&x.k&&!seen.includes(x.k)){seen.push(x.k);if(x.cov||!x.fv)hidden.push(x)}if(seen.includes('calc'))break}
+  ok(['back','fmt','why','calc'].every((k,i)=>seen.indexOf(k)===i),tag+' A++：Tab の順（戻る→形式→なぜ？→計算） '+seen);
+  ok(!hidden.length,tag+' A++：焦点の印が見え、ほかの部品に隠れない '+JSON.stringify(hidden));
+  await pg.evaluate(()=>{document.activeElement&&document.activeElement.blur();document.scrollingElement.scrollTop=0;document.body.scrollTop=0});
  }
  if(W===390&&th==='dark'&&fs===1){
   /* 型の受けわたし：表示した型と同じ中身が計算に入る・出どころが分かる */
   if(!/#\/p\//.test(await pg.evaluate(()=>location.hash))){await pg.goBack();await pg.waitForTimeout(900)}
-  const shown=await pg.evaluate(()=>{const b=document.querySelector('[data-dxacalc]');return {sig:b.dataset.dxacalc,title:document.getElementById('dxa-bt').textContent,item:document.querySelector('.dxa-it b').textContent,src:document.querySelector('.dxa-prov summary b').textContent}});
+  const shown=await pg.evaluate(()=>{const b=document.querySelector('[data-dxacalc]');return {sig:b.dataset.dxacalc,title:document.getElementById('dxa-bt').textContent,item:document.querySelector('.dxa-it dd').textContent,src:document.querySelector('.dxa-prov summary b').textContent}});
   await pg.click('[data-dxacalc]');await pg.waitForTimeout(900);
   const got=await pg.evaluate(()=>({h:location.hash,it:CS.a.item,ab:CS.a.ab,sp:CS.a.sp.join('.'),up:CS.a.up,dn:CS.a.dn,mv:CS.a.moves.map(m=>m.id),lab:(document.querySelector('.cv-src')||{}).textContent||''}));
   const [kind,title,it,ab,mv,sp,up,dn]=shown.sig.split('|');

@@ -159,7 +159,7 @@ function dxOverviewHTML(p,g,rest){
       <ul class="dxo-tags" aria-label="役割">${tags.map(x=>`<li class="${x.main?'is-main':'is-sub'}" title="${esc(x.why)}">${esc(x.t)}<span class="dxo-sr">（${x.main?'根拠：':'覚える技から：'}${esc(x.why)}）</span></li>`).join('')}</ul>
       <p class="dxo-tl"><span class="is-main">塗り</span>特性・おすすめの型から <span class="is-sub">枠だけ</span>覚える技から（型には入っていない）</p></section>
     <section class="dxo-sec dxo-hero" aria-label="主役の図">${dxHeroHTML(p)}</section>
-    ${tac.length?`<section class="dxo-sec" aria-labelledby="dxo-th"><h3 class="dxo-st" id="dxo-th">戦い方の選択肢</h3><ul class="dxo-tac">${tac.map(x=>`<li><p class="dxo-tt">${esc(x.t)}${x.in?'<span class="dxo-in">おすすめの型</span>':''}</p><p class="dxo-tc">${esc(x.c)}</p></li>`).join('')}</ul></section>`:''}
+    ${tac.length?`<section class="dxo-sec" aria-labelledby="dxo-th"><h3 class="dxo-st" id="dxo-th">戦い方の選択肢</h3><ul class="dxo-tac">${tac.map(x=>`<li><p class="dxo-tt">${typeof jaWrapHTML==="function"&&DX_DIR==="a"?jaWrapHTML(x.t):esc(x.t)}${x.in?'<span class="dxo-in">おすすめの型</span>':''}</p><p class="dxo-tc">${esc(x.c)}</p></li>`).join('')}</ul></section>`:''}
     <section class="dxo-sec" aria-labelledby="dxo-wh"><h3 class="dxo-st" id="dxo-wh">弱点と注意</h3>${dxDefHTML(p)}
       ${cau.length?`<ul class="dxo-cau">${cau.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}<p class="dxr-fn">タイプ相性だけの倍率です（特性で必ず変わる分は入れています）。持ち物・技・天気での変化は「相性」タブと計算で確かめられます。</p></section>
     <section class="dxo-sec" aria-labelledby="dxo-gh"><h3 class="dxo-st" id="dxo-gh">育成・計算・対策へ</h3>
