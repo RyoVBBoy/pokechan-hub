@@ -41,3 +41,12 @@ function rtTick(kind){
     return rtRun(kind);
   }catch(e){return []}
 }
+/* 訪問ごとに1回（このタブの最初の画面だけ）。印 pcrtv は、有効で・止める合図がないときだけ書く
+   （2026/12/04 本番の確認：前は無効でも hitSend が印を書いていた。送信はしていなかった） */
+function rtVisit(){
+  try{
+    if(!rtOn()||rtOptOut())return false;
+    if(sessionStorage.getItem('pcrtv'))return false;
+    sessionStorage.setItem('pcrtv','1');rtTick('visit');return true;
+  }catch(e){return false}
+}

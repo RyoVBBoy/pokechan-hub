@@ -8,6 +8,7 @@ on:
       - 'tools/business/**'
       - 'tests/business.mjs'
       - 'src/js/88-retention.js'
+      - 'src/js/43-usage.js'
       - 'worker/src/hits.js'
       - 'tools/gen-pages.cjs'
   workflow_dispatch:
@@ -31,5 +32,7 @@ jobs:
       - run: node docs/business/brand-preview.test.mjs
 
       - run: node docs/business/dashboard-preview.test.mjs
+      # 組み立てを先に（business.mjs の「組み立てたサイトで定着の計測を確かめる」が dist を使う）
+      - run: node tools/build.mjs && SITE_URL=https://pokechan-hub.pages.dev node tools/gen-pages.cjs
       - run: node tests/business.mjs
-      - run: node tools/build.mjs && SITE_URL=https://pokechan-hub.pages.dev node tools/gen-pages.cjs && node tools/business/seo-audit.mjs dist --site https://pokechan-hub.pages.dev && node tools/business/seo-audit.mjs dist --gate --site https://pokechan-hub.pages.dev
+      - run: node tools/business/seo-audit.mjs dist --site https://pokechan-hub.pages.dev && node tools/business/seo-audit.mjs dist --gate --site https://pokechan-hub.pages.dev
