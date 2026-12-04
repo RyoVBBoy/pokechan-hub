@@ -108,6 +108,16 @@ function mvpSet(fmt,no,opt){
   const phys=(()=>{const c=mv.map(m=>MV[m.id]).filter(x=>x&&x[2]>0);const ph=c.filter(x=>x[4]===0).length,sp=c.filter(x=>x[4]===1).length;return ph>sp||(ph===sp&&p.s[1]>=p.s[3])})();
   const sv={ab:{k:ABK[nrm(abR[0])],n:ABN[ABK[nrm(abR[0])]]||abR[0]},it:itR[0]?{k:itR[0],n:ITEMN[itR[0]]||itR[0]}:null,mv,sp:[...(phys?MVP_SP.phys:MVP_SP.spec)],
     up:nat?nat[0]:(phys?1:3),dn:nat?nat[1]:(phys?3:1),src:'copy'};
+  /* 項目別の割合の組み合わせは筋が通らないことがある（性格と技の食い違い等）。筋の通る最小の直しだけして、直した点を notes に残す。
+     直しても「実際に1人が使った型」ではない（出どころは項目別の使用率の再構成） */
+  if(typeof bcApplyPlain==='function'){
+    /* 持ち物を直すときは、同じ行（同じ形式・同じ月）の集計に出てくる持ち物を割合の高い順に先に試す。パーティのほかの匹の持ち物は使わない */
+    const prefer=r.it.map(([k])=>k==='leek'?'stick':k).filter(k=>k&&k!=='nothing');
+    const y=bcApplyPlain(r.mega||no,{ab:sv.ab.k,item:sv.it&&sv.it.k,moves:mv.map(m=>m.id),sp:sv.sp,up:sv.up,dn:sv.dn,fmt},{prefer,avoid:used,keepNature:!!nat,keepMoves:true});
+    if(y.bcFixes){sv.ab={k:y.ab,n:ABN[y.ab]||y.ab};sv.it=y.item?{k:y.item,n:ITEMN[y.item]||y.item}:null;sv.mv=y.moves.map(id=>({id,n:mName(id)}));mv.length=0;sv.mv.forEach(m=>mv.push(m));sv.sp=y.sp;sv.up=y.up;sv.dn=y.dn;notes.push('使用率の組み合わせを筋が通るよう直した：'+y.bcFixes.join('、'))}
+    /* 返す最後の型を確かめ直す。残る問題は隠さず notes に */
+    const fin=bcReport({form:r.mega||no,no:r.mega||no,ab:sv.ab.k,item:sv.it&&sv.it.k,moves:sv.mv.map(m=>m.id),sp:sv.sp,up:sv.up,dn:sv.dn,fmt});
+    sv.bcAfter=fin;if(!fin.ok)notes.push('直しきれなかった点：'+fin.all.filter(x=>x.s===2).map(x=>x.m).join('、'))}
   const stSt=r.stone?mvpStoneSt(r.stone,no):null;
   return{st:'ok',no,sv,stone:r.stone||null,stoneSt:stSt,notes,row:{rank:r.rank,usage:r.usage,ab:abR[1],it:itR[1],nat:r.nat[0]||null,itAlt:idx>0},
     txt:`特性 ${sv.ab.n}（${abR[1]}%）／持ち物 ${sv.it?sv.it.n:'なし'}（${itR[1]}%）／性格 ${natName(sv.up,sv.dn)||'補正なし'}${r.nat[0]?`（${r.nat[0][1]}%）`:''}／技 ${mv.map(m=>m.n).join('・')}`};

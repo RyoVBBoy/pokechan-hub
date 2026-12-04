@@ -1,0 +1,1905 @@
+{
+ "generated": "2026-12-04",
+ "counts": {
+  "pre": 2072,
+  "post": 2072,
+  "preBySrc": {
+   "chooseSet": 756,
+   "monGuide": 1028,
+   "mvpSet": 288
+  },
+  "postBySrc": {
+   "chooseSet": 756,
+   "monGuide": 1028,
+   "mvpSet": 288
+  },
+  "same": 2062,
+  "changed": 10,
+  "removed": 0,
+  "added": 0
+ },
+ "preWithErrors": 2,
+ "postWithErrors": 2,
+ "preSemanticWarn": 8,
+ "postSemanticWarn": 8,
+ "preStrategyFlags": 2,
+ "preCodes": {
+  "legal:NO_MOVES": 2,
+  "strategy:NATURE_BOOSTS_UNUSED_STAT": 2,
+  "strategy:AP_ON_UNUSED_STAT": 2,
+  "semantic:NEEDS_PARTNER": 6,
+  "semantic:ABILITY_UNUSED": 2
+ },
+ "postCodes": {
+  "legal:NO_MOVES": 2,
+  "strategy:NATURE_BOOSTS_UNUSED_STAT": 2,
+  "strategy:AP_ON_UNUSED_STAT": 2,
+  "semantic:NEEDS_PARTNER": 6,
+  "semantic:ABILITY_UNUSED": 2
+ },
+ "postStrategyFlags": 2,
+ "removed": [],
+ "added": [],
+ "changed": [
+  {
+   "key": "chooseSet|single|351",
+   "name": "ポワルン",
+   "before": {
+    "ab": "forecast",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "fireblast",
+     "bodyslam",
+     "protect"
+    ],
+    "ids": [
+     248,
+     126,
+     34,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     2,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "forecast",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "fireblast",
+     "bodyslam",
+     "protect"
+    ],
+    "ids": [
+     248,
+     126,
+     34,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.93（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|351",
+   "name": "ポワルン",
+   "before": {
+    "ab": "forecast",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "fireblast",
+     "bodyslam",
+     "protect"
+    ],
+    "ids": [
+     248,
+     126,
+     34,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     2,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "forecast",
+    "item": null,
+    "moves": [
+     "futuresight",
+     "fireblast",
+     "bodyslam",
+     "protect"
+    ],
+    "ids": [
+     248,
+     126,
+     34,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -1.22（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|351|double#1",
+   "name": "ポワルン",
+   "before": {
+    "ab": "forecast",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "futuresight",
+     "fireblast",
+     "icebeam"
+    ],
+    "ids": [
+     182,
+     248,
+     126,
+     58
+    ],
+    "sp": [
+     32,
+     0,
+     1,
+     32,
+     1,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "forecast",
+    "item": "sitrusberry",
+    "moves": [
+     "protect",
+     "futuresight",
+     "fireblast",
+     "icebeam"
+    ],
+    "ids": [
+     182,
+     248,
+     126,
+     58
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 -0.96（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|876|support#1",
+   "name": "イエッサン（オス）",
+   "before": {
+    "ab": "psychic-surge",
+    "item": "sitrusberry",
+    "moves": [
+     "encore",
+     "trickroom",
+     "healingwish",
+     "futuresight"
+    ],
+    "ids": [
+     227,
+     433,
+     361,
+     248
+    ],
+    "sp": [
+     32,
+     0,
+     2,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 5
+   },
+   "after": {
+    "ab": "psychic-surge",
+    "item": "sitrusberry",
+    "moves": [
+     "encore",
+     "trickroom",
+     "healingwish",
+     "futuresight"
+    ],
+    "ids": [
+     227,
+     433,
+     361,
+     248
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 5
+   },
+   "beforeIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（トリックルームを張る型（HPと主な能力・素早さを下げる性格））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10186|support#1",
+   "name": "イエッサン（メス）",
+   "before": {
+    "ab": "psychic-surge",
+    "item": "sitrusberry",
+    "moves": [
+     "reflect",
+     "lightscreen",
+     "trickroom",
+     "futuresight"
+    ],
+    "ids": [
+     115,
+     113,
+     433,
+     248
+    ],
+    "sp": [
+     32,
+     0,
+     2,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 5
+   },
+   "after": {
+    "ab": "psychic-surge",
+    "item": "sitrusberry",
+    "moves": [
+     "reflect",
+     "lightscreen",
+     "trickroom",
+     "futuresight"
+    ],
+    "ids": [
+     115,
+     113,
+     433,
+     248
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 5
+   },
+   "beforeIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（トリックルームを張る型（HPと主な能力・素早さを下げる性格））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10282|bulky#1",
+   "name": "メガメガニウム",
+   "before": {
+    "ab": "mega-sol",
+    "item": "meganiumite",
+    "moves": [
+     "synthesis",
+     "energyball",
+     "petaldance",
+     "dazzlinggleam"
+    ],
+    "ids": [
+     235,
+     412,
+     80,
+     605
+    ],
+    "sp": [
+     32,
+     0,
+     1,
+     32,
+     1,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "mega-sol",
+    "item": "meganiumite",
+    "moves": [
+     "synthesis",
+     "energyball",
+     "petaldance",
+     "dazzlinggleam"
+    ],
+    "ids": [
+     235,
+     412,
+     80,
+     605
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（はたきおとす → エナジーボール）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る）"
+   ]
+  },
+  {
+   "key": "chooseSet|single|10320",
+   "name": "メガスコヴィラン",
+   "before": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     126,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     1,
+     32,
+     1,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "after": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "fireblast",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     126,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 1
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "少ない方の技を特殊技に入れかえ、主な能力とHPに振る（じだんだ → だいもんじ）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を特殊技に入れかえ、主な能力とHPに振る：計算の点 +0.34（24匹））"
+   ]
+  },
+  {
+   "key": "chooseSet|double|10320",
+   "name": "メガスコヴィラン",
+   "before": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "stompingtantrum",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     707,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     2,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "overheat",
+     "leafstorm",
+     "stompingtantrum",
+     "protect"
+    ],
+    "ids": [
+     315,
+     437,
+     707,
+     0
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 +0.09（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|single|10320|attacker#1",
+   "name": "メガスコヴィラン",
+   "before": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "flareblitz",
+     "seedbomb",
+     "stompingtantrum",
+     "crunch"
+    ],
+    "ids": [
+     394,
+     402,
+     707,
+     242
+    ],
+    "sp": [
+     32,
+     32,
+     1,
+     0,
+     1,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "after": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "flareblitz",
+     "seedbomb",
+     "stompingtantrum",
+     "crunch"
+    ],
+    "ids": [
+     394,
+     402,
+     707,
+     242
+    ],
+    "sp": [
+     32,
+     32,
+     0,
+     0,
+     0,
+     0
+    ],
+    "up": 1,
+    "dn": 3
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "少ない方の技を物理技に入れかえ、主な能力とHPに振る（オーバーヒート・リーフストーム → フレアドライブ・タネばくだん）",
+    "性格・能力ポイントを使う技に合わせた（少ない方の技を物理技に入れかえ、主な能力とHPに振る：計算の点 +0.47（24匹））"
+   ]
+  },
+  {
+   "key": "monGuide|double|10320|double#1",
+   "name": "メガスコヴィラン",
+   "before": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "protect",
+     "overheat",
+     "leafstorm",
+     "stompingtantrum"
+    ],
+    "ids": [
+     182,
+     315,
+     437,
+     707
+    ],
+    "sp": [
+     32,
+     0,
+     2,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "after": {
+    "ab": "spicy-spray",
+    "item": "scovillainite",
+    "moves": [
+     "protect",
+     "overheat",
+     "leafstorm",
+     "stompingtantrum"
+    ],
+    "ids": [
+     182,
+     315,
+     437,
+     707
+    ],
+    "sp": [
+     32,
+     0,
+     0,
+     32,
+     0,
+     0
+    ],
+    "up": 3,
+    "dn": 2
+   },
+   "beforeIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "afterIssues": [
+    "unverified:STONE_UNVERIFIED",
+    "unverified:ENGINE_UNMODELED_ABILITY"
+   ],
+   "fixes": [
+    "性格・能力ポイントを使う技に合わせた（主な能力とHPに振る：計算の点 +0.09（24匹））"
+   ]
+  }
+ ],
+ "bench": {
+  "opponents": {
+   "single": {
+    "kind": "usage",
+    "reg": "M-C",
+    "n": 24
+   },
+   "double": {
+    "kind": "usage",
+    "reg": "M-C",
+    "n": 24
+   }
+  },
+  "classifyMs": 11276,
+  "comparedChanged": 10,
+  "changedNotComparable": 0,
+  "totals": {
+   "ko1": {
+    "up": 0,
+    "down": 0,
+    "sum": 0
+   },
+   "ko2": {
+    "up": 0,
+    "down": 0,
+    "sum": 0
+   },
+   "sv1": {
+    "up": 0,
+    "down": 0,
+    "sum": 0
+   },
+   "sv2": {
+    "up": 0,
+    "down": 4,
+    "sum": -4
+   },
+   "fast": {
+    "up": 0,
+    "down": 0,
+    "sum": 0
+   }
+  },
+  "worse": [
+   {
+    "key": "monGuide|double|351|double#1",
+    "name": "ポワルン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": -1,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|876|support#1",
+    "name": "イエッサン（オス）",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": -1,
+     "fast": 0
+    }
+   },
+   {
+    "key": "chooseSet|single|10320",
+    "name": "メガスコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": -1,
+     "fast": 0
+    }
+   },
+   {
+    "key": "monGuide|single|10320|attacker#1",
+    "name": "メガスコヴィラン",
+    "d": {
+     "ko1": 0,
+     "ko2": 0,
+     "sv1": 0,
+     "sv2": -1,
+     "fast": 0
+    }
+   }
+  ],
+  "speedSpare4": {
+   "basis": "bench（比べる相手24匹・相手の能力ポイントは仮定）",
+   "count": 1035,
+   "of": 2068,
+   "rosterFree": {
+    "0": 1035
+   },
+   "rosterFreeAll": {
+    "1": 1
+   },
+   "alt": {
+    "n": 1035,
+    "verdict": {
+     "tradeoff": 963,
+     "not-comparable": 71,
+     "mixed": 1
+    },
+    "role": {
+     "target": 1032,
+     "slow-start": 3
+    },
+    "bySrc": {
+     "chooseSet": 444,
+     "monGuide": 443,
+     "mvpSet": 148
+    },
+    "verdictBySrc": {
+     "chooseSet:tradeoff": 417,
+     "monGuide:tradeoff": 410,
+     "chooseSet:not-comparable": 27,
+     "monGuide:not-comparable": 33,
+     "mvpSet:tradeoff": 136,
+     "mvpSet:not-comparable": 11,
+     "mvpSet:mixed": 1
+    },
+    "lostSpecies": {
+     "min": 83,
+     "med": 233,
+     "max": 378
+    },
+    "takeBetter": {
+     "min": 0,
+     "med": 84,
+     "max": 500
+    },
+    "giveWorse": 1,
+    "lostConfirmed": {
+     "min": 60,
+     "med": 182,
+     "max": 295
+    },
+    "lostUnverified": {
+     "min": 13,
+     "med": 50,
+     "max": 83
+    },
+    "examplesByVerdict": {
+     "mixed": [
+      {
+       "key": "mvpSet|single|10152|-",
+       "name": "ルガルガン（たそがれのすがた）",
+       "ab": "tough-claws",
+       "item": "focussash",
+       "takeBetter": 84,
+       "giveWorse": 1,
+       "comparable": 105,
+       "skip": 15
+      }
+     ],
+     "not-comparable": [
+      {
+       "key": "chooseSet|single|68",
+       "name": "カイリキー",
+       "ab": "guts",
+       "item": "flameorb",
+       "takeBetter": 0,
+       "giveWorse": 0,
+       "comparable": 0,
+       "skip": 120
+      },
+      {
+       "key": "chooseSet|double|68",
+       "name": "カイリキー",
+       "ab": "guts",
+       "item": "flameorb",
+       "takeBetter": 0,
+       "giveWorse": 0,
+       "comparable": 0,
+       "skip": 576
+      },
+      {
+       "key": "monGuide|double|121|double#1",
+       "name": "スターミー",
+       "ab": "analytic",
+       "item": "sitrusberry",
+       "takeBetter": 0,
+       "giveWorse": 0,
+       "comparable": 0,
+       "skip": 576
+      },
+      {
+       "key": "monGuide|single|282|setup#1",
+       "name": "サーナイト",
+       "ab": "trace",
+       "item": "leftovers",
+       "takeBetter": 0,
+       "giveWorse": 0,
+       "comparable": 0,
+       "skip": 120
+      },
+      {
+       "key": "monGuide|double|282|double#1",
+       "name": "サーナイト",
+       "ab": "trace",
+       "item": "lifeorb",
+       "takeBetter": 0,
+       "giveWorse": 0,
+       "comparable": 0,
+       "skip": 576
+      },
+      {
+       "key": "chooseSet|double|335",
+       "name": "ザングース",
+       "ab": "toxic-boost",
+       "item": "toxicorb",
+       "takeBetter": 0,
+       "giveWorse": 0,
+       "comparable": 0,
+       "skip": 576
+      },
+      {
+       "key": "chooseSet|single|350",
+       "name": "ミロカロス",
+       "ab": "marvel-scale",
+       "item": "flameorb",
+       "takeBetter": 0,
+       "giveWorse": 0,
+       "comparable": 0,
+       "skip": 120
+      },
+      {
+       "key": "monGuide|single|351|attacker#1",
+       "name": "ポワルン",
+       "ab": "forecast",
+       "item": "choicescarf",
+       "takeBetter": 0,
+       "giveWorse": 0,
+       "comparable": 0,
+       "skip": 120
+      }
+     ],
+     "dominated": [],
+     "dominates": [],
+     "error": []
+    },
+    "crash": []
+   },
+   "examples": [
+    {
+     "key": "chooseSet|single|3",
+     "name": "フシギバナ",
+     "spAp": 32,
+     "spNeed": 18,
+     "spFloor": 32,
+     "fast": 7,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 301,
+      "lostEx": [
+       "コータス（最速×1.5）",
+       "ドダイトス（最速）",
+       "ペンドラー（最遅）",
+       "サザンドラ（無振り）",
+       "オーロット（最速）",
+       "ルガルガン（まひるのすがた）（最遅）"
+      ],
+      "takeBetter": 56,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|6",
+     "name": "リザードン",
+     "spAp": 32,
+     "spNeed": 18,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 257,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 414,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|single|6|attacker#1",
+     "name": "リザードン",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 15,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 126,
+      "lostEx": [
+       "ライチュウ（準速）",
+       "ライチュウ（アローラ）（準速）",
+       "ゲンガー（準速）",
+       "ケンタロス（準速）",
+       "エーフィ（準速）",
+       "ラティアス（準速）"
+      ],
+      "takeBetter": 52,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|6|double#1",
+     "name": "リザードン",
+     "spAp": 32,
+     "spNeed": 18,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 257,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 496,
+      "cases": 576,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|single|15",
+     "name": "スピアー",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 7,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 238,
+      "lostEx": [
+       "コータス（最速×1.5）",
+       "ドダイトス（最速）",
+       "ペンドラー（最遅）",
+       "サザンドラ（無振り）",
+       "オーロット（最速）",
+       "ルガルガン（まひるのすがた）（最遅）"
+      ],
+      "takeBetter": 56,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|15",
+     "name": "スピアー",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 8,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 238,
+      "lostEx": [
+       "コータス（最速×1.5）",
+       "ドダイトス（最速）",
+       "ペンドラー（最遅）",
+       "サザンドラ（無振り）",
+       "オーロット（最速）",
+       "ルガルガン（まひるのすがた）（最遅）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|15|double#1",
+     "name": "スピアー",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 8,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 238,
+      "lostEx": [
+       "コータス（最速×1.5）",
+       "ドダイトス（最速）",
+       "ペンドラー（最遅）",
+       "サザンドラ（無振り）",
+       "オーロット（最速）",
+       "ルガルガン（まひるのすがた）（最遅）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|18",
+     "name": "ピジョット",
+     "spAp": 32,
+     "spNeed": 17,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 263,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 416,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|single|18|attacker#1",
+     "name": "ピジョット",
+     "spAp": 32,
+     "spNeed": 27,
+     "spFloor": 32,
+     "fast": 15,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 152,
+      "lostEx": [
+       "ライチュウ（準速）",
+       "ライチュウ（アローラ）（準速）",
+       "ゲンガー（準速）",
+       "ケンタロス（準速）",
+       "エーフィ（準速）",
+       "ラティアス（準速）"
+      ],
+      "takeBetter": 21,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|18|double#1",
+     "name": "ピジョット",
+     "spAp": 32,
+     "spNeed": 17,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 263,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 416,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|single|24",
+     "name": "アーボック",
+     "spAp": 32,
+     "spNeed": 18,
+     "spFloor": 32,
+     "fast": 7,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 301,
+      "lostEx": [
+       "コータス（最速×1.5）",
+       "ドダイトス（最速）",
+       "ペンドラー（最遅）",
+       "サザンドラ（無振り）",
+       "オーロット（最速）",
+       "ルガルガン（まひるのすがた）（最遅）"
+      ],
+      "takeBetter": 80,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|25",
+     "name": "ピカチュウ",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 89,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|25|double#1",
+     "name": "ピカチュウ",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 89,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|single|26|support#1",
+     "name": "ライチュウ",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 19,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 110,
+      "lostEx": [
+       "レパルダス（最速）",
+       "カエンジシ（最速）",
+       "ミカルゲ（準速×2）",
+       "ブリガロン（準速×1.5）",
+       "ゲッコウガ（準速）",
+       "ゲッコウガ（きずなへんげ）（準速）"
+      ],
+      "takeBetter": 56,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|10100",
+     "name": "ライチュウ（アローラ）",
+     "spAp": 32,
+     "spNeed": 8,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 333,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|single|10100|support#1",
+     "name": "ライチュウ（アローラ）",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 19,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 110,
+      "lostEx": [
+       "レパルダス（最速）",
+       "カエンジシ（最速）",
+       "ミカルゲ（準速×2）",
+       "ブリガロン（準速×1.5）",
+       "ゲッコウガ（準速）",
+       "ゲッコウガ（きずなへんげ）（準速）"
+      ],
+      "takeBetter": 56,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|10100|double#1",
+     "name": "ライチュウ（アローラ）",
+     "spAp": 32,
+     "spNeed": 8,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 333,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|single|36",
+     "name": "ピクシー",
+     "spAp": 32,
+     "spNeed": 20,
+     "spFloor": 32,
+     "fast": 4,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 322,
+      "lostEx": [
+       "フシギバナ（無振り）",
+       "アーボック（無振り）",
+       "メタモン（準速）",
+       "カイリュー（無振り）",
+       "メガニウム（無振り）",
+       "バシャーモ（無振り）"
+      ],
+      "takeBetter": 56,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|36",
+     "name": "ピクシー",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 4,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 214,
+      "lostEx": [
+       "リザードン（最遅）",
+       "ピジョット（最遅）",
+       "キュウコン（最遅）",
+       "ケンタロス（パルデア・コンバット種）（最遅）",
+       "ケンタロス（パルデア・ブレイズ種）（最遅）",
+       "ケンタロス（パルデア・ウォーター種）（最遅）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|38",
+     "name": "キュウコン",
+     "spAp": 32,
+     "spNeed": 18,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 257,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|single|38|support#1",
+     "name": "キュウコン",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 15,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 126,
+      "lostEx": [
+       "ライチュウ（準速）",
+       "ライチュウ（アローラ）（準速）",
+       "ゲンガー（準速）",
+       "ケンタロス（準速）",
+       "エーフィ（準速）",
+       "ラティアス（準速）"
+      ],
+      "takeBetter": 56,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|38|double#1",
+     "name": "キュウコン",
+     "spAp": 32,
+     "spNeed": 18,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 257,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|single|10104",
+     "name": "キュウコン（アローラ）",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 14,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 161,
+      "lostEx": [
+       "リザードン（準速）",
+       "キュウコン（準速）",
+       "ケンタロス（パルデア・コンバット種）（準速）",
+       "ケンタロス（パルデア・ブレイズ種）（準速）",
+       "ケンタロス（パルデア・ウォーター種）（準速）",
+       "バクフーン（準速）"
+      ],
+      "takeBetter": 56,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|10104",
+     "name": "キュウコン（アローラ）",
+     "spAp": 32,
+     "spNeed": 9,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 311,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|10104|double#1",
+     "name": "キュウコン（アローラ）",
+     "spAp": 32,
+     "spNeed": 9,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 311,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 164,
+      "cases": 576,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|single|40",
+     "name": "プクリン",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 3,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 163,
+      "lostEx": [
+       "カラマネロ（無振り）",
+       "パンプジン（ちゅうだましゅ）（最遅）",
+       "サーフゴー（最遅）",
+       "カイロス（最遅）",
+       "ハリーセン（最遅）",
+       "ヘラクロス（最遅）"
+      ],
+      "takeBetter": 52,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|40",
+     "name": "プクリン",
+     "spAp": 32,
+     "spNeed": 28,
+     "spFloor": 32,
+     "fast": 3,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 163,
+      "lostEx": [
+       "カラマネロ（無振り）",
+       "パンプジン（ちゅうだましゅ）（最遅）",
+       "サーフゴー（最遅）",
+       "カイロス（最遅）",
+       "ハリーセン（最遅）",
+       "ヘラクロス（最遅）"
+      ],
+      "takeBetter": 136,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|45",
+     "name": "ラフレシア",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 3,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 276,
+      "lostEx": [
+       "カラマネロ（無振り）",
+       "パンプジン（ちゅうだましゅ）（最遅）",
+       "サーフゴー（最遅）",
+       "カイロス（最遅）",
+       "ハリーセン（最遅）",
+       "ヘラクロス（最遅）"
+      ],
+      "takeBetter": 468,
+      "cases": 576,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|single|53",
+     "name": "ペルシアン",
+     "spAp": 32,
+     "spNeed": 27,
+     "spFloor": 32,
+     "fast": 15,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 126,
+      "lostEx": [
+       "ライチュウ（準速）",
+       "ライチュウ（アローラ）（準速）",
+       "ゲンガー（準速）",
+       "ケンタロス（準速）",
+       "エーフィ（準速）",
+       "ラティアス（準速）"
+      ],
+      "takeBetter": 52,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|53",
+     "name": "ペルシアン",
+     "spAp": 32,
+     "spNeed": 3,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 378,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 416,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|single|53|support#1",
+     "name": "ペルシアン",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 19,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 186,
+      "lostEx": [
+       "レパルダス（最速）",
+       "カエンジシ（最速）",
+       "ミカルゲ（準速×2）",
+       "ブリガロン（準速×1.5）",
+       "ゲッコウガ（準速）",
+       "ゲッコウガ（きずなへんげ）（準速）"
+      ],
+      "takeBetter": 72,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|53|double#1",
+     "name": "ペルシアン",
+     "spAp": 32,
+     "spNeed": 3,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 378,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 416,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|single|10108",
+     "name": "ペルシアン（アローラ）",
+     "spAp": 32,
+     "spNeed": 27,
+     "spFloor": 32,
+     "fast": 15,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 126,
+      "lostEx": [
+       "ライチュウ（準速）",
+       "ライチュウ（アローラ）（準速）",
+       "ゲンガー（準速）",
+       "ケンタロス（準速）",
+       "エーフィ（準速）",
+       "ラティアス（準速）"
+      ],
+      "takeBetter": 56,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|10108",
+     "name": "ペルシアン（アローラ）",
+     "spAp": 32,
+     "spNeed": 3,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 378,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 416,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|single|10108|support#1",
+     "name": "ペルシアン（アローラ）",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 19,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 186,
+      "lostEx": [
+       "レパルダス（最速）",
+       "カエンジシ（最速）",
+       "ミカルゲ（準速×2）",
+       "ブリガロン（準速×1.5）",
+       "ゲッコウガ（準速）",
+       "ゲッコウガ（きずなへんげ）（準速）"
+      ],
+      "takeBetter": 80,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|10108|double#1",
+     "name": "ペルシアン（アローラ）",
+     "spAp": 32,
+     "spNeed": 3,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 378,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 416,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|single|59",
+     "name": "ウインディ",
+     "spAp": 32,
+     "spNeed": 25,
+     "spFloor": 32,
+     "fast": 10,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 135,
+      "lostEx": [
+       "フーディン（無振り）",
+       "ジュカイン（無振り）",
+       "ドリュウズ（準速）",
+       "インテレオン（無振り）",
+       "オオニューラ（無振り）",
+       "メガボーマンダ（無振り）"
+      ],
+      "takeBetter": 84,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "chooseSet|double|59",
+     "name": "ウインディ",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 171,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 416,
+      "cases": 480,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|single|59|attacker#1",
+     "name": "ウインディ",
+     "spAp": 32,
+     "spNeed": 24,
+     "spFloor": 32,
+     "fast": 14,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 161,
+      "lostEx": [
+       "リザードン（準速）",
+       "キュウコン（準速）",
+       "ケンタロス（パルデア・コンバット種）（準速）",
+       "ケンタロス（パルデア・ブレイズ種）（準速）",
+       "ケンタロス（パルデア・ウォーター種）（準速）",
+       "バクフーン（準速）"
+      ],
+      "takeBetter": 84,
+      "cases": 96,
+      "role": null
+     }
+    },
+    {
+     "key": "monGuide|double|59|double#1",
+     "name": "ウインディ",
+     "spAp": 32,
+     "spNeed": 23,
+     "spFloor": 32,
+     "fast": 18,
+     "alt": {
+      "verdict": "tradeoff",
+      "lostSpecies": 171,
+      "lostEx": [
+       "アリアドス（準速×1.5）",
+       "フォレトス（準速×1.5）",
+       "バクーダ（準速×1.5）",
+       "カクレオン（準速×1.5）",
+       "ドサイドン（準速×1.5）",
+       "ヒートロトム（準速）"
+      ],
+      "takeBetter": 416,
+      "cases": 480,
+      "role": null
+     }
+    }
+   ]
+  },
+  "doublesUtilityLost": [],
+  "notComparable": [
+   "chooseSet|single|132:noAtk",
+   "chooseSet|double|132:noAtk",
+   "monGuide|single|132|transform#1:noAtk",
+   "monGuide|double|132|transform#1:noAtk"
+  ]
+ },
+ "skipped": {
+  "pre": [
+   "mvpSet|single|132|-:insufficient",
+   "mvpSet|single|930|-:insufficient",
+   "mvpSet|single|687|-:insufficient",
+   "mvpSet|single|302|-:insufficient",
+   "mvpSet|double|302|-:insufficient",
+   "mvpSet|double|334|-:insufficient",
+   "mvpSet|double|531|-:insufficient",
+   "mvpSet|double|531|audinite:insufficient"
+  ],
+  "post": [
+   "mvpSet|single|132|-:insufficient",
+   "mvpSet|single|930|-:insufficient",
+   "mvpSet|single|687|-:insufficient",
+   "mvpSet|single|302|-:insufficient",
+   "mvpSet|double|302|-:insufficient",
+   "mvpSet|double|334|-:insufficient",
+   "mvpSet|double|531|-:insufficient",
+   "mvpSet|double|531|audinite:insufficient"
+  ]
+ }
+}

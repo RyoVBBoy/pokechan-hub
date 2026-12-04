@@ -1,0 +1,717 @@
+{
+ "_doc": "P04 トリックルーム改善案の固定フィクスチャ（2026/12/03）。1526b51（M-D 名簿の前、P04 が CI で通っていた最後の main）を組み立て、オフラインで real-data-audit の slowTeam(true) と、比べる相手20匹（metaOpps＋detSet）をそのまま写した。相手の特性は書かない（使用データなしの相手と同じく、持てる特性を全部試していちばん不利な特性で見る）。相手の能力ポイントが無い（自動）ものは mkMon の決まり（HP2・攻撃側32・素早さ32、攻撃側を上げて反対の攻撃を下げる）で書き出した。tests/trickroom-improve.mjs が META.rank と LIVE.csv（使用データの形）でこの相手と型を固定して計算する。ゲームやデータの更新で中身を作り直さない（作り直すと前後の比較ができなくなる）。",
+ "source": {
+  "commit": "1526b51",
+  "format": "single と double で同じ（確かめた）",
+  "captured": "2026-12-03"
+ },
+ "team": [
+  {
+   "no": 981,
+   "name": "リキキリン",
+   "ab": "cud-chew",
+   "item": null,
+   "moves": [
+    "trickroom",
+    "futuresight",
+    "uproar",
+    "energyball"
+   ],
+   "sp": [
+    32,
+    0,
+    0,
+    32,
+    2,
+    0
+   ],
+   "up": 3,
+   "dn": 5
+  },
+  {
+   "no": 324,
+   "name": "コータス",
+   "ab": "white-smoke",
+   "item": null,
+   "moves": [
+    "eruption",
+    "superpower",
+    "earthpower",
+    "protect"
+   ],
+   "sp": [
+    32,
+    32,
+    0,
+    0,
+    2,
+    0
+   ],
+   "up": 1,
+   "dn": 5
+  },
+  {
+   "no": 143,
+   "name": "カビゴン",
+   "ab": "immunity",
+   "item": null,
+   "moves": [
+    "superpower",
+    "doubleedge",
+    "outrage",
+    "protect"
+   ],
+   "sp": [
+    32,
+    32,
+    0,
+    0,
+    2,
+    0
+   ],
+   "up": 1,
+   "dn": 5
+  },
+  {
+   "no": 450,
+   "name": "カバルドン",
+   "ab": "sand-stream",
+   "item": null,
+   "moves": [
+    "highhorsepower",
+    "superpower",
+    "doubleedge",
+    "protect"
+   ],
+   "sp": [
+    32,
+    32,
+    0,
+    0,
+    2,
+    0
+   ],
+   "up": 1,
+   "dn": 5
+  },
+  {
+   "no": 534,
+   "name": "ローブシン",
+   "ab": "guts",
+   "item": null,
+   "moves": [
+    "superpower",
+    "highhorsepower",
+    "icepunch",
+    "protect"
+   ],
+   "sp": [
+    32,
+    32,
+    0,
+    0,
+    2,
+    0
+   ],
+   "up": 1,
+   "dn": 5
+  },
+  {
+   "no": 306,
+   "name": "ボスゴドラ",
+   "ab": "sturdy",
+   "item": null,
+   "moves": [
+    "headsmash",
+    "superpower",
+    "outrage",
+    "protect"
+   ],
+   "sp": [
+    32,
+    32,
+    0,
+    0,
+    2,
+    0
+   ],
+   "up": 1,
+   "dn": 5
+  }
+ ],
+ "opponents": [
+  {
+   "no": 149,
+   "name": "カイリュー",
+   "ab": "inner-focus",
+   "item": null,
+   "moves": [
+    "outrage",
+    "superpower",
+    "aerialace",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 248,
+   "name": "バンギラス",
+   "ab": "sand-stream",
+   "item": null,
+   "moves": [
+    "superpower",
+    "stoneedge",
+    "crunch",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 373,
+   "name": "ボーマンダ",
+   "ab": "intimidate",
+   "item": null,
+   "moves": [
+    "outrage",
+    "dualwingbeat",
+    "earthquake",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 376,
+   "name": "メタグロス",
+   "ab": "clear-body",
+   "item": null,
+   "moves": [
+    "meteormash",
+    "psychicfangs",
+    "hammerarm",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 445,
+   "name": "ガブリアス",
+   "ab": "sand-veil",
+   "item": null,
+   "moves": [
+    "earthquake",
+    "outrage",
+    "thrash",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 635,
+   "name": "サザンドラ",
+   "ab": "levitate",
+   "item": null,
+   "moves": [
+    "dracometeor",
+    "darkpulse",
+    "earthpower",
+    "protect"
+   ],
+   "sp": [
+    2,
+    0,
+    0,
+    32,
+    0,
+    32
+   ],
+   "up": 3,
+   "dn": 1
+  },
+  {
+   "no": 706,
+   "name": "ヌメルゴン",
+   "ab": "sap-sipper",
+   "item": null,
+   "moves": [
+    "dracometeor",
+    "superpower",
+    "icebeam",
+    "protect"
+   ],
+   "sp": [
+    2,
+    0,
+    0,
+    32,
+    0,
+    32
+   ],
+   "up": 3,
+   "dn": 1
+  },
+  {
+   "no": 10242,
+   "name": "ヌメルゴン（ヒスイ）",
+   "ab": "sap-sipper",
+   "item": null,
+   "moves": [
+    "steelbeam",
+    "dracometeor",
+    "fireblast",
+    "protect"
+   ],
+   "sp": [
+    2,
+    0,
+    0,
+    32,
+    0,
+    32
+   ],
+   "up": 3,
+   "dn": 1
+  },
+  {
+   "no": 784,
+   "name": "ジャラランガ",
+   "ab": "bulletproof",
+   "item": null,
+   "moves": [
+    "superpower",
+    "outrage",
+    "earthquake",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 887,
+   "name": "ドラパルト",
+   "ab": "clear-body",
+   "item": null,
+   "moves": [
+    "outrage",
+    "doubleedge",
+    "psychicfangs",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 998,
+   "name": "セグレイブ",
+   "ab": "thermal-exchange",
+   "item": null,
+   "moves": [
+    "outrage",
+    "iciclespear",
+    "highhorsepower",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 1018,
+   "name": "ブリジュラス",
+   "ab": "stamina",
+   "item": null,
+   "moves": [
+    "steelbeam",
+    "dracometeor",
+    "thunderbolt",
+    "protect"
+   ],
+   "sp": [
+    2,
+    0,
+    0,
+    32,
+    0,
+    32
+   ],
+   "up": 3,
+   "dn": 1
+  },
+  {
+   "no": 59,
+   "name": "ウインディ",
+   "ab": "intimidate",
+   "item": null,
+   "moves": [
+    "ragingfury",
+    "closecombat",
+    "outrage",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 10230,
+   "name": "ウインディ（ヒスイ）",
+   "ab": "intimidate",
+   "item": null,
+   "moves": [
+    "ragingfury",
+    "headsmash",
+    "closecombat",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 671,
+   "name": "フラージェス",
+   "ab": "flower-veil",
+   "item": null,
+   "moves": [
+    "moonblast",
+    "petaldance",
+    "pollenpuff",
+    "protect"
+   ],
+   "sp": [
+    2,
+    0,
+    0,
+    32,
+    0,
+    32
+   ],
+   "up": 3,
+   "dn": 1
+  },
+  {
+   "no": 10061,
+   "name": "フラエッテ（えいえんのはな）",
+   "ab": "flower-veil",
+   "item": null,
+   "moves": [
+    "lightofruin",
+    "petaldance",
+    "pollenpuff",
+    "protect"
+   ],
+   "sp": [
+    2,
+    0,
+    0,
+    32,
+    0,
+    32
+   ],
+   "up": 3,
+   "dn": 1
+  },
+  {
+   "no": 637,
+   "name": "ウルガモス",
+   "ab": "flame-body",
+   "item": null,
+   "moves": [
+    "overheat",
+    "bugbuzz",
+    "psychic",
+    "protect"
+   ],
+   "sp": [
+    2,
+    0,
+    0,
+    32,
+    0,
+    32
+   ],
+   "up": 3,
+   "dn": 1
+  },
+  {
+   "no": 983,
+   "name": "ドドゲザン",
+   "ab": "defiant",
+   "item": null,
+   "moves": [
+    "ironhead",
+    "kowtowcleave",
+    "stoneedge",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  },
+  {
+   "no": 1000,
+   "name": "サーフゴー",
+   "ab": "good-as-gold",
+   "item": null,
+   "moves": [
+    "steelbeam",
+    "shadowball",
+    "focusblast",
+    "protect"
+   ],
+   "sp": [
+    2,
+    0,
+    0,
+    32,
+    0,
+    32
+   ],
+   "up": 3,
+   "dn": 1
+  },
+  {
+   "no": 130,
+   "name": "ギャラドス",
+   "ab": "intimidate",
+   "item": null,
+   "moves": [
+    "aquatail",
+    "outrage",
+    "thrash",
+    "protect"
+   ],
+   "sp": [
+    2,
+    32,
+    0,
+    0,
+    0,
+    32
+   ],
+   "up": 1,
+   "dn": 3
+  }
+ ],
+ "expect": {
+  "_doc": "期待値は 2026/12/03 の修正後（はやてがえしを相手の先制技しだいにした）の計算で決めた。作り直すときは理由を書く。同じ入力で修正前（main の bbe6f77・1526b51・PR #34 の各コミット）を計算すると、元の P04 の案「ローブシンの技：ばかぢから → はやてがえし」が出さない案に「通常時 +4.8点／トリックルーム中 -2.0点。後出しして勝てなくなる：セグレイブ・ブリジュラス」で入る（P04 が求めていたもの）。",
+  "gen": {
+   "slot": "superpower",
+   "single": {
+    "cands": [
+     "closecombat",
+     "brickbreak",
+     "drainpunch",
+     "earthquake",
+     "stoneedge",
+     "lowsweep",
+     "rockslide"
+    ]
+   },
+   "double": {
+    "cands": [
+     "closecombat",
+     "brickbreak",
+     "drainpunch",
+     "earthquake",
+     "stoneedge",
+     "lowsweep",
+     "rockslide"
+    ]
+   }
+  },
+  "rejected": {
+   "single": [
+    {
+     "title": "コータス → セグレイブ",
+     "scores": "通常時 +14.8点／トリックルーム中 -0.3点",
+     "names": [
+      "メタグロス"
+     ]
+    }
+   ],
+   "double": [
+    {
+     "title": "コータス → ガブリアス",
+     "scores": "通常時 +17.0点／トリックルーム中 -1.0点",
+     "names": [
+      "メタグロス",
+      "フラエッテ（えいえんのはな）"
+     ]
+    },
+    {
+     "title": "コータス → セグレイブ",
+     "scores": "通常時 +15.1点／トリックルーム中 -2.0点",
+     "names": [
+      "メタグロス",
+      "フラエッテ（えいえんのはな）"
+     ]
+    },
+    {
+     "title": "コータス → バイバニラ",
+     "scores": "通常時 +23.8点／トリックルーム中 -2.3点",
+     "names": [
+      "メタグロス",
+      "フラエッテ（えいえんのはな）"
+     ]
+    },
+    {
+     "title": "コータス → ドサイドン",
+     "scores": "通常時 +4.0点／トリックルーム中 -0.7点",
+     "names": [
+      "メタグロス",
+      "ブリジュラス",
+      "フラエッテ（えいえんのはな）"
+     ],
+     "_why": "2026/12/03 追加：ふいうちを確実に成功する技として数えなくなった（mvCond）ため、入れかえ候補のドドゲザン（ふいうち頼み）の点が下がって候補から外れ、代わりにドサイドンが候補に入った。ドサイドンの案もトリックルーム中に悪くなるので出さない案に入る（入力は同じ）"
+    }
+   ]
+  },
+  "scenarios": {
+   "single": [
+    {
+     "opp": "セグレイブ",
+     "normal": {
+      "k": "tank",
+      "spd": -1,
+      "sw": "survive"
+     },
+     "tr": {
+      "k": "ko_fast",
+      "spd": 1,
+      "sw": "win"
+     }
+    },
+    {
+     "opp": "ブリジュラス",
+     "normal": {
+      "k": "lose",
+      "spd": -1,
+      "sw": "survive"
+     },
+     "tr": {
+      "k": "ko_fast",
+      "spd": 1,
+      "sw": "win"
+     }
+    }
+   ],
+   "double": [
+    {
+     "opp": "セグレイブ",
+     "normal": {
+      "k": "tank",
+      "spd": -1,
+      "sw": "survive"
+     },
+     "tr": {
+      "k": "ko_fast",
+      "spd": 1,
+      "sw": "win"
+     }
+    },
+    {
+     "opp": "ブリジュラス",
+     "normal": {
+      "k": "lose",
+      "spd": -1,
+      "sw": "survive"
+     },
+     "tr": {
+      "k": "ko_fast",
+      "spd": 1,
+      "sw": "win"
+     }
+    }
+   ]
+  }
+ }
+}

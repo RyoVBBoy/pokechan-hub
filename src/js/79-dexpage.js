@@ -195,6 +195,11 @@ function dpBuildsBind(el,p,g){
   el.querySelectorAll('[data-dpf]').forEach(b=>b.onclick=()=>{DPF=b.dataset.dpf;el.innerHTML=dpBuildsHTML(p,g);dpBuildsBind(el,p,g);
     const off=document.getElementById('dp-off');if(off&&off.innerHTML)off.innerHTML=dpOffenseHTML(p,g)});
   el.querySelectorAll('[data-useset]').forEach(b=>b.onclick=()=>{const s=g.sets[+b.dataset.useset];if(s)dpToParty(p,s)});
+  /* 2026/12/04 P3：能力ポイントのほかの案は開いたときだけ計算する（型は変えない） */
+  el.querySelectorAll('details[data-apalt]').forEach(d=>d.addEventListener('toggle',()=>{
+    if(!d.open||d.dataset.done)return;d.dataset.done='1';const box=d.querySelector('.apalt-b'),s=g.sets[+d.dataset.apalt];if(!box||!s)return;
+    box.innerHTML='<p class="note" style="padding:0">計算中…</p>';
+    setTimeout(()=>{let r;try{r=bcApAlts({...s,form:p.no,no:p.no,moves:s.moves,fmt:s.fmt||'single'})}catch(e){r={crash:e.message,alts:[]}}box.innerHTML=bcApAltsHTML(r,s)},30)}));
   const c=el.querySelector('[data-dpcustom]');if(c)c.onclick=()=>dpToParty(p,null);
   const sg=el.querySelector('[data-dpgo-stats]');if(sg)sg.onclick=()=>{const b=document.querySelector('#seg [data-i="1"]');if(b)b.click();const r=document.getElementById('dp-real');if(r)r.scrollIntoView({block:'start'})};
   el.querySelectorAll('[data-axis]').forEach(b=>b.onclick=()=>{const d=AXIS_DATA[b.dataset.axis];if(d)useTeam(d.name,d.list)});

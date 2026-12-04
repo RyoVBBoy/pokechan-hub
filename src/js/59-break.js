@@ -70,8 +70,9 @@ function breakSteps(p,c){
   steps.push({h:'弱点を突く',t:`${weak.length?`弱点は${weak.map(x=>`<b>${x.t}</b>${fr(x.m)?'（'+fr(x.m)+'）':''}`).join('・')}。`:'弱点のタイプがない。等倍の高い威力の技で押す。'}${res.length?`${res.map(x=>x.t+(fr(x.m)?'（'+fr(x.m)+'）':'')).join('・')}は効きにくい。`:''}${imm.length?`${imm.map(x=>x.t).join('・')}は効かない${imm.some(x=>x.by)?'（特性による）':''}。`:''}${side}`});
   /* ②素早さ */
   const scarf=s.item==='choicescarf',sp=Math.floor(st[5]*(scarf?1.5:1)),nb=brNeedBase(sp),nbs=brNeedBase(sp,1.5);
-  const prio=(s.moves||[]).filter(m=>m&&m.pow>0&&m.pri>0);
-  steps.push({h:'素早さで上を取る',t:`${kt}の素早さは<b>${sp}</b>${scarf?'（こだわりスカーフ込み）':''}。${nb?`上から動くには、素早さ種族値${nb}以上のポケモンを最速（性格で素早さを上げ、能力ポイント${SP_CAP}）にする${nbs&&nbs<nb?`。こだわりスカーフなら${nbs}以上でよい`:''}。`:'素早さで上を取るのは難しいので、先制技やトリックルームで動く。'}${prio.length?`ただし先制技${brNames(prio.map(m=>m.n))}を持つので、HPが減った匹で上から殴ろうとしても先に倒されることがある。`:'遅い匹は、先制技でとどめを刺すか、1回耐えてから返す。'}`});
+  /* 2026/12/04：条件つきの先制技（ねこだまし・ふいうち等・はやてのつばさ）は条件を書く（前は優先度の数字だけで、はやてのつばさは出ていなかった） */
+  const prio=(s.moves||[]).filter(m=>m&&m.id&&prioAtkKind(m.id,M.ab));
+  steps.push({h:'素早さで上を取る',t:`${kt}の素早さは<b>${sp}</b>${scarf?'（こだわりスカーフ込み）':''}。${nb?`上から動くには、素早さ種族値${nb}以上のポケモンを最速（性格で素早さを上げ、能力ポイント${SP_CAP}）にする${nbs&&nbs<nb?`。こだわりスカーフなら${nbs}以上でよい`:''}。`:'素早さで上を取るのは難しいので、先制技やトリックルームで動く。'}${prio.length?`ただし先制技${brNames(prio.map(m=>m.n+(prioAtkKind(m.id,M.ab)==='cond'?'（'+prioCondTxt(m.id,M.ab)+'）':'')))}を持つので、HPが減った匹で上から殴ろうとしても先に倒されることがある。`:'遅い匹は、先制技でとどめを刺すか、1回耐えてから返す。'}`});
   /* ③持ち物・特性 */
   const it=[];
   if(s.item&&BR_ITEM[s.item])it.push(BR_ITEM[s.item]);

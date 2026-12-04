@@ -1,0 +1,11 @@
+{
+  "_note": "2026/12/04 P3。手で計算した値（Lv.50：HP＝種族値+能力ポイント+75、素早さ＝floor((種族値+能力ポイント+20)×性格)）。比べる相手は使用データ M-C（tests の時点の 75-mvp-data.js）",
+  "endeavor": { "no": 10152, "name": "ルガルガン（たそがれのすがた）", "baseHP": 75, "ab": "tough-claws", "moves": ["endeavor", "protect"], "sp0": [2, 32, 0, 0, 0, 32], "sp1": [32, 32, 0, 0, 0, 2], "hp0": 152, "hp1": 182, "up": 1, "dn": 3, "fmt": "double",
+    "_why": "がむしゃら＝相手のHP−自分のHP。HPに振ると与えるダメージが減る（ゴーストには効かない）" },
+  "bodypress": { "no": 823, "name": "アーマーガア", "ab": "pressure", "moves": ["bodypress", "protect"], "sp0": [32, 0, 0, 0, 2, 32], "sp1": [32, 0, 32, 0, 2, 0], "up": 2, "dn": 3, "fmt": "single" },
+  "tiers": { "ok": { "no": 445, "v": 169 }, "unverifiedDex": { "no": 666, "base": 89, "v": 155 }, "unverifiedStone": { "no": 10034, "base": 100, "v": 167 }, "okStone": { "no": 10062, "base": 110, "v": 178 } },
+  "intimReact": { "opp": 983, "ab": "defiant" },
+  "weather": { "yes": [[279, "drizzle"], [3, "chlorophyll"], [186, "drizzle"]], "no": [[445, "rough-skin"]] },
+  "unsupportedOwn": { "no": 351, "ab": "forecast" },
+  "alts": { "no": 445, "fmt": "double", "sp": [2, 32, 0, 0, 0, 32], "ab": "rough-skin", "moves": ["earthquake", "dragonclaw", "rockslide", "protect"], "up": 1, "dn": 3 }
+}

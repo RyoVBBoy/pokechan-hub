@@ -39,7 +39,9 @@ function teamsFromStore(v){
   if(k==='team'&&document.getElementById('slots'))teamRender();
   else if(k==='edit'||k==='share')route();
 }
-addEventListener('storage',e=>{if(e.storageArea===localStorage&&(e.key==='pcteams'||e.key===null))teamsFromStore(e.key===null?null:e.newValue)});
+/* 知らせの中身（newValue・key が null の「全部消した」）は信じず、いま保存されている値を読む（2026/12/04。
+   保存は残っているのに key が null の知らせが届くと、画面の中のパーティだけが空になり、次の保存で端末の分を消していた） */
+addEventListener('storage',e=>{if(e.storageArea===localStorage&&(e.key==='pcteams'||e.key===null)){let v=null;try{v=localStorage.getItem('pcteams')}catch(_){return}teamsFromStore(v)}});
 let tq='';
 let TEAM_DGMODE='ready';
 /* 選ぶ画面を閉じずに続けて足す（2026/11/12）。重なり・6匹の上限は addTeam と同じ決まり。描き直しは選ぶ画面を閉じたあと1回だけ（teamPickMany） */
@@ -450,11 +452,11 @@ function partyCheck(entries){
   /* 持ち物がまだ無いことは「気になる点」にしない（2026/11/05：パーティ作りの進み具合 teamStepsHTML で、次にやることとして案内する） */
   /* 5. 素早さ：先に動く手段があるか */
   const fastest=Math.max(...ms.map(o=>maxSpe(o.p)));
-  const scarf=ms.some(o=>it(o)==='choicescarf'),prio=ms.some(o=>((o.x.set&&o.x.set.mv)||[]).some(z=>{const i=z&&mvInfo(z.id);return i&&i.pri>0&&i.pow>0}));
+  const scarf=ms.some(o=>it(o)==='choicescarf'),prioK=k=>ms.flatMap(o=>((o.x.set&&o.x.set.mv)||[]).filter(z=>z&&prioAtkKind(z.id,o.x.set.ab&&o.x.set.ab.k)===k).map(z=>({o,z}))),prio=prioK('sure').length>0,prioC=prioK('cond');
   const tw=ms.some(o=>mvKeys(o).includes('tailwind'));
   if(DA){}
   else if(fastest>=165)good.push({t:'速いポケモンがいる',d:`いちばん速いポケモンは最速で${fastest}。多くの相手より先に動けます。`});
-  else if(!scarf&&!prio&&!tw&&!trS.length)fix.push({t:'先に動く手段が少ない',d:`いちばん速いポケモンでも最速で${fastest}で、速い相手には先に攻撃されます。`,how:'こだわりスカーフ・先制技（でんこうせっか など）・おいかぜ・トリックルームのどれかを用意すると、速い相手にも対応しやすくなります。'});
+  else if(!scarf&&!prio&&!tw&&!trS.length)fix.push({t:'先に動く手段が少ない',d:`いちばん速いポケモンでも最速で${fastest}で、速い相手には先に攻撃されます。${prioC.length?`${prioC.map(({o,z})=>`${o.p.n}の${mName(z.id)}（${prioCondTxt(z.id,o.x.set.ab&&o.x.set.ab.k)}）`).join('・')}は条件つきなので、いつでも先に動ける手段には数えていません。`:''}`,how:'こだわりスカーフ・先制技（でんこうせっか など）・おいかぜ・トリックルームのどれかを用意すると、速い相手にも対応しやすくなります。'});
   if(ms.length<entries.length||entries.length<6){}
   /* 選出（3〜4匹）では、受けられないタイプ・突けないタイプがあるのは当たり前なので、タイプの重なりは気になる点にしない（代わりに「選出の考え方」で相手ごとの選び方を出す） */
   /* 後出し・受けの不足には、入れかえた6匹で計算し直した案を付ける（dgDefSwaps） */

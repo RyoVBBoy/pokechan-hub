@@ -106,13 +106,16 @@ function dgTurns(a,x,d,upper=false){
   return Math.max(turns,kind==='charge'?4:kind==='recharge'?3:2);
 }
 /* いちばん頼れる技：確定で倒せる回数が少ない順 → 最小ダメージ×命中の大きい順 */
-function dgBest(a,d){
+/* 成功に条件がある技（mvCond、2026/12/03）：c.sure＝確実に成功する技だけ（ふいうち・はやてがえしは相手の技選びしだいなので数えない）。
+   c.target＝相手がこのターンに選ぶ技（dgVs）。1対1は「お互い場に出た最初から撃ち合う」前提なので、ねこだまし等は1回目だけ（MONCE は1回で倒せるときだけ） */
+function dgBest(a,d,c){
   let best=null;
   /* みらいよち・はめつのねがいは2ターン後に当たるので、1対1の撃ち合いには入れない */
-  (a.moves||[]).forEach(mv=>{if(!mv||mv.prot||!(mv.pow>0||mv.fixed||fixedDmg(a,mv,d)!=null))return;if(['futuresight','doomdesire'].includes(mkey(mv))||!moveUsable(mv,{a,d}).ok)return;
+  (a.moves||[]).forEach(mv=>{if(!mv||mv.prot||!(mv.pow>0||mv.fixed||fixedDmg(a,mv,d)!=null))return;if(['futuresight','doomdesire'].includes(mkey(mv)))return;const cu=moveUsable(mv,{a,d,turn:'first',use:'first',...(c||{})});if(!cu.ok)return;
     const x=dgMove(a,mv,d);if(!x.max)return;
     x.nMin=dgTurns(a,x,d);x.nMax=dgTurns(a,x,d,true);
-    if(MFIRST.has(mkey(mv))&&x.nMin>1)return;
+    if(MONCE.has(mkey(mv))&&x.nMin>1)return;
+    x.cond=cu.cond||null;
     x.turnKind=typeof mvTurnK==='function'?mvTurnK(a,mv,d):null;
     /* 同じ回数で倒せるなら、命中90以上の技を先に（2026/11/10：だいもんじ〔命中85〕を選んで「不安定」になっていた） */
     const key=[x.nMin,x.acc>=90?0:1,-(x.min*x.acc)];
@@ -120,19 +123,21 @@ function dgBest(a,d){
   return best;
 }
 /* 先制技で倒しきれるか（確定の回数） */
-function dgPrio(a,d,afterSwitch){
+function dgPrio(a,d,afterSwitch,c){
   let best=null;
   for(const mv of a.moves||[]){
     if(!mv||mv.prot||!(mv.pow>0))continue;
     const pri=effPri(a,mv);
-    if(pri<=0||!moveUsable(mv,{a,d,turn:afterSwitch?'later':undefined}).ok)continue;
+    /* 交代したあと（afterSwitch）：相手（d）は交代で出たばかりでまだ動いていない・相手が選ぶ技の優先度は ourPri（はやてがえし・ふいうちの条件もこれで決まる）。
+       前はここで「はやてがえしは ourPri<=0 なら使わない」と別に止めていたが、moveUsable が同じことを決めるので外した（2026/12/03） */
+    const cu=moveUsable(mv,{a,d,turn:afterSwitch?'later':'first',use:'first',...(afterSwitch?{target:{pri:afterSwitch.ourPri,acted:false}}:(c||{}))});
+    if(pri<=0||!cu.ok)continue;
     if(afterSwitch){
       const {ourPri,spd,previousMove}=afterSwitch;
       if(pri<ourPri||(pri===ourPri&&spd>0))continue;
       if(previousMove&&previousMove.id!==mv.id)continue;
-      if(mkey(mv)==='upperhand'&&ourPri<=0)continue;
     }
-    const x=dgMove(a,mv,d);
+    const x=dgMove(a,mv,d);x.cond=cu.cond||null;
     const damage=afterSwitch?'max':'min';
     if(!best||x[damage]>best[damage])best=x;
   }
@@ -168,18 +173,34 @@ function dgMatch(a,o){
     k=dgMonSig(a)+'|'+dgMonSig(o)+'|'+JSON.stringify([DG_TR,typeof WX_OFF!=='undefined'&&WX_OFF,FMT,B.weather||null,tw,AS_WX,inTeam(a),inTeam(o),LIVE.csv[o.p.base||o.p.no]?.mv])}catch(e){return withWx(a,o,()=>dgMatch0(a,o))}
   if(DG_MEMO.has(k))return DG_MEMO.get(k);
   const v=withWx(a,o,()=>dgMatch0(a,o));DG_MEMO.set(k,v);return v}
+/* 相手がこのターンに選ぶ技（成功に条件がある技の判定用）：x がいちばん頼れる技 best を選ぶ前提。first＝同じ優先度なら x が先か（+1 先・0 同速・−1 後） */
+const dgVs=(x,best,xFirst)=>best&&best.mv?{mv:best.mv,pri:effPri(x,best.mv),status:false,first:xFirst}:{none:true};
+/* 1対1（2026/12/03）：こちらの「相手の技選びしだいで成功する技」（ふいうち・はやてがえし）は、確実には数えない。
+   ①ふつうの判定＝こちらはそれらの技を使わない・相手は使う（こちらがいちばん頼れる技を選ぶ前提で、相手のふいうち等の成否を決める＝こちらに不利な側）
+   ②それらの技も使う判定（相手もいちばん頼れる技を選ぶ前提）で良くなるなら、①の結果に「条件つき」の説明を足す。①が「対応できない」なら「条件つき」にする（読み合い・相手のまもる・変化技で失敗するので、確実な勝ちには数えない） */
 function dgMatch0(a,o){
-  const me=dgBest(a,o),op=dgBest(o,a);
+  const base=dgMatch1(a,o,false);
+  if(!(a.moves||[]).some(m=>m&&/^tgt-/.test(MCOND_ATK[mkey(m)]||'')))return base;
+  const alt=dgMatch1(a,o,true);
+  if(alt.r<=base.r)return base;
+  const cm=alt.me&&alt.me.cond?alt.me:alt.pr&&alt.pr.cond?alt.pr:null;if(!cm)return base;
+  const ctxt=cm.cond==='tgt-prio'?'相手が先制技（攻撃技）を選んだときだけ成功':'相手が攻撃技を選び、まだ動いていないときだけ成功';
+  base.condAlt={k:alt.k,t:alt.t,mvn:cm.mvn,cond:cm.cond};
+  if(base.k==='lose'&&alt.r>=3){base.k='cond';base.r=DG_K.cond.r;base.t=DG_K.cond.t}
+  base.why.unshift(`${cm.mvn}（${ctxt}）が決まれば「${alt.t}」。相手がまもる・変化技・交代を選ぶと失敗するので、確実な勝ちには数えていない`);
+  return base}
+function dgMatch1(a,o,useCond){
   /* トリックルーム中（DG_TR）は遅い方が先に動く（先制技はトリックルームでも先） */
   const weather=wxEffK(a,o),tr=DG_TR,sa=effSpd(a,o),so=effSpd(o,a),spd=tr?(sa<so?1:sa>so?-1:0):(sa>so?1:sa<so?-1:0);
+  const meS=dgBest(a,o,{sure:true}),op=dgBest(o,a,{target:dgVs(a,meS,spd)}),me=useCond?dgBest(a,o,{target:dgVs(o,op,-spd)}):meS;
   const upTxt=tr?`トリックルーム中は遅い方が先に動く（${sa} 対 ${so}）`:`素早さで上を取れる（${sa} 対 ${so}）`;
   const myN=me?me.nMin:9,myNb=me?me.nMax:9,acc=me?me.acc:100;
   /* 相手の攻撃は乱数最大（こちらにとって最悪）で数える */
   const opW=op?op.nMax:9,opB=op?op.nMin:9;
-  const pr=dgPrio(a,o),opPr=dgPrio(o,a);
+  const pr=dgPrio(a,o,null,useCond?{target:dgVs(o,op,-spd)}:{sure:true}),opPr=dgPrio(o,a,null,{target:dgVs(a,me,spd)});
   const prKO=pr&&dgTurns(a,pr,o)===1;
   /* 先に倒しきれるか：こちらが先に動けるなら myN<=opW、遅ければ myN<opW。先制技のとどめ・相手の先制技も見る */
-  const finPr=(n,x,p)=>!x.turnKind&&p&&p.min>0&&(n===1||!MFIRST.has(mkey(p.mv)))&&(n-1)*x.min+p.min>=100;
+  const finPr=(n,x,p)=>!x.turnKind&&p&&p.min>0&&(n===1||!MONCE.has(mkey(p.mv)))&&(n-1)*x.min+p.min>=100;
   let first=spd;
   if(first<=0&&me&&finPr(myN,me,pr)&&!(op&&finPr(opW,op,opPr)))first=1;
   if(first>=0&&op&&finPr(opW,op,opPr)&&!(me&&finPr(myN,me,pr)))first=-1;
