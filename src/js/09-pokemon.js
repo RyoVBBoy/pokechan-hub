@@ -10,6 +10,8 @@ function detail(no){
   /* 姿の切りかえ（元の姿とメガシンカの姿） */
   const fam=p.base?[byNo[p.base],...megasOf(p.base)]:megasOf(p.no).length?[p,...megasOf(p.no)]:[];
   curNo=+no;st={sp:[0,0,0,0,0,0],up:-1,dn:-1};
+  /* 計算から戻ってきたら、型のタブ・同じ形式・同じ型で開く（90-buildguide.js） */
+  if(typeof bgReturnFor==='function'&&bgReturnFor(no))DP_KEEP_TAB=4;
   const wash=p.t.length>1
     ?`linear-gradient(140deg,${COL[p.t[0]]}2e,${COL[p.t[1]]}24 60%,transparent)`
     :`linear-gradient(140deg,${COL[p.t[0]]}2e,transparent 70%)`;
@@ -30,6 +32,7 @@ function detail(no){
     <div><b>${maxSpe(p)}</b><span>最速の素早さ</span></div>
     <div><b>${weakCount(p)}</b><span>弱点のタイプ数</span></div>
   </div>
+  <div id="bg-peek" class="bg-peek-w"></div>
   <div class="seg dp-seg" id="seg">
     ${DP_TABS.map((l,i)=>`<button role="tab" aria-selected="${i===0}" data-i="${i}">${l}</button>`).join('')}
     <span class="seg-i" style="width:16.666%"></span>
@@ -98,6 +101,7 @@ function detail(no){
   const filled=new Set();
   const fillTab=i=>{if(filled.has(i))return;
     const g=getG();
+    if(typeof bgPeekFill==='function'&&g&&!filled.has('peek')){bgPeekFill(p,g);filled.add('peek')}
     if(i===0){const el=document.getElementById('ovpanel');if(el){el.innerHTML=g?dpOverviewHTML(p,g):'<p class="empty">まとめられませんでした。</p>';el.querySelectorAll('[data-dpgo]').forEach(b=>b.onclick=()=>{dpGo(+b.dataset.dpgo);seg.scrollIntoView({block:'start'})})}}
     if(i===2){const el=document.getElementById('dp-off');if(el)el.innerHTML=g?dpOffenseHTML(p,g):''}
     if(i===3){const el=document.getElementById('dp-mvrec');if(el)el.innerHTML=g?dpMovesHTML(p,g):'';movesPanel(p)}
@@ -117,7 +121,7 @@ function detail(no){
   });
   /* ランクバトルの集計をまだ読んでいなければ読み、届いたら部品を作り直す（メガシンカの姿は元の姿の集計） */
   if(!p.base&&LIVE.csv[p.no]===undefined&&typeof liveInit==='function')liveInit().then(ok=>ok&&liveMon(p.no)).then(d=>{if(!d||!document.getElementById('ovpanel')||curNo!==p.no)return;
-    G=null;[...filled].forEach(i=>{filled.delete(i);if(i===3){const el=document.getElementById('dp-mvrec');if(el)el.innerHTML=''}fillTab(i)})}).catch(()=>{});
+    G=null;filled.delete('peek');[...filled].forEach(i=>{if(i==='peek')return;filled.delete(i);if(i===3){const el=document.getElementById('dp-mvrec');if(el)el.innerHTML=''}fillTab(i)})}).catch(()=>{});
   if(dpI){ind.style.transition='none';ind.style.transform=`translateX(${dpI*100}%)`;seg.querySelector(`[data-i="${dpI}"]`).onclick();DP_KEEP_TAB=0}
   else if(MVS.tab4===p.no){seg.querySelector('[data-i="3"]').click()}
   else setTimeout(()=>{if(curNo===p.no)fillTab(0)},0);
@@ -130,7 +134,10 @@ function detail(no){
     natGridSync(document.getElementById('dp-nat'),-1,-1);updCalc()};
   document.querySelectorAll('#dp-nat [data-nat]').forEach(b=>b.onclick=()=>{const n=NATS[+b.dataset.nat];st.up=n[1];st.dn=n[2];natGridSync(document.getElementById('dp-nat'),n[1],n[2]);updCalc()});
   /* メガシンカの姿は、元の姿にメガストーンを持たせてパーティに入れる */
-  document.getElementById('addbtn').onclick=()=>{if(!p.base){addTeam(p.no);return}
+  document.getElementById('addbtn').onclick=async()=>{if(!p.base){addTeam(p.no);return}
+    /* 2026/12/03：メガの姿を入れるとき、すでにいる匹がほかの持ち物を持っていれば、置きかえる前に確かめる（だまって変えない） */
+    const x0=team.find(t=>t.no===p.base),old=x0&&x0.set&&x0.set.it&&x0.set.it.k;
+    if(x0&&old&&old!==p.stone&&!(await askConfirm({title:`${byNo[p.base].n}の持ち物を${ITEMN[p.stone]}にしますか？`,text:`いまのパーティの${byNo[p.base].n}は${ITEMN[old]||old}を持っています。${ITEMN[p.stone]}に置きかわります。`,ok:'置きかえる',danger:false})))return;
     addTeam(p.base);const x=team.find(t=>t.no===p.base);if(x&&p.stone){x.set={...(x.set||{}),it:{n:ITEMN[p.stone],k:p.stone}};saveTeam()}};
   document.getElementById('oppbtn').onclick=()=>openSheet({no:p.no});
   updCalc();

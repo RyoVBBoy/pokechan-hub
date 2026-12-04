@@ -1,5 +1,8 @@
 /* ===================== 図鑑 ===================== */
 let dq={q:'',type:'',sort:'no',role:''};
+/* 2026/12/03：検索の条件をこのタブの間覚える（計算・パーティへ移って戻っても、読み直しても同じ一覧）。sessionStorage pcdq */
+try{const v=JSON.parse(sessionStorage.getItem('pcdq')||'null');if(v&&typeof v.q==='string')dq={q:v.q,type:v.type||'',sort:v.sort||'no',role:v.role||''}}catch(e){}
+const dqSave=()=>{try{sessionStorage.setItem('pcdq',JSON.stringify(dq))}catch(e){}};
 /* 役割の札の説明（2026/11/10）：02-data.js の roles() の判定と同じ言葉（高速＝素早さ種族値が100以上）。RDESC の3つ目をそのまま使う */
 const dxRoleDesc=r=>{const d=RDESC.find(x=>x[0]===r);return d?`${d[0]}（${d[2]}）`:''};
 /* いまの条件（絞り込み→並び替えの順）を1行で。判定は upd() のまま、ここは見せるだけ */
@@ -14,7 +17,7 @@ function dex(){
   if(typeof toastDropOld==='function')toastDropOld();
   V.innerHTML=`
   <div style="padding:14px 0 0">
-    <div class="srch">${SVG(I.search,18)}<input id="dq" value="${dq.q}" placeholder="ポケモン名で検索" autocomplete="off" aria-label="ポケモン名で検索"></div>
+    <div class="srch">${SVG(I.search,18)}<input id="dq" value="${esc(dq.q)}" placeholder="ポケモン名で検索" autocomplete="off" aria-label="ポケモン名で検索"></div>
     <div class="filt dx-filt">
       <label class="dx-f"><span class="dx-cap">${L('絞り込み：タイプ','Filter: type')}</span><select class="sel" id="dt" aria-label="タイプで絞り込む"><option value="">すべてのタイプ</option>${T.map(t=>`<option ${dq.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
       <label class="dx-f"><span class="dx-cap">${L('並び替え','Sort')}</span><select class="sel" id="ds" aria-label="並び替え"><option value="no">図鑑番号順</option><option value="bst">合計種族値順</option>${SN.map((n,i)=>`<option value="${i}">${n}が高い順</option>`).join('')}</select></label>
@@ -24,7 +27,7 @@ function dex(){
   <div class="pills" id="pills">${[['','すべて'],...RDESC.map(r=>[r[0],r[0]])].map(([r,l])=>`<button class="pill" data-r="${r}" aria-pressed="false"${r?` title="${esc(dxRoleDesc(r))}"`:''}>${l}</button>`).join('')}</div>
   <div id="dl"></div>`;
   document.getElementById('ds').value=dq.sort;
-  const upd=()=>{
+  const upd=()=>{dqSave();
     const q=dq.q.trim();
     let l=P.filter(p=>(!q||nmHit(p,q))&&(!dq.type||p.t.includes(dq.type))&&(!dq.role||p.roles.includes(dq.role)));
     if(dq.sort==='bst')l=[...l].sort((a,b)=>b.bst-a.bst);
