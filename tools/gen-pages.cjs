@@ -85,7 +85,7 @@ ${cs.map(q=>rowL(q,R)).join('')}
 <p class="note">2つのタイプを持つポケモンは、倍率をかけ算します（2倍×2倍＝4倍、2倍×半減＝等倍）。</p>
 <div class="sec"><h2>${t}タイプのポケモン</h2><span style="font-size:12px;color:var(--dim)">${ms.length}匹・合計種族値順</span></div>
 ${ms.map(q=>`<a class="row" href="${R}pokemon/${q.no}/"><span class="av">${stamp(q)}</span><div class="row-m"><div class="row-t">${q.n}</div><div class="chips">${q.t.map(chip).join('')}</div></div><div class="row-n"><b>${q.bst}</b><span>合計</span></div></a>`).join('')}`;
-   out.types.push({t,slug:TSLUG[t],html,desc:`ポケモンチャンピオンズの${t}タイプの弱点・耐性・相性表と、${t}タイプのポケモン${ms.length}匹の一覧。`});
+   out.types.push({t,slug:TSLUG[t],html,desc:`ポケモンチャンピオンズの${t}タイプの弱点・耐性・相性表と、${t}タイプのポケモン${ms.length}匹の一覧。${t}タイプの弱点は${dw.join('・')||'なし'}、${t}の技がばつぐんになるのは${atk.join('・')||'なし'}。`});
   });
   /* 「〇〇の対策・倒し方」（47-share.js の monCounters：使用率の高い型どうしのダメージ計算と素早さ） 2026/11/04 */
   out.counters=P.map((p,k)=>{try{const R='__ROOT__',c=monCounters(p),s=c.set;
@@ -131,6 +131,8 @@ ${mvIds.length?`<div class="sec"><h2>よく使う技</h2></div><div class="pills
    return{id:a[0],n:a[1],html,desc:`ポケモンチャンピオンズの${a[1]}（${a[2]}）の組み方・弱点と対策・中心になるポケモンと、データから組んだパーティの例。`}});
   out.buildIndex=ARCHS.map(a=>`<a class="row" href="__ROOT__build/${a[0]}/"><div class="row-m"><div class="row-t">${a[1]}<span class="atag">${a[3]}</span></div><div class="row-s">${a[2]}</div></div></a>`).join('');
   out.typeIndex=`<div class="tkb tkb--6" style="padding-top:12px">${T.map(t=>`<a class="tk" href="__ROOT__type/${TSLUG[t]}/" style="background:${COL[t]};color:${ONC[t]}">${ticon(t,22)}<small>${t}</small></a>`).join('')}</div>`;
+  /* ツールの使い方（73-help.js の HOWTO）＝ツールごとの検索向けページ（2026/12/04 事業の基盤） */
+  out.howto=typeof HOWTO!=='undefined'?HOWTO_ORDER.filter(k=>HOWTO[k]).map(k=>({k,t:HOWTO[k].t,lead:HOWTO[k].lead,steps:HOWTO[k].steps,tips:HOWTO[k].tips||[]})):[];
   return out;
  },TSLUG);
  /* 強いポケモンランキング（51-tier.js）：ランクバトルの集計を読めればそれを使う（読めなければ計算だけ） */
@@ -142,13 +144,13 @@ ${mvIds.length?`<div class="sec"><h2>よく使う技</h2></div><div class="pills
  await b.close();
  const esc=s=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
  const NAV=[['','ホーム','<path d="M3 10.9 12 3.7l9 7.2V20a1 1 0 0 1-1 1h-5.1v-6.1H9.1V21H4a1 1 0 0 1-1-1z"/>'],['#/dex','図鑑','<path d="M4 5.3c3.6-.8 6.3-.3 8 1.4 1.7-1.7 4.4-2.2 8-1.4v13.1c-3.6-.8-6.3-.3-8 1.4-1.7-1.7-4.4-2.2-8-1.4z"/><path d="M12 6.7v13.1"/>'],['#/types','相性','<path d="M13.3 2.5 4.9 13.6h5.9l-1.1 7.9 8.4-11.1h-5.9z"/>'],['#/team','編成','<path d="M4.2 4.4h6.2v6.2H4.2zM13.6 4.4h6.2v6.2h-6.2zM4.2 13.4h6.2v6.2H4.2zM13.6 13.4h6.2v6.2h-6.2z"/>'],['#/guide','ルール','<path d="M5 7h14M5 12h14M5 17h9"/>']];
- const page=({rel,title,desc,body,crumbs})=>{
+ const page=({rel,title,desc,body,crumbs,noindex,ldx})=>{
   const depth=rel.split('/').filter(Boolean).length,root=depth?'../'.repeat(depth):'./';
   const url=SITE_URL+'/'+rel;
-  const ld=[{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":crumbs.map((c,i)=>({"@type":"ListItem","position":i+1,"name":c[0],"item":SITE_URL+'/'+c[1]}))}];
+  const ld=[{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":crumbs.map((c,i)=>({"@type":"ListItem","position":i+1,"name":c[0],"item":SITE_URL+'/'+c[1]}))},...(ldx||[])];
   return `<!DOCTYPE html>
 <html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">
+<title>${esc(title)}</title>${noindex?'<meta name="robots" content="noindex">':`<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">`}
 <meta name="theme-color" content="#000000"><meta property="og:type" content="article"><meta property="og:site_name" content="${SITE}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE_URL}/og-site.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="${root}assets/site.css">
@@ -170,18 +172,34 @@ ${mvIds.length?`<div class="sec"><h2>よく使う技</h2></div><div class="pills
  else console.log('ranking: skip',TIER&&TIER.err);
  D.types.forEach(t=>{const rel=`type/${t.slug}/`;urls.push(rel);write(rel,page({rel,title:`${t.t}タイプの弱点・耐性・相性｜ポケモンチャンピオンズ｜${SITE}`,desc:t.desc,body:t.html,crumbs:[['ホーム',''],['タイプ一覧','type/'],[t.t,rel]]}))});
  D.builds.forEach(x=>{const rel=`build/${x.id}/`;urls.push(rel);write(rel,page({rel,title:`${x.n}の組み方と例｜ポケモンチャンピオンズ｜${SITE}`,desc:x.desc,body:x.html,crumbs:[['ホーム',''],['構築の型','build/'],[x.n,rel]]}))});
- write('build/',page({rel:'build/',title:`構築の型（${D.builds.length}種類）｜ポケモンチャンピオンズ｜${SITE}`,desc:'ポケモンチャンピオンズのパーティの組み方の代表的な型（天気・トリックルーム・おいかぜ・対面・サイクル・積み）。',body:`<nav class="crumb"><a href="__ROOT__">ホーム</a> › 構築の型</nav><div class="sh1"><h1>構築の型</h1></div><p class="lead">パーティの組み方の代表的な型です。型を選ぶと、組み方・弱点と対策・データから組んだパーティの例が見られます。</p>`+D.buildIndex,crumbs:[['ホーム',''],['構築の型','build/']]}));urls.push('build/');
- write('pokemon/',page({rel:'pokemon/',title:`ポケモン一覧（${D.mons.length}匹）｜ポケモンチャンピオンズ｜${SITE}`,desc:`ポケモンチャンピオンズに登場するポケモン${D.mons.length}匹の一覧。種族値・タイプ・弱点のページへ。`,body:`<nav class="crumb"><a href="__ROOT__">ホーム</a> › ポケモン一覧</nav><div class="sh1"><h1>ポケモン一覧</h1></div><p class="lead">${D.mons.length}匹を図鑑番号順に並べています。名前をタップすると、種族値・弱点・覚える技のページに移ります。</p>`+D.pokeIndex,crumbs:[['ホーム',''],['ポケモン一覧','pokemon/']]}));urls.push('pokemon/');
- write('type/',page({rel:'type/',title:`タイプ相性一覧（18タイプ）｜ポケモンチャンピオンズ｜${SITE}`,desc:'ポケモンチャンピオンズの18タイプそれぞれの弱点・耐性・ばつぐんになる相手の一覧。',body:`<nav class="crumb"><a href="__ROOT__">ホーム</a> › タイプ一覧</nav><div class="sh1"><h1>タイプ相性一覧</h1></div><p class="lead">タイプを選ぶと、そのタイプの弱点・耐性と、そのタイプのポケモンが見られます。</p>`+D.typeIndex+`<div class="cta"><a class="btn btn-p" href="__ROOT__#/types">相性の早見表を開く</a></div>`,crumbs:[['ホーム',''],['タイプ一覧','type/']]}));urls.push('type/');
+ write('build/',page({rel:'build/',title:`構築の型（${D.builds.length}種類）｜ポケモンチャンピオンズ｜${SITE}`,desc:'ポケモンチャンピオンズのパーティの組み方の代表的な型（天気・トリックルーム・おいかぜ・対面・サイクル・積み）。型ごとの考え方・弱点と対策・中心になるポケモン・データから組んだ例をまとめています。',body:`<nav class="crumb"><a href="__ROOT__">ホーム</a> › 構築の型</nav><div class="sh1"><h1>構築の型</h1></div><p class="lead">パーティの組み方の代表的な型です。型を選ぶと、組み方・弱点と対策・データから組んだパーティの例が見られます。</p>`+D.buildIndex,crumbs:[['ホーム',''],['構築の型','build/']]}));urls.push('build/');
+ write('pokemon/',page({rel:'pokemon/',title:`ポケモン一覧（${D.mons.length}匹）｜ポケモンチャンピオンズ｜${SITE}`,desc:`ポケモンチャンピオンズに登場するポケモン${D.mons.length}匹の一覧。ポケモンごとに種族値・タイプ・弱点と耐性・覚える技・特性・Lv50の実数値・対策のページを見られます。`,body:`<nav class="crumb"><a href="__ROOT__">ホーム</a> › ポケモン一覧</nav><div class="sh1"><h1>ポケモン一覧</h1></div><p class="lead">${D.mons.length}匹を図鑑番号順に並べています。名前をタップすると、種族値・弱点・覚える技のページに移ります。</p>`+D.pokeIndex,crumbs:[['ホーム',''],['ポケモン一覧','pokemon/']]}));urls.push('pokemon/');
+ write('type/',page({rel:'type/',title:`タイプ相性一覧（18タイプ）｜ポケモンチャンピオンズ｜${SITE}`,desc:'ポケモンチャンピオンズの18タイプそれぞれの弱点・耐性・ばつぐんになる相手の一覧。タイプごとの相性表と、そのタイプのポケモンを合計種族値の順に見られます。',body:`<nav class="crumb"><a href="__ROOT__">ホーム</a> › タイプ一覧</nav><div class="sh1"><h1>タイプ相性一覧</h1></div><p class="lead">タイプを選ぶと、そのタイプの弱点・耐性と、そのタイプのポケモンが見られます。</p>`+D.typeIndex+`<div class="cta"><a class="btn btn-p" href="__ROOT__#/types">相性の早見表を開く</a></div>`,crumbs:[['ホーム',''],['タイプ一覧','type/']]}));urls.push('type/');
+/* ツールの検索向けページ tool/キー/（アプリの #/ のページは検索に出ないため。中身は HOWTO＝サイトの画面の言葉） 2026/12/04 */
+ const TOOL_SEO={calc:'ダメージ計算ツール（確定数・乱数）',team:'パーティ作成・パーティ診断ツール',assist:'選出アシスト（相手の6匹から選出を計算）',types:'タイプ相性表・相性チェック',meta:'流行・使用率',season:'シーズン上位パーティ',memo:'戦術メモ',pair:'相性のいい仲間を探す（パーティの組み方）',pip:'PiP（対戦中に見られる小さな画面）',import:'チーム画面のスクショから育成を取り込む',replay:'対戦の振り返り',cmp:'ポケモンの比較',learn:'攻略ガイド（道具・技・特性・戦術）'};
+ const TOOL_GO={team:'#/team',assist:'#/assist',calc:'#/calc',types:'#/types',cmp:'#/cmp',meta:'#/meta',season:'#/season',memo:'#/memo',replay:'#/replay',pip:'#/pip',import:'#/import',pair:'#/pair',learn:'#/learn'};
+ const tools=(D.howto||[]).filter(h=>TOOL_SEO[h.k]);
+ const ex=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ tools.forEach(h=>{const rel=`tool/${h.k}/`,name=TOOL_SEO[h.k];urls.push(rel);
+  const body=`<nav class="crumb"><a href="__ROOT__">ホーム</a> › <a href="__ROOT__tool/">ツール一覧</a> › ${ex(h.t)}</nav>
+<div class="sh1"><div><span class="no">無料ツール・登録不要</span><h1>ポケモンチャンピオンズの${ex(name)}</h1></div></div>
+<p class="lead">${ex(h.lead)}</p>
+<div class="cta"><a class="btn btn-p" href="__ROOT__${TOOL_GO[h.k]}">${ex(h.t)}を開く</a></div>
+<div class="gdoc"><h3>使い方</h3><ol class="gtips">${h.steps.map(x=>`<li>${ex(x)}</li>`).join('')}</ol>${h.tips.length?`<h3>コツ</h3><ul class="gtips">${h.tips.map(x=>`<li>${ex(x)}</li>`).join('')}</ul>`:''}</div>
+<div class="sec"><h2>ほかのツール</h2></div><div class="pills gchips">${tools.filter(x=>x!==h).map(x=>`<a class="pill gchip" href="__ROOT__tool/${x.k}/">${ex(x.t)}</a>`).join('')}</div>`;
+  write(rel,page({rel,title:`${name}｜ポケモンチャンピオンズ｜${SITE}`,desc:`ポケモンチャンピオンズの${name}。${h.lead}`.slice(0,150),body,crumbs:[['ホーム',''],['ツール一覧','tool/'],[h.t,rel]],
+   ldx:[{"@context":"https://schema.org","@type":"WebApplication","name":`${SITE} ${h.t}`,"url":SITE_URL+'/'+TOOL_GO[h.k],"applicationCategory":"GameApplication","operatingSystem":"Web","inLanguage":"ja","isAccessibleForFree":true}]}))});
+ if(tools.length){urls.push('tool/');write('tool/',page({rel:'tool/',title:`ツール一覧（${tools.length}種類）｜ポケモンチャンピオンズ｜${SITE}`,desc:`ポケモンチャンピオンズの無料ツール${tools.length}種類。ダメージ計算・パーティ診断・選出アシスト・タイプ相性など、それぞれの使い方と開き方をまとめています。`,
+  body:`<nav class="crumb"><a href="__ROOT__">ホーム</a> › ツール一覧</nav><div class="sh1"><h1>ツール一覧</h1></div>`+tools.map(h=>`<a class="row" href="__ROOT__tool/${h.k}/"><div class="row-m"><div class="row-t">${ex(TOOL_SEO[h.k])}</div><div class="row-s">${ex(h.lead)}</div></div></a>`).join(''),crumbs:[['ホーム',''],['ツール一覧','tool/']]}))}
  // app index with SEO head + links to static pages
  let idx=app.replace('<meta name="theme-color" content="#000000">',`<meta name="theme-color" content="#000000">\n<link rel="canonical" href="${SITE_URL}/">\n<meta property="og:url" content="${SITE_URL}/">\n<meta property="og:image" content="${SITE_URL}/og-site.png">\n<meta name="twitter:card" content="summary_large_image">\n<script type="application/ld+json">${JSON.stringify({"@context":"https://schema.org","@type":"WebSite","name":SITE,"url":SITE_URL+'/',"inLanguage":"ja"})}</script>`);
- idx=idx.replace('<main id="view"></main>',`<main id="view"></main>\n  <nav class="seo-links" aria-label="ページ一覧" style="padding:8px 16px 0;font-size:12.5px;color:var(--dim)"><a href="pokemon/" style="color:var(--acc)">ポケモン一覧（${D.mons.length}匹）</a>　<a href="ranking/" style="color:var(--acc)">強いポケモンランキング</a>　<a href="type/" style="color:var(--acc)">タイプ相性一覧</a>　<a href="build/" style="color:var(--acc)">構築の型</a></nav>`);
+ idx=idx.replace('<main id="view"></main>',`<main id="view"></main>\n  <nav class="seo-links" aria-label="ページ一覧" style="padding:8px 16px 0;font-size:12.5px;color:var(--dim)"><a href="pokemon/" style="color:var(--acc)">ポケモン一覧（${D.mons.length}匹）</a>　<a href="ranking/" style="color:var(--acc)">強いポケモンランキング</a>　<a href="type/" style="color:var(--acc)">タイプ相性一覧</a>　<a href="build/" style="color:var(--acc)">構築の型</a>${tools.length?'　<a href="tool/" style="color:var(--acc)">ツール一覧</a>':''}</nav>`);
  fs.writeFileSync(OUT+'/index.html',idx);
- fs.writeFileSync(OUT+'/404.html',page({rel:'404/',title:`ページが見つかりません｜${SITE}`,desc:'',body:`<div class="sh1"><h1>ページが見つかりません</h1></div><div class="cta"><a class="btn btn-p" href="${SITE_URL}/">ホームへ</a></div>`,crumbs:[['ホーム','']]}).replace(/href="\.\.\/assets/,`href="${SITE_URL}/assets`));
+ fs.writeFileSync(OUT+'/404.html',page({rel:'404/',noindex:true,title:`ページが見つかりません｜${SITE}`,desc:'',body:`<div class="sh1"><h1>ページが見つかりません</h1></div><div class="cta"><a class="btn btn-p" href="${SITE_URL}/">ホームへ</a></div>`,crumbs:[['ホーム','']]}).replace(/href="\.\.\/assets/,`href="${SITE_URL}/assets`));
  fs.writeFileSync(OUT+'/.nojekyll','');
  /* サーバーのプログラム（tools/tap-worker.js）は公開しない（2026/11/05 セキュリティ対策。背面タップ連携は削除済み） */
  fs.writeFileSync(OUT+'/robots.txt',`User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
  const today=new Date().toISOString().slice(0,10);
- fs.writeFileSync(OUT+'/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u=>`<url><loc>${SITE_URL}/${u}</loc><lastmod>${today}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+ fs.writeFileSync(OUT+'/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u=>`<url><loc>${SITE_URL}/${u}</loc>${u==='ranking/'?`<lastmod>${today}</lastmod>`:''}</url>`).join('\n')}\n</urlset>\n`);
  console.log('ranking',TIER&&TIER.live?'live':'offline','pages',urls.length,'mons',D.mons.length,'counters',D.counters.length,'types',D.types.length,'builds',D.builds.length);
 })();

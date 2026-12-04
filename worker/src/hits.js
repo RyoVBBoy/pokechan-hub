@@ -16,9 +16,26 @@ const HIT_EV=['calc_done','dex_find','diag_done','diag_ng','assist_done','opprea
 /* 使用量の記録（2026/11/05 管理画面の「使用量」）：page_hits に日付ごとの合計として足す。_req＝サーバーへのアクセス（20回に1回だけ書いて20を足す見積もり）、_ai＝AI を呼んだ回数、_ai_ng＝混雑・回数制限で断られた回数 */
 async function useTick(env,k,n=1){try{if(!env||!env.DB)return;await hitsInit(env.DB);await env.DB.prepare(`INSERT INTO page_hits(day,k,n) VALUES(?,?,?) ON CONFLICT(day,k) DO UPDATE SET n=n+?3`).bind(hitDay(Date.now()),k,n).run()}catch(e){}}
 const aiTick=(env,st)=>useTick(env,[429,503].includes(st)?'_ai_ng':'_ai');
+/* 定着の記録の形を確かめる：有効・キーが2つだけ・月曜日・13週以内・w が今日の週と合う（前後1週のずれは許す） */
+function retOk(b,now,env){
+  if(!env||env.RETENTION_ENABLED!=='1'||!b||typeof b!=='object'||Object.keys(b).length!==2)return false;
+  const c=b.c!==undefined?b.c:b.a;
+  if((b.c!==undefined)===(b.a!==undefined)||typeof c!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(c)||!Number.isInteger(b.w)||b.w<0||b.w>12)return false;
+  const t=Date.parse(c+'T00:00:00Z');if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==c||new Date(t).getUTCDay()!==1)return false;
+  const today=Date.parse(hitDay(now)+'T00:00:00Z'),wk=Math.floor((today-t)/(7*864e5));
+  return wk>=0&&wk<=13&&Math.abs(wk-b.w)<=1;
+}
 async function hitsApi(req,env,db,path,now,isAdmin){
   if(path==='/api/hit'&&req.method==='POST'){
     let b={};try{b=JSON.parse(await req.text())}catch(e){}
+    /* 定着（週ごとのコホート）の記録（2026/12/04、既定で無効。RETENTION_ENABLED='1' のときだけ受け付ける。サイトの 88-retention.js）。
+       {c:'はじめて来た週の月曜',w:何週目} か {a:同じ,w:何週目} だけ。人を見分ける番号は受け取らない */
+    if(b&&(b.c!==undefined||b.a!==undefined)){
+      if(!retOk(b,now,env))return new Response(null,{status:400});
+      await hitsInit(db);
+      await db.prepare(`INSERT INTO page_hits(day,k,n) VALUES(?,?,1) ON CONFLICT(day,k) DO UPDATE SET n=n+1`).bind(hitDay(now),(b.c!==undefined?'c:':'a:')+(b.c??b.a)+':'+b.w).run();
+      return new Response(null,{status:204});
+    }
     /* 操作の記録（{e:'種類'} だけ。表示の記録 {k:…} とは別に数える） */
     if(b&&b.e!==undefined){
       if(typeof b.e!=='string'||!HIT_EV.includes(b.e)||Object.keys(b).length!==1)return new Response(null,{status:400});

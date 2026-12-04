@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Game Kid/s｜経営ダッシュボード（非公開）</title>
+<style>
+:root{color-scheme:light dark;--line:color-mix(in srgb,CanvasText 18%,transparent);--dim:color-mix(in srgb,CanvasText 62%,transparent);--ok:#0a7d38;--warn:#a15c00;--bad:#c0262d;font:15px/1.6 system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif}
+@media (prefers-color-scheme:dark){:root{--ok:#4ad07f;--warn:#f0a63a;--bad:#ff6b70}}
+*{box-sizing:border-box}body{margin:0;padding:clamp(12px,3vw,32px)}main{max-width:1040px;margin:auto}
+h1{font-size:clamp(1.3rem,3.6vw,1.8rem);margin:0 0 4px}h2{font-size:1.15rem;margin:0 0 8px}
+.notice{color:var(--dim);margin:0 0 12px}section{border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+label{display:block;margin:8px 0}textarea{width:100%;min-height:110px;font:12px ui-monospace,monospace}input,select,button,textarea{font:inherit;max-width:100%}
+button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);cursor:pointer}button.p{background:CanvasText;color:Canvas;border-color:CanvasText}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px 14px}.grid label{margin:0}.grid input,.grid select{width:100%}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+th:first-child,td:first-child{text-align:left;min-width:9em}.tw table{min-width:640px}thead th{font-size:12px;color:var(--dim);font-weight:600}td.d{text-align:left;color:var(--dim);font-size:12px;min-width:220px}
+.b{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid currentColor;white-space:nowrap}
+.s-measured,.s-on_track{color:var(--ok)}.s-watch{color:var(--warn)}.s-intervene,.s-no_data{color:var(--bad)}.s-disabled,.s-manual,.s-none,.s-unknown{color:var(--dim)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:10px 0}.kpi{border:1px solid var(--line);border-radius:10px;padding:10px}
+.kpi b{display:block;font-size:1.35rem}.kpi small{color:var(--dim)}.err{color:var(--bad);white-space:pre-wrap}
+</style></head>
+<body><main>
+<h1>Game Kid/s｜経営ダッシュボード</h1>
+<p class="notice">非公開・この端末の中だけで動きます（入力は送信・保存しません）。「架空のサンプル」は形を確かめるための作り話の数で、実績ではありません。計画の数はすべて仮定です。</p>
+
+<section id="s-in"><h2>1. 実績を読み込む</h2>
+<p class="notice">管理画面の「アクセス」で使っている <code>/api/admin/hits?days=30&amp;cmp=1</code> の返事（JSON）を貼ります。登録人数は <code>/api/admin/quota</code> の返事（任意）。</p>
+<label>アクセスの集計（JSON）<textarea id="hits"></textarea></label>
+<label>使用量（JSON・任意）<textarea id="quota" style="min-height:60px"></textarea></label>
+<button class="p" id="run">集計する</button> <button id="sample">架空のサンプルを入れる</button> <span id="src" class="notice"></span>
+<p class="err" id="err" role="alert"></p></section>
+
+<section id="s-kpi"><h2>2. KPI（指標）と、データがあるか</h2>
+<div class="kpis" id="cards"></div>
+<div class="tw"><table><thead><tr><th>指標</th><th>今の期間</th><th>前の期間</th><th>変化</th><th>状態</th><th>定義・出どころ</th></tr></thead><tbody id="kpis"><tr><td colspan="6" class="d">まだ集計していません</td></tr></tbody></table></div>
+<h3 style="font-size:1rem">週ごとの定着（コホート）</h3><div class="tw" id="coh"><p class="notice">定着の計測は無効です（承認後に有効化）。有効になるまで表は空のままです。</p></div></section>
+
+<section id="s-plan"><h2>3. 計画と実績のくらべ（介入の目安）</h2>
+<div class="grid"><label>計画のシナリオ<select id="pscen"></select></label><label>くらべる月<select id="pmonth"></select></label>
+<label>その月の売上（円・帳簿）<input id="a-rev" type="number" min="0" step="1"></label><label>有料会員（人）<input id="a-mem" type="number" min="0" step="1"></label>
+<label>事業所得（円・帳簿）<input id="a-inc" type="number" step="1"></label></div>
+<p class="notice">表示回数は1.で読み込んだ期間から30日分に直した値（アプリの画面だけ。検索向けページは数えていません）。90%以上＝順調、70〜90%＝注意、70%未満＝介入。</p>
+<button class="p" id="cmp">くらべる</button>
+<div class="tw"><table><thead><tr><th>項目</th><th>計画</th><th>実績</th><th>達成率</th><th>判定</th></tr></thead><tbody id="chk"></tbody></table></div></section>
+
+<section id="s-sim"><h2>4. 収益シミュレーター（仮定）</h2>
+<div class="grid" id="simf"></div>
+<p><button class="p" id="sim">計算する</button> <span class="notice">月額は500円まで（社内の上限）。消費税は2027年は免税の見込み（0）を初期値にしています。</span></p>
+<div class="kpis" id="simk"></div>
+<div class="tw"><table><thead><tr><th>月</th><th>表示回数</th><th>有料会員</th><th>広告</th><th>会員</th><th>そのほか</th><th>費用</th><th>事業所得</th><th>累計</th><th>現金の累計</th></tr></thead><tbody id="simt"></tbody></table></div>
+<h3 style="font-size:1rem">効きやすい前提（±20%で12か月の事業所得がどれだけ動くか）</h3><div class="tw"><table><thead><tr><th>前提</th><th>−20%</th><th>+20%</th><th>振れ幅</th></tr></thead><tbody id="sens"></tbody></table></div>
+<h3 style="font-size:1rem">税金・社会保険のおおよそ（12か月の事業所得で計算・要確認）</h3><div class="tw"><table><tbody id="tax"></tbody></table></div></section>
+</main>
+<script type="module">
+// Game Kid/s 12-month financial model (planning tool only).
+// No network, billing, analytics or user data. Every input is an ASSUMPTION unless a caller
+// passes measured values. Amounts are JPY. Month 0 = 2026-12 (plan start), month 11 = 2027-11.
+//
+// Definitions used throughout (kept separate on purpose):
+//   revenue        = ad + subscription (net of refunds, excl. consumption tax) + affiliate + donations
+//   operatingProfit= revenue - operating costs (infra, AI, payment fees, domain, tools, professional fees)
+//   cash           = money actually received in the month (ads paid one month later, above a payout threshold)
+//   businessIncome = operatingProfit for a sole proprietor (事業所得 before blue-return deduction)
+//   personalPreTax = businessIncome (the founder's "personal pre-tax income" target is measured on this)
+//   afterTaxEstimate = businessIncome - estimated income tax, resident tax, business tax and social insurance
+// The founder target (JPY 10,000,000 personal pre-tax income by 2027-12-03) is evaluated two ways:
+//   cumulative = sum of businessIncome over the 12 plan months (2026-12..2027-11)
+//   runRate    = final month businessIncome x 12
+
+const PLAN_START = '2026-12';
+const TARGET = 10_000_000;
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => {
+  const y = 2026 + Math.floor((11 + i) / 12), m = ((11 + i) % 12) + 1;
+  return `${y}-${String(m).padStart(2, '0')}`;
+});
+
+// Sourced reference values (see docs/business/research-2026-12.md). Not measured for Game Kid/s.
+const REF = {
+  stripeJpCardFee: 0.036,          // Stripe Japan domestic card fee (third-party check 2026-07-28)
+  workersPaidUSD: 5,               // Cloudflare Workers Paid minimum per month
+  game8AdFreeJPY: 200,             // Game8 premium (ad-free) monthly price, beta
+  priceCeilingJPY: 500,            // existing internal price ceiling (monetization-release-gates.md)
+  freemiumGood: [0.03, 0.05],      // ChartMogul 2026: "good" self-serve freemium conversion (SaaS, not games)
+  incomeTaxBrackets: [             // national income tax (所得税) quick table: [upper bound, rate, deduction]
+    [1_949_000, 0.05, 0], [3_299_000, 0.10, 97_500], [6_949_000, 0.20, 427_500], [8_999_000, 0.23, 636_000],
+    [17_999_000, 0.33, 1_536_000], [39_999_000, 0.40, 2_796_000], [Infinity, 0.45, 4_796_000]],
+};
+
+// Scenario assumptions. pv0 is a PLACEHOLDER: replace it with the measured 30-day 表示回数 from the admin screen.
+const SCENARIOS = {
+  conservative: {
+    label: '慎重', pv0: 30_000, pvGrowth: 0.06, pagesPerVisit: 2.2, visitsPerUser: 2.5,
+    adStartMonth: 4, rpm: 150, adCoverage: 0.6,
+    subStartMonth: 6, price: 300, paidConv: 0.002, churn: 0.12, refundRate: 0.02,
+    affStartMonth: 4, affRevPer1000PV: 10, donationPerMonth: 0,
+    aiPerMember: 30, freeAiPerMonth: 1_000, fixedJPY: 2_500, oneOff: { 0: 3_000, 3: 30_000 },
+    usdJpy: 155, consumptionTax: 0, adPayoutThreshold: 8_000,
+  },
+  base: {
+    label: '基本', pv0: 100_000, pvGrowth: 0.12, pagesPerVisit: 2.5, visitsPerUser: 3,
+    adStartMonth: 3, rpm: 300, adCoverage: 0.75,
+    subStartMonth: 4, price: 480, paidConv: 0.005, churn: 0.08, refundRate: 0.02,
+    affStartMonth: 3, affRevPer1000PV: 20, donationPerMonth: 5_000,
+    aiPerMember: 40, freeAiPerMonth: 5_000, fixedJPY: 4_000, oneOff: { 0: 3_000, 2: 50_000 },
+    usdJpy: 155, consumptionTax: 0, adPayoutThreshold: 8_000,
+  },
+  aggressive: {
+    label: '積極', pv0: 300_000, pvGrowth: 0.18, pagesPerVisit: 2.8, visitsPerUser: 3.5,
+    adStartMonth: 2, rpm: 450, adCoverage: 0.85,
+    subStartMonth: 3, price: 500, paidConv: 0.01, churn: 0.06, refundRate: 0.02,
+    affStartMonth: 2, affRevPer1000PV: 30, donationPerMonth: 10_000,
+    aiPerMember: 50, freeAiPerMonth: 15_000, fixedJPY: 8_000, oneOff: { 0: 3_000, 1: 80_000 },
+    usdJpy: 155, consumptionTax: 0, adPayoutThreshold: 8_000,
+  },
+};
+
+const fin = v => Number.isFinite(v);
+function check(a) {
+  const nums = ['pv0', 'pvGrowth', 'pagesPerVisit', 'visitsPerUser', 'rpm', 'adCoverage', 'price', 'paidConv', 'churn', 'refundRate',
+    'affRevPer1000PV', 'donationPerMonth', 'aiPerMember', 'freeAiPerMonth', 'fixedJPY', 'usdJpy', 'consumptionTax', 'adPayoutThreshold',
+    'adStartMonth', 'subStartMonth', 'affStartMonth'];
+  for (const k of nums) if (!fin(a[k])) throw new RangeError(`Invalid ${k}`);
+  if (a.pv0 < 0 || a.pvGrowth < -0.9 || a.pvGrowth > 5 || a.pagesPerVisit < 1 || a.visitsPerUser < 1) throw new RangeError('Invalid traffic');
+  if (a.price < 0 || a.price > REF.priceCeilingJPY) throw new RangeError('Price outside the JPY 0-500 ceiling');
+  for (const k of ['adCoverage', 'paidConv', 'churn', 'refundRate', 'consumptionTax']) if (a[k] < 0 || a[k] > 1) throw new RangeError(`Invalid ${k}`);
+}
+
+// One 12-month run. overrides lets a caller replace any month's measured value: {pv:{0:123456}}.
+function runScenario(input, { overrides = {} } = {}) {
+  const a = { ...SCENARIOS.base, ...input };
+  check(a);
+  const months = [];
+  let members = 0, cumIncome = 0, cumCash = 0, adAccrued = 0, adUnpaid = 0; const affQ = [];
+  for (let i = 0; i < 12; i++) {
+    const pv = overrides.pv && fin(overrides.pv[i]) ? overrides.pv[i] : Math.round(a.pv0 * (1 + a.pvGrowth) ** i);
+    const visits = pv / a.pagesPerVisit, users = visits / a.visitsPerUser;
+    const adOn = i >= a.adStartMonth, subOn = i >= a.subStartMonth, affOn = i >= a.affStartMonth;
+    const paidShare = users > 0 ? Math.min(1, members / users) : 0;
+    // Paying members see no ads (the paid value includes ad-free), so ad inventory shrinks.
+    const ad = adOn ? pv * (1 - paidShare) * a.adCoverage * a.rpm / 1000 : 0;
+    const newPaid = subOn ? users * a.paidConv : 0;
+    members = subOn ? members * (1 - a.churn) + newPaid : 0;
+    const gross = members * a.price;
+    const subNet = gross * (1 - a.refundRate) / (1 + a.consumptionTax);
+    const aff = affOn ? pv * a.affRevPer1000PV / 1000 : 0;
+    const donation = i >= 1 ? a.donationPerMonth : 0;
+    const revenue = ad + subNet + aff + donation;
+    const paymentFees = (gross + donation) * REF.stripeJpCardFee;
+    const infra = a.fixedJPY + (members > 0 || pv > 3_000_000 ? REF.workersPaidUSD * a.usdJpy : 0);
+    const ai = members * a.aiPerMember + a.freeAiPerMonth;
+    const oneOff = a.oneOff && fin(a.oneOff[i]) ? a.oneOff[i] : 0;
+    const costs = paymentFees + infra + ai + oneOff;
+    const operatingProfit = revenue - costs;
+    // Cash: ad revenue accrues and is paid the following month once the balance reaches the threshold.
+    let adPaid = 0;
+    if (adUnpaid >= a.adPayoutThreshold) { adPaid = adUnpaid; adUnpaid = 0; }
+    adUnpaid += ad; adAccrued += ad;
+    // Affiliate commissions are paid about two months later (assumption).
+    affQ.push(aff); const affPaid = affQ.length > 2 ? affQ.shift() : 0;
+    const cash = adPaid + subNet + affPaid + donation - costs;
+    cumIncome += operatingProfit; cumCash += cash;
+    months.push({ month: MONTHS[i], pv, visits: Math.round(visits), users: Math.round(users), members: Math.round(members),
+      revenue: { ad, sub: subNet, aff, donation, total: revenue }, costs: { paymentFees, infra, ai, oneOff, total: costs },
+      operatingProfit, businessIncome: operatingProfit, cumulativeIncome: cumIncome, cash, cumulativeCash: cumCash });
+  }
+  const last = months[11];
+  return { assumptions: a, months, cumulativeIncome: cumIncome, runRate: last.businessIncome * 12,
+    cumulativeCash: cumCash, adUnpaidAtEnd: adUnpaid, affiliateUnpaidAtEnd: affQ.reduce((x, y) => x + y, 0), meetsCumulative: cumIncome >= TARGET, meetsRunRate: last.businessIncome * 12 >= TARGET };
+}
+
+// Reverse calculation: the smallest starting monthly PV (keeping growth and all other assumptions) that reaches the target.
+function requiredPv0(input, { basis = 'cumulative', target = TARGET } = {}) {
+  const val = pv0 => { const r = runScenario({ ...input, pv0 }); return basis === 'runRate' ? r.runRate : r.cumulativeIncome; };
+  let lo = 0, hi = 1_000;
+  while (val(hi) < target) { hi *= 2; if (hi > 1e12) return null; }
+  for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (val(mid) >= target) hi = mid; else lo = mid; }
+  return Math.ceil(hi);
+}
+
+// Same, but solves for the monthly growth rate with a fixed starting PV.
+function requiredGrowth(input, { basis = 'cumulative', target = TARGET } = {}) {
+  const val = g => { const r = runScenario({ ...input, pvGrowth: g }); return basis === 'runRate' ? r.runRate : r.cumulativeIncome; };
+  if (val(5) < target) return null;
+  let lo = -0.9, hi = 5;
+  for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (val(mid) >= target) hi = mid; else lo = mid; }
+  return hi;
+}
+
+// One-at-a-time sensitivity: cumulative income when each driver moves by +-pct.
+function sensitivity(input, pct = 0.2) {
+  const base = runScenario(input).cumulativeIncome;
+  return ['pv0', 'pvGrowth', 'rpm', 'adCoverage', 'paidConv', 'churn', 'price', 'aiPerMember'].map(k => {
+    const a = { ...SCENARIOS.base, ...input };
+    const lim = k === 'price' ? v => Math.min(REF.priceCeilingJPY, v) : k === 'churn' || k === 'adCoverage' || k === 'paidConv' ? v => Math.min(1, v) : v => v;
+    const lo = runScenario({ ...a, [k]: lim(a[k] * (1 - pct)) }).cumulativeIncome;
+    const hi = runScenario({ ...a, [k]: lim(a[k] * (1 + pct)) }).cumulativeIncome;
+    return { key: k, low: lo, high: hi, swing: Math.abs(hi - lo), base };
+  }).sort((x, y) => y.swing - x.swing);
+}
+
+// Intervention thresholds: compare measured monthly values with the plan.
+// Returns 'on_track' (>= 90%), 'watch' (70-90%), 'intervene' (< 70%) or 'unknown' (no measurement).
+function checkpoint(planMonth, actual) {
+  const out = {};
+  for (const k of ['pv', 'members', 'revenue', 'businessIncome']) {
+    const plan = k === 'revenue' ? planMonth.revenue.total : planMonth[k];
+    const v = actual ? actual[k] : undefined;
+    if (!fin(v) || v < 0) { out[k] = { plan, actual: null, ratio: null, status: 'unknown' }; continue; }
+    const ratio = plan > 0 ? v / plan : null;
+    out[k] = { plan, actual: v, ratio, status: ratio === null ? 'unknown' : ratio >= 0.9 ? 'on_track' : ratio >= 0.7 ? 'watch' : 'intervene' };
+  }
+  return out;
+}
+
+// Rough personal tax estimate for a sole proprietor (ASSUMPTIONS, confirm with the tax office or a 税理士).
+// blueDeduction 650,000 requires double-entry books and e-Tax. basicDeduction 580,000 (2025 reform, simplified:
+// the temporary higher amounts for lower incomes are ignored). businessTax applies only if the activity is a
+// listed business type (unverified for this service). Social insurance = National Health Insurance + National Pension.
+function personalTaxEstimate(businessIncome, {
+  blueDeduction = 650_000, basicDeduction = 580_000, nhiRate = 0.11, nhiCap = 1_090_000, pensionYear = 210_000,
+  residentRate = 0.10, residentFlat = 5_000, businessTaxApplies = true, businessTaxRate = 0.05, businessTaxAllowance = 2_900_000,
+} = {}) {
+  if (!fin(businessIncome)) throw new RangeError('Invalid income');
+  const inc = Math.max(0, businessIncome);
+  const afterBlue = Math.max(0, inc - Math.min(blueDeduction, inc));
+  const nhi = Math.min(nhiCap, Math.max(0, afterBlue - 430_000) * nhiRate);
+  const social = nhi + (inc > 0 ? pensionYear : 0);
+  const taxableNat = Math.max(0, Math.floor((afterBlue - social - basicDeduction) / 1000) * 1000);
+  const [, rate, ded] = REF.incomeTaxBrackets.find(([ub]) => taxableNat <= ub);
+  const incomeTax = Math.max(0, taxableNat * rate - ded) * 1.021;
+  const taxableRes = Math.max(0, afterBlue - social - (basicDeduction - 50_000)); // resident basic deduction is lower
+  const residentTax = taxableRes > 0 ? taxableRes * residentRate + residentFlat : 0;
+  const businessTax = businessTaxApplies ? Math.max(0, inc - businessTaxAllowance) * businessTaxRate : 0;
+  const total = incomeTax + residentTax + businessTax + social;
+  return { businessIncome: inc, incomeTax, residentTax, businessTax, socialInsurance: social, total, afterTax: inc - total,
+    note: 'Estimate only. Brackets are the national income tax quick table; deductions and insurance rates are assumptions.' };
+}
+
+function allScenarios() {
+  return Object.fromEntries(Object.entries(SCENARIOS).map(([k, s]) => {
+    const r = runScenario(s);
+    return [k, { label: s.label, cumulativeIncome: r.cumulativeIncome, runRate: r.runRate, cumulativeCash: r.cumulativeCash,
+      exitPv: r.months[11].pv, exitMembers: r.months[11].members, meetsCumulative: r.meetsCumulative, meetsRunRate: r.meetsRunRate,
+      requiredPv0: requiredPv0(s), requiredPv0RunRate: requiredPv0(s, { basis: 'runRate' }), requiredGrowth: requiredGrowth(s) }];
+  }));
+}
+
+
+// KPI definitions and calculations for the private executive dashboard.
+// Input: the JSON the operator copies from the authenticated admin API (GET /api/admin/hits?days=N&cmp=1).
+// No network, persistence or identifiers. A value that cannot be measured is null, never 0.
+
+// availability: 'measured' = collected today (aggregate counters in page_hits)
+//               'disabled' = code exists but is switched off until approval (retention cohorts)
+//               'manual'   = must be entered from a ledger/invoice (no automated source)
+//               'none'     = no source exists yet
+const KPIS = [
+  { id: 'visits', name: '訪問（タブ単位）', def: 'ブラウザのタブを開いてから閉じるまでを1回。人数ではない。', src: "page_hits '_visit'", availability: 'measured', north: false },
+  { id: 'views', name: '表示回数', def: 'アプリの画面が開かれた回数（静的ページは含まない）。', src: "page_hits 'p:*'", availability: 'measured' },
+  { id: 'viewsPerVisit', name: '1訪問あたりの表示', def: '表示回数 ÷ 訪問。', src: '計算', availability: 'measured' },
+  { id: 'searchShare', name: '検索から来た訪問の割合', def: '訪問の最初の表示で、参照元が検索エンジンだった割合。SEO の成果の目安。', src: "page_hits 'r:search' ÷ '_visit'", availability: 'measured' },
+  { id: 'spShare', name: 'スマホの割合', def: '訪問の最初の表示の画面幅が699px以下の割合。', src: "page_hits 'd:sp'", availability: 'measured' },
+  { id: 'coreActions', name: '主な機能の操作（北極星指標）', def: 'ダメージ計算・診断・選出・図鑑の検索など、価値が届いた操作の合計（成功だけ）。', src: "page_hits 'e:*'", availability: 'measured', north: true },
+  { id: 'actionsPerVisit', name: '1訪問あたりの主な操作', def: '主な機能の操作 ÷ 訪問。使い始めの質の目安。', src: '計算', availability: 'measured' },
+  { id: 'failRate', name: '失敗の割合（読み取り・取り込み・振り返り）', def: '失敗 ÷（成功＋失敗）。', src: "page_hits 'e:*_ng'", availability: 'measured' },
+  { id: 'activation', name: '使い始め率（週のコホート）', def: 'はじめて来た週に主な機能を1回以上使った端末 ÷ その週に来た新しい端末。', src: "page_hits 'a:週:0' ÷ 'c:週:0'", availability: 'disabled' },
+  { id: 'retentionW1', name: '翌週の定着率', def: 'はじめて来た週の翌週にも来た端末 ÷ その週の新しい端末（端末単位）。', src: "page_hits 'c:週:1' ÷ 'c:週:0'", availability: 'disabled' },
+  { id: 'retentionW4', name: '4週後の定着率', def: '4週目に来た端末 ÷ 新しい端末。', src: "page_hits 'c:週:4' ÷ 'c:週:0'", availability: 'disabled' },
+  { id: 'registered', name: '登録した人数（累計）', def: 'プロフィールを作った人（bot を除く）。', src: 'GET /api/admin/quota の users', availability: 'measured' },
+  { id: 'aiCalls', name: 'AI の呼び出し回数', def: 'AI を呼んだ回数（断られた回数は別）。費用の目安で、利用者数ではない。', src: "page_hits '_ai'", availability: 'measured' },
+  { id: 'adRevenue', name: '広告収入', def: '広告会社の管理画面の確定額。', src: '手入力（広告は未導入）', availability: 'none' },
+  { id: 'paidMembers', name: '有料会員', def: '月末に有効な支払い中の会員（返金を除く）。', src: '決済の記録（未導入）', availability: 'none' },
+  { id: 'revenue', name: '売上', def: '入金ベースではなく発生ベース。消費税を除く。', src: '帳簿（手入力）', availability: 'manual' },
+  { id: 'costs', name: '費用', def: 'サーバー・AI・ドメイン・決済手数料・専門家への支払い。', src: '請求書（手入力）', availability: 'manual' },
+  { id: 'businessIncome', name: '事業所得（個人の税引前所得）', def: '売上 − 費用。目標 1,000万円の判定に使う。', src: '帳簿（手入力）', availability: 'manual' },
+];
+
+const CORE_EVENTS = ['calc_done', 'dex_find', 'diag_done', 'assist_done', 'pair_done', 'kd_done', 'import_ok', 'replay_ok', 'oppread_ok', 'tier_ok'];
+const FAIL_PAIRS = [['oppread_ok', 'oppread_ng'], ['import_ok', 'import_ng'], ['replay_ok', 'replay_ng']];
+
+function validRows(j) {
+  if (!j || typeof j !== 'object' || Array.isArray(j) || !Array.isArray(j.rows)) throw new RangeError('Expected the /api/admin/hits JSON (with rows)');
+  for (const r of j.rows) if (!r || typeof r.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.day) || typeof r.k !== 'string' || !Number.isSafeInteger(r.n) || r.n < 0) throw new RangeError('Invalid row');
+  return j.rows;
+}
+const ratio = (a, b) => a === null || b === null || !(b > 0) ? null : a / b;
+
+function periodTotals(rows, from, to, evStart) {
+  const inP = rows.filter(r => r.day >= from && r.day <= to);
+  const sum = pred => inP.filter(pred).reduce((s, r) => s + r.n, 0);
+  const hasDays = new Set(inP.map(r => r.day)).size;
+  if (!hasDays) return null;
+  const visits = sum(r => r.k === '_visit'), views = sum(r => r.k.startsWith('p:'));
+  const evMeasured = evStart && evStart <= to;
+  const ev = k => evMeasured ? sum(r => r.k === 'e:' + k) : null;
+  const core = evMeasured ? CORE_EVENTS.reduce((s, k) => s + ev(k), 0) : null;
+  let ok = 0, ng = 0; if (evMeasured) for (const [a, b] of FAIL_PAIRS) { ok += ev(a); ng += ev(b); }
+  return {
+    days: hasDays, visits, views, viewsPerVisit: ratio(views, visits),
+    searchShare: ratio(sum(r => r.k === 'r:search'), visits), spShare: ratio(sum(r => r.k === 'd:sp'), sum(r => r.k === 'd:sp' || r.k === 'd:pc')),
+    coreActions: core, actionsPerVisit: ratio(core, visits), failRate: evMeasured ? ratio(ng, ok + ng) : null,
+    aiCalls: sum(r => r.k === '_ai') || (rows.some(r => r.k === '_ai') ? 0 : null),
+  };
+}
+
+// Weekly cohort table from 'c:YYYY-MM-DD:w' and 'a:YYYY-MM-DD:w' keys (only present once retention is enabled).
+function cohorts(rows) {
+  const t = {};
+  for (const r of rows) {
+    const m = r.k.match(/^([ca]):(\d{4}-\d{2}-\d{2}):(\d{1,2})$/); if (!m) continue;
+    const c = t[m[2]] || (t[m[2]] = { week: m[2], active: [], activated: 0 });
+    const w = +m[3]; if (w > 12) continue;
+    if (m[1] === 'c') c.active[w] = (c.active[w] || 0) + r.n; else if (w <= 1) c.activated += r.n;
+  }
+  return Object.values(t).sort((a, b) => a.week < b.week ? -1 : 1).map(c => {
+    const n0 = c.active[0] || 0;
+    return { week: c.week, newDevices: n0, activation: n0 ? c.activated / n0 : null,
+      retention: Array.from({ length: 13 }, (_, w) => n0 && c.active[w] !== undefined ? c.active[w] / n0 : null) };
+  });
+}
+
+function computeKpis(j, quota = null) {
+  const rows = validRows(j);
+  if (!j.from || !j.to) throw new RangeError('Use cmp=1 so the period is included');
+  const cur = periodTotals(rows, j.from, j.to, j.evStart), prev = j.pfrom ? periodTotals(rows, j.pfrom, j.pto, j.evStart) : null;
+  const co = cohorts(rows);
+  const done = co.filter(c => c.newDevices > 0);
+  const avg = (f) => { const v = done.map(f).filter(x => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const values = { ...(cur || {}), registered: quota && Number.isSafeInteger(quota.users) ? quota.users : null,
+    activation: avg(c => c.activation), retentionW1: avg(c => c.retention[1]), retentionW4: avg(c => c.retention[4]),
+    adRevenue: null, paidMembers: null, revenue: null, costs: null, businessIncome: null };
+  const prevValues = prev || {};
+  return {
+    period: { from: j.from, to: j.to, previous: j.pfrom ? { from: j.pfrom, to: j.pto } : null, tz: j.tz || 'Asia/Tokyo' },
+    cohorts: co,
+    rows: KPIS.map(k => {
+      const v = values[k.id] ?? null, p = prevValues[k.id] ?? null;
+      const status = v !== null ? 'measured' : k.availability === 'measured' ? 'no_data' : k.availability;
+      return { ...k, value: v, previous: p, change: v !== null && p !== null && p > 0 ? (v - p) / p : null, status };
+    }),
+  };
+}
+
+// Annualised monthly target check for the dashboard (plan from financial-model.mjs runScenario().months[i]).
+function monthlyViewsFromPeriod(k) {
+  const v = k.rows.find(r => r.id === 'views');
+  const days = Math.round((Date.parse(k.period.to) - Date.parse(k.period.from)) / 864e5) + 1;
+  return v && v.value !== null && days > 0 ? v.value / days * 30 : null;
+}
+
+
+const $=id=>document.getElementById(id);
+const yen=n=>n===null||n===undefined||!Number.isFinite(n)?'—':Math.round(n).toLocaleString('ja-JP')+'円';
+const num=n=>n===null||n===undefined||!Number.isFinite(n)?'—':(Math.abs(n)<10&&!Number.isInteger(n)?n.toFixed(2):Math.round(n).toLocaleString('ja-JP'));
+const pct=n=>n===null||!Number.isFinite(n)?'—':(n*100).toFixed(1)+'%';
+const ST={measured:'測定中',no_data:'データなし',disabled:'無効（承認待ち）',manual:'手入力',none:'未導入',on_track:'順調',watch:'注意',intervene:'介入',unknown:'未確認'};
+const badge=s=>`<span class="b s-${s}">${ST[s]||s}</span>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let K=null;
+const fmtV=r=>r.value===null?'—':/Share|Rate|activation|retention/.test(r.id)?pct(r.value):num(r.value);
+function clear(){K=null;$('kpis').innerHTML='<tr><td colspan="6" class="d">まだ集計していません</td></tr>';$('cards').innerHTML='';$('chk').innerHTML='';$('err').textContent=''}
+for(const id of ['hits','quota'])$(id).addEventListener('input',()=>{clear();$('src').textContent='入力が変わりました・未集計'});
+$('sample').onclick=()=>{
+  const d=k=>new Date(Date.UTC(2026,10,30)-k*864e5).toISOString().slice(0,10),rows=[];
+  for(let k=0;k<60;k++){rows.push({day:d(k),k:'_visit',n:40},{day:d(k),k:'p:home',n:60},{day:d(k),k:'p:calc',n:30},{day:d(k),k:'r:search',n:12},{day:d(k),k:'d:sp',n:30},{day:d(k),k:'d:pc',n:10});if(k<30)rows.push({day:d(k),k:'e:calc_done',n:15},{day:d(k),k:'e:import_ok',n:2},{day:d(k),k:'e:import_ng',n:1})}
+  $('hits').value=JSON.stringify({days:30,rows,from:d(29),to:d(0),pfrom:d(59),pto:d(30),tz:'Asia/Tokyo',evStart:d(29)});$('quota').value=JSON.stringify({users:12});
+  clear();$('src').textContent='架空のサンプル（実績ではありません）'};
+$('run').onclick=()=>{clear();try{
+  const h=JSON.parse($('hits').value);const q=$('quota').value.trim()?JSON.parse($('quota').value):null;
+  K=computeKpis(h,q);
+  $('kpis').innerHTML=K.rows.map(r=>`<tr data-k="${r.id}"><td>${esc(r.name)}${r.north?' ★':''}</td><td>${fmtV(r)}</td><td>${r.previous===null?'—':fmtV({...r,value:r.previous})}</td><td>${pct(r.change)}</td><td>${badge(r.status)}</td><td class="d">${esc(r.def)}<br>${esc(r.src)}</td></tr>`).join('');
+  $('cards').innerHTML=K.rows.filter(r=>['coreActions','visits','actionsPerVisit','searchShare'].includes(r.id)).map(r=>`<div class="kpi"><small>${esc(r.name)}</small><b>${fmtV(r)}</b><small>${K.period.from}〜${K.period.to}</small></div>`).join('');
+  const co=K.cohorts;$('coh').innerHTML=co.length?`<table><thead><tr><th>はじめて来た週</th><th>新しい端末</th><th>使い始め</th>${[1,2,4,8,12].map(w=>`<th>${w}週後</th>`).join('')}</tr></thead><tbody>${co.map(c=>`<tr><td>${c.week}</td><td>${num(c.newDevices)}</td><td>${pct(c.activation)}</td>${[1,2,4,8,12].map(w=>`<td>${pct(c.retention[w])}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="notice">定着の計測は無効です（承認後に有効化）。有効になるまで表は空のままです。</p>';
+  $('src').textContent='集計しました（'+K.period.from+'〜'+K.period.to+'）';
+}catch(e){$('err').textContent='読み込めませんでした：'+(e instanceof SyntaxError?'JSON の形が正しくありません':e.message)}};
+for(const [k,s] of Object.entries(SCENARIOS))$('pscen').insertAdjacentHTML('beforeend',`<option value="${k}"${k==='base'?' selected':''}>${s.label}</option>`);
+MONTHS.forEach((m,i)=>$('pmonth').insertAdjacentHTML('beforeend',`<option value="${i}">${m}</option>`));
+$('cmp').onclick=()=>{
+  const plan=runScenario(SCENARIOS[$('pscen').value]).months[+$('pmonth').value];
+  const v=id=>$(id).value.trim()===''?undefined:Number($(id).value);
+  const act={pv:K?monthlyViewsFromPeriod(K)??undefined:undefined,revenue:v('a-rev'),members:v('a-mem'),businessIncome:v('a-inc')};
+  const c=checkpoint(plan,act),L={pv:'表示回数（30日）',members:'有料会員',revenue:'売上',businessIncome:'事業所得'};
+  $('chk').innerHTML=Object.entries(c).map(([k,x])=>`<tr data-c="${k}"><td>${L[k]}</td><td>${k==='pv'||k==='members'?num(x.plan):yen(x.plan)}</td><td>${x.actual===null?'—':(k==='pv'||k==='members'?num(x.actual):yen(x.actual))}</td><td>${pct(x.ratio)}</td><td>${badge(x.status)}</td></tr>`).join('')};
+const F=[['pv0','初月の表示回数',1000],['pvGrowth','表示回数の月の伸び（0.12＝12%）',0.01],['rpm','広告：1000表示あたりの収入（円）',10],['adCoverage','広告を出すページの割合',0.05],['adStartMonth','広告を始める月（0＝12月）',1],['price','月額（円・500まで）',10],['paidConv','月の利用者のうち新しく有料になる割合',0.001],['churn','有料会員の月の解約率',0.01],['subStartMonth','会員を始める月',1],['affRevPer1000PV','紹介料：1000表示あたり（円）',1],['aiPerMember','会員1人あたりのAI費用（円/月）',5],['freeAiPerMonth','無料の利用者のAI費用（円/月）',500],['fixedJPY','固定費（円/月）',500],['consumptionTax','消費税率（免税なら0）',0.1]];
+function fillSim(k){const s=SCENARIOS[k];$('simf').innerHTML=`<label>もとにするシナリオ<select id="sscen">${Object.entries(SCENARIOS).map(([x,v])=>`<option value="${x}"${x===k?' selected':''}>${v.label}</option>`).join('')}</select></label>`+F.map(([id,l,st])=>`<label>${l}<input id="f-${id}" type="number" step="${st}" value="${s[id]}"></label>`).join('');$('sscen').onchange=e=>{fillSim(e.target.value);sim()}}
+function sim(){try{
+  const k=$('sscen').value,a={...SCENARIOS[k]};for(const [id] of F){const x=$('f-'+id);if(x.value.trim()===''||!Number.isFinite(+x.value))throw new RangeError(`「${x.parentNode.firstChild.textContent}」を入れてください`);a[id]=+x.value}
+  const r=runScenario(a),need=requiredPv0(a),needR=requiredPv0(a,{basis:'runRate'}),g=requiredGrowth(a),t=personalTaxEstimate(r.cumulativeIncome);
+  $('simk').innerHTML=[['12か月の事業所得（2026/12〜2027/11）',yen(r.cumulativeIncome)+(r.meetsCumulative?' ✓':'')],['最終月×12（年換算）',yen(r.runRate)+(r.meetsRunRate?' ✓':'')],['現金の累計',yen(r.cumulativeCash)],['目標に必要な初月の表示回数（12か月の累計で1,000万円）',num(need)],['（年換算で1,000万円）',num(needR)],['初月そのままで必要な月の伸び',g===null?'—':pct(g)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
+  $('simt').innerHTML=r.months.map(m=>`<tr><td>${m.month}</td><td>${num(m.pv)}</td><td>${num(m.members)}</td><td>${yen(m.revenue.ad)}</td><td>${yen(m.revenue.sub)}</td><td>${yen(m.revenue.aff+m.revenue.donation)}</td><td>${yen(m.costs.total)}</td><td>${yen(m.businessIncome)}</td><td>${yen(m.cumulativeIncome)}</td><td>${yen(m.cumulativeCash)}</td></tr>`).join('');
+  const N={pv0:'初月の表示回数',pvGrowth:'表示回数の伸び',rpm:'広告の単価',adCoverage:'広告の割合',paidConv:'有料になる割合',churn:'解約率',price:'月額',aiPerMember:'AI費用'};
+  $('sens').innerHTML=sensitivity(a).map(s=>`<tr><td>${N[s.key]}</td><td>${yen(s.low)}</td><td>${yen(s.high)}</td><td>${yen(s.swing)}</td></tr>`).join('');
+  $('tax').innerHTML=[['事業所得',t.businessIncome],['所得税（復興税込み）',t.incomeTax],['住民税',t.residentTax],['個人事業税（対象なら）',t.businessTax],['国民健康保険・国民年金',t.socialInsurance],['引いたあとの手取りの目安',t.afterTax]].map(([l,v])=>`<tr><td>${l}</td><td>${yen(v)}</td></tr>`).join('')+'<tr><td colspan="2" class="d">目安です。青色申告特別控除65万円（複式簿記と e-Tax が条件）・基礎控除58万円などを仮定。税務署か税理士に確かめてください。</td></tr>';
+  $('err').textContent='';
+}catch(e){$('err').textContent='計算できませんでした：'+e.message}}
+fillSim('base');$('sim').onclick=sim;sim();
+</script></body></html>

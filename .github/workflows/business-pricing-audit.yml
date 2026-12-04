@@ -5,6 +5,11 @@ on:
       - 'docs/business/**'
       - 'src/index.html'
       - '.github/workflows/business-pricing-audit.yml'
+      - 'tools/business/**'
+      - 'tests/business.mjs'
+      - 'src/js/88-retention.js'
+      - 'worker/src/hits.js'
+      - 'tools/gen-pages.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,3 +31,5 @@ jobs:
       - run: node docs/business/brand-preview.test.mjs
 
       - run: node docs/business/dashboard-preview.test.mjs
+      - run: node tests/business.mjs
+      - run: node tools/build.mjs && SITE_URL=https://pokechan-hub.pages.dev node tools/gen-pages.cjs && node tools/business/seo-audit.mjs dist --site https://pokechan-hub.pages.dev
