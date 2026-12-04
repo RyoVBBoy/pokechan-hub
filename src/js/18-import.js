@@ -288,14 +288,16 @@ function teamSet(no){
 /* 保存した形の育成（ab・it・mv・sp…）→ 計算用の型。ほかの人のパーティ（シーズンの上位パーティ）にも使う */
 function savedToCalc(no,s){
   const p=byNo[no];if(!p||!s)return null;
-  const base=chooseSet(p,true);let moves=[];
+  let moves=[];
   (s.mv||[]).forEach(m=>{if(!m||!m.id)return;if(PROT_IDS.has(m.id)){if(!moves.some(x=>x.prot&&x.sid===m.id))moves.push(protMv(m.id))}else if(MV[m.id])moves.push(mvObj(m.id))});
   /* 2026/11/24：技を1つも登録していない型だけ、当サイトの提案の技で計算する（推定）。技を登録しているのに計算できる攻撃技が無い型は、
      ほかの技に置きかえない（前は置きかえていた）。計算に入らない攻撃技（カウンター等）は uncalc に名前を残し、診断の前提に出す */
   const reg=(s.mv||[]).filter(m=>m&&m.id);
   const uncalc=reg.filter(m=>!PROT_IDS.has(m.id)&&!MV[m.id]&&!(MVU[m.id]&&MVU[m.id][1]===2)).map(m=>mName(m.id)||m.n).filter(Boolean);
-  const estMv=!reg.length;if(estMv)moves=base.moves;
-  const ab=s.ab&&s.ab.k?s.ab.k:base.ab,item=s.it&&s.it.k&&ITEMN[s.it.k]?s.it.k:null;
+  const estMv=!reg.length,savedAb=s.ab&&s.ab.k;
+  const base=estMv||!savedAb?chooseSet(p,true):null;
+  if(estMv)moves=base.moves;
+  const ab=savedAb||base.ab,item=s.it&&s.it.k&&ITEMN[s.it.k]?s.it.k:null;
   const boost=typeof DU_BOOST!=='undefined'?((s.mv||[]).map(m=>m&&MD[m.id]&&MD[m.id][3]).find(k=>k&&DU_BOOST[k])||null):null;
   const o={ab,item,moves,imported:true,boost,estMv,uncalc:uncalc.length?uncalc:null};
   return s.sp?{...o,sp:s.sp,up:s.up,dn:s.dn}:o;
