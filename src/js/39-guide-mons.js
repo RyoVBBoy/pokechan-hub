@@ -1181,6 +1181,7 @@ function monGuide(p,o={}){
       <p class="vcap" style="margin:2px 0 0">上の段はレベル50の実数値、下の段は能力ポイント。</p>
       <h4>この型の役割</h4><p>${reviewed?esc(s.why):roleOf(s)}</p>
       ${reviewed?`<details class="gset-alt"><summary>技・持ち物・能力配分の根拠</summary><ul class="gtips">${s.moves.map((id,j)=>'<li>'+esc(mName(id))+'：'+esc(s.reasons[j])+'</li>').join('')}</ul><p>${esc(s.itemWhy)}</p><p>能力ポイントは最大配分による比較用の例です。特定の相手への最適調整ではありません。</p><p>参考資料：${s.refs.length?s.refs.map(([n,u])=>'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(n)+'</a>').join('・'):'当サイトの計算用固定育成（外部記事なし）'}</p><p class="vcap">比較用の独自育成例です。対戦実績・最適性は未検証です。計算例は下の条件付き比較を確認してください。</p></details>`:''}
+      ${o.parts&&s.sp&&typeof bcApAlts==='function'?`<details class="gset-alt" data-apalt="${i}"><summary>能力ポイントのほかの案（良くなる点と悪くなる点）</summary><div class="apalt-b"><p class="note" style="padding:0">開くと計算します。</p></div></details>`:''}
       ${o.parts&&reviewed?allocationHTML(s):''}
       ${o.parts&&reviewed?benchmarkHTML(s):''}
       ${alt.out.length?(o.parts?`<details class="gset-alt"><summary>技の入れ替え候補（${alt.out.length}）</summary>${alt.rep?`<p>${esc(mName(alt.rep))}の枠は、パーティに合わせて入れかえられる。</p>`:''}${alt.out.map(([id,w])=>mvCard(id,w)).join('')}</details>`

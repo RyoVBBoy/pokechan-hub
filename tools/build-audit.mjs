@@ -95,6 +95,8 @@ function speedAltSummary(rows) {
   const ok = S.filter(r => !r.sa.crash && !r.sa.none);
   return { n: S.length, verdict: by(r => r.sa.crash ? 'crash' : r.sa.none ? 'none' : r.sa.verdict), role: by(r => r.sa.role || 'target'), bySrc: by(src),
     verdictBySrc: by(r => src(r) + ':' + (r.sa.verdict || 'x')), lostSpecies: q(ok.map(r => r.sa.lostSpecies)), takeBetter: q(ok.map(r => r.sa.takeBetter)), giveWorse: ok.filter(r => r.sa.giveWorse).length,
+    lostConfirmed: q(ok.map(r => r.sa.lostOk || 0)), lostUnverified: q(ok.map(r => r.sa.lostUn || 0)),
+    examplesByVerdict: Object.fromEntries(['mixed', 'not-comparable', 'dominated', 'dominates', 'error'].map(v => [v, ok.filter(r => r.sa.verdict === v).slice(0, 8).map(r => ({ key: r.key, name: r.name, ab: r.b.ab, item: r.b.item, takeBetter: r.sa.takeBetter, giveWorse: r.sa.giveWorse, comparable: r.sa.comparable, skip: r.sa.skip }))])),
     crash: S.filter(r => r.sa.crash).slice(0, 5).map(r => r.key + ':' + r.sa.crash) };
 }
 function benchSummary(A, Z, changed, ms) {

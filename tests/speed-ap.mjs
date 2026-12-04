@@ -37,7 +37,7 @@ async function run(file, quick) {
       ok(bm.spNeed < c.spNeedBelow && bm.spBasis === 'bench', '比べる相手だけなら下げられる（spNeed）', bm.spNeed);
       ok(bm.spFloor === c.spFloor && bm.spFree === 0, '全体では下げられない（spFloor）', [bm.spFloor, bm.spFree]);
       const fx = bcFix(x); ok(fx.b.sp[5] === 32, 'bcFix は素早さを残す', fx.b.sp);
-      const ev = fx.evid.find(e => e.k === 'speed'); ok(ev && ev.keep && /元のまま：.+（準速/.test(ev.t), '残した理由（関係の変わる相手）', ev);
+      const ev = fx.evid.find(e => e.k === 'speed'); ok(ev && ev.keep && /元のまま（M-D で使えると確認できた\d+種・未確認\d+種）：.+（準速/.test(ev.t) && ev.lostOk + ev.lostUn > 0, '残した理由（関係の変わる相手・確認済みと未確認を分ける）', ev);
       const al = bcSpeedAlt(x); ok(al && al.verdict === 'tradeoff' && al.lostSpecies > 0 && al.gain > 0 && al.giveWorse === 0, '下げる案は「関係を失う代わりに受けるダメージが減る」', al) }
     /* ③基準を比べる相手の型の素早さだけにした場合（下げられるときの動き） */
     const T0 = BC_SPD_T;

@@ -400,27 +400,40 @@ function bcSlowStart(b,form,fixes,evid,o){
   if(choose.sp.join()===cur.join())return b;
   fixes.push(`スロースタート：${choose===withSpe?'素早さ':'HP'}に振った（6ターン目から抜ける相手 ${withSpe.r.full}匹／${noSpe.r.full}匹・${bench.length}匹中、HP ${withSpe.r.hp}／${noSpe.r.hp}）`);
   return{...b,sp:choose.sp.slice()}}
-/* ---------- 素早さの能力ポイント（2026/12/03 P2） ----------
+/* ---------- 素早さの能力ポイント（2026/12/03 P2・2026/12/04 P3） ----------
    比べる相手（bcBench の24匹・能力ポイントは仮定）を抜けたままでも、素早さの能力ポイントを減らしてよいとは限らない（相手の振り方・同速・おいかぜ・スカーフ）。
-   そこで、M-D で使えるポケモン全部（P＋MEGAP、mvpLegal が illegal でないもの）の 最速・準速・無振り・最遅 の素早さ（最速・準速は1.5倍・2倍も）と、
+   そこで、ポケモン全体（P＋MEGAP、mvpLegal が illegal でないもの）の 最速・準速・無振り・最遅 の素早さ（最速・準速は1.5倍・2倍も）と、
    比べる相手の型の素早さを「基準」にし、自分の素早さ×1・1.5・2（そのまま／スカーフ・1段階上／2段階上・おいかぜ・天気の特性）と基準の関係
-   （速い・同速・遅い）が1つも変わらない範囲でだけ減らす（bcSpdFloor）。浮いた分は HP・防御・特防へ移し、比べる相手から受けるダメージ（相手の攻撃の振り方3通り、
-   ダブルは範囲技0.75倍・てだすけ1.5倍も）がどれも増えず、1つ以上減り、こちらの与えるダメージが減らないときだけ採る（パレート改善。証明できなければ元のまま）。
+   （速い・同速・遅い）が1つも変わらない範囲でだけ減らす（bcSpdFloor）。基準は「M-D で使えると確認できた」（ok）と「未確認の姿・メガストーン」（ok:false）を分けて記録し、
+   下げるかどうかは両方を守る（未確認を理由に下げることはしない）。浮いた分は HP・防御・特防へ移し、場面ごとの受けるダメージ・与えるダメージ（bcSpdVec）が
+   どれも悪くならず1つ以上良くなるときだけ採る（パレート改善。証明できなければ元のまま）。計算の途中で失敗したら0として数えず「比べられない」にする。
    トリックルーム・素早さで威力が変わる技（ジャイロボール・エレキボール）・集計で見えている型（keepNature/keepMoves）・スロースタートは対象にしない */
 const BC_SPD_SPREADS=[['最速',32,1.1],['準速',32,1],['無振り',0,1],['最遅',0,0.9]];
 const BC_SPD_SELF=[1,1.5,2];
-const BC_SPD_DBL={supported:['相手の範囲技（0.75倍）','相手のてだすけ（1.5倍）','おいかぜ・スカーフ・ランク（素早さ1.5倍・2倍の基準）'],
-  unverified:['味方の行動順を変える技（さきおくり等）','まもる・このゆびとまれの読み合い','場に出たときの特性（いかく等）','味方の補助技・味方との組み合わせ']};
+/* ダブル：計算に入れる場面（当サイトの計算で確かめた補正だけ）と、入れない場面 */
+const BC_SPD_DBL={supported:['単体技と範囲技（0.75倍）','てだすけ（1.5倍、相手と味方）','フレンドガード（味方、0.75倍）','いかく（攻撃−1段階、相手と味方。いかくに反応する特性の相手は計算しない）',
+    '天気（自分か味方の特性で降らせる天気。天気で得をする特性・自分が降らせる特性のとき）','おいかぜ・トリックルームの行動順（reviewedDoubleOrder）','おいかぜ・スカーフ・ランク（素早さ1.5倍・2倍の基準）'],
+  unverified:['このゆびとまれ・いかりのこな（技を引きつける）','まもる・ワイドガードの読み合い（防いだ技は0として比べない）','ねこだましのひるみ・先に動く順番の読み合い',
+    'さきおくり等の行動順を変える技','味方の特性しだいの特性（プラス・マイナス・バッテリー・パワースポット・はがねのせいしん等）','味方の補助技・味方との組み合わせ']};
+const BC_WXN={sun:'晴れ',rain:'雨',sand:'砂嵐',snow:'雪'};
+const BC_INTIM_REACT=new Set(['defiant','competitive','clear-body','white-smoke','hyper-cutter','full-metal-body','mirror-armor','inner-focus','oblivious','own-tempo','scrappy','guard-dog','rattled','contrary','simple']);
+/* 防御・特防・HPが変わると与えるダメージが変わる技（ボディプレス＝防御、ほかは自分のHP） */
+const BC_BULK_OUT=new Set(['bodypress','endeavor','finalgambit','eruption','waterspout','dragonenergy','flail','reversal','counter','mirrorcoat','metalburst','comeuppance','bide']);
+const bcGiveDependsBulk=b=>(b.moves||[]).some(id=>BC_BULK_OUT.has(bcKey(id)));
+/* M-D で使えると確認できた姿か（メガシンカの姿はメガストーンも確認済み） */
+const bcSpdOk=p=>{if(typeof mvpLegal!=='function')return false;const base=p.base?byNo[p.base]:p;if(!base||mvpLegal(base.no).st!=='ok')return false;
+  return!p.mega||typeof mvpStoneSt==='function'&&mvpStoneSt(p.stone,base.no)==='ok'};
 let BC_SPD_T=null;
 function bcSpdTiers(){
   if(BC_SPD_T)return BC_SPD_T;
-  const M=new Map(),add=(v,ex)=>{let e=M.get(v);if(!e)M.set(v,e=[]);if(e.length<4)e.push(ex)};
+  const M=new Map(),add=(v,ex)=>{let e=M.get(v);if(!e)M.set(v,e=[]);e.push(ex)};
+  let nOk=0,nUn=0;
   for(const p of [...P,...MEGAP]){
     if(typeof mvpLegal==='function'&&mvpLegal(p.no).st==='illegal')continue;
-    const B=p.s[5];
-    BC_SPD_SPREADS.forEach(([lb,ap,n])=>{const v=Math.floor((B+ap+20)*n);add(v,{no:p.no,lb,m:1});
-      if(ap===32){add(Math.floor(v*1.5),{no:p.no,lb,m:1.5});add(v*2,{no:p.no,lb,m:2})}})}
-  return BC_SPD_T={vals:[...M.keys()].sort((a,b)=>a-b),ex:M}}
+    const B=p.s[5],ok=bcSpdOk(p);if(ok)nOk++;else nUn++;
+    BC_SPD_SPREADS.forEach(([lb,ap,n])=>{const v=Math.floor((B+ap+20)*n);add(v,{no:p.no,lb,m:1,ok});
+      if(ap===32){add(Math.floor(v*1.5),{no:p.no,lb,m:1.5,ok});add(v*2,{no:p.no,lb,m:2,ok})}})}
+  return BC_SPD_T={vals:[...M.keys()].sort((a,b)=>a-b),ex:M,nOk,nUn}}
 /* 素早さ so → sn にしたとき関係の変わる基準（extra＝比べる相手の型の素早さ等、{v,ex}） */
 function bcSpdLost(so,sn,extra){
   const T=bcSpdTiers(),out=[];
@@ -429,15 +442,21 @@ function bcSpdLost(so,sn,extra){
     for(const v of T.vals){if(v<lo)continue;if(v>hi)break;out.push({v,self:m,ex:T.ex.get(v)})}
     (extra||[]).forEach(x=>{if(x.v>=lo&&x.v<=hi)out.push({v:x.v,self:m,ex:[x.ex]})})}
   return out}
+/* 関係の変わる種類の数：確認済み・未確認を分ける（同じ種類が両方に入ることはない） */
+const bcSpdLostSp=l=>{const ok=new Set(),un=new Set();l.forEach(x=>x.ex.forEach(e=>(e.ok?ok:un).add(e.no)));return{ok:ok.size,un:un.size}};
 const bcSpdOf=(form,b,k)=>{const sp=b.sp.slice();sp[5]=k;return calcStats(form,sp,b.up??-1,b.dn??-1)[5]};
-const bcSpdBenchT=fmt=>bcBench(fmt==='double'?'double':'single').map(o=>({v:o.st[5],ex:{no:o.p.no,lb:'比べる相手の型',m:1}}));
+const bcSpdBenchT=fmt=>bcBench(fmt==='double'?'double':'single').map(o=>({v:o.st[5],ex:{no:o.p.no,lb:'比べる相手の型',m:1,ok:true}}));
 /* 関係を1つも変えずに下げられる最小の素早さの能力ポイント（下げるほど変わる基準は増えるので、上から1つずつ） */
 function bcSpdFloor(form,b,extra){
   if(!b.sp)return null;
   const so=bcSpdOf(form,b,b.sp[5]);let k=b.sp[5],lost=[];
   for(let x=b.sp[5]-1;x>=0;x--){const l=bcSpdLost(so,bcSpdOf(form,b,x),extra);if(l.length){lost=l;break}k=x}
   return{k,so,sn:bcSpdOf(form,b,k),firstLost:lost}}
-const bcSpdLostTxt=l=>{const seen=new Set(),t=[];for(const x of l)for(const e of x.ex){const s=`${(byNo[e.no]||{}).n||e.no}（${e.lb}${e.m!==1?`×${e.m}`:''}）`+(x.self!==1?`にこちら×${x.self}で`:'');if(!seen.has(s)){seen.add(s);t.push(s)}}return t};
+const bcSpdLostTxt=l=>{const seen=new Set(),t=[];
+  const add=(x,e)=>{const s=`${(byNo[e.no]||{}).n||e.no}（${e.lb}${e.m!==1?`×${e.m}`:''}${e.ok?'':'・M-D で使えるか未確認'}）`+(x.self!==1?`にこちら×${x.self}で`:'');if(!seen.has(s)){seen.add(s);t.push(s)}};
+  /* 確認済みの相手を先に */
+  for(const ok of [true,false])for(const x of l)for(const e of x.ex)if(!!e.ok===ok)add(x,e);
+  return t};
 /* 役わりで対象にしない理由（null＝対象） */
 function bcSpdRole(b,o){
   if(!b.sp||!(b.sp[5]>0))return'no-speed-ap';
@@ -450,28 +469,50 @@ function bcSpdRole(b,o){
 function bcOppVars(o){
   const v=(sp,up,dn,lb)=>{const st=calcStats(o.p,sp,up,dn);return{...o,st:[o.st[0],st[1],o.st[2],st[3],o.st[4],o.st[5]],stg:{...o.stg},bcVar:lb}};
   return[{...o,stg:{...o.stg},bcVar:'仮定の型'},v([2,32,0,32,0,0],1,3,'攻撃最大（上がる性格）'),v([2,32,0,32,0,0],3,1,'特攻最大（上がる性格）'),v([2,0,0,0,0,0],-1,-1,'攻撃・特攻に振らない')]}
-const BC_SPD_SCEN={single:[{lb:'1対1',o:{}}],double:[{lb:'ダブル・範囲技',o:{format:'double',spread:true}},{lb:'ダブル・範囲技＋てだすけ',o:{format:'double',spread:true,helpingHand:true}}]};
-function bcHitMax(x,mv,d,opt){
-  const dg=d.disg;d.disg=false;
-  try{const cd=hitCountDist(x,mv,d,{}),c=Math.max(...cd.map(z=>z[0]));return bhits(x,mv,d,{r:100,nHits:c,...opt}).total||0}catch(e){return 0}finally{d.disg=dg}}
-/* 受けるダメージ（相手のいちばん痛い技の最大、こちらのHPに対する割合）と与えるダメージ（こちらのいちばん痛い技の最小）を、相手×振り方×場面で並べる */
-/* give0：与えるダメージが変わらない（攻撃・特攻・技・持ち物が同じで、防御を使うボディプレスが無い）ときは、前の結果を使う */
+/* 場面。side：take＝受けるダメージだけ・give＝与えるダメージだけ・無し＝両方。oppStg/meStg＝攻撃する側のランク、wx＝天気 */
+function bcScen(b){
+  if(b.fmt!=='double')return[{lb:'1対1',o:{}}];
+  const D={format:'double'},S=[{lb:'ダブル・単体技',o:{...D}},{lb:'ダブル・範囲技',o:{...D,spread:true}},
+    {lb:'ダブル・相手のてだすけ',o:{...D,spread:true,helpingHand:true},side:'take'},{lb:'ダブル・味方のてだすけ',o:{...D,spread:true,helpingHand:true},side:'give'},
+    {lb:'ダブル・味方のフレンドガード',o:{...D,spread:true,friendGuard:true},side:'take'},
+    {lb:'ダブル・味方のいかく',o:{...D,spread:true},side:'take',atkStg:{atk:-1}},{lb:'ダブル・相手のいかく',o:{...D,spread:true},side:'give',atkStg:{atk:-1}}];
+  /* 天気：自分が降らせる特性、または味方の天気で得をする特性のときだけ */
+  const wk=WSET[b.ab]||WSPD[b.ab]||(typeof WX_GAIN!=='undefined'&&Object.keys(WX_GAIN).find(k=>WX_GAIN[k].includes(b.ab)))||null;
+  if(wk)S.push({lb:`ダブル・${BC_WXN[wk]}（${WSET[b.ab]?'自分の特性':'味方が降らせる'}）`,o:{...D,spread:true},wx:wk});
+  return S}
+const bcUnsup=m=>!m||(typeof CALC_UNIMPL!=='undefined'&&CALC_UNIMPL.includes(m.ab))||(typeof CALC_UNVERIFIED!=='undefined'&&CALC_UNVERIFIED[m.ab])||(typeof CALC_UNIMPL_IT!=='undefined'&&CALC_UNIMPL_IT.includes(m.item));
+/* 1つの場面のダメージ（最大の乱数・最大の当たる回数＝受ける、最小の乱数・最小の当たる回数＝与える）。null＝計算に入れない（計算に入っていない特性・持ち物、いかくに反応する特性）。
+   計算の途中の失敗は投げる（0として数えない） */
+function bcDmg(x,mv,d,s,side){
+  if(bcUnsup(x)||bcUnsup(d))return null;
+  if(s.atkStg&&mv.cls===0&&BC_INTIM_REACT.has(x.ab))return null;
+  const at=s.atkStg&&mv.cls===0?{...x,stg:{...x.stg,...s.atkStg}}:x;
+  const dg=d.disg;d.disg=false;const wx=B.weather;B.weather=s.wx?{k:s.wx,t:5}:null;
+  try{const cd=hitCountDist(at,mv,d,{}),cs=cd.map(z=>z[0]),c=side==='take'?Math.max(...cs):Math.min(...cs);
+    const v=bhits(at,mv,d,{r:side==='take'?100:85,nHits:c,...s.o}).total;
+    if(!Number.isFinite(v))throw new Error('damage is not finite');return v/d.max}
+  finally{d.disg=dg;B.weather=wx}}
+const BC_AP_MEMO=new Map(),BC_OPPV=new WeakMap();
+/* 受けるダメージ（相手×振り方×場面、相手のいちばん痛い技）と与えるダメージ（相手×場面、こちらのいちばん痛い技）を並べる。
+   lab＝各要素の説明（場面・相手・振り方）。skip＝計算に入れなかった数。err＝計算の失敗（1つでもあれば比べない）。
+   give0：与えるダメージが変わらない（攻撃・特攻・技・持ち物が同じで、防御・HPで威力の変わる技が無い）ときは前の結果を使う */
 function bcSpdVec(form,b,give0){
   const fmt=b.fmt==='double'?'double':'single',bench=bcBench(fmt),set=bcToSet(b),a=mkMon(form,'me',set);
-  const take=[],give=[];
-  for(const o of bench)for(const s of BC_SPD_SCEN[fmt]){
-    let vs=BC_OPPV.get(o);if(!vs)BC_OPPV.set(o,vs=bcOppVars(o));
-    for(const x of vs){let w=0;for(const mv of x.moves||[]){if(!mv||mv===PROT||!MV[mv.id])continue;w=Math.max(w,bcHitMax(x,mv,a,s.o))}take.push(w/a.max)}
-    if(give0)continue;
-    let g=0;for(const mv of a.moves){if(!mv||mv===PROT||!MV[mv.id])continue;const dg=o.disg;o.disg=false;try{g=Math.max(g,(bhits(a,mv,o,{r:85,...s.o}).total||0)/o.max)}catch(e){}finally{o.disg=dg}}
-    give.push(g)}
-  return{take,give:give0||give,n:bench.length,src:bench.src}}
-/* x が y より良い（どれも悪くなく、1つ以上良い） */
+  const take=[],give=[],labT=[],labG=[];let skip=0,err=0;
+  const best=(x,mvs,d,s,side)=>{let w=null;for(const mv of mvs||[]){if(!mv||mv===PROT||!MV[mv.id])continue;
+    let v;try{v=bcDmg(x,mv,d,s,side)}catch(e){err++;continue}if(v==null)continue;w=w==null?v:Math.max(w,v)}return w};
+  for(const o of bench)for(const s of bcScen(b)){
+    if(s.side!=='give'){let vs=BC_OPPV.get(o);if(!vs)BC_OPPV.set(o,vs=bcOppVars(o));
+      for(const x of vs){const w=best(x,x.moves,a,s,'take');if(w==null)skip++;take.push(w);labT.push({s:s.lb,no:o.p.no,v:x.bcVar})}}
+    if(s.side!=='take'&&!give0){const g=best(a,a.moves,o,s,'give');if(g==null)skip++;give.push(g);labG.push({s:s.lb,no:o.p.no})}}
+  return{take,give:give0?give0.give:give,labT,labG:give0?give0.labG:labG,n:bench.length,src:bench.src,skip,err:err+(give0?give0.err:0),hp:a.max}}
+/* x が y より良いか：比べられる要素（両方 null でない）がどれも悪くなく、1つ以上良い。失敗（err）があれば比べない（false）。戻り値＝良くなった数 */
 function bcSpdDom(x,y){
-  let better=0;
-  for(let i=0;i<x.take.length;i++){if(x.take[i]>y.take[i]+1e-12)return false;if(x.take[i]<y.take[i]-1e-12)better++}
-  for(let i=0;i<x.give.length;i++){if(x.give[i]<y.give[i]-1e-12)return false;if(x.give[i]>y.give[i]+1e-12)better++}
-  return better>0?better:false}
+  if(!x||!y||x.err||y.err||x.take.length!==y.take.length||x.give.length!==y.give.length)return false;
+  let better=0,n=0;
+  for(let i=0;i<x.take.length;i++){if(x.take[i]==null||y.take[i]==null)continue;n++;if(x.take[i]>y.take[i]+1e-12)return false;if(x.take[i]<y.take[i]-1e-12)better++}
+  for(let i=0;i<x.give.length;i++){if(x.give[i]==null||y.give[i]==null)continue;n++;if(x.give[i]<y.give[i]-1e-12)return false;if(x.give[i]>y.give[i]+1e-12)better++}
+  return n&&better>0?better:false}
 /* 能力ポイント f を base の HP・防御・特防へ（各32まで）。f が8以下なら全部の分け方、それより多ければ 全部HP／防御／特防・半分ずつ・HP×防御とHP×特防の小さい方を大きく */
 function bcApAllocs(form,b,base,f){
   const room=[0,2,4].map(i=>32-base[i]),out=[],seen=new Set();
@@ -484,30 +525,30 @@ function bcApAllocs(form,b,base,f){
   return out}
 const bcBulkPr=(form,b,sp)=>{const st=calcStats(form,sp,b.up??-1,b.dn??-1);return Math.min(st[0]*st[2],st[0]*st[4])};
 /* 候補の能力ポイントのうち、元より良い（bcSpdDom）もの。その中で、ほかの候補に負けないもの（パレート）を残し、
-   HP×防御とHP×特防の小さい方がいちばん大きいものを選ぶ（monGuide の素早さの振り方と同じ決め方）。無ければ null＝元のまま */
-const BC_AP_MEMO=new Map(),BC_OPPV=new WeakMap();
+   HP×防御とHP×特防の小さい方がいちばん大きいものを既定にする（ほかのパレートの候補は front に残し、画面の「ほかの案」で見せる）。無ければ null＝元のまま */
 function bcParetoPick(form,b,sps){
   const key=JSON.stringify([form.no,b.ab,b.item,b.moves,b.sp,b.up,b.dn,b.fmt,sps]);
   if(BC_AP_MEMO.has(key))return BC_AP_MEMO.get(key);
-  const v0=bcSpdVec(form,b),g0=bcBP(b.moves)?null:v0.give,C=sps.map(sp=>({sp,v:bcSpdVec(form,{...b,sp},g0)}));
+  const v0=bcSpdVec(form,b),g0=bcGiveDependsBulk(b)?null:v0,C=sps.map(sp=>({sp,v:bcSpdVec(form,{...b,sp},g0)}));
   const dom=C.filter(c=>bcSpdDom(c.v,v0)),front=dom.filter(c=>!dom.some(z=>z!==c&&bcSpdDom(z.v,c.v)));
-  const row=c=>({sp:c.sp,better:bcSpdDom(c.v,v0)||0});
+  const row=c=>({sp:c.sp,better:bcSpdDom(c.v,v0)||0,err:c.v.err});
   const pick=front.length?front.reduce((a,c)=>bcBulkPr(form,b,c.sp)>bcBulkPr(form,b,a.sp)?c:a,front[0]):null;
-  const R={v0,pick,better:pick?bcSpdDom(pick.v,v0):0,front:front.map(row),cands:C.map(row)};BC_AP_MEMO.set(key,R);return R}
+  const R={v0,pick,better:pick?bcSpdDom(pick.v,v0):0,front:front.map(row),cands:C.map(row),err:v0.err};BC_AP_MEMO.set(key,R);return R}
 function bcFixSpeed(b,form,fixes,evid,o){
   if(!o.eval||BC_NOEVAL)return b;
   const why=bcSpdRole(b,o);if(why)return b;
   const extra=bcSpdBenchT(b.fmt),fl=bcSpdFloor(form,b,extra);
   if(fl.k>=b.sp[5]){
-    evid.push({k:'speed',keep:true,t:`素早さの能力ポイント（${b.sp[5]}）を1減らすだけで、素早さの関係が変わる相手がいるので元のまま：${bcSpdLostTxt(fl.firstLost).slice(0,4).join('・')}`});
+    const n=bcSpdLostSp(fl.firstLost);
+    evid.push({k:'speed',keep:true,lostOk:n.ok,lostUn:n.un,t:`素早さの能力ポイント（${b.sp[5]}）を1減らすだけで、素早さの関係が変わる相手がいるので元のまま（M-D で使えると確認できた${n.ok}種・未確認${n.un}種）：${bcSpdLostTxt(fl.firstLost).slice(0,4).join('・')}`});
     return b}
   BC_NOEVAL++;
   try{
     const base=b.sp.slice();base[5]=fl.k;
     const R=bcParetoPick(form,b,bcApAllocs(form,b,base,b.sp[5]-fl.k));
-    const ev={k:'speed',from:b.sp[5],to:fl.k,so:fl.so,sn:fl.sn,thresholds:bcSpdTiers().vals.length,benchSrc:R.v0.src&&R.v0.src.txt,doubles:b.fmt==='double'?BC_SPD_DBL:null,cands:R.cands};
-    if(!R.pick){evid.push({...ev,keep:true,t:'素早さを下げても素早さの関係は変わらないが、浮いた能力ポイントの移し先のどれも、受けるダメージ・与えるダメージで元より良いと言えないので元のまま'});return b}
-    evid.push({...ev,pick:R.pick.sp,front:R.front,t:`素早さの能力ポイントを${b.sp[5]}→${fl.k}（素早さ ${fl.so}→${fl.sn}）にしても、M-D で使えるポケモンの最速・準速・無振り・最遅（×1・1.5・2）と比べる相手の型との素早さの関係はこちら×1・1.5・2で変わらない。浮いた分の移し先は、元より受けるダメージがどれも増えず減るもの（パレート改善）のうち、HP×防御とHP×特防の小さい方がいちばん大きいもの`});
+    const ev={k:'speed',from:b.sp[5],to:fl.k,so:fl.so,sn:fl.sn,thresholds:bcSpdTiers().vals.length,benchSrc:R.v0.src&&R.v0.src.txt,doubles:b.fmt==='double'?BC_SPD_DBL:null,cands:R.cands,err:R.err};
+    if(!R.pick){evid.push({...ev,keep:true,t:R.err?'計算の途中で失敗した場面があり、比べられないので元のまま':'素早さを下げても素早さの関係は変わらないが、浮いた能力ポイントの移し先のどれも、受けるダメージ・与えるダメージで元より良いと言えないので元のまま'});return b}
+    evid.push({...ev,pick:R.pick.sp,front:R.front,t:`素早さの能力ポイントを${b.sp[5]}→${fl.k}（素早さ ${fl.so}→${fl.sn}）にしても、ポケモン全体（M-D で使えると確認できた姿と未確認の姿）の最速・準速・無振り・最遅（×1・1.5・2）と比べる相手の型との素早さの関係はこちら×1・1.5・2で変わらない。浮いた分の移し先は、元より受けるダメージがどれも増えず減るもの（パレート改善）のうち、HP×防御とHP×特防の小さい方がいちばん大きいもの`});
     fixes.push(`素早さの能力ポイントを${b.sp[5]}→${fl.k}にし、${b.sp[5]-fl.k}を耐久へ（素早さの関係はどれも変わらない。受けるダメージが減る場面 ${R.better}件）`);
     return{...b,sp:R.pick.sp.slice()}
   }catch(e){return b}finally{BC_NOEVAL--}}
@@ -519,29 +560,106 @@ function bcFillAP(b,form,fixes,evid,o){
   BC_NOEVAL++;
   try{
     const R=bcParetoPick(form,b,bcApAllocs(form,b,b.sp.slice(),f));
-    const ev={k:'ap-fill',total:tot,free:f,benchSrc:R.v0.src&&R.v0.src.txt,doubles:b.fmt==='double'?BC_SPD_DBL:null,cands:R.cands};
-    if(!R.pick){evid.push({...ev,keep:true,t:`使っていない能力ポイント（${f}）の移し先のどれも、受けるダメージで元より良いと言えないので元のまま`});return b}
-    evid.push({...ev,pick:R.pick.sp,front:R.front,t:`使っていない能力ポイント（${f}）を HP・防御・特防へ。元より受けるダメージがどれも増えず減るもの（パレート改善）のうち、HP×防御とHP×特防の小さい方がいちばん大きいもの`});
+    const ev={k:'ap-fill',total:tot,free:f,benchSrc:R.v0.src&&R.v0.src.txt,doubles:b.fmt==='double'?BC_SPD_DBL:null,cands:R.cands,err:R.err};
+    if(!R.pick){evid.push({...ev,keep:true,t:R.err?`計算の途中で失敗した場面があり、使っていない能力ポイント（${f}）の移し先を比べられないので元のまま`:`使っていない能力ポイント（${f}）の移し先のどれも、受けるダメージで元より良いと言えないので元のまま`});return b}
+    evid.push({...ev,pick:R.pick.sp,front:R.front,t:`使っていない能力ポイント（${f}）を HP・防御・特防へ。元より受けるダメージがどれも増えず減るもの（パレート改善）のうち、HP×防御とHP×特防の小さい方がいちばん大きいもの（ほかの案は front）`});
     fixes.push(`使っていない能力ポイント${f}を耐久へ（合計 ${tot}→${tot+f}。受けるダメージが減る場面 ${R.better}件）`);
     return{...b,sp:R.pick.sp.slice()}
   }catch(e){return b}finally{BC_NOEVAL--}}
+/* ダブルの行動順（reviewedDoubleOrder）：比べる相手ごとに、こちらと相手の優先度0のいちばん強い攻撃技で、通常・自分側おいかぜ・相手側おいかぜ・トリックルームの4つ。
+   先に動ける相手の数。計算できない組（reviewedDoubleOrder が null）は数えない */
+const BC_DBL_FIELDS=[['通常',{}],['自分側おいかぜ',{ownTailwind:true}],['相手側おいかぜ',{oppTailwind:true}],['トリックルーム',{trickRoom:true}]];
+function bcDblOrder(form,b){
+  if(b.fmt!=='double'||typeof reviewedDoubleOrder!=='function')return null;
+  const a=mkMon(form,'me',bcToSet(b)),m=a.moves.find(x=>x&&x!==PROT&&MV[x.id]&&!x.pri);if(!m)return null;
+  return BC_DBL_FIELDS.map(([lb,f])=>{let first=0,tie=0,n=0;
+    for(const o of bcBench('double')){const nmv=(o.moves||[]).find(x=>x&&x!==PROT&&MV[x.id]&&!x.pri);if(!nmv)continue;const r=reviewedDoubleOrder(a,m,o,nmv,f);if(!r)continue;n++;if(r.order>0)first++;else if(r.order===0)tie++}
+    return{lb,first,tie,n}})}
+/* 能力ポイントのほかの案（2026/12/04 P3。画面の「能力ポイントのほかの案」と監査。型は変えない）。
+   ①素早さを比べる相手だけを抜ける最小まで下げて耐久へ ②素早さを0にして耐久へ（トリックルーム・素早さで威力の変わる技の型は除く）
+   ③耐久の能力ポイント（HP以外）を防御だけ・特防だけに寄せる。どの案も、元の型と場面ごとに比べ、
+   良くなるところ（受けるダメージ・与えるダメージ、1回耐えられるようになる相手）と悪くなるところ（同・素早さの関係〔確認済み・未確認〕・ダブルの行動順）を書く。
+   元より良いと言える案（better）・交換になる案（tradeoff）だけを残し、悪いだけの案は出さない。重みを付けた点は使わない */
+function bcApAlts(b){
+  const form=byNo[b.form||b.no];if(!form||!b.sp)return null;
+  b={...b,fmt:b.fmt==='double'?'double':'single'};
+  BC_NOEVAL++;
+  try{
+    const v0=bcSpdVec(form,b);if(v0.err)return{err:v0.err,alts:[]};
+    const ord0=bcDblOrder(form,b),extra=bcSpdBenchT(b.fmt),so=bcSpdOf(form,b,b.sp[5]);
+    const C=[],seen=new Set([b.sp.join()]);
+    const add=(kind,label,sp)=>{if(!sp||seen.has(sp.join())||sp.some(v=>v<0||v>32)||sp.reduce((t,v)=>t+v,0)>66)return;seen.add(sp.join());C.push({kind,label,sp})};
+    const toBulk=(k,kind,label)=>{const base=b.sp.slice();base[5]=k;const al=bcApAllocs(form,b,base,b.sp[5]-k);
+      const by=(i,j)=>al.length?al.reduce((x,c)=>{const s=calcStats(form,c,b.up??-1,b.dn??-1),t=calcStats(form,x,b.up??-1,b.dn??-1);return s[0]*s[i]>t[0]*t[i]?c:x},al[0]):null;
+      add(kind,label+'（防御寄り）',by(2));add(kind,label+'（特防寄り）',by(4))};
+    const role=bcSpdRole(b,null);
+    if(b.sp[5]>0&&role!=='trick-room'&&role!=='speed-power-move'){
+      const bm=bcBenchmark(b);if(bm&&bm.spNeed!=null&&bm.spNeed<b.sp[5])toBulk(bm.spNeed,'speed','素早さを比べる相手だけを抜ける最小（'+bm.spNeed+'）にして耐久へ');
+      if(b.sp[5]>0)toBulk(0,'speed0','素早さを0にして耐久へ')}
+    const bulk=b.sp[2]+b.sp[4];
+    if(bulk>0){const x=b.sp.slice();x[2]=Math.min(32,bulk);x[4]=bulk-x[2];add('bulk','HP以外の耐久を防御に寄せる',x);
+      const y=b.sp.slice();y[4]=Math.min(32,bulk);y[2]=bulk-y[4];add('bulk','HP以外の耐久を特防に寄せる',y)}
+    const g0=bcGiveDependsBulk(b)?null:v0,out=[];
+    for(const c of C){
+      const nb={...b,sp:c.sp},v=bcSpdVec(form,nb,c.kind==='bulk'||c.sp[5]===b.sp[5]?g0:null);
+      /* 素早さを変える案は与えるダメージも計算し直す（素早さで威力が変わる技は対象外にしているが、念のため） */
+      if(v.err){out.push({...c,err:v.err});continue}
+      const sn=bcSpdOf(form,nb,c.sp[5]),lost=sn===so?[]:bcSpdLost(so,sn,extra),ls=bcSpdLostSp(lost);
+      const grp=(lab,i,acc)=>{const k=lab[i].s;acc[k]=(acc[k]||0)+1};
+      const tb={},tw={},gb={},gw={};let surv=0,survLost=0;
+      v.take.forEach((t,i)=>{const t0=v0.take[i];if(t==null||t0==null)return;if(t<t0-1e-12)grp(v0.labT,i,tb);if(t>t0+1e-12)grp(v0.labT,i,tw);if(t<1&&t0>=1)surv++;if(t>=1&&t0<1)survLost++});
+      v.give.forEach((g,i)=>{const g1=v0.give[i];if(g==null||g1==null)return;if(g>g1+1e-12)grp(v0.labG,i,gb);if(g<g1-1e-12)grp(v0.labG,i,gw)});
+      const ord=c.sp[5]===b.sp[5]?ord0:bcDblOrder(form,nb);
+      const ordLoss=ord&&ord0?ord.map((r,i)=>({lb:r.lb,from:ord0[i].first,to:r.first,tieFrom:ord0[i].tie,tieTo:r.tie})).filter(r=>r.to!==r.from||r.tieTo!==r.tieFrom):[];
+      const better=Object.keys(tb).length||Object.keys(gb).length,worse=Object.keys(tw).length||Object.keys(gw).length||lost.length||ordLoss.some(r=>r.to<r.from);
+      const verdict=better&&!worse?'better':better&&worse?'tradeoff':!better&&!worse?'equal':'worse';
+      out.push({...c,_v:v,_ord:ord,verdict,spe:[so,sn],lostOk:ls.ok,lostUn:ls.un,lostEx:bcSpdLostTxt(lost).slice(0,5),takeBetter:tb,takeWorse:tw,giveBetter:gb,giveWorse:gw,survNew:surv,survLost,order:ordLoss})}
+    /* ほかの案に負ける案（素早さが同じか遅く、ダメージでも負け、ダブルの行動順も多くない）は出さない */
+    const ordGE=(y,x)=>!x._ord||!y._ord||x._ord.every((r,i)=>y._ord[i].first>=r.first);
+    const keep=out.filter(x=>!x.err&&(x.verdict==='better'||x.verdict==='tradeoff'));
+    const front=keep.filter(x=>!keep.some(y=>y!==x&&y.spe[1]>=x.spe[1]&&ordGE(y,x)&&bcSpdDom(y._v,x._v)));
+    const strip=x=>{const{_v,_ord,...r}=x;return r};
+    return{v0:{n:v0.n,skip:v0.skip,take:v0.take.length,give:v0.give.length},src:v0.src&&v0.src.txt,doubles:b.fmt==='double'?BC_SPD_DBL:null,
+      alts:[...front,...out.filter(x=>x.err)].map(strip),
+      dropped:out.filter(x=>!x.err&&!front.includes(x)).map(x=>({label:x.label,verdict:keep.includes(x)?'dominated-by-other':x.verdict}))}
+  }catch(e){return{crash:e.message,alts:[]}}finally{BC_NOEVAL--}}
+/* 画面用：ほかの案の文（読みやすく） */
+function bcApAltsHTML(r,cur){
+  if(!r)return'<p class="note" style="padding:0">能力ポイントの無い型です。</p>';
+  if(r.crash||r.err)return'<p class="note" style="padding:0">計算の途中で失敗した場面があるため、ほかの案を比べられませんでした（0として数えていません）。</p>';
+  const SNx=['HP','攻撃','防御','特攻','特防','素早さ'],spT=sp=>sp.map((v,i)=>v?`${SNx[i]}${v}`:'').filter(Boolean).join('・');
+  const cnt=o=>Object.entries(o).map(([k,n])=>`${k.replace(/^ダブル・/,'')} ${n}件`).join('、');
+  const rows=r.alts.filter(a=>!a.err).map(a=>`<div class="apalt"><b>${esc(a.label)}</b>：${esc(spT(a.sp))}<span class="atag" style="margin-left:6px">${a.verdict==='better'?'元より良い':'交換'}</span>
+    <ul class="gtips">${Object.keys(a.takeBetter).length?`<li>良くなる：受けるダメージが減る（${esc(cnt(a.takeBetter))}）${a.survNew?`。1回耐えられるようになる場面 ${a.survNew}件`:''}</li>`:''}
+    ${Object.keys(a.giveBetter).length?`<li>良くなる：与えるダメージが増える（${esc(cnt(a.giveBetter))}）</li>`:''}
+    ${Object.keys(a.takeWorse).length?`<li>悪くなる：受けるダメージが増える（${esc(cnt(a.takeWorse))}）${a.survLost?`。1回耐えられなくなる場面 ${a.survLost}件`:''}</li>`:''}
+    ${Object.keys(a.giveWorse).length?`<li>悪くなる：与えるダメージが減る（${esc(cnt(a.giveWorse))}）</li>`:''}
+    ${a.lostOk+a.lostUn?`<li>悪くなる：素早さ ${a.spe[0]}→${a.spe[1]}。素早さの関係が変わる種類 M-D で使えると確認できた${a.lostOk}種・未確認${a.lostUn}種（例：${esc(a.lostEx.slice(0,3).join('・'))}）</li>`:''}
+    ${a.order.length?`<li>ダブルの行動順（比べる相手のうち先に動ける数）：${esc(a.order.map(o=>`${o.lb} ${o.from}→${o.to}`).join('、'))}</li>`:''}</ul></div>`).join('');
+  return(rows||'<p class="note" style="padding:0">元の型より良い・交換になる案はありませんでした。</p>')+
+    `<p class="vcap" style="margin:4px 0 0">元の型は変えていません。比べた相手：${esc(r.src||'')}。相手の攻撃の振り方は4通り（仮定の型・攻撃最大・特攻最大・振らない）。点数は付けず、場面ごとに良くなる・悪くなるを数えています。${r.v0&&r.v0.skip?`計算に入っていない特性・持ち物などで比べなかった場面 ${r.v0.skip}件。`:''}</p>`+
+    (r.doubles?`<p class="vcap" style="margin:2px 0 0">ダブルで計算に入れた場面：${esc(r.doubles.supported.join('・'))}。入れていない場面：${esc(r.doubles.unverified.join('・'))}。</p>`:'')}
 /* 監査用（型は変えない）：比べる相手だけを抜ける最小（bcBenchmark の spNeed）まで下げる案を、全体の素早さの関係・受けるダメージで比べる。
    dominates＝関係が変わらず良くなる／tradeoff＝関係が変わるがダメージは良くなる（どちらが良いかは決められない）／
-   mixed＝関係が変わり、ダメージも良くなる所と悪くなる所がある（例：がむしゃらはHPが多いと弱い）／dominated＝関係が変わり、ダメージも元の方が良い */
+   mixed＝関係が変わり、ダメージも良くなる所と悪くなる所がある（例：がむしゃらはHPが多いと弱い）／dominated＝関係が変わり、ダメージも元の方が良い／
+   not-comparable＝計算に入っていない特性・持ち物などで、比べられる場面が1つも無い（素早さの関係だけ失う）／error＝計算の途中で失敗した（0として数えない） */
 function bcSpeedAlt(b){
   const form=byNo[b.form||b.no];if(!form||!b.sp)return null;
   const bm=bcBenchmark(b);if(!bm||bm.spNeed==null||bm.spNeed>=b.sp[5])return{none:true};
   const role=bcSpdRole(b,null);
   BC_NOEVAL++;
   try{
-    const so=bcSpdOf(form,b,b.sp[5]),sn=bcSpdOf(form,b,bm.spNeed),lost=bcSpdLost(so,sn,bcSpdBenchT(b.fmt));
+    const so=bcSpdOf(form,b,b.sp[5]),sn=bcSpdOf(form,b,bm.spNeed),lost=bcSpdLost(so,sn,bcSpdBenchT(b.fmt)),ls=bcSpdLostSp(lost);
     const base=b.sp.slice();base[5]=bm.spNeed;const sp0=bcApAllocs(form,b,base,b.sp[5]-bm.spNeed);
     const sp=sp0.length?sp0.reduce((a,c)=>bcBulkPr(form,b,c)>bcBulkPr(form,b,a)?c:a,sp0[0]):base;
-    const v0=bcSpdVec(form,b),v1=bcSpdVec(form,{...b,sp}),gain=bcSpdDom(v1,v0)||0;
-    const lostSp=new Set();lost.forEach(x=>x.ex.forEach(e=>lostSp.add(e.no)));
-    return{role,from:b.sp[5],to:bm.spNeed,so,sn,sp,lostN:lost.length,lostSpecies:lostSp.size,lostEx:bcSpdLostTxt(lost).slice(0,6),gain,
-      takeBetter:v1.take.filter((x,i)=>x<v0.take[i]-1e-12).length,giveWorse:v1.give.filter((x,i)=>x<v0.give[i]-1e-12).length,cases:v0.take.length,
-      verdict:!lost.length&&gain?'dominates':!lost.length?'equal':gain?'tradeoff':bcSpdDom(v0,v1)?'dominated':'mixed'}
+    const v0=bcSpdVec(form,b),v1=bcSpdVec(form,{...b,sp});
+    if(v0.err||v1.err)return{role,from:b.sp[5],to:bm.spNeed,verdict:'error',err:v0.err+v1.err};
+    const gain=bcSpdDom(v1,v0)||0,cmp=(a,b2,f)=>a.filter((x,i)=>x!=null&&b2[i]!=null&&f(x,b2[i])).length;
+    return{role,from:b.sp[5],to:bm.spNeed,so,sn,sp,lostN:lost.length,lostSpecies:ls.ok+ls.un,lostOk:ls.ok,lostUn:ls.un,lostEx:bcSpdLostTxt(lost).slice(0,6),gain,
+      takeBetter:cmp(v1.take,v0.take,(x,y)=>x<y-1e-12),giveWorse:cmp(v1.give,v0.give,(x,y)=>x<y-1e-12),cases:v0.take.length,skip:v0.skip,
+      comparable:v0.take.filter((x,i)=>x!=null&&v1.take[i]!=null).length+v0.give.filter((x,i)=>x!=null&&v1.give[i]!=null).length,
+      verdict:!lost.length&&gain?'dominates':!lost.length?'equal':gain?'tradeoff':bcSpdDom(v0,v1)?'dominated':
+        !(v0.take.some((x,i)=>x!=null&&v1.take[i]!=null)||v0.give.some((x,i)=>x!=null&&v1.give[i]!=null))?'not-comparable':'mixed'}
   }catch(e){return{crash:e.message}}finally{BC_NOEVAL--}}
 /* 特性：エラーが出ない特性を選ぶ。条件つきの特性は、持ち物で条件を満たせるときだけ（満たせないなら別の特性） */
 function bcFixAbility(b,form,fixes,o){
