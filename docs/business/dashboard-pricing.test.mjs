@@ -185,6 +185,12 @@ try{
       assert.equal(await rows.count(),0);
       assert.equal(await aiRows.count(),0);
       await page.locator('#price').fill('480');
+      assert.equal(await page.locator('#profit').textContent(),'入力条件を確認してください：有料会員数、会員1人あたりAI原価');
+      assert.deepEqual(await page.locator('input[aria-invalid="true"]').evaluateAll(els=>els.map(el=>el.id)),['members','ai']);
+      assert.equal(await page.locator('#price').getAttribute('aria-describedby'),null);
+      assert.equal(await page.locator('#members').getAttribute('aria-describedby'),'profit');
+      assert.equal(await rows.count(),0);
+      assert.equal(await aiRows.count(),0);
       await page.click('#calc');
       assert.equal(await page.locator('#profit').textContent(),'入力条件を確認してください：有料会員数、会員1人あたりAI原価');
       assert.equal(await page.locator('#members').evaluate(el=>el===document.activeElement),true);
