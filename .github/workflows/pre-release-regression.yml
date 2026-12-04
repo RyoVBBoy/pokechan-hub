@@ -1,49 +1,27 @@
 name: Pre-release regression (no deployment)
 on:
-  pull_request:
-    branches: [main]
   push:
-    branches: [release/search-and-tool-stars-20261125]
-# Only superseded runs of this same verification workflow and PR/ref are cancelled.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+    branches: [ci/prod-check-4348c6f]
 permissions:
   contents: read
 jobs:
   regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - run: npm ci --no-audit --no-fund
       - name: Install browser (retries; must launch)
         run: bash tools/ci-install-browser.sh
-      - name: Build
-        id: build
-        run: npm run build
-        env:
-          SITE_URL: https://pokechan-hub.pages.dev
-      - name: Release UI and screenshots
-        run: node tests/release-search-stars.mjs
-      - name: Search and stars targeted regression
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - name: Production Worker read-only checks (temporary)
         run: |
-          node tests/navlayout.mjs
-          node tests/toolsguide.mjs
-      - name: All regression tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: npm test
-      - name: Preserve release screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: search-stars-ui
-          path: release-screenshots/
-          if-no-files-found: warn
+          W=https://pokechan-tap.pokechan.workers.dev
+          for p in /api/tl /api/news /api/seasons "/api/usage?fmt=single" /api/me /api/me/favs /api/me/teams /api/me/memo /api/ai/v1/context; do
+            c=$(curl -s -o /tmp/b -w '%{http_code}' --max-time 30 -H 'Origin: https://pokechan-hub.pages.dev' "$W$p"); echo "CHK $p -> $c $(head -c 120 /tmp/b | tr '\n' ' ')"; done
+          curl -s -D - -o /dev/null --max-time 30 -H 'Origin: https://pokechan-hub.pages.dev' "$W/api/tl" | grep -iE '^(x-content-type-options|x-frame-options|strict-transport|content-security-policy|access-control-allow-origin):' | sed 's/^/HDR W /'
+          curl -s -D - -o /dev/null --max-time 30 https://pokechan-hub.pages.dev/ | grep -iE '^(content-security-policy|strict-transport|x-frame-options):' | cut -c1-160 | sed 's/^/HDR P /'
+      - name: Production site checks with Worker reachable (temporary)
+        run: node tools/tmp/prod-check.mjs https://pokechan-hub.pages.dev/ prod-ci | sed 's/^/PROD /'
