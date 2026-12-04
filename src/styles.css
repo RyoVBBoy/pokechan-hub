@@ -3896,3 +3896,23 @@ p.bg-miss{margin:0}
 .bg-regd{white-space:nowrap;color:var(--dim);font-size:12px;margin-left:2px}
 #view .bg-meta .bg-rg.bg-reg-ok{color:var(--bg-ok)}#view .bg-meta .bg-rg.bg-reg-un{color:var(--bg-warn)}#view .bg-meta .bg-rg.bg-reg-ng{color:var(--bg-ng)}
 #view .bg-card:focus{outline:none}#view .bg-card:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* 2026/12/04：型のカードの能力ポイントは能力ごとの札にして、狭い画面でも1つずつ読めるように。出どころ・確かめたことは開いて見る */
+#view .bg-sps{display:inline-flex;flex-wrap:wrap;gap:4px 6px;vertical-align:middle}
+#view .bg-sp{display:inline-flex;align-items:baseline;gap:3px;padding:1px 8px;border-radius:999px;background:var(--acc-t);font-variant-numeric:tabular-nums;font-weight:700}
+#view .bg-sp em{font-style:normal;font-weight:600;font-size:12px;color:var(--dim)}
+#view .bg-spec .bg-tot{display:inline-block;margin:2px 0 0 8px}
+#view .bg-src{margin:14px 0 0;border-top:1px solid var(--line);padding-top:4px}
+#view .bg-src>summary{min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:700;color:var(--dim);cursor:pointer}
+#view .bg-src-in{font-size:13px;line-height:1.6;color:var(--fg)}
+#view .bg-src-in p{margin:4px 0 8px}
+#view .bg-chk{margin:0;padding-left:18px;display:grid;gap:4px}
+#view .bg-plan p{font-weight:600}
+@media (max-width:699px){
+  /* 右下の⚡のつまみ（幅22px）とカードのふちが重ならないように */
+  body:has(.fabwrap.dock) #view .gset.bg-card{margin-right:26px}
+}
+/* 形式は上のシングル/ダブルの切りかえで分かるので、カードの札では読み上げだけに残す */
+#view .bg-meta .bg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;padding:0;border:0}
+#view .bg-meta .atag{margin:0}
+#view .bg-elsew{margin:6px 16px 0;font-size:13px}
+#view .bg-elsew a{display:flex;align-items:center;min-height:44px;color:var(--acc);font-weight:600}

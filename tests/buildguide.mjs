@@ -88,16 +88,55 @@ ok(/あなたの育成|きあいのタスキ/.test(mine.chip||'')&&/あなたの
 await pg.click('[data-bgcalc]');await W(800);
 ok(await pg.evaluate(()=>CS.a.item==='focussash'&&CS.a.src==='mine'),'保存した育成で計算する');
 
+/* ⑦ 2026/12/04：検索 → おすすめの型 → 計算 → 戻る → 検索（言葉が残る）。はじめの画面で 型の名前・持ち物・戦い方・計算のボタンが見える */
+for(const [w,h] of [[320,640],[390,844]]){
+  await pg.setViewportSize({width:w,height:h});await reset();
+  await pg.evaluate(()=>{location.hash='#/search/'+encodeURIComponent('がぶりあす')});await W(1200);
+  const res=await pg.$('#view a[href="#/p/445"]');ok(!!res,w+' 検索の結果にガブリアス');if(!res)continue;
+  await res.click();await W(900);await pg.click('[data-bgpeek]');await W(900);
+  const v=await pg.evaluate(()=>{const tb=document.querySelector('.tabbar'),lim=tb&&tb.getBoundingClientRect().height?tb.getBoundingClientRect().top:innerHeight;
+    const fab=document.querySelector('.fabwrap .fab'),fr=fab&&fab.getBoundingClientRect();
+    const seen=s=>{const e=document.querySelector(s);if(!e)return false;const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=lim&&r.height>0};
+    const hitFab=fr&&fr.width?[...document.querySelectorAll('#bdpanel .bg-card .bg-t,#bdpanel .bg-card .bg-item,#bdpanel .bg-card .bg-plan p,#bdpanel .bg-card button,#bdpanel .bg-card .bg-mv,#bdpanel .bg-card dd')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>fr.left&&r.left<fr.right&&r.bottom>fr.top&&r.top<fr.bottom}).map(e=>e.className):[];
+    return{name:seen('#bg-t'),item:seen('.bg-item'),plan:seen('.bg-plan p'),calc:seen('[data-bgcalc]'),hitFab,t:document.querySelector('#bg-t')?.textContent,p:document.querySelector('.bg-plan p')?.textContent,src:!!document.querySelector('#bdpanel details.bg-src:not([open])')}});
+  ok(v.name&&v.item&&v.plan&&v.calc,w+' はじめの画面に型の名前・持ち物・戦い方・計算のボタン '+JSON.stringify(v));
+  ok(v.t&&v.t.length<=14&&v.p&&v.p.length<=50&&!/集計から|組み合わせ/.test(v.p),w+' 名前は短く、戦い方は1行の使い方（作り方の説明ではない） '+v.t+' / '+v.p);
+  ok(v.src,w+' 出どころと確かめたことは閉じた「この型の出どころ」に');
+  ok(!v.hitFab.length,w+' ⚡のつまみが型のカードの文字・ボタンと重ならない '+v.hitFab.join());
+  const sel=await pg.evaluate(()=>document.querySelector('.bg-chip[aria-pressed="true"]')?.dataset.bgi);
+  await pg.click('[data-bgcalc]');await W(800);
+  ok(await pg.evaluate(()=>location.hash==='#/calc'&&CS.a.no===445&&CS.a.src==='guide'),w+' 計算に型が入る');
+  await pg.goBack();await W(900);
+  ok(await pg.evaluate(s=>location.hash==='#/p/445'&&document.querySelector('#seg [aria-selected="true"]').dataset.i==='4'&&document.querySelector('.bg-chip[aria-pressed="true"]')?.dataset.bgi===s,sel),w+' 計算から戻ると同じ型');
+  await pg.goBack();await W(900);
+  ok(await pg.evaluate(()=>/^#\/search\//.test(location.hash)&&document.getElementById('sr-q')?.value==='がぶりあす'&&!!document.querySelector('#view a[href="#/p/445"]')),w+' 検索に戻ると言葉と結果が残る');
+}
+await pg.setViewportSize({width:390,height:844});
+/* ⑧ メガストーンへの置きかえは、姿が変わることを書いて確かめる。保存したメガの育成はメガの姿のページに出て、元の姿のページからは道を出す */
+await reset();await pg.evaluate(()=>{team.push({no:445,sel:true,set:{it:{k:'lifeorb',n:ITEMN.lifeorb},ab:null,mv:[{n:mName(89),id:89}],sp:[0,32,0,0,2,32],up:1,dn:3,src:'manual'}});saveTeam()});
+await open(10058);await pg.click('#seg [data-i="4"]');await W(900);
+await pg.click('[data-bgparty]');await pg.waitForSelector('.xc.on .xc-no');
+const cf=await pg.evaluate(()=>document.querySelector('.xc.on').innerText);
+ok(/置きかえますか/.test(cf)&&/いのちのたま/.test(cf)&&/メガガブリアス/.test(cf),'メガストーンへの置きかえは姿が変わることを書く '+cf.replace(/\n/g,' '));
+await pg.click('.xc.on .xc-no');await W(250);
+ok(await pg.evaluate(()=>team[0].set.it.k==='lifeorb'),'キャンセルで持ち物は変わらない');
+await pg.click('[data-bgparty]');await pg.waitForSelector('.xc.on .xc-ok');await pg.click('.xc.on .xc-ok');await W(300);
+ok(await pg.evaluate(()=>(megaOf(445,team[0].set.it.k)||{}).no===10058),'置きかえるとメガストーンになる');
+await open(1000);await open(10058);await pg.click('#seg [data-i="4"]');await W(900);
+ok(await pg.evaluate(()=>/あなたの育成/.test(document.querySelector('.bg-chip')?.innerText||document.querySelector('#bg-t')?.innerText||'')&&/メガガブリアス/.test(document.querySelector('#bdpanel .bg-spec')?.innerText||'')),'保存したメガの育成はメガの姿のページで「あなたの育成」');
+await open(445);await pg.click('#seg [data-i="4"]');await W(900);
+ok(await pg.evaluate(()=>!!document.querySelector('.bg-elsew a[href="#/p/10058"]')&&!/あなたの育成/.test(document.querySelector('.bg-chip')?.innerText||'')),'元の姿のページはメガの育成への道を出す');
+
 /* ⑥ 画面の大きさ・押す所・明るい色 */
 for(const [w,h] of [[320,700],[390,844],[768,1024],[1280,900]]){
   for(const cs of ['dark','light']){
     await pg.setViewportSize({width:w,height:h});await pg.emulateMedia({colorScheme:cs});
     await reset();await open(10058);await pg.click('#seg [data-i="4"]');await W(900);
-    const r=await pg.evaluate(()=>{const small=[...document.querySelectorAll('#bdpanel .bg-acts button,#bdpanel .bg-chip,[data-bgpeek],#bdpanel .bg-mv')].filter(e=>e.getBoundingClientRect().height&&e.getBoundingClientRect().height<44).map(e=>e.className);
+    const r=await pg.evaluate(()=>{const small=[...document.querySelectorAll('#bdpanel .bg-src>summary,#bdpanel .bg-elsew a,#bdpanel .bg-acts button,#bdpanel .bg-chip,[data-bgpeek],#bdpanel .bg-mv')].filter(e=>e.getBoundingClientRect().height&&e.getBoundingClientRect().height<44).map(e=>e.className);
       const over=document.body.scrollWidth>innerWidth+1||[...document.querySelectorAll('#bdpanel .bg-card *')].some(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+1&&!e.closest('.bg-chips')});
       const L=c=>{const m=c.match(/[\d.]+/g).map(Number);const f=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4};return .2126*f(m[0])+.7152*f(m[1])+.0722*f(m[2])};
       const bgOf=e=>{for(;e;e=e.parentElement){const c=getComputedStyle(e).backgroundColor;const a=c.match(/[\d.]+/g);if(a&&(a.length<4||+a[3]>.9))return c}return getComputedStyle(document.body).backgroundColor};
-      const low=[...document.querySelectorAll('#bdpanel .bg-t,#bdpanel .bg-plan,#bdpanel .bg-reg,#bdpanel .bg-rg,#bdpanel .gsm-v,#bdpanel .bg-spec dd')].map(e=>{const a=L(getComputedStyle(e).color),b=L(bgOf(e));return [e.className,(Math.max(a,b)+.05)/(Math.min(a,b)+.05)]}).filter(x=>x[1]<4.5);
+      const low=[...document.querySelectorAll('#bdpanel .bg-t,#bdpanel .bg-sp,#bdpanel .bg-src>summary,#bdpanel .bg-plan,#bdpanel .bg-reg,#bdpanel .bg-rg,#bdpanel .gsm-v,#bdpanel .bg-spec dd')].map(e=>{const a=L(getComputedStyle(e).color),b=L(bgOf(e));return [e.className,(Math.max(a,b)+.05)/(Math.min(a,b)+.05)]}).filter(x=>x[1]<4.5);
       return{small,over,low}});
     ok(!r.small.length,`${w}px ${cs}：押す所が44px以上 `+r.small.join());
     ok(!r.over,`${w}px ${cs}：はみ出さない`);
