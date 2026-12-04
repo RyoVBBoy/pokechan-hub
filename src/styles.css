@@ -3918,67 +3918,137 @@ p.bg-miss{margin:0}
 #view .bg-elsew{margin:6px 16px 0;font-size:13px}
 #view .bg-elsew a{display:flex;align-items:center;min-height:44px;color:var(--acc);font-weight:600}
 
-/* ===== 図鑑のページ：ひと目でわかるカード（91-dexref.js、2026/12/04 見本：ガブリアス・マリルリ・ペリッパー） =====
-   枠の中に枠を重ねない（2026/11/15 依頼主）。区切り線と余白で分け、役割→戦い方→できること→能力の位置→相性の順に読む */
-#view .dxr{margin:4px 16px 12px;padding:0}
-#view .dxr-top{padding:14px 0 12px;border-top:1px solid var(--line)}
-#view .dxr-k{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--dim)}
-#view .dxr-k::before{content:"";width:10px;height:11px;background:var(--acc);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-#view .dxr-t{margin:4px 0 6px;font-size:22px;line-height:1.3;font-weight:800;letter-spacing:-.01em;color:var(--fg)}
-#view .dxr-d{margin:0;font-size:15px;line-height:1.6;color:var(--fg)}
-#view .dxr-d a,#view .dxr-fn a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
-#view .dxr-can{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-#view .dxr-can li{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:6px 12px;border-radius:12px;background:var(--acc-t);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent)}
-#view .dxr-can b{font-size:14px;line-height:1.3;color:var(--fg)}
-#view .dxr-can span{font-size:12px;line-height:1.35;color:var(--dim)}
-#view .dxr-grid{display:grid;grid-template-columns:1fr;gap:0}
-#view .dxr-sec{padding:12px 0;border-top:1px solid var(--line)}
-#view .dxr-h{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:15px;font-weight:800;color:var(--fg)}
-#view .dxr-h small{font-size:12px;font-weight:600;color:var(--dim)}
-#view .dxr-sts{list-style:none;margin:0;padding:0;display:grid;gap:7px}
-#view .dxr-st{display:grid;grid-template-columns:3.6em 2.4em minmax(0,1fr) 5.6em;align-items:center;gap:8px;min-height:22px}
-#view .dxr-sn{font-size:13px;color:var(--dim)}
-#view .dxr-sv{font-size:15px;font-variant-numeric:tabular-nums;text-align:right;color:var(--fg)}
+/* ===== 図鑑のページ：見本の3匹（91-dexref.js、2026/12/04 製品仕様 v1 §2・§3） =====
+   文字の大きさ（§2）：見出し22〜24・節18〜20・本文15〜16・補助13〜14・数値26〜36、行の高さ1.6以上。余白は 4/8/12/16/24/32/48。
+   枠の中に枠を重ねない（2026/11/15 依頼主）。区切り線と余白で分ける */
+/* 形式とレギュレーション（名前・姿のすぐ下、タブの上） */
+#view .dxf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 16px 8px}
+#view .dxf-seg{display:inline-flex;padding:4px;gap:4px;border-radius:999px;background:var(--line)}
+#view .dxf-seg button{min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:999px;background:none;color:var(--fg);font:inherit;font-size:15px;font-weight:700;cursor:pointer;opacity:.75}
+#view .dxf-seg button[aria-pressed=true]{background:var(--bg);opacity:1;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+#view .dxf-seg button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#view .dxf-reg{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);font-size:13px;line-height:1.4;color:var(--fg)}
+#view .dxf-reg.bg-reg-ok::before{content:"";width:8px;height:8px;margin-right:8px;border-radius:50%;background:#16a34a}
+#view .dxf-reg.bg-reg-un::before,#view .dxf-reg.bg-reg-ng::before{content:"";width:8px;height:8px;margin-right:8px;border-radius:50%;background:#d97706}
+#view:has(.dxf) .bg-fmt{display:none}
+/* 6つのタブ：入りきらないときは横に送る（文字を大きくしたとき・狭い画面）。続きがあることを右の影で見せる（§6） */
+.dp-seg.dp-seg-scr{overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.dp-seg.dp-seg-scr::-webkit-scrollbar{display:none}
+.dp-seg.dp-seg-scr button{flex:0 0 auto;padding-left:14px;padding-right:14px}
+.dp-seg.dp-seg-scr .seg-i{display:none}
+.dp-seg.dp-seg-scr button[aria-selected=true]{background:var(--acc-t);border-radius:999px}
+/* 概要 */
+#view .dxo{padding:0 16px 8px}
+#view .dxo-id{padding:16px 0 12px}
+#view .dxo-h{margin:0 0 8px;font-size:23px;line-height:1.4;font-weight:800;letter-spacing:-.01em;color:var(--fg)}
+#view .dxo-plan{margin:0;font-size:16px;line-height:1.7;color:var(--fg)}
+#view .dxo-plan a,#view .dxr-fn a,#view .dxw a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+#view .dxo-tags{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+#view .dxo-tags li{display:inline-flex;align-items:center;min-height:32px;padding:4px 12px;border-radius:999px;font-size:14px;line-height:1.4;font-weight:700}
+#view .dxo-tags .is-main{background:var(--acc-t);color:var(--fg);border:1px solid color-mix(in srgb,var(--acc) 55%,transparent)}
+#view .dxo-tags .is-sub{border:1px dashed var(--dim);color:var(--fg);font-weight:600}
+#view .dxo-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#view .dxo-tl{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--dim)}
+#view .dxo-tl span{display:inline-block;padding:0 8px;border-radius:999px;font-size:13px;color:var(--fg);margin-right:4px}
+#view .dxo-tl .is-main{background:var(--acc-t)}#view .dxo-tl .is-sub{border:1px dashed var(--dim);margin-left:8px}
+#view .dxo-sec{padding:16px 0;border-top:1px solid var(--line)}
+#view .dxo-st{margin:0 0 12px;font-size:19px;line-height:1.4;font-weight:800;color:var(--fg)}
+#view .dxo-tac{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+#view .dxo-tac li{padding-left:12px;border-left:3px solid var(--acc)}
+#view .dxo-tt{margin:0;font-size:16px;line-height:1.6;font-weight:700;color:var(--fg)}
+#view .dxo-tc{margin:2px 0 0;font-size:14px;line-height:1.6;color:var(--dim)}
+#view .dxo-in{display:inline-block;margin-left:8px;padding:0 8px;border-radius:999px;background:var(--acc-t);font-size:13px;font-weight:700;vertical-align:1px}
+#view .dxo-cau{margin:12px 0 0;padding-left:20px;font-size:15px;line-height:1.7;color:var(--fg)}
+#view .dxo-go{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#view .dxo-go .btn{min-height:44px;margin:0;font-size:15px}
+#view .dxo-go .btn-p{flex:1 1 100%}
+#view .dxo-go .btn-s{flex:1 1 0;min-width:6.5em}
+#view .dxo #bg-peek{margin:0}
+#view .dxo-ev>summary{display:flex;align-items:center;min-height:44px;font-size:16px;font-weight:700;cursor:pointer;color:var(--fg)}
+#view .dxo-ev[open]>summary{margin-bottom:12px}
+#view .dxo-rest{margin:16px -16px 0}
+#view .dxo-rest .dp-ov{padding-top:0}
+/* 主役の図 */
+#view .dxr-fig{margin:0}
+#view .dxr-fig figcaption{margin-top:12px;font-size:14px;line-height:1.7;color:var(--dim)}
+#view .dxr-fig figcaption b{color:var(--fg)}
+#view .dxr-radar svg{display:block;width:100%;max-width:420px;height:auto;margin:0 auto;overflow:visible}
+#view .dxr-rg{fill:none;stroke:var(--line);stroke-width:1}
+#view .dxr-ax{stroke:var(--line);stroke-width:1}
+#view .dxr-poly{fill:color-mix(in srgb,var(--acc) 30%,transparent);stroke:var(--acc);stroke-width:2.5;stroke-linejoin:round}
+#view .dxr-rl{fill:var(--dim)}
+#view .dxr-rl .dxr-rv{font-weight:800;fill:var(--fg)}
+/* 数字は図の下にも並べる（文字を大きくしたとき、図の中の文字は図といっしょにしか大きくならないため） */
+#view .dxr-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.5em,1fr));gap:8px;margin:12px 0 0}
+#view .dxr-nums div{display:flex;flex-direction:column;align-items:center;padding:4px 0;border-radius:8px;background:var(--line)}
+#view .dxr-nums dt{font-size:13px;color:var(--dim)}#view .dxr-nums dd{margin:0;font-size:26px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;color:var(--fg)}
+#view .dxr-nums .is-hi{background:var(--acc-t)}
+#view .dxr-rl.is-hi{fill:var(--fg);font-weight:700}
+#view .dxr-rl.is-hi .dxr-rv{fill:var(--acc)}
+#view .dxp-r+.dxp-r{margin-top:16px}
+#view .dxp-t{margin:0 0 8px;font-size:14px;line-height:1.6;font-weight:700;color:var(--fg)}
+#view .dxp-b{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;align-items:center;gap:8px;min-height:32px}
+#view .dxp-l{font-size:14px;color:var(--dim)}
+#view .dxp-b b{font-size:26px;line-height:1.2;font-weight:800;font-variant-numeric:tabular-nums;text-align:right;color:var(--fg)}
+#view .dxp-tr{position:relative;height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+#view .dxp-tr i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;transform-origin:left}
+#view .dxp-f0{background:var(--dim);opacity:.6}
+#view .dxp-f1{background:var(--acc)}
+#view .dxw-flow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+#view .dxw-n{display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:12px;border:1px solid var(--line);min-width:0}
+#view .dxw-n b{font-size:18px;line-height:1.4;color:var(--fg)}
+#view .dxw-n span{font-size:14px;line-height:1.5;color:var(--dim)}
+#view .dxw-wx{background:color-mix(in srgb,#3b82f6 16%,transparent);border-color:color-mix(in srgb,#3b82f6 45%,transparent)}
+#view .dxw-ar{display:flex;flex-direction:column;align-items:center;font-size:13px;color:var(--dim);text-align:center}
+#view .dxw-ar::after{content:"→";font-size:22px;line-height:1;color:var(--fg)}
+#view .dxw-fx{list-style:none;margin:16px 0 0;padding:0}
+#view .dxw-fx li{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t v" "w w";gap:4px 12px;padding:8px 0;border-top:1px solid var(--line)}
+#view .dxw-t{grid-area:t;font-size:15px;line-height:1.6;color:var(--fg)}
+#view .dxw-t small{display:block;font-size:13px;color:var(--dim)}
+#view .dxw-v{grid-area:v;font-size:16px;line-height:1.6;color:var(--fg);text-align:right}
+#view .dxw-who{grid-area:w;display:flex;gap:8px}
+#view .dxw-who i{font-style:normal;font-size:13px;line-height:1.5;padding:0 8px;border-radius:999px;background:var(--acc-t);color:var(--fg)}
+#view .dxw-who i.is-op{background:none;border:1px solid var(--dim)}
+@container dxo (max-width:20em){#view .dxw-flow{grid-template-columns:minmax(0,1fr)}#view .dxw-ar{flex-direction:row;gap:8px}#view .dxw-ar::after{content:"↓"}
+  #view .dxp-b{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"l n" "t t"}#view .dxp-l{grid-area:l}#view .dxp-b b{grid-area:n}#view .dxp-tr{grid-area:t}}
+#view .dxo{container:dxo/inline-size}
+/* 能力の位置・相性（くわしい根拠・弱点と注意） */
+#view .dxr-sts{list-style:none;margin:0;padding:0;display:grid;gap:8px;container-type:inline-size}
+#view .dxr-st{display:grid;grid-template-columns:3.8em 2.6em minmax(0,1fr) 6em;align-items:center;gap:8px;min-height:24px}
+#view .dxr-sn{font-size:14px;color:var(--dim)}
+#view .dxr-sv{font-size:16px;font-variant-numeric:tabular-nums;text-align:right;color:var(--fg)}
 #view .dxr-tr{position:relative;height:10px;border-radius:6px;background:var(--line);overflow:hidden}
-#view .dxr-f,#view .dxr-fe{position:absolute;left:0;top:0;bottom:0;width:var(--w);border-radius:6px;transform-origin:left;background:var(--acc)}
+#view .dxr-f{position:absolute;left:0;top:0;bottom:0;width:var(--w);border-radius:6px;transform-origin:left;background:var(--acc)}
 #view .dxr-mid{position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px dashed color-mix(in srgb,var(--fg) 45%,transparent)}
-#view .dxr-lv-mid .dxr-f{opacity:.72}
-#view .dxr-lv-lo .dxr-f{opacity:.45}
-#view .dxr-lv-vlo .dxr-f{background:var(--dim);opacity:.6}
-#view .dxr-eff .dxr-f{background:var(--dim);opacity:.45}
-#view .dxr-eff .dxr-fe{opacity:1;height:4px;top:3px;box-shadow:0 0 0 1px var(--bg)}
-#view .dxr-tp{font-size:12px;font-variant-numeric:tabular-nums;text-align:right;color:var(--dim);white-space:nowrap}
+#view .dxr-lv-mid .dxr-f{opacity:.72}#view .dxr-lv-lo .dxr-f{opacity:.45}#view .dxr-lv-vlo .dxr-f{background:var(--dim);opacity:.6}
+#view .dxr-tp{font-size:13px;font-variant-numeric:tabular-nums;text-align:right;color:var(--dim);white-space:nowrap}
 #view .dxr-lv-hi .dxr-tp{color:var(--fg);font-weight:700}
-#view .dxr-eff .dxr-tp{color:var(--fg);font-weight:700}
-#view .dxr-tp s{font-weight:400;color:var(--dim)}
-#view .dxr-dr{display:grid;grid-template-columns:4.6em minmax(0,1fr);align-items:start;gap:8px;padding:4px 0}
-#view .dxr-dl{font-size:13px;font-weight:700;line-height:28px;color:var(--dim)}
-#view .dxr-w4 .dxr-dl{color:#f4212e}
-#view .dxr-w2 .dxr-dl{color:#ff7a45}
-:root[data-theme=light] #view .dxr-w4 .dxr-dl{color:#c8102e}
-:root[data-theme=light] #view .dxr-w2 .dxr-dl{color:#b3471a}
-#view .dxr-dc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#view .dxr-by{font-size:11px;color:var(--dim);margin-left:-2px}
-#view .dxr-fn{margin:8px 0 0;font-size:12px;line-height:1.55;color:var(--dim)}
-#view .dxr-src{margin:0;padding:10px 0 4px;border-top:1px solid var(--line);font-size:12px;line-height:1.55;color:var(--dim)}
+@container (max-width:21em){#view .dxr-st{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sn sv" "tr tp";row-gap:4px}
+  #view .dxr-sn{grid-area:sn}#view .dxr-sv{grid-area:sv}#view .dxr-tr{grid-area:tr}#view .dxr-tp{grid-area:tp}}
+#view .dxr-dr{display:grid;grid-template-columns:5em minmax(0,1fr);align-items:start;gap:8px;padding:4px 0}
+#view .dxr-dl{font-size:14px;font-weight:700;line-height:28px;color:var(--dim)}
+#view .dxr-w4 .dxr-dl{color:#ff6b74}#view .dxr-w2 .dxr-dl{color:#ff8f5c}
+:root[data-theme=light] #view .dxr-w4 .dxr-dl{color:#c8102e}:root[data-theme=light] #view .dxr-w2 .dxr-dl{color:#b3471a}
+#view .dxr-dc{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#view .dxr-by{font-size:13px;color:var(--dim);margin-left:-4px}
+#view .dxr-fn{margin:12px 0 0;font-size:13px;line-height:1.6;color:var(--dim)}
 @media (prefers-reduced-motion:no-preference){
-  #view .dxr-f,#view .dxr-fe{animation:dxrGrow .55s cubic-bezier(.2,.8,.2,1) both}
-  #view .dxr-st:nth-child(2) .dxr-f{animation-delay:.03s}#view .dxr-st:nth-child(3) .dxr-f{animation-delay:.06s}
-  #view .dxr-st:nth-child(4) .dxr-f{animation-delay:.09s}#view .dxr-st:nth-child(5) .dxr-f{animation-delay:.12s}#view .dxr-st:nth-child(6) .dxr-f{animation-delay:.15s}
-  #view .dxr-fe{animation-delay:.25s}
+  #view .dxr-f,#view .dxp-tr i{animation:dxrGrow .3s cubic-bezier(.2,.8,.2,1) both}
+  #view .dxr-poly{animation:dxrFade .3s ease-out both}
 }
 @keyframes dxrGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@media (min-width:1000px){#view .dxr-grid{grid-template-columns:1fr 1fr;column-gap:24px}#view .dxr-grid .dxr-sec+.dxr-sec{border-left:0}}
-@media (max-width:359px){#view .dxr-st{grid-template-columns:3.4em 2.2em minmax(0,1fr) 4.9em;gap:6px}#view .dxr-t{font-size:20px}}
-#view .dxr-2{margin-top:12px}
-#view .dxr-sn em{font-style:normal;font-size:11px;font-weight:700;margin-left:3px;color:var(--acc)}
-/* 文字を大きくしたとき・狭い幅：能力の行を2段に（名前と数字／棒と位置）。はみ出さない */
-#view .dxr-grid{grid-template-columns:minmax(0,1fr)}
-#view .dxr-sts{container-type:inline-size}
-@container (max-width:21em){
-  #view .dxr-st{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sn sv" "tr tp";row-gap:3px}
-  #view .dxr-sn{grid-area:sn}#view .dxr-sv{grid-area:sv}#view .dxr-tr{grid-area:tr}#view .dxr-tp{grid-area:tp}
-}
-@media (min-width:1000px){#view .dxr-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-#view .dxr-top{padding-bottom:8px}
-#view .dxr-cans .dxr-can{margin-top:0}
+@keyframes dxrFade{from{opacity:0}to{opacity:1}}
+@media (min-width:1000px){#view .dxo{padding:0 24px 8px}#view .dxo-rest{margin:16px -24px 0}}
+/* 文字を大きくしたとき（§6）：図鑑のページの下のボタンは折り返す・性格の表は横に送る（どのページも、入りきるときは前と同じ） */
+#view .dp-acts{flex-wrap:wrap}
+#view .dp-acts .btn{white-space:normal;min-width:0;max-width:100%;text-align:center}
+.natg{overflow-x:auto;scrollbar-width:thin}
+#view .bg-acts{grid-template-columns:repeat(auto-fit,minmax(min(100%,9em),1fr))}
+#view .bg-acts .btn{white-space:normal;min-width:0;text-align:center;line-height:1.35;padding-top:6px;padding-bottom:6px}
+#view .mega-s{grid-template-columns:repeat(auto-fit,minmax(3em,1fr))}
+@container dxo (max-width:20em){#view .dxr-dr{grid-template-columns:minmax(0,1fr);gap:4px}#view .dxr-dl{line-height:1.5}}
+#view .dxr-nums dt{color:var(--fg)}
+/* 仕様 v1 §2「紫ボタン上の通常白文字は不採用、暗色文字」：暗い色のときの塗りのボタンは暗い文字（白では明るさの比が3.99）。いまは見本の画面だけ（サイト全体は承認のあと） */
+:root:not([data-theme=light]) #view .dxo-go .btn-p{color:#0D1018!important}
+#view .dxr-nums{grid-template-columns:repeat(3,minmax(0,1fr))}
+@container dxo (min-width:34em){#view .dxr-nums{grid-template-columns:repeat(6,minmax(0,1fr))}}

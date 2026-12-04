@@ -25,7 +25,7 @@ function bgEntries(p,g,f){
   const ex=[],sets=(g&&g.sets)||[];
   bgMine(p).forEach(e=>ex.push(e));
   sets.forEach((s,gi)=>{if((s.fmt||'single')!==f)return;
-    const kind=s.live?'live':s.usage?'usage':'calc',saved={...toSaved(s),src:'copy'},e={kind,s,gi,saved,title:kind==='calc'?s.title:bgRoleName(saved,bgTy(p,saved)),why:s.why,rec:!!s.rec};
+    const kind=s.live?'live':s.usage?'usage':'calc',saved={...toSaved(s),src:'copy'},e={kind,s,gi,saved,title:kind==='calc'?bgWxTitle(s.title,saved):bgRoleName(saved,bgTy(p,saved)),why:s.why,rec:!!s.rec};
     e.plan=bgPlanLine(e,bgTy(p,saved));ex.push(e)});
   /* 同じ種類の中では、おすすめを先に（実際の使用データ → 利用者の集計 → 計算の提案 の順は保つ） */
   /* 同じ名前が並ぶとき（集計の型と計算の型がどちらも「積みアタッカー」等）は、集計の型の名前に持ち物を付けて見分ける */
@@ -40,6 +40,8 @@ const BG_SRC_NOTE={mine:'パーティに保存した育成です。ここから�
   usage:'当サイトの利用者が保存した育成から作った型です（3人以上）。',
   calc:'種族値・覚える技・特性から計算で組んだ提案です。実際によく使われている型とは限りません。'};
 /* 使えるか（いまのレギュレーション）：公式の一覧で確かめたかどうか。メガストーンは別に確かめる */
+/* 2026/12/04（仕様 v1 §3：役割・特性・型の名前をそろえる。ペリッパー）：計算で組んだ型の特性が場に出ると天気を変える特性なら、名前にもその天気を書く（あめ始動の特殊アタッカー） */
+function bgWxTitle(t,saved){const k=saved&&saved.ab&&saved.ab.k,w=k&&typeof WSET!=='undefined'&&WSET[k];if(!w||!t||typeof GM_WN==='undefined'||/始動/.test(t))return t;return `${GM_WN[w]}始動の${t}`}
 function bgReg(p,item){
   if(typeof mvpLegal!=='function'||typeof MVP_CURRENT==='undefined')return{st:'un',t:'レギュレーションは未確認',s:'未確認'};
   const base=p.base?byNo[p.base]:p,lg=mvpLegal(base.no),reg=MVP_CURRENT.reg;
@@ -206,7 +208,9 @@ function bgBind(el,p,g){
   const f=DPF||FMT,list=bgEntries(p,g,f),key=bgKey(p.no,f),k=BG.sel[key]||0,e=list[k];
   const redraw=(focus)=>{el.innerHTML=bgHTML(p,g);bgBind(el,p,g);if(focus){const b=el.querySelector(focus);if(b)b.focus({preventScroll:true})}};
   el.querySelectorAll('[data-dpf]').forEach(b=>b.onclick=()=>{DPF=b.dataset.dpf;redraw(`[data-dpf="${DPF}"]`);
-    const off=document.getElementById('dp-off');if(off&&off.innerHTML&&typeof dpOffenseHTML==='function')off.innerHTML=dpOffenseHTML(p,g);bgPeekFill(p,g)});
+    const off=document.getElementById('dp-off');if(off&&off.innerHTML&&typeof dpOffenseHTML==='function')off.innerHTML=dpOffenseHTML(p,g);bgPeekFill(p,g);
+    /* 見本の3匹（91-dexref.js）：タブの上の形式の切りかえと概要もそろえる */
+    if(typeof dxFmtSync==='function'){dxFmtSync();if(DX_OV)DX_OV()}});
   el.querySelectorAll('[data-bgi]').forEach(b=>b.onclick=()=>{BG.sel[key]=+b.dataset.bgi;redraw(`[data-bgi="${b.dataset.bgi}"]`)});
   /* 札の左右の矢印キーで型を切りかえる */
   const cg=el.querySelector('.bg-chips');if(cg)cg.addEventListener('keydown',ev=>{if(ev.key!=='ArrowRight'&&ev.key!=='ArrowLeft')return;ev.preventDefault();

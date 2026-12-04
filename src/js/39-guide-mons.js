@@ -106,7 +106,9 @@ function monGuide(p,o={}){
   const bestStab=stab.filter(m=>side===2||m.cls===(ai===1?0:1));
   const prio=atk.filter(m=>m.pri>0&&(p.t.includes(m.t)||offS>=.6));
   /* 特性：役に合うものを選ぶ（ABILITY_ROLES の分類を使う） */
-  const pickAb=pref=>{for(const r of pref){const k=abK.find(k=>abRoles(k).some(x=>x[0]===r));if(k)return k}const k=abK.find(k=>abRoles(k).length);if(k)return k;const n=abl.find(a=>!a[1]);return n?n[0]:abK[0]};
+  /* 2026/12/04（仕様 v1 §3 の役割と型の食い違い、ペリッパー）：場に出ると天気を変える特性は、そのポケモンの役そのものなので、どの型でも先に選ぶ。
+     前は役ごとの順で選び、ペリッパーの型が「するどいめ」になって、天気の始動役なのに雨を降らせなかった */
+  const pickAb=pref=>{const wx=abK.find(k=>WSET[k]);if(wx)return wx;for(const r of pref){const k=abK.find(k=>abRoles(k).some(x=>x[0]===r));if(k)return k}const k=abK.find(k=>abRoles(k).length);if(k)return k;const n=abl.find(a=>!a[1]);return n?n[0]:abK[0]};
   const setup=have(side===1?GM_SSET:side===0?GM_PSET:[...GM_PSET,...GM_SSET]).concat(have(GM_BSET));
   const heal=have(GM_HEAL),sup=have(GM_SUP),dbl=have(GM_DBL),piv=have(GM_PIV),tr=have(['trickroom']);
   const wset=abK.find(k=>WSET[k]),wspd=abK.find(k=>WSPD[k]);

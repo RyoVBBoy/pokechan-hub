@@ -27,13 +27,12 @@ function detail(no){
   </section>
   ${fam.length?`<div class="pills fam-pills">${fam.map(q=>`<a class="pill" href="#/p/${q.no}" aria-pressed="${q.no===p.no}">${q.base?esc(formInfo(q).tag||'メガ'):'元の姿'}</a>`).join('')}</div>`:''}
   ${FORM_SWITCH[p.no]?`<div class="dp-fsw">${aegisSwitchHTML(p)}</div>`:''}
-  ${typeof dxRefOn==='function'&&dxRefOn(p)?dxCardHTML(p):`<div class="prof dp-prof">
+  ${typeof dxRefOn==='function'&&dxRefOn(p)?dxFmtHTML(p):`<div class="prof dp-prof">
     <div><b>${p.bst}</b><span>合計種族値</span></div>
     <div><b>${maxSpe(p)}</b><span>最速の素早さ</span></div>
     <div><b>${weakCount(p)}</b><span>弱点のタイプ数</span></div>
   </div>`}
-  <div id="bg-peek" class="bg-peek-w"></div>
-  ${typeof dxRefOn==='function'&&dxRefOn(p)?dxCardHTML(p,'grid'):''}
+  ${typeof dxRefOn==='function'&&dxRefOn(p)?'':'<div id="bg-peek" class="bg-peek-w"></div>'}
   <div class="seg dp-seg" id="seg">
     ${DP_TABS.map((l,i)=>`<button role="tab" aria-selected="${i===0}" data-i="${i}">${l}</button>`).join('')}
     <span class="seg-i" style="width:16.666%"></span>
@@ -103,7 +102,9 @@ function detail(no){
   const fillTab=i=>{if(filled.has(i))return;
     const g=getG();
     if(typeof bgPeekFill==='function'&&g&&!filled.has('peek')){bgPeekFill(p,g);filled.add('peek')}
-    if(i===0){const el=document.getElementById('ovpanel');if(el){el.innerHTML=g?dpOverviewHTML(p,g):'<p class="empty">まとめられませんでした。</p>';el.querySelectorAll('[data-dpgo]').forEach(b=>b.onclick=()=>{dpGo(+b.dataset.dpgo);seg.scrollIntoView({block:'start'})})}}
+    if(i===0){const el=document.getElementById('ovpanel');if(el){const ref=g&&typeof dxRefOn==='function'&&dxRefOn(p);
+      el.innerHTML=g?(ref?dxOverviewHTML(p,g,dpOverviewHTML(p,g)):dpOverviewHTML(p,g)):'<p class="empty">まとめられませんでした。</p>';
+      if(ref){bgPeekFill(p,g);dxCalcBind(el,p,g)}el.querySelectorAll('[data-dpgo]').forEach(b=>b.onclick=()=>{dpGo(+b.dataset.dpgo);seg.scrollIntoView({block:'start'})})}}
     if(i===2){const el=document.getElementById('dp-off');if(el)el.innerHTML=g?dpOffenseHTML(p,g):''}
     if(i===3){const el=document.getElementById('dp-mvrec');if(el)el.innerHTML=g?dpMovesHTML(p,g):'';movesPanel(p)}
     if(i===4){const el=document.getElementById('bdpanel');if(el){el.innerHTML=g?dpBuildsHTML(p,g):'<p class="empty">型を作れませんでした。</p>';dpBuildsBind(el,p,g)}}
@@ -127,6 +128,10 @@ function detail(no){
   else if(MVS.tab4===p.no){seg.querySelector('[data-i="3"]').click()}
   else setTimeout(()=>{if(curNo===p.no)fillTab(0)},0);
   segSwipe(document.getElementById('dp-pages'),{n:6,idx:()=>dpI,ind,go:dpGo});
+  /* 2026/12/04 仕様 v1 §4：形式はタブの上で全タブ共通（見本の3匹）。切りかえたら作ったタブを作り直す */
+  DX_OV=typeof dxRefOn==='function'&&dxRefOn(p)?()=>{if(curNo!==p.no||!filled.has(0))return;filled.delete(0);fillTab(0)}:null;
+  if(typeof dxRefOn==='function'&&dxRefOn(p))dxBind(p,getG,()=>{filled.delete('peek');[...filled].forEach(i=>{if(i==='peek'||i===1||i===5)return;filled.delete(i);if(i===3){const el=document.getElementById('dp-mvrec');if(el)el.innerHTML=''}fillTab(i)})});
+  if(typeof dxSegFit==='function')dxSegFit();
   /* 計算 */
   SN.forEach((_,i)=>document.getElementById('sp'+i).oninput=e=>setSP(i,+e.target.value));
   document.getElementById('sp-reset').onclick=()=>{

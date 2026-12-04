@@ -43,10 +43,10 @@ await tab(0);ok(/メガシンカで変わるところ/.test(await pg.evaluate(()
 await open(445);await tab(4);
 const B1=await pg.evaluate(()=>({card:!!document.querySelector('#bdpanel .bg-card'),chips:document.querySelectorAll('#bdpanel .bg-chip').length,meta:!!document.querySelector('#bdpanel .bg-card .gset-meta .gsm-v'),f:document.querySelector('#bdpanel .bg-card .gsm-f')?.textContent,item:document.querySelector('#bdpanel .bg-item')?.textContent,acts:!!document.querySelector('#bdpanel [data-bgcalc]')&&!!document.querySelector('#bdpanel [data-bgparty]'),custom:!!document.querySelector('#bdpanel [data-dpcustom]')}));
 ok(B1.card&&B1.chips>=1&&B1.meta&&B1.f==='シングル'&&B1.item&&B1.acts&&B1.custom,'型：カード・型の札・出典の札・持ち物・計算とパーティのボタン・自分で組む '+JSON.stringify(B1));
-await pg.click('[data-dpf="double"]');await pg.waitForTimeout(300);
+/* 2026/12/04 見本の3匹（ガブリアスを含む）は形式の切りかえがタブの上（data-dxf）。ほかは型タブの中 */await pg.click(await pg.$('[data-dxf="double"]')?'[data-dxf="double"]':'[data-dpf="double"]');await pg.waitForTimeout(300);
 const B2=await pg.evaluate(()=>document.querySelector('#bdpanel .bg-card .gsm-f')?.textContent||(document.querySelector('#bdpanel .bg-empty')?'empty':''));
 ok(B2==='ダブル'||B2==='empty','ダブルに切りかえるとダブルの型だけ（なければそう書く） '+B2);
-await pg.click('[data-dpf="single"]');await pg.waitForTimeout(300);
+/* 2026/12/04 見本の3匹（ガブリアスを含む）は形式の切りかえがタブの上（data-dxf）。ほかは型タブの中 */await pg.click(await pg.$('[data-dxf="single"]')?'[data-dxf="single"]':'[data-dpf="single"]');await pg.waitForTimeout(300);
 /* パーティに入れる：同じポケモンの育成があれば確かめる（キャンセルで変わらない）・6匹なら入れない */
 await pg.evaluate(()=>{team.length=0;team.push({no:445,sel:true,set:{it:{k:'focussash',n:'x'},mv:[],ab:null,sp:null,up:-1,dn:-1}});saveTeam()});
 await pg.click('#bdpanel [data-bgparty]');await pg.waitForSelector('.xc.on .xc-no');await pg.click('.xc-no');await pg.waitForTimeout(250);
