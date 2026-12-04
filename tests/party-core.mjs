@@ -139,7 +139,8 @@ const R=await pg.evaluate(()=>{
      [{moves:[{slot:0,id:94}]},'lock-move-not-learnable'],
      [{moves:[89,200,444,14,242].map(id=>({slot:0,id}))},'lock-moves-over-4'],
      [{abilities:[{slot:0,ab:'sand-stream'}]},'lock-ability-not-holdable'],
-     [{items:[{slot:0,item:'choiceband'}]},'lock-item-not-holdable'],
+     // M-D（main bdd5536 以降）でこだわりハチマキは持てるようになったので、ゲームにない持ち物で確かめる
+     [{items:[{slot:0,item:'heavydutyboots'}]},'lock-item-not-holdable'],
      [{items:[{slot:0,item:'leftovers'},{slot:1,item:'leftovers'}]},'lock-item-duplicate'],
      [{sp:[{slot:0,sp:[33,0,0,0,0,0]}]},'lock-sp-invalid'],
      [{sp:[{slot:0,sp:[32,32,32,0,0,0]}]},'lock-sp-invalid'],

@@ -240,7 +240,9 @@ const T=await pg.evaluate(()=>{
 console.log('tactical coverage '+JSON.stringify(T));
 // Tactical-scenario coverage floor (separate from the immediate-action floors 199/226 in dexpage.mjs).
 const TACTICAL_COVER_FLOOR=266;
-ok(T.total===346,'tactical audit covers all 346 forms');
+// M-D で姿が増えた（M-C の346→いまのデータ）。決まった数ではなく、図鑑と同じ数をすべて見たかを確かめる
+const FORMS_NOW=await pg.evaluate(()=>new Set([...P,...MEGAP].map(p=>p.no)).size);
+ok(T.total===FORMS_NOW&&FORMS_NOW>=346,'tactical audit covers all '+FORMS_NOW+' forms');
 ok(T.evaluated>=TACTICAL_COVER_FLOOR,'tactical coverage floor '+T.evaluated+'/'+TACTICAL_COVER_FLOOR);
 ok(!T.inconsistent.length,'every evaluated scenario path is internally consistent '+JSON.stringify(T.inconsistent));
 ok(!(T.counts.failed>0),'no failed tactical evaluations '+JSON.stringify(T.counts));
