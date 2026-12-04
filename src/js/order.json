@@ -90,6 +90,7 @@
  "88-buildcheck.js",
  "90-buildguide.js",
  "91-dexref.js",
+  "92-dexdir.js",
  "97-dict-en.js",
  "98-i18n.js",
  "99-start.js"

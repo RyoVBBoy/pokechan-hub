@@ -15,8 +15,9 @@ function detail(no){
   const wash=p.t.length>1
     ?`linear-gradient(140deg,${COL[p.t[0]]}2e,${COL[p.t[1]]}24 60%,transparent)`
     :`linear-gradient(140deg,${COL[p.t[0]]}2e,transparent 70%)`;
+  const DXD=typeof dxDirOn==='function'&&dxDirOn(p);
   V.innerHTML=`
-  <section class="phead dp-head"><span class="wash" style="background:${wash}"></span>
+  ${DXD?dxHeadHTML(p,fam)+(FORM_SWITCH[p.no]?`<div class="dp-fsw">${aegisSwitchHTML(p)}</div>`:''):`<section class="phead dp-head"><span class="wash" style="background:${wash}"></span>
     <div style="position:relative;min-width:0">
       <span class="no">No.${String(p.dno).padStart(4,'0')}</span>
       <div class="ph-nm"><h2>${nm(p,{no:false,big:true})}</h2>${typeof favBtn==='function'?favBtn(p.no,{cls:'fav-big',size:24}):''}</div>
@@ -32,7 +33,7 @@ function detail(no){
     <div><b>${maxSpe(p)}</b><span>最速の素早さ</span></div>
     <div><b>${weakCount(p)}</b><span>弱点のタイプ数</span></div>
   </div>`}
-  ${typeof dxRefOn==='function'&&dxRefOn(p)?'':'<div id="bg-peek" class="bg-peek-w"></div>'}
+  ${typeof dxRefOn==='function'&&dxRefOn(p)?'':'<div id="bg-peek" class="bg-peek-w"></div>'}`}
   <div class="seg dp-seg" id="seg">
     ${DP_TABS.map((l,i)=>`<button role="tab" aria-selected="${i===0}" data-i="${i}">${l}</button>`).join('')}
     <span class="seg-i" style="width:16.666%"></span>
@@ -103,7 +104,7 @@ function detail(no){
     const g=getG();
     if(typeof bgPeekFill==='function'&&g&&!filled.has('peek')){bgPeekFill(p,g);filled.add('peek')}
     if(i===0){const el=document.getElementById('ovpanel');if(el){const ref=g&&typeof dxRefOn==='function'&&dxRefOn(p);
-      el.innerHTML=g?(ref?dxOverviewHTML(p,g,dpOverviewHTML(p,g)):dpOverviewHTML(p,g)):'<p class="empty">まとめられませんでした。</p>';
+      el.innerHTML=g?(ref?(DXD?dxDirOverviewHTML:dxOverviewHTML)(p,g,dpOverviewHTML(p,g)):dpOverviewHTML(p,g)):'<p class="empty">まとめられませんでした。</p>';
       if(ref){bgPeekFill(p,g);dxCalcBind(el,p,g)}el.querySelectorAll('[data-dpgo]').forEach(b=>b.onclick=()=>{dpGo(+b.dataset.dpgo);seg.scrollIntoView({block:'start'})})}}
     if(i===2){const el=document.getElementById('dp-off');if(el)el.innerHTML=g?dpOffenseHTML(p,g):''}
     if(i===3){const el=document.getElementById('dp-mvrec');if(el)el.innerHTML=g?dpMovesHTML(p,g):'';movesPanel(p)}

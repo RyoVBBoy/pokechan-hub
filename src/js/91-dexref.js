@@ -184,8 +184,7 @@ function dxBind(p,getG,redraw){
   root.querySelectorAll('[data-dxf]').forEach(b=>b.onclick=()=>{if(DPF===b.dataset.dxf)return;DPF=b.dataset.dxf;dxFmtSync();redraw()});
 }
 function dxCalcBind(el,p,g){
-  const c=el.querySelector('[data-dxcalc]');if(!c)return;
-  c.onclick=()=>{const f=DPF||FMT,L=bgEntries(p,g,f),e=L.find(x=>x.kind==='mine')||L.find(x=>x.rec)||L[0];if(e)bgToCalc(p,e,f,L.indexOf(e));else toast('この形式の型がまだありません')};
+  el.querySelectorAll('[data-dxcalc]').forEach(c=>c.onclick=()=>{const f=DPF||FMT,L=bgEntries(p,g,f),e=L.find(x=>x.kind==='mine')||L.find(x=>x.rec)||L[0];if(e)bgToCalc(p,e,f,L.indexOf(e));else toast('この形式の型がまだありません')});
 }
 /* 6つのタブ：文字を大きくして入りきらないときは横に送れるようにし、選んだタブを見える所へ（仕様 §4・§6）。全部の図鑑のページで */
 function dxSegFit(){
