@@ -22,6 +22,7 @@ const pk=await pg.evaluate(()=>{const b=document.querySelector('[data-bgpeek]');
 ok(pk&&/おすすめの型/.test(pk.t)&&pk.h>=44,'タブの上におすすめの型の行 '+JSON.stringify(pk));
 await pg.click('[data-bgpeek]');await W(800);
 ok(await pg.evaluate(()=>document.querySelector('#seg [aria-selected="true"]').dataset.i==='4'&&!!document.querySelector('#bdpanel .bg-card')),'行を押すと型のタブのカード');
+ok(await pg.evaluate(()=>document.activeElement&&document.activeElement.id==='bg-card'),'行を押すと焦点が開いた型のカードへ移る（キーボード・読み上げ）');
 
 /* ② この型で計算（ふつうの姿・メガ） */
 for(const no of [445,10058]){

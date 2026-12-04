@@ -53,7 +53,7 @@ function bgCardHTML(p,e,k,n,f){
   const mvHTML=mv.length?mv.map(m=>{const ty=bgMvTy(m.id);return `<a class="bg-mv" href="#/move/${m.id}" style="--tc:${COL[ty]||'var(--line2)'}">${ty?ticon(ty,14,'bg-mvi'):''}<span class="bg-mvn">${esc(mName(m.id)||m.n)}</span><small>${ty?esc(ty):''}${bgIsAtk(m.id)?'':`${ty?'・':''}変化`}</small></a>`}).join('')
     :'<p class="bg-miss">技はまだ登録されていません。</p>';
   const why=e.kind==='mine'?'':(e.why||'');
-  return `<article class="gset bg-card" id="bg-card" data-bgk="${k}" aria-labelledby="bg-t">
+  return `<article class="gset bg-card" id="bg-card" tabindex="-1" data-bgk="${k}" aria-labelledby="bg-t">
     <div class="gset-meta bg-meta"><span class="gsm-f">${f==='double'?'ダブル':'シングル'}</span><span class="gsm-v ${srcC}">${srcT}${e.kind==='mine'?`（${esc(e.team)}）`:''}</span><span class="bg-rg bg-reg-${reg.st}">${esc(reg.s)}</span>${n>1?`<span class="bg-n">${k+1}/${n}</span>`:''}</div>
     <h3 class="bg-t" id="bg-t">${esc(e.title)}${e.rec?'<span class="atag">おすすめ</span>':''}</h3>
     <div class="bg-item"><span class="bg-lab">持ち物</span>${it?`<a class="bg-itn" href="#/item/${esc(it)}">${esc(ITEMN[it]||sv.it.n||it)}</a>${megaOf(p.base||p.no,it)?`<span class="bg-mega">メガシンカする</span>`:''}`:'<span class="bg-miss">持ち物はまだ決まっていません</span>'}</div>
@@ -174,7 +174,9 @@ function bgPeekFill(p,g){
   const b=el.querySelector('[data-bgpeek]');if(b)b.onclick=()=>{const i=+b.dataset.bgpeek;if(i>=0)BG.sel[bgKey(p.no,f)]=i;
     const bp=document.getElementById('bdpanel');if(bp&&bp.dataset.bgk)bp.dataset.bgk='';
     const t=document.querySelector('#seg [data-i="4"]');if(t){if(t.getAttribute('aria-selected')==='true'){const x=document.getElementById('bdpanel');if(x){x.innerHTML=bgHTML(p,g);bgBind(x,p,g)}}else t.click()}
-    const seg=document.getElementById('seg');if(seg)seg.scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'})};
+    const seg=document.getElementById('seg');if(seg)seg.scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'});
+    /* 2026/12/04：キーボード・読み上げでは、押したあと焦点を開いた型のカードへ移す（前は押したボタンに残っていた） */
+    requestAnimationFrame(()=>{const c=document.getElementById('bg-card');if(c)c.focus({preventScroll:true})})};
 }
 /* 計算から戻ってきたとき：同じページなら、型のタブ・同じ形式・同じ型を開く（30分まで） */
 function bgReturnFor(no){
