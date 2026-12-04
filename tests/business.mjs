@@ -166,9 +166,10 @@ await t('KPI：形のおかしい入力は断る', () => {
 
 /* ---------- C. 定着の計測（サイト側・既定で無効） ---------- */
 const rtSrc = fs.readFileSync(path.join(ROOT, 'src/js/88-retention.js'), 'utf8');
-const rtCtx = (cfg, nav = {}) => { const store = {}, sent = []; const c = { window: { PC_CONFIG: cfg }, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
+const rtCtx = (cfg, nav = {}) => { const store = {}, sent = [], ss = {}; const c = { window: { PC_CONFIG: cfg }, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
+  sessionStorage: { getItem: k => ss[k] ?? null, setItem: (k, v) => { ss[k] = String(v); } },
   navigator: { webdriver: false, sendBeacon: (u, b) => sent.push(u), ...nav }, location: { href: 'https://game-kids.app/' }, COMM_API: 'https://api.example', Blob: class { constructor(p) { this.p = p; } }, JSON, Date, Math };
-  vm.createContext(c); vm.runInContext(rtSrc + '\n;globalThis.__rt={rtStep,rtTick,rtWeek,rtOn};', c); return { c, store, sent, rt: c.__rt }; };
+  vm.createContext(c); vm.runInContext(rtSrc + '\n;globalThis.__rt={rtStep,rtTick,rtWeek,rtOn,rtVisit};', c); return { c, store, ss, sent, rt: c.__rt }; };
 await t('定着：公開の設定は無効（false）', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/public.json'), 'utf8'));
   assert.equal(cfg.analytics.retention, false);
@@ -203,6 +204,25 @@ await t('定着：有効なら端末の記録には週の日付しか置かな�
 await t('定着：GPC・Do Not Track の端末は記録も送信もしない', () => {
   for (const nav of [{ globalPrivacyControl: true }, { doNotTrack: '1' }]) { const x = rtCtx({ analytics: { retention: true } }, nav);
     assert.equal(x.rt.rtTick('visit').length, 0); assert.equal(x.sent.length, 0); assert.equal(x.store.pcrt, undefined); }
+});
+await t('定着：無効なら訪問の印 pcrtv も書かない（2026/12/04 本番の確認で見つけた件）', () => {
+  for (const cfg of [undefined, {}, { analytics: {} }, { analytics: { retention: false } }, { analytics: { retention: 'true' } }, { analytics: { retention: 1 } }]) {
+    const x = rtCtx(cfg); assert.equal(x.rt.rtVisit(), false); assert.equal(x.rt.rtVisit(), false);
+    assert.deepEqual(x.ss, {}); assert.deepEqual(x.store, {}); assert.equal(x.sent.length, 0); }
+});
+await t('定着：GPC・Do Not Track なら有効でも訪問の印も記録も送信もない', () => {
+  for (const nav of [{ globalPrivacyControl: true }, { doNotTrack: '1' }]) { const x = rtCtx({ analytics: { retention: true } }, nav);
+    assert.equal(x.rt.rtVisit(), false); assert.deepEqual(x.ss, {}); assert.deepEqual(x.store, {}); assert.equal(x.sent.length, 0); }
+  const w = rtCtx({ analytics: { retention: true } }); w.c.window.doNotTrack = '1'; assert.equal(w.rt.rtVisit(), false); assert.deepEqual(w.ss, {}); assert.equal(w.sent.length, 0);
+});
+await t('定着：有効ならタブの最初の1回だけ印を書いて1回送る', () => {
+  const x = rtCtx({ analytics: { retention: true } });
+  assert.equal(x.rt.rtVisit(), true); assert.equal(x.ss.pcrtv, '1'); assert.equal(x.sent.length, 1); assert.ok(x.store.pcrt);
+  assert.equal(x.rt.rtVisit(), false); assert.equal(x.sent.length, 1);
+});
+await t('定着：画面の記録（hitSend）は定着の印を自分で書かない', () => {
+  const u = fs.readFileSync(path.join(ROOT, 'src/js/43-usage.js'), 'utf8');
+  assert.ok(!/pcrtv/.test(u), '43-usage.js に pcrtv を書く処理が残っている'); assert.match(u, /rtVisit\(\)/);
 });
 /* ---------- D. 定着の計測（サーバー側・既定で無効） ---------- */
 const hitsSrc = fs.readFileSync(path.join(ROOT, 'worker/src/hits.js'), 'utf8');
@@ -325,6 +345,61 @@ if (pw) await t('ダッシュボード：外に通信せず、サンプル→集
       const over = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(over <= 0, 'はみ出し ' + over);
       assert.deepEqual(errs, []); assert.deepEqual(ext, []); await pg.close();
     }
+  } finally { await b.close(); }
+});
+/* ---------- G. 組み立てたサイトで、定着の計測の書きこみと送信を確かめる（2026/12/04） ----------
+   dist を https://gamekids.test/ として配り、サーバー（COMM_API）への送信を受け止めて中身を記録する。
+   navigator.webdriver を false にして本番と同じく送らせる（ふだんのテストは送らない作り）。
+   確かめること：無効・GPC・DNT では pcrt・pcrtv を書かず {c}/{a} も送らない。有効なら1回ずつ。どの場合も画面の記録 {k} と操作の記録 {e} は今までどおり送る */
+if (pw) await t('定着：組み立てたサイトで、無効・有効・GPC・DNT の書きこみと送信', async () => {
+  const D = path.join(ROOT, 'dist'); assert.ok(fs.existsSync(path.join(D, 'index.html')), 'dist がありません（node tools/build.mjs のあとに流してください）');
+  const CT = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+  const b = await pw.chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {});
+  const run = async ({ on, gpc, dnt }) => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP' }), pg = await ctx.newPage();
+    const beacons = [], writes = [], errs = [];
+    pg.on('pageerror', e => errs.push(e.message));
+    await pg.route('**/*', async r => {
+      const u = new URL(r.request().url());
+      if (u.hostname === 'gamekids.test') { let f = path.join(D, decodeURIComponent(u.pathname)); if (f.endsWith('/')) f = path.join(f, 'index.html');
+        if (!f.startsWith(D) || !fs.existsSync(f)) return r.fulfill({ status: 404, body: '' });
+        return r.fulfill({ status: 200, contentType: CT[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) }); }
+      if (/workers\.dev$/.test(u.hostname)) { if (u.pathname === '/api/hit') { beacons.push(r.request().postData() || ''); return r.fulfill({ status: 204, body: '' }); }
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); }
+      return r.abort();
+    });
+    await pg.addInitScript(({ on, gpc, dnt }) => {
+      Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true });
+      if (gpc) Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true, configurable: true });
+      if (dnt) Object.defineProperty(Navigator.prototype, 'doNotTrack', { get: () => '1', configurable: true });
+      if (on) Object.defineProperty(window, 'PC_CONFIG', { configurable: true, get() { return undefined; },
+        set(v) { v.analytics = { retention: true }; Object.defineProperty(window, 'PC_CONFIG', { value: v, writable: true, configurable: true }); } });
+      window.__W = []; const si = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { window.__W.push((this === localStorage ? 'ls:' : 'ss:') + k); return si.call(this, k, v); };
+    }, { on, gpc, dnt });
+    await pg.goto('https://gamekids.test/#/', { waitUntil: 'domcontentloaded' }); await pg.waitForTimeout(1200);
+    await pg.goto('https://gamekids.test/#/tools'); await pg.waitForTimeout(600);
+    await pg.goto('https://gamekids.test/#/calc'); await pg.waitForTimeout(600);
+    await pg.evaluate(() => { evCount('calc_done'); evCount('dex_find'); }); await pg.waitForTimeout(800);
+    writes.push(...await pg.evaluate(() => window.__W));
+    const st = await pg.evaluate(() => ({ rt: localStorage.getItem('pcrt'), rtv: sessionStorage.getItem('pcrtv'), on: rtOn(), out: rtOptOut() }));
+    await ctx.close(); return { beacons: beacons.map(x => JSON.parse(x)), writes, st, errs };
+  };
+  try {
+    for (const c of [{ on: false }, { on: false, gpc: true }, { on: true, gpc: true }, { on: true, dnt: true }]) {
+      const r = await run(c), tag = JSON.stringify(c);
+      assert.ok(!r.writes.some(w => /pcrt/.test(w)), tag + ' 定着の書きこみ ' + r.writes.filter(w => /pcrt/.test(w)));
+      assert.equal(r.st.rt, null, tag); assert.equal(r.st.rtv, null, tag);
+      assert.ok(!r.beacons.some(x => 'c' in x || 'a' in x), tag + ' 定着の送信 ' + JSON.stringify(r.beacons));
+      assert.ok(r.beacons.some(x => 'k' in x && x.v === 1) && r.beacons.some(x => x.k === 'tools') && r.beacons.some(x => x.k === 'calc'), tag + ' 画面の記録 ' + JSON.stringify(r.beacons));
+      assert.deepEqual(r.beacons.filter(x => x.e).map(x => x.e), ['calc_done', 'dex_find'], tag + ' 操作の記録');
+      assert.deepEqual(r.errs, [], tag);
+    }
+    const r = await run({ on: true }), ret = r.beacons.filter(x => 'c' in x || 'a' in x);
+    assert.equal(r.st.on, true); assert.equal(r.st.rtv, '1'); assert.ok(r.st.rt);
+    assert.deepEqual(ret.map(x => Object.keys(x).sort().join()), ['c,w', 'a,w'], '有効：来た週1回・使い始め1回 ' + JSON.stringify(ret));
+    assert.equal(r.writes.filter(w => w === 'ss:pcrtv').length, 1);
+    assert.ok(r.beacons.some(x => 'k' in x && x.v === 1) && r.beacons.filter(x => x.e).length === 2);
   } finally { await b.close(); }
 });
 console.log(process.exitCode ? 'business: NG' : `business: OK (${n})`);
