@@ -11,7 +11,7 @@ function detail(no){
   const fam=p.base?[byNo[p.base],...megasOf(p.base)]:megasOf(p.no).length?[p,...megasOf(p.no)]:[];
   curNo=+no;st={sp:[0,0,0,0,0,0],up:-1,dn:-1};
   /* 計算から戻ってきたら、型のタブ・同じ形式・同じ型で開く（90-buildguide.js） */
-  if(typeof bgReturnFor==='function'&&bgReturnFor(no))DP_KEEP_TAB=4;
+  {const r0=typeof BG_RET!=='undefined'?BG_RET:null;if(typeof bgReturnFor==='function'&&bgReturnFor(no))DP_KEEP_TAB=r0&&r0.tab!=null?r0.tab:4}
   const wash=p.t.length>1
     ?`linear-gradient(140deg,${COL[p.t[0]]}2e,${COL[p.t[1]]}24 60%,transparent)`
     :`linear-gradient(140deg,${COL[p.t[0]]}2e,transparent 70%)`;
@@ -132,6 +132,7 @@ function detail(no){
   /* 2026/12/04 仕様 v1 §4：形式はタブの上で全タブ共通（見本の3匹）。切りかえたら作ったタブを作り直す */
   DX_OV=typeof dxRefOn==='function'&&dxRefOn(p)?()=>{if(curNo!==p.no||!filled.has(0))return;filled.delete(0);fillTab(0)}:null;
   if(typeof dxRefOn==='function'&&dxRefOn(p))dxBind(p,getG,()=>{filled.delete('peek');[...filled].forEach(i=>{if(i==='peek'||i===1||i===5)return;filled.delete(i);if(i===3){const el=document.getElementById('dp-mvrec');if(el)el.innerHTML=''}fillTab(i)})});
+  if(DXD&&typeof dxDirBind==='function')dxDirBind(p,getG);
   if(typeof dxSegFit==='function')dxSegFit();
   /* 計算 */
   SN.forEach((_,i)=>document.getElementById('sp'+i).oninput=e=>setSP(i,+e.target.value));

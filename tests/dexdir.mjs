@@ -7,6 +7,47 @@ import {fileURLToPath} from 'url';import path from 'path';
 const dist=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..','dist');
 const b=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{});
 let fail=0,n=0;const ok=(c,m)=>{n++;if(!c){fail++;console.log('NG',m)}};
+/* A+（?dxdir=a）だけの確認 */
+async function apChecks(pg,tag,W,th,fs,no){
+ const r=await pg.evaluate(no=>{const roles=[...document.querySelectorAll('.dxa-roles>ul>li b')].map(x=>x.textContent);
+  const kpi=[...document.querySelectorAll('.dxa-kpi dt')].map(x=>x.textContent);
+  /* 見出しは | の区切りのところだけで折り返す（言葉の途中で改行しない） */
+  const h=document.querySelector('.dxd-hl .jwrap'),ys=[];const tw=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);let n,pos=0;const cuts=new Set();
+  while(n=tw.nextNode()){for(let i=0;i<n.length;i++){const rg=document.createRange();rg.setStart(n,i);rg.setEnd(n,i+1);const R=rg.getBoundingClientRect();ys.push([pos,Math.round(R.top)]);pos++}cuts.add(pos)}
+  const bad=ys.filter((x,i)=>i&&x[1]>ys[i-1][1]+4&&!cuts.has(x[0])).map(x=>x[0]);
+  /* ⚡のつまみと重ならない */
+  const dk=document.querySelector('.fabwrap.dock .fab');let ov=[];
+  if(dk&&getComputedStyle(dk).display!=='none'){const D=dk.getBoundingClientRect();if(D.width)ov=[...document.querySelectorAll('.dxd-h *,.dxd-o *')].filter(e=>{const R=e.getBoundingClientRect();return R.width&&R.right>D.left&&R.left<D.right&&R.bottom>D.top&&R.top<D.bottom}).map(e=>String(e.className&&e.className.baseVal!==undefined?e.className.baseVal:e.className)||e.tagName).slice(0,4)}
+  const hd=document.querySelector('#hdr h1');
+  return {roles,kpi,bad,ov,hdOp:hd?getComputedStyle(hd).opacity:'1',nameN:document.querySelector('.dxd-nm h2').textContent}},no);
+ ok(!r.roles.includes('高速先制'),tag+' A+：高速先制を使わない '+r.roles);
+ ok(r.kpi.includes('最速の素早さ')&&r.kpi.includes('先制技'),tag+' A+：素早さと先制技を別に '+r.kpi);
+ if(fs===1&&W<1000)ok(!r.bad.length,tag+' A+：見出しを言葉の途中で折り返さない '+r.bad);
+ ok(!r.ov.length,tag+' A+：⚡のつまみと重ならない '+r.ov);
+ ok(r.hdOp==='0',tag+' A+：名前が見えている間は上の帯の題名を出さない '+r.hdOp);
+ if(W===390&&fs===1){
+  await pg.evaluate(()=>{const S=document.scrollingElement;S.scrollTop=600;document.body.scrollTop=600});await pg.waitForTimeout(500);
+  ok(await pg.evaluate(()=>getComputedStyle(document.querySelector('#hdr h1')).opacity)==='1',tag+' A+：名前が隠れたら上の帯に題名');
+  await pg.evaluate(()=>{document.scrollingElement.scrollTop=0;document.body.scrollTop=0});await pg.waitForTimeout(300);
+ }
+ if(W===390&&th==='dark'&&fs===1){
+  /* 型の受けわたし：表示した型と同じ中身が計算に入る・出どころが分かる */
+  if(!/#\/p\//.test(await pg.evaluate(()=>location.hash))){await pg.goBack();await pg.waitForTimeout(900)}
+  const shown=await pg.evaluate(()=>{const b=document.querySelector('[data-dxacalc]');return {sig:b.dataset.dxacalc,title:document.getElementById('dxa-bt').textContent,item:document.querySelector('.dxa-it b').textContent,src:document.querySelector('.dxa-prov summary b').textContent}});
+  await pg.click('[data-dxacalc]');await pg.waitForTimeout(900);
+  const got=await pg.evaluate(()=>({h:location.hash,it:CS.a.item,ab:CS.a.ab,sp:CS.a.sp.join('.'),up:CS.a.up,dn:CS.a.dn,mv:CS.a.moves.map(m=>m.id),lab:(document.querySelector('.cv-src')||{}).textContent||''}));
+  const [kind,title,it,ab,mv,sp,up,dn]=shown.sig.split('|');
+  ok(/#\/calc/.test(got.h)&&got.it===it&&got.ab===ab&&got.sp===sp&&String(got.up)===up&&String(got.dn)===dn,tag+' A+：持ち物・特性・能力ポイント・性格がそのまま '+JSON.stringify([shown.sig,got]));
+  const atk=mv.split('.').filter(Boolean).map(Number);ok(got.mv.every(id=>atk.includes(id)),tag+' A+：技は型の技だけ '+got.mv);
+  ok(got.lab.includes(title),tag+' A+：計算の画面に型の名前 '+got.lab);
+  ok(shown.src.length>0&&shown.item.length>0,tag+' A+：出どころと持ち物を出す');
+  /* 中身が変わった型は送らない */
+  await pg.goBack();await pg.waitForTimeout(900);
+  ok(await pg.evaluate(()=>document.querySelector('#seg [data-i="0"]').getAttribute('aria-selected')==='true'),tag+' A+：計算から戻ると概要');
+  await pg.evaluate(()=>{document.querySelector('[data-dxacalc]').dataset.dxacalc='x|y'});await pg.click('[data-dxacalc]');await pg.waitForTimeout(500);
+  ok(/#\/p\//.test(await pg.evaluate(()=>location.hash)),tag+' A+：中身の違う型は計算に送らない');
+ }
+}
 for(const d of ['a','b','c'])for(const W of [320,390,430,1280])for(const th of ['dark','light'])for(const fs of [1,2])for(const no of ['445','184','279']){
  const pg=await b.newPage({viewport:{width:W,height:W<700?844:900},locale:'ja-JP',colorScheme:th,isMobile:W<700,hasTouch:W<700});
  const errs=[];pg.on('pageerror',e=>errs.push(String(e)));
@@ -21,18 +62,18 @@ for(const d of ['a','b','c'])for(const W of [320,390,430,1280])for(const th of [
    if(R.right>vr.right+1||R.left<vr.left-1)out.push(el.className||el.tagName);
    if(el.childNodes.length&&[...el.childNodes].some(t=>t.nodeType===3&&t.textContent.trim())){if(el.closest('.chip'))continue;const cs=getComputedStyle(el);if(cs.visibility==='hidden'||+cs.opacity<.5||el.closest('.dxo-sr'))continue;const f=lum(cs.color);if(!f)continue;const bg=bgOf(el);const cr=(Math.max(f.L,bg)+.05)/(Math.min(f.L,bg)+.05);if(cr<4.5)lo.push((el.className||el.tagName)+':'+cr.toFixed(2)+':'+el.textContent.trim().slice(0,8))}}
   for(const el of V.querySelectorAll('.dxd-h a,.dxd-h button,.dxd-o button,.dxd-o summary,.dxd-o .dxl-m')){if(el.closest('details:not([open])')&&!el.matches('summary'))continue;if(el.closest('.dxo-rest'))continue;const R=el.getBoundingClientRect();if(!R.width)continue;if(R.height<38||R.width<44)sm.push((el.className||el.tagName)+':'+Math.round(R.width)+'x'+Math.round(R.height)+':'+el.textContent.trim().slice(0,6))}
-  return {out:[...new Set(out)].slice(0,5),lo:[...new Set(lo)].slice(0,5),sm:[...new Set(sm)].slice(0,5),roles:document.querySelectorAll('.dxd-roles>ul>li,.dxd-roles-t>span').length}});
+  return {out:[...new Set(out)].slice(0,5),lo:[...new Set(lo)].slice(0,5),sm:[...new Set(sm)].slice(0,5),roles:document.querySelectorAll('.dxd-roles>ul>li,.dxd-roles-t>span,.dxa-roles>ul>li').length}});
  ok(!errs.length,tag+' error '+errs[0]);ok(!r.out.length,tag+' はみ出し '+r.out);ok(!r.lo.length,tag+' 明るさ '+r.lo);ok(!r.sm.length,tag+' 小さい '+r.sm);ok(r.roles>=1&&r.roles<=3,tag+' 役割の数 '+r.roles);
+ if(d==='a')await apChecks(pg,tag,W,th,fs,no);
  if(W===390&&th==='dark'&&fs===1){
-  const before=await pg.evaluate(()=>document.querySelector('.dxl-t,.dxb-t').textContent);
-  await pg.click('.dxd-h [data-dxf="double"]');await pg.waitForTimeout(400);
-  const a=await pg.evaluate(()=>({p:document.querySelector('.dxd-h [data-dxf="double"]').getAttribute('aria-pressed'),k:(document.querySelector('.dxl,.dxb')||{}).textContent||''}));
+    await pg.click('.dxd-h [data-dxf="double"]');await pg.waitForTimeout(400);
+  const a=await pg.evaluate(()=>({p:document.querySelector('.dxd-h [data-dxf="double"]').getAttribute('aria-pressed'),k:(document.querySelector('.dxl,.dxb,.dxa-b')||{}).textContent||''}));
   ok(a.p==='true'&&/ダブル|あなた/.test(a.k)||a.p==='true'&&d!=='c'&&a.k.length>0,tag+' 形式 '+JSON.stringify(a));
   await pg.click('.dxd-h [data-dxf="single"]');await pg.waitForTimeout(300);
   await pg.click('.dxd-o [data-dpgo="4"]');await pg.waitForTimeout(400);
   ok(await pg.evaluate(()=>document.querySelector('#seg [data-i="4"]').getAttribute('aria-selected')==='true'),tag+' 型のタブへ');
   await pg.click('#seg [data-i="0"]');await pg.waitForTimeout(400);
-  await pg.click('.dxd-o [data-dxcalc]');await pg.waitForTimeout(800);
+  await pg.click('.dxd-o [data-dxcalc],.dxd-o [data-dxacalc]');await pg.waitForTimeout(800);
   ok(/#\/calc/.test(await pg.evaluate(()=>location.hash)),tag+' 計算へ '+await pg.evaluate(()=>location.hash));
  }
  await pg.close()}
