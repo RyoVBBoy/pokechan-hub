@@ -3917,3 +3917,68 @@ p.bg-miss{margin:0}
 #view .bg-meta .atag{margin:0}
 #view .bg-elsew{margin:6px 16px 0;font-size:13px}
 #view .bg-elsew a{display:flex;align-items:center;min-height:44px;color:var(--acc);font-weight:600}
+
+/* ===== 図鑑のページ：ひと目でわかるカード（91-dexref.js、2026/12/04 見本：ガブリアス・マリルリ・ペリッパー） =====
+   枠の中に枠を重ねない（2026/11/15 依頼主）。区切り線と余白で分け、役割→戦い方→できること→能力の位置→相性の順に読む */
+#view .dxr{margin:4px 16px 12px;padding:0}
+#view .dxr-top{padding:14px 0 12px;border-top:1px solid var(--line)}
+#view .dxr-k{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--dim)}
+#view .dxr-k::before{content:"";width:10px;height:11px;background:var(--acc);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+#view .dxr-t{margin:4px 0 6px;font-size:22px;line-height:1.3;font-weight:800;letter-spacing:-.01em;color:var(--fg)}
+#view .dxr-d{margin:0;font-size:15px;line-height:1.6;color:var(--fg)}
+#view .dxr-d a,#view .dxr-fn a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+#view .dxr-can{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+#view .dxr-can li{display:flex;flex-direction:column;justify-content:center;min-height:44px;padding:6px 12px;border-radius:12px;background:var(--acc-t);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent)}
+#view .dxr-can b{font-size:14px;line-height:1.3;color:var(--fg)}
+#view .dxr-can span{font-size:12px;line-height:1.35;color:var(--dim)}
+#view .dxr-grid{display:grid;grid-template-columns:1fr;gap:0}
+#view .dxr-sec{padding:12px 0;border-top:1px solid var(--line)}
+#view .dxr-h{display:flex;align-items:baseline;gap:8px;margin:0 0 8px;font-size:15px;font-weight:800;color:var(--fg)}
+#view .dxr-h small{font-size:12px;font-weight:600;color:var(--dim)}
+#view .dxr-sts{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+#view .dxr-st{display:grid;grid-template-columns:3.6em 2.4em minmax(0,1fr) 5.6em;align-items:center;gap:8px;min-height:22px}
+#view .dxr-sn{font-size:13px;color:var(--dim)}
+#view .dxr-sv{font-size:15px;font-variant-numeric:tabular-nums;text-align:right;color:var(--fg)}
+#view .dxr-tr{position:relative;height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+#view .dxr-f,#view .dxr-fe{position:absolute;left:0;top:0;bottom:0;width:var(--w);border-radius:6px;transform-origin:left;background:var(--acc)}
+#view .dxr-mid{position:absolute;left:50%;top:-2px;bottom:-2px;border-left:1px dashed color-mix(in srgb,var(--fg) 45%,transparent)}
+#view .dxr-lv-mid .dxr-f{opacity:.72}
+#view .dxr-lv-lo .dxr-f{opacity:.45}
+#view .dxr-lv-vlo .dxr-f{background:var(--dim);opacity:.6}
+#view .dxr-eff .dxr-f{background:var(--dim);opacity:.45}
+#view .dxr-eff .dxr-fe{opacity:1;height:4px;top:3px;box-shadow:0 0 0 1px var(--bg)}
+#view .dxr-tp{font-size:12px;font-variant-numeric:tabular-nums;text-align:right;color:var(--dim);white-space:nowrap}
+#view .dxr-lv-hi .dxr-tp{color:var(--fg);font-weight:700}
+#view .dxr-eff .dxr-tp{color:var(--fg);font-weight:700}
+#view .dxr-tp s{font-weight:400;color:var(--dim)}
+#view .dxr-dr{display:grid;grid-template-columns:4.6em minmax(0,1fr);align-items:start;gap:8px;padding:4px 0}
+#view .dxr-dl{font-size:13px;font-weight:700;line-height:28px;color:var(--dim)}
+#view .dxr-w4 .dxr-dl{color:#f4212e}
+#view .dxr-w2 .dxr-dl{color:#ff7a45}
+:root[data-theme=light] #view .dxr-w4 .dxr-dl{color:#c8102e}
+:root[data-theme=light] #view .dxr-w2 .dxr-dl{color:#b3471a}
+#view .dxr-dc{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#view .dxr-by{font-size:11px;color:var(--dim);margin-left:-2px}
+#view .dxr-fn{margin:8px 0 0;font-size:12px;line-height:1.55;color:var(--dim)}
+#view .dxr-src{margin:0;padding:10px 0 4px;border-top:1px solid var(--line);font-size:12px;line-height:1.55;color:var(--dim)}
+@media (prefers-reduced-motion:no-preference){
+  #view .dxr-f,#view .dxr-fe{animation:dxrGrow .55s cubic-bezier(.2,.8,.2,1) both}
+  #view .dxr-st:nth-child(2) .dxr-f{animation-delay:.03s}#view .dxr-st:nth-child(3) .dxr-f{animation-delay:.06s}
+  #view .dxr-st:nth-child(4) .dxr-f{animation-delay:.09s}#view .dxr-st:nth-child(5) .dxr-f{animation-delay:.12s}#view .dxr-st:nth-child(6) .dxr-f{animation-delay:.15s}
+  #view .dxr-fe{animation-delay:.25s}
+}
+@keyframes dxrGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (min-width:1000px){#view .dxr-grid{grid-template-columns:1fr 1fr;column-gap:24px}#view .dxr-grid .dxr-sec+.dxr-sec{border-left:0}}
+@media (max-width:359px){#view .dxr-st{grid-template-columns:3.4em 2.2em minmax(0,1fr) 4.9em;gap:6px}#view .dxr-t{font-size:20px}}
+#view .dxr-2{margin-top:12px}
+#view .dxr-sn em{font-style:normal;font-size:11px;font-weight:700;margin-left:3px;color:var(--acc)}
+/* 文字を大きくしたとき・狭い幅：能力の行を2段に（名前と数字／棒と位置）。はみ出さない */
+#view .dxr-grid{grid-template-columns:minmax(0,1fr)}
+#view .dxr-sts{container-type:inline-size}
+@container (max-width:21em){
+  #view .dxr-st{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"sn sv" "tr tp";row-gap:3px}
+  #view .dxr-sn{grid-area:sn}#view .dxr-sv{grid-area:sv}#view .dxr-tr{grid-area:tr}#view .dxr-tp{grid-area:tp}
+}
+@media (min-width:1000px){#view .dxr-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+#view .dxr-top{padding-bottom:8px}
+#view .dxr-cans .dxr-can{margin-top:0}

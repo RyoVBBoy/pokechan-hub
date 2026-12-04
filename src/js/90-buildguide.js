@@ -67,7 +67,9 @@ function bgMvParts(sv,ty){ty=ty||[];
 }
 function bgRoleName(sv,ty){
   const P=bgMvParts(sv,ty),it=sv.it&&sv.it.k,ph=P.phys>P.spec||(P.phys===P.spec&&sv.up===1);
-  const pre=BG_IT_PRE[it]||'';
+  const pre=BG_IT_PRE[it]||'',ab=sv.ab&&sv.ab.k;
+  /* 2026/12/04：場に出ると天気を変える特性の型は、技より先に「〇〇始動役」（ペリッパーが「しめったいわの特殊アタッカー」になっていた） */
+  if(ab&&typeof WSET!=='undefined'&&WSET[ab]&&typeof GM_WN!=='undefined')return GM_WN[WSET[ab]]+'始動役';
   if(P.hazard.length&&P.atk.length<=2)return '起点作り';
   if(P.setup.length&&P.atk.length)return pre+'積みアタッカー';
   if(P.heal.length&&P.atk.length<=2)return '受けて粘る型';
@@ -115,6 +117,7 @@ function bgCardHTML(p,e,k,n,f){
       ${st?`<dt>実数値</dt><dd class="bg-stv">${st.map((v,i)=>`<span><em>${SN[i]}</em>${v}</span>`).join('')}</dd>`:''}
       <dt>姿</dt><dd>${esc(q.n)}</dd>
     </dl>
+    ${e.gi!=null&&e.s&&e.s.sp&&typeof bcApAlts==='function'?`<details class="gset-alt bg-apalt" data-apalt="${e.gi}"><summary>能力ポイントのほかの案（良くなる点と悪くなる点）</summary><div class="apalt-b"><p class="note" style="padding:0">開くと計算します。</p></div></details>`:''}
     <details class="bg-src" data-bgsrc><summary>この型の出どころと、確かめたこと</summary><div class="bg-src-in">
       <p><b>${esc(srcT)}</b>：${BG_SRC_NOTE[e.kind]}</p>
       ${why&&why!==e.plan?`<p><b>作り方・説明</b>：${esc(why)}</p>`:''}
@@ -212,8 +215,9 @@ function bgBind(el,p,g){
   if(e){
     const c=el.querySelector('[data-bgcalc]');if(c)c.onclick=()=>bgToCalc(p,e,f,k);
     const a=el.querySelector('[data-bgparty]');if(a)a.onclick=()=>bgToParty(p,e);
-    const m=el.querySelector('[data-bgmore]');if(m&&e.gi!=null)m.addEventListener('toggle',()=>{const inn=m.querySelector('.bg-more-in');if(m.open&&!inn.innerHTML){inn.innerHTML=g.setHTML(e.s,e.gi,{body:true});bgApAltBind(inn,p,g)}},{once:false});
+    const m=el.querySelector('[data-bgmore]');if(m&&e.gi!=null)m.addEventListener('toggle',()=>{const inn=m.querySelector('.bg-more-in');if(m.open&&!inn.innerHTML){inn.innerHTML=g.setHTML(e.s,e.gi,{body:true});inn.querySelectorAll('details[data-apalt]').forEach(d=>d.remove())}},{once:false});
   }
+  bgApAltBind(el,p,g);
   el.querySelectorAll('[data-dpcustom]').forEach(c=>c.onclick=()=>dpToParty(p,null));
   const sg=el.querySelector('[data-dpgo-stats]');if(sg)sg.onclick=()=>{const b=document.querySelector('#seg [data-i="1"]');if(b)b.click();const r=document.getElementById('dp-real');if(r)r.scrollIntoView({block:'start'})};
   el.querySelectorAll('[data-axis]').forEach(b=>b.onclick=()=>{const d=AXIS_DATA[b.dataset.axis];if(d)useTeam(d.name,d.list)});

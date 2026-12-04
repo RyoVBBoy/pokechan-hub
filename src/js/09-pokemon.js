@@ -27,12 +27,13 @@ function detail(no){
   </section>
   ${fam.length?`<div class="pills fam-pills">${fam.map(q=>`<a class="pill" href="#/p/${q.no}" aria-pressed="${q.no===p.no}">${q.base?esc(formInfo(q).tag||'メガ'):'元の姿'}</a>`).join('')}</div>`:''}
   ${FORM_SWITCH[p.no]?`<div class="dp-fsw">${aegisSwitchHTML(p)}</div>`:''}
-  <div class="prof dp-prof">
+  ${typeof dxRefOn==='function'&&dxRefOn(p)?dxCardHTML(p):`<div class="prof dp-prof">
     <div><b>${p.bst}</b><span>合計種族値</span></div>
     <div><b>${maxSpe(p)}</b><span>最速の素早さ</span></div>
     <div><b>${weakCount(p)}</b><span>弱点のタイプ数</span></div>
-  </div>
+  </div>`}
   <div id="bg-peek" class="bg-peek-w"></div>
+  ${typeof dxRefOn==='function'&&dxRefOn(p)?dxCardHTML(p,'grid'):''}
   <div class="seg dp-seg" id="seg">
     ${DP_TABS.map((l,i)=>`<button role="tab" aria-selected="${i===0}" data-i="${i}">${l}</button>`).join('')}
     <span class="seg-i" style="width:16.666%"></span>
