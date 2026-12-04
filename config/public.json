@@ -13,5 +13,9 @@
     "partyConsult": false,
     "auditHold": true,
     "adminPreview": true
+  },
+  "analytics": {
+    "_説明": "利用の定着（週ごとのコホート）の計測。既定で無効。true にするのは、プライバシーポリシーの更新と依頼主の承認のあとだけ。サーバーの RETENTION_ENABLED='1' も必要。",
+    "retention": false
   }
 }

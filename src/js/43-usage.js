@@ -43,6 +43,8 @@ function usageMetaHTML(){
    画面が開かれるたびに「どの画面か」だけを送る。クッキー・利用者の番号は使わない。
    その訪問の最初の画面のときだけ、スマホ/PC と、どこから来たか（検索・SNS・直接・その他）も送る */
 function hitSend(k){
+  /* 定着の計測（88-retention.js、既定で無効。無効・GPC/DNT なら端末への書きこみも送信もしない） */
+  try{if(typeof rtVisit==='function')rtVisit()}catch(e){}
   try{
     if(navigator.webdriver||/^file:|\/\/(localhost|127\.)/.test(location.href)||k==='admin'||typeof COMM_API==='undefined'||!COMM_API)return;
     const b={k:String(k||'').toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,24)};
@@ -68,6 +70,7 @@ function evCount(k,sig){
     if(!EV_KEYS.includes(k))return false;
     if(sig!==undefined){const id=k+'|'+sig;if(EV_SEEN.has(id))return false;EV_SEEN.add(id)}
     EV_LOG.push(k);
+    try{if(typeof rtTick==='function'&&RT_CORE.includes(k))rtTick('core')}catch(e){}
     if(navigator.webdriver||/^file:|\/\/(localhost|127\.)/.test(location.href)||typeof COMM_API==='undefined'||!COMM_API||keyOf(cur)==='admin')return true;
     navigator.sendBeacon(COMM_API+'/api/hit',new Blob([JSON.stringify({e:k})],{type:'text/plain'}));
     return true;

@@ -1,0 +1,79 @@
+// Standalone scenario calculator; no billing, network, user data or production changes.
+// All amounts are JPY; fees use gross receipts, revenue excludes assumed consumption tax.
+export function scenario({price=480,members=0,aiPerMember=0,freeAiCost=0,fixed=0,feeRate=.05,taxRate=.10,refundRate=0,otherRevenue=0}={}){
+  const values=[price,members,aiPerMember,freeAiCost,fixed,feeRate,taxRate,refundRate,otherRevenue];
+  if(!values.every(Number.isFinite)||values.some(v=>v<0)||price>500||!Number.isSafeInteger(members)||feeRate>1||refundRate>1)throw new RangeError('Invalid scenario');
+  const gross=price*members,receipts=gross*(1-refundRate),net=receipts/(1+taxRate);
+  const costs=gross*feeRate+members*aiPerMember+freeAiCost+fixed;
+  const profit=net+otherRevenue-costs;
+  const annualizedProfit=profit*12;
+  if(![gross,receipts,net,costs,profit,annualizedProfit].every(Number.isFinite))throw new RangeError('Scenario exceeds finite numeric range');
+  return {gross,net,costs,monthlyProfit:profit,annualizedProfit};
+}
+
+
+// Minimum average paid membership for a hypothetical annual operating profit.
+export function requiredMembers(options={},annualTarget=10000000){
+  if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
+  const zero=scenario({...options,members:0});
+  const price=options.price===undefined?480:options.price;
+  const refund=options.refundRate===undefined?0:options.refundRate;
+  const tax=options.taxRate===undefined?.10:options.taxRate;
+  const fee=options.feeRate===undefined?.05:options.feeRate;
+  const ai=options.aiPerMember===undefined?0:options.aiPerMember;
+  // Compute marginal contribution directly, avoiding subtraction of large fixed costs.
+  const contribution=price*(1-refund)/(1+tax)-price*fee-ai;
+  if(zero.annualizedProfit>=annualTarget)return 0;
+  if(contribution<=0)return null;
+  const n=Math.ceil((annualTarget/12-zero.monthlyProfit)/contribution);
+  if(!Number.isSafeInteger(n)||n<1)return null;
+  // Verify the threshold with the same scenario arithmetic used for reporting.
+  // If numeric precision prevents verifying the minimum, return unknown.
+  for(const k of [n-1,n,n+1]){
+    if(!Number.isSafeInteger(k)||k<1)continue;
+    try{if(scenario({...options,members:k}).annualizedProfit>=annualTarget&&scenario({...options,members:k-1}).annualizedProfit<annualTarget)return k;}catch(e){if(!(e instanceof RangeError))throw e;}
+  }
+  return null;
+}
+
+
+// Maximum average AI cost per paid member under an annual profit target.
+// Null means there are no paying members or the target cannot be met even at zero AI cost.
+export function aiCostCeiling(options={},annualTarget=0){
+  if(!Number.isFinite(annualTarget)||annualTarget<0)throw new RangeError('Invalid annual target');
+  const base=scenario({...options,aiPerMember:0});
+  const members=options.members??0;
+  if(!members)return null;
+  const ceiling=(base.monthlyProfit-annualTarget/12)/members;
+  if(base.annualizedProfit<annualTarget)return null;
+  const n=Math.max(0,Math.floor(ceiling));
+  if(!Number.isSafeInteger(n))return null;
+  // Verify the integer ceiling and its next higher value against reporting arithmetic.
+  for(const k of [n+1,n,n-1]){
+    if(!Number.isSafeInteger(k)||k<0||!Number.isSafeInteger(k+1))continue;
+    try{if(scenario({...options,aiPerMember:k}).annualizedProfit>=annualTarget&&scenario({...options,aiPerMember:k+1}).annualizedProfit<annualTarget)return k;}catch(e){if(!(e instanceof RangeError))throw e;}
+  }
+  return null;
+}
+
+
+// Actual cumulative scenario, not the final month's annualized run rate.
+// Each month has its own average paid membership, revenue and costs.
+export function annualTrajectory(months){
+  if(!Array.isArray(months)||months.length!==12||months.some(m=>!m||typeof m!=='object'||Array.isArray(m)))throw new RangeError('Expected twelve monthly scenarios');
+  const results=months.map(m=>scenario(m));
+  const cumulativeProfit=results.reduce((sum,m)=>sum+m.monthlyProfit,0);
+  const exitAnnualizedProfit=results[11].annualizedProfit;
+  if(!Number.isFinite(cumulativeProfit)||!Number.isFinite(exitAnnualizedProfit))throw new RangeError('Invalid totals');
+  return {months:results,cumulativeProfit,exitAnnualizedProfit};
+}
+
+
+// Planning estimate only: average recorded-call cost is not a hard spending cap.
+// Explicit safety multiplier covers a chosen margin, not a measured tail distribution.
+export function plannedAiCalls({monthlyBudgetJPY,unitCostJPY,safetyMultiplier=2,maxCalls}={}){
+  if(!Number.isFinite(monthlyBudgetJPY)||monthlyBudgetJPY<0||!Number.isFinite(unitCostJPY)||unitCostJPY<=0||!Number.isFinite(safetyMultiplier)||safetyMultiplier<1||!Number.isSafeInteger(maxCalls)||maxCalls<0)return null;
+  const bufferedCost=unitCostJPY*safetyMultiplier;
+  if(!Number.isFinite(bufferedCost)||bufferedCost<=0)return null;
+  return Math.min(maxCalls,Math.floor(monthlyBudgetJPY/bufferedCost));
+}

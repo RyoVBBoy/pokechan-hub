@@ -1,0 +1,28 @@
+name: Production Worker check (read-only, no deployment)
+# 本番のサーバー（Worker）を外から確かめる。合言葉は使わず、記録が増える書きこみもしない（tools/prod-worker-check.mjs）。
+# いつ流すか：①この確認を変える PR ②公開（deploy.yml）が main で終わったあと ③手で
+on:
+  pull_request:
+    paths:
+      - 'tools/prod-worker-check.mjs'
+      - '.github/workflows/prod-worker-check.yml'
+      - 'src/js/43-usage.js'
+      - 'src/js/88-retention.js'
+  workflow_run:
+    workflows: ['公開（テスト→サイト→サーバー）']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  worker:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/prod-worker-check.mjs

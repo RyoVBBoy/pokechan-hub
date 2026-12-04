@@ -1,0 +1,38 @@
+name: Business pricing audit (no deployment)
+on:
+  pull_request:
+    paths:
+      - 'docs/business/**'
+      - 'src/index.html'
+      - '.github/workflows/business-pricing-audit.yml'
+      - 'tools/business/**'
+      - 'tests/business.mjs'
+      - 'src/js/88-retention.js'
+      - 'src/js/43-usage.js'
+      - 'worker/src/hits.js'
+      - 'tools/gen-pages.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pricing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node docs/business/pricing-model.test.mjs
+      - run: node docs/business/weekly-metrics.test.mjs
+      - run: node docs/business/observations.test.mjs
+      - run: node docs/business/brand-meta.test.mjs
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node docs/business/brand-preview.test.mjs
+
+      - run: node docs/business/dashboard-preview.test.mjs
+      # 組み立てを先に（business.mjs の「組み立てたサイトで定着の計測を確かめる」が dist を使う）
+      - run: node tools/build.mjs && SITE_URL=https://pokechan-hub.pages.dev node tools/gen-pages.cjs
+      - run: node tests/business.mjs
+      - run: node tools/business/seo-audit.mjs dist --site https://pokechan-hub.pages.dev && node tools/business/seo-audit.mjs dist --gate --site https://pokechan-hub.pages.dev
