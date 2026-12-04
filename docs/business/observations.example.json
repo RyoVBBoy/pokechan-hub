@@ -1,0 +1,23 @@
+{
+  "period": {
+    "from": null,
+    "to": null,
+    "timezone": "Asia/Tokyo"
+  },
+  "source": {
+    "adminAggregate": null,
+    "billingProvider": null,
+    "billingScopeMatched": false
+  },
+  "observations": {
+    "visits": null,
+    "views": null,
+    "registeredAccounts": null,
+    "recordedAiCalls": null,
+    "recordedAiRejections": null,
+    "billedAiJPY": null,
+    "paidMembers": null,
+    "grossRevenueJPY": null
+  },
+  "notes": "Template only. Null means unknown, not zero. Use aggregate data only; do not commit actual private billing or account data."
+}
