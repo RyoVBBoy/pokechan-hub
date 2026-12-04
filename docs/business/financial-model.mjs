@@ -1,17 +1,28 @@
-// Game Kid/s 12-month financial model (planning tool only).
-// No network, billing, analytics or user data. Every input is an ASSUMPTION unless a caller
-// passes measured values. Amounts are JPY. Month 0 = 2026-12 (plan start), month 11 = 2027-11.
+// Game Kid/s 12-month financial model (planning tool only). Revised 2026-12-04 (business-readiness audit).
+// No network, billing, analytics or user data. Every input is an ASSUMPTION unless a caller passes measured
+// values. Amounts are JPY. Month 0 = 2026-12 (plan start), month 11 = 2027-11.
 //
-// Definitions used throughout (kept separate on purpose):
-//   revenue        = ad + subscription (net of refunds, excl. consumption tax) + affiliate + donations
-//   operatingProfit= revenue - operating costs (infra, AI, payment fees, domain, tools, professional fees)
-//   cash           = money actually received in the month (ads paid one month later, above a payout threshold)
-//   businessIncome = operatingProfit for a sole proprietor (事業所得 before blue-return deduction)
-//   personalPreTax = businessIncome (the founder's "personal pre-tax income" target is measured on this)
-//   afterTaxEstimate = businessIncome - estimated income tax, resident tax, business tax and social insurance
-// The founder target (JPY 10,000,000 personal pre-tax income by 2027-12-03) is evaluated two ways:
-//   cumulative = sum of businessIncome over the 12 plan months (2026-12..2027-11)
-//   runRate    = final month businessIncome x 12
+// Definitions (kept separate on purpose):
+//   revenue         = ad + subscription (net of refunds, excl. consumption tax) + affiliate + donations
+//   operatingProfit = revenue - operating costs (infra, AI, payment fees, domain, tools, professional fees).
+//                     This is BEFORE any founder compensation, so the same stream feeds entity-model.mjs.
+//   cash            = money received minus costs paid in the month (ads/affiliate are paid later)
+//   businessIncome  = operatingProfit for a sole proprietor (事業所得, before the blue-return deduction)
+// Founder target: cumulative personal pre-tax income JPY 10,000,000 over the 12 plan months (2026-12..2027-11),
+// losses included (a loss month reduces the cumulative total). Sole proprietor: sum of businessIncome.
+// Company: founder's gross compensation (entity-model.mjs). Run-rate (final month x 12) is reference only.
+//
+// Audit corrections in this revision:
+//   * Paid members come from acquisition cohorts. The old model converted paidConv of ALL monthly users every
+//     month, so the same returning user could convert again each month (overstated members).
+//   * New users = monthly users - returning users of earlier cohorts (free retention curve = assumption until
+//     the disabled retention measurement is approved and measured).
+//   * Paid churn is higher in the first paid month (churn1) than later (churn).
+//   * Infra/AI cost derived from usage (requests, database reads, AI calls x tokens x verified price); free tiers
+//     are respected, and the Workers/D1 paid plan is switched on BEFORE the free daily limits (D1 free queries
+//     fail once a daily limit is exceeded, enforced from 2026-09-01).
+//   * Losses: the cumulative target includes negative months; tax years 2026 (month 0) and 2027 are split and the
+//     blue-return loss carry-forward is applied only when enabled.
 
 export const PLAN_START = '2026-12';
 export const TARGET = 10_000_000;
@@ -21,101 +32,133 @@ export const MONTHS = Array.from({ length: 12 }, (_, i) => {
   return `${y}-${String(m).padStart(2, '0')}`;
 });
 
-// Sourced reference values (see docs/business/research-2026-12.md). Not measured for Game Kid/s.
+// Reference values. Verification status per value: docs/business/source-verification-2026-12.md.
 export const REF = {
-  stripeJpCardFee: 0.036,          // Stripe Japan domestic card fee (third-party check 2026-07-28)
-  workersPaidUSD: 5,               // Cloudflare Workers Paid minimum per month
-  game8AdFreeJPY: 200,             // Game8 premium (ad-free) monthly price, beta
-  priceCeilingJPY: 500,            // existing internal price ceiling (monetization-release-gates.md)
-  freemiumGood: [0.03, 0.05],      // ChartMogul 2026: "good" self-serve freemium conversion (SaaS, not games)
-  incomeTaxBrackets: [             // national income tax (所得税) quick table: [upper bound, rate, deduction]
+  stripeJpCardFee: 0.036,          // Stripe JP domestic card (official page, search index)
+  workersPaidUSD: 5,               // Workers Paid minimum/month, includes 10M requests (official docs, index)
+  workersIncludedReq: 10_000_000,
+  workersExtraPerMillionUSD: 0.30,
+  workersFreeReqPerDay: 100_000,
+  d1FreeReadsPerDay: 5_000_000,    // D1 Free daily rows read; queries fail beyond it (changelog 2026-09-01)
+  haikuInPerMTokUSD: 0.10,         // Claude Haiku 5.5, prompts <= 100k tokens (official page read 2026-12-04)
+  haikuOutPerMTokUSD: 0.50,
+  game8AdFreeJPY: 200,             // Game8 ad-free plan (beta, tax included)
+  adsenseThresholdJPY: 8_000,      // AdSense JP payment threshold
+  priceCeilingJPY: 500,            // internal price ceiling (monetization-release-gates.md)
+  pensionMonthlyFY2026: 17_920,    // national pension premium FY2026
+  incomeTaxBrackets: [             // income tax quick table [upper bound, rate, deduction]; x1.021 (from 2027: 1.1% + defense tax, same total)
     [1_949_000, 0.05, 0], [3_299_000, 0.10, 97_500], [6_949_000, 0.20, 427_500], [8_999_000, 0.23, 636_000],
     [17_999_000, 0.33, 1_536_000], [39_999_000, 0.40, 2_796_000], [Infinity, 0.45, 4_796_000]],
 };
 
-// Scenario assumptions. pv0 is a PLACEHOLDER: replace it with the measured 30-day 表示回数 from the admin screen.
+const COMMON = {
+  usdJpy: 155, consumptionTax: 0, adPayoutThreshold: REF.adsenseThresholdJPY, refundRate: 0.02, staticShare: 0.5,
+  apiPerAppView: 3,                // Worker requests per app screen view (API calls + analytics beacon), assumption
+  dbReadsPerRequest: 20,           // D1 rows read per Worker request, assumption
+  aiTokIn: 3_000, aiTokOut: 500,   // tokens per AI call, assumption (image/replay calls can be far larger)
+  aiPriceIn: REF.haikuInPerMTokUSD, aiPriceOut: REF.haikuOutPerMTokUSD,
+  domainYearJPY: 2_500,            // game-kids.app renewal (assumption, unverified)
+  lossCarryForward: true,          // blue return approved in time (founder action)
+};
+
+// pv0 is a PLACEHOLDER: replace it with the measured 30-day views. Nothing here is a measured Game Kid/s value.
 export const SCENARIOS = {
-  conservative: {
-    label: '慎重', pv0: 30_000, pvGrowth: 0.06, pagesPerVisit: 2.2, visitsPerUser: 2.5,
-    adStartMonth: 4, rpm: 150, adCoverage: 0.6,
-    subStartMonth: 6, price: 300, paidConv: 0.002, churn: 0.12, refundRate: 0.02,
+  conservative: { ...COMMON, label: '慎重', pv0: 30_000, pvGrowth: 0.06, pagesPerVisit: 2.2, visitsPerUser: 2.5,
+    retM1: 0.20, retDecay: 0.80, adStartMonth: 4, rpm: 150, adCoverage: 0.6,
+    subStartMonth: 6, price: 300, convNew: 0.003, convLater: 0.001, churn1: 0.30, churn: 0.12,
     affStartMonth: 4, affRevPer1000PV: 10, donationPerMonth: 0,
-    aiPerMember: 30, freeAiPerMonth: 1_000, fixedJPY: 2_500, oneOff: { 0: 3_000, 3: 30_000 },
-    usdJpy: 155, consumptionTax: 0, adPayoutThreshold: 8_000,
-  },
-  base: {
-    label: '基本', pv0: 100_000, pvGrowth: 0.12, pagesPerVisit: 2.5, visitsPerUser: 3,
-    adStartMonth: 3, rpm: 300, adCoverage: 0.75,
-    subStartMonth: 4, price: 480, paidConv: 0.005, churn: 0.08, refundRate: 0.02,
+    aiCallsPerFreeUser: 0.02, aiCallsPerMember: 10, toolsMonthlyJPY: 0, oneOff: { 0: 3_000, 3: 30_000 } },
+  base: { ...COMMON, label: '基本', pv0: 100_000, pvGrowth: 0.12, pagesPerVisit: 2.5, visitsPerUser: 3,
+    retM1: 0.30, retDecay: 0.85, adStartMonth: 3, rpm: 300, adCoverage: 0.75,
+    subStartMonth: 4, price: 480, convNew: 0.006, convLater: 0.002, churn1: 0.25, churn: 0.08,
     affStartMonth: 3, affRevPer1000PV: 20, donationPerMonth: 5_000,
-    aiPerMember: 40, freeAiPerMonth: 5_000, fixedJPY: 4_000, oneOff: { 0: 3_000, 2: 50_000 },
-    usdJpy: 155, consumptionTax: 0, adPayoutThreshold: 8_000,
-  },
-  aggressive: {
-    label: '積極', pv0: 300_000, pvGrowth: 0.18, pagesPerVisit: 2.8, visitsPerUser: 3.5,
-    adStartMonth: 2, rpm: 450, adCoverage: 0.85,
-    subStartMonth: 3, price: 500, paidConv: 0.01, churn: 0.06, refundRate: 0.02,
+    aiCallsPerFreeUser: 0.03, aiCallsPerMember: 20, toolsMonthlyJPY: 1_500, oneOff: { 0: 3_000, 2: 50_000 } },
+  aggressive: { ...COMMON, label: '積極', pv0: 300_000, pvGrowth: 0.18, pagesPerVisit: 2.8, visitsPerUser: 3.5,
+    retM1: 0.40, retDecay: 0.90, adStartMonth: 2, rpm: 450, adCoverage: 0.85,
+    subStartMonth: 3, price: 500, convNew: 0.012, convLater: 0.004, churn1: 0.20, churn: 0.06,
     affStartMonth: 2, affRevPer1000PV: 30, donationPerMonth: 10_000,
-    aiPerMember: 50, freeAiPerMonth: 15_000, fixedJPY: 8_000, oneOff: { 0: 3_000, 1: 80_000 },
-    usdJpy: 155, consumptionTax: 0, adPayoutThreshold: 8_000,
-  },
+    aiCallsPerFreeUser: 0.05, aiCallsPerMember: 30, toolsMonthlyJPY: 3_000, oneOff: { 0: 3_000, 1: 80_000 } },
 };
 
 const fin = v => Number.isFinite(v);
+const NUMS = ['pv0', 'pvGrowth', 'pagesPerVisit', 'visitsPerUser', 'retM1', 'retDecay', 'rpm', 'adCoverage', 'price', 'convNew', 'convLater',
+  'churn1', 'churn', 'refundRate', 'affRevPer1000PV', 'donationPerMonth', 'aiCallsPerFreeUser', 'aiCallsPerMember', 'aiTokIn', 'aiTokOut',
+  'aiPriceIn', 'aiPriceOut', 'apiPerAppView', 'dbReadsPerRequest', 'staticShare', 'domainYearJPY', 'toolsMonthlyJPY', 'usdJpy', 'consumptionTax',
+  'adPayoutThreshold', 'adStartMonth', 'subStartMonth', 'affStartMonth'];
+export const RATES = ['retM1', 'retDecay', 'adCoverage', 'convNew', 'convLater', 'churn1', 'churn', 'refundRate', 'consumptionTax', 'staticShare'];
 function check(a) {
-  const nums = ['pv0', 'pvGrowth', 'pagesPerVisit', 'visitsPerUser', 'rpm', 'adCoverage', 'price', 'paidConv', 'churn', 'refundRate',
-    'affRevPer1000PV', 'donationPerMonth', 'aiPerMember', 'freeAiPerMonth', 'fixedJPY', 'usdJpy', 'consumptionTax', 'adPayoutThreshold',
-    'adStartMonth', 'subStartMonth', 'affStartMonth'];
-  for (const k of nums) if (!fin(a[k])) throw new RangeError(`Invalid ${k}`);
-  if (a.pv0 < 0 || a.pvGrowth < -0.9 || a.pvGrowth > 5 || a.pagesPerVisit < 1 || a.visitsPerUser < 1) throw new RangeError('Invalid traffic');
-  if (a.price < 0 || a.price > REF.priceCeilingJPY) throw new RangeError('Price outside the JPY 0-500 ceiling');
-  for (const k of ['adCoverage', 'paidConv', 'churn', 'refundRate', 'consumptionTax']) if (a[k] < 0 || a[k] > 1) throw new RangeError(`Invalid ${k}`);
+  for (const k of NUMS) if (!fin(a[k]) || (k !== 'pvGrowth' && a[k] < 0)) throw new RangeError(`Invalid ${k}`);
+  if (a.pvGrowth < -0.9 || a.pvGrowth > 5 || a.pagesPerVisit < 1 || a.visitsPerUser < 1) throw new RangeError('Invalid traffic');
+  if (a.price > REF.priceCeilingJPY) throw new RangeError('Price outside the JPY 0-500 ceiling');
+  for (const k of RATES) if (a[k] > 1) throw new RangeError(`Invalid ${k}`);
 }
 
-// One 12-month run. overrides lets a caller replace any month's measured value: {pv:{0:123456}}.
+// Monthly infrastructure + AI cost from usage. Paid plan is chosen before 80% of any free daily limit (30-day month).
+export function usageCost({ appViews, aiCalls, a }) {
+  const req = appViews * a.apiPerAppView, reads = req * a.dbReadsPerRequest;
+  const needPaid = req / 30 > REF.workersFreeReqPerDay * 0.8 || reads / 30 > REF.d1FreeReadsPerDay * 0.8;
+  const workersUSD = needPaid ? REF.workersPaidUSD + Math.max(0, req - REF.workersIncludedReq) / 1e6 * REF.workersExtraPerMillionUSD : 0;
+  const aiUSD = aiCalls * (a.aiTokIn * a.aiPriceIn + a.aiTokOut * a.aiPriceOut) / 1e6;
+  return { workerRequests: req, dbReads: reads, workersPlan: needPaid ? 'paid' : 'free', infra: workersUSD * a.usdJpy + a.domainYearJPY / 12 + a.toolsMonthlyJPY, ai: aiUSD * a.usdJpy };
+}
+
+const ret = (a, k) => k === 0 ? 1 : a.retM1 * a.retDecay ** (k - 1);
+
+// One 12-month run. overrides replaces any month's measured value: {pv:{0:123456}}.
 export function runScenario(input, { overrides = {} } = {}) {
   const a = { ...SCENARIOS.base, ...input };
   check(a);
-  const months = [];
-  let members = 0, cumIncome = 0, cumCash = 0, adAccrued = 0, adUnpaid = 0; const affQ = [];
+  const months = [], cohorts = [];
+  let cumIncome = 0, cumCash = 0, adUnpaid = 0, members = 0, paid = [];   // paid[k] = members in their k-th paid month
+  let preBase = null;                       // users from before the plan start, decaying like an old cohort
+  const affQ = [];
   for (let i = 0; i < 12; i++) {
     const pv = overrides.pv && fin(overrides.pv[i]) ? overrides.pv[i] : Math.round(a.pv0 * (1 + a.pvGrowth) ** i);
-    const visits = pv / a.pagesPerVisit, users = visits / a.visitsPerUser;
-    const adOn = i >= a.adStartMonth, subOn = i >= a.subStartMonth, affOn = i >= a.affStartMonth;
-    const paidShare = users > 0 ? Math.min(1, members / users) : 0;
-    // Paying members see no ads (the paid value includes ad-free), so ad inventory shrinks.
+    const users = pv / a.pagesPerVisit / a.visitsPerUser;
+    if (preBase === null) preBase = users * a.retM1;
+    const returning = Math.min(users, preBase * a.retDecay ** i + cohorts.reduce((s, n, j) => s + n * ret(a, i - j), 0));
+    const newUsers = Math.max(0, users - returning);
+    cohorts.push(newUsers);
+    const subOn = i >= a.subStartMonth, adOn = i >= a.adStartMonth, affOn = i >= a.affStartMonth;
+    // Paid cohorts by tenure: the first paid month churns at churn1, later months at churn.
+    const next = [0];
+    paid.forEach((c, k) => { next[k + 1] = c * (1 - (k === 0 ? a.churn1 : a.churn)); });
+    const freeReturning = Math.max(0, returning - members);
+    next[0] = subOn ? newUsers * a.convNew + freeReturning * a.convLater : 0;
+    paid = next; members = paid.reduce((s, x) => s + x, 0);
+    const paidShare = users > 0 ? Math.min(1, members / users) : 0;   // members see no ads (ad-free is part of paid value)
     const ad = adOn ? pv * (1 - paidShare) * a.adCoverage * a.rpm / 1000 : 0;
-    const newPaid = subOn ? users * a.paidConv : 0;
-    members = subOn ? members * (1 - a.churn) + newPaid : 0;
     const gross = members * a.price;
     const subNet = gross * (1 - a.refundRate) / (1 + a.consumptionTax);
     const aff = affOn ? pv * a.affRevPer1000PV / 1000 : 0;
     const donation = i >= 1 ? a.donationPerMonth : 0;
     const revenue = ad + subNet + aff + donation;
-    const paymentFees = (gross + donation) * REF.stripeJpCardFee;
-    const infra = a.fixedJPY + (members > 0 || pv > 3_000_000 ? REF.workersPaidUSD * a.usdJpy : 0);
-    const ai = members * a.aiPerMember + a.freeAiPerMonth;
+    const paymentFees = (gross + donation) * REF.stripeJpCardFee;   // fees assumed not returned on refunds
+    const aiCalls = Math.max(0, users - members) * a.aiCallsPerFreeUser + members * a.aiCallsPerMember;
+    const u = usageCost({ appViews: pv * (1 - a.staticShare), aiCalls, a });
     const oneOff = a.oneOff && fin(a.oneOff[i]) ? a.oneOff[i] : 0;
-    const costs = paymentFees + infra + ai + oneOff;
+    const costs = paymentFees + u.infra + u.ai + oneOff;
     const operatingProfit = revenue - costs;
-    // Cash: ad revenue accrues and is paid the following month once the balance reaches the threshold.
     let adPaid = 0;
     if (adUnpaid >= a.adPayoutThreshold) { adPaid = adUnpaid; adUnpaid = 0; }
-    adUnpaid += ad; adAccrued += ad;
-    // Affiliate commissions are paid about two months later (assumption).
-    affQ.push(aff); const affPaid = affQ.length > 2 ? affQ.shift() : 0;
+    adUnpaid += ad;
+    affQ.push(aff); const affPaid = affQ.length > 2 ? affQ.shift() : 0;   // affiliate paid ~2 months later
     const cash = adPaid + subNet + affPaid + donation - costs;
     cumIncome += operatingProfit; cumCash += cash;
-    months.push({ month: MONTHS[i], pv, visits: Math.round(visits), users: Math.round(users), members: Math.round(members),
-      revenue: { ad, sub: subNet, aff, donation, total: revenue }, costs: { paymentFees, infra, ai, oneOff, total: costs },
+    months.push({ month: MONTHS[i], pv, users: Math.round(users), newUsers: Math.round(newUsers), returning: Math.round(returning),
+      members: Math.round(members), newPaid: next[0], workersPlan: u.workersPlan, workerRequests: Math.round(u.workerRequests), aiCalls: Math.round(aiCalls),
+      revenue: { ad, sub: subNet, aff, donation, total: revenue }, costs: { paymentFees, infra: u.infra, ai: u.ai, oneOff, total: costs },
       operatingProfit, businessIncome: operatingProfit, cumulativeIncome: cumIncome, cash, cumulativeCash: cumCash });
   }
   const last = months[11];
-  return { assumptions: a, months, cumulativeIncome: cumIncome, runRate: last.businessIncome * 12,
-    cumulativeCash: cumCash, adUnpaidAtEnd: adUnpaid, affiliateUnpaidAtEnd: affQ.reduce((x, y) => x + y, 0), meetsCumulative: cumIncome >= TARGET, meetsRunRate: last.businessIncome * 12 >= TARGET };
+  const y2026 = months[0].businessIncome, y2027 = months.slice(1).reduce((s, m) => s + m.businessIncome, 0);
+  return { assumptions: a, months, cumulativeIncome: cumIncome, runRate: last.businessIncome * 12, cumulativeCash: cumCash,
+    adUnpaidAtEnd: adUnpaid, affiliateUnpaidAtEnd: affQ.reduce((x, y) => x + y, 0),
+    lossMonths: months.filter(m => m.businessIncome < 0).map(m => m.month), minCumulativeCash: Math.min(...months.map(m => m.cumulativeCash)),
+    taxYears: { 2026: y2026, 2027: y2027, taxable2027BeforeBlue: Math.max(0, y2027 + (a.lossCarryForward ? Math.min(0, y2026) : 0)) },
+    meetsCumulative: cumIncome >= TARGET, meetsRunRate: last.businessIncome * 12 >= TARGET };
 }
 
-// Reverse calculation: the smallest starting monthly PV (keeping growth and all other assumptions) that reaches the target.
 export function requiredPv0(input, { basis = 'cumulative', target = TARGET } = {}) {
   const val = pv0 => { const r = runScenario({ ...input, pv0 }); return basis === 'runRate' ? r.runRate : r.cumulativeIncome; };
   let lo = 0, hi = 1_000;
@@ -124,7 +167,6 @@ export function requiredPv0(input, { basis = 'cumulative', target = TARGET } = {
   return Math.ceil(hi);
 }
 
-// Same, but solves for the monthly growth rate with a fixed starting PV.
 export function requiredGrowth(input, { basis = 'cumulative', target = TARGET } = {}) {
   const val = g => { const r = runScenario({ ...input, pvGrowth: g }); return basis === 'runRate' ? r.runRate : r.cumulativeIncome; };
   if (val(5) < target) return null;
@@ -133,67 +175,71 @@ export function requiredGrowth(input, { basis = 'cumulative', target = TARGET } 
   return hi;
 }
 
-// One-at-a-time sensitivity: cumulative income when each driver moves by +-pct.
+export const SENS_KEYS = ['pv0', 'pvGrowth', 'retM1', 'convNew', 'convLater', 'churn', 'price', 'rpm', 'aiCallsPerMember'];
 export function sensitivity(input, pct = 0.2) {
-  const base = runScenario(input).cumulativeIncome;
-  return ['pv0', 'pvGrowth', 'rpm', 'adCoverage', 'paidConv', 'churn', 'price', 'aiPerMember'].map(k => {
-    const a = { ...SCENARIOS.base, ...input };
-    const lim = k === 'price' ? v => Math.min(REF.priceCeilingJPY, v) : k === 'churn' || k === 'adCoverage' || k === 'paidConv' ? v => Math.min(1, v) : v => v;
+  const a = { ...SCENARIOS.base, ...input };
+  const base = runScenario(a).cumulativeIncome;
+  return SENS_KEYS.map(k => {
+    const lim = k === 'price' ? v => Math.min(REF.priceCeilingJPY, v) : RATES.includes(k) ? v => Math.min(1, v) : v => v;
     const lo = runScenario({ ...a, [k]: lim(a[k] * (1 - pct)) }).cumulativeIncome;
     const hi = runScenario({ ...a, [k]: lim(a[k] * (1 + pct)) }).cumulativeIncome;
     return { key: k, low: lo, high: hi, swing: Math.abs(hi - lo), base };
   }).sort((x, y) => y.swing - x.swing);
 }
 
-// Intervention thresholds: compare measured monthly values with the plan.
-// Returns 'on_track' (>= 90%), 'watch' (70-90%), 'intervene' (< 70%) or 'unknown' (no measurement).
+// Plan vs actual: 'on_track' (>= 90%), 'watch' (70-90%), 'intervene' (< 70%), 'unknown' (no measurement).
+// If the plan value is zero or negative (a planned loss month), a ratio is meaningless: compare the gap against
+// the month's planned cost base instead (>= 0 on track, within 30% of costs watch, else intervene).
 export function checkpoint(planMonth, actual) {
   const out = {};
   for (const k of ['pv', 'members', 'revenue', 'businessIncome']) {
     const plan = k === 'revenue' ? planMonth.revenue.total : planMonth[k];
     const v = actual ? actual[k] : undefined;
-    if (!fin(v) || v < 0) { out[k] = { plan, actual: null, ratio: null, status: 'unknown' }; continue; }
-    const ratio = plan > 0 ? v / plan : null;
-    out[k] = { plan, actual: v, ratio, status: ratio === null ? 'unknown' : ratio >= 0.9 ? 'on_track' : ratio >= 0.7 ? 'watch' : 'intervene' };
+    if (!fin(v) || (k !== 'businessIncome' && v < 0)) { out[k] = { plan, actual: null, ratio: null, status: 'unknown' }; continue; }
+    if (plan > 0) { const ratio = v / plan; out[k] = { plan, actual: v, ratio, status: ratio >= 0.9 ? 'on_track' : ratio >= 0.7 ? 'watch' : 'intervene' }; continue; }
+    const gap = v - plan, scale = Math.max(1, planMonth.costs ? planMonth.costs.total : 1);
+    out[k] = { plan, actual: v, ratio: null, gap, status: gap >= 0 ? 'on_track' : gap >= -0.3 * scale ? 'watch' : 'intervene' };
   }
   return out;
 }
 
-// Rough personal tax estimate for a sole proprietor (ASSUMPTIONS, confirm with the tax office or a 税理士).
-// blueDeduction 650,000 requires double-entry books and e-Tax. basicDeduction 580,000 (2025 reform, simplified:
-// the temporary higher amounts for lower incomes are ignored). businessTax applies only if the activity is a
-// listed business type (unverified for this service). Social insurance = National Health Insurance + National Pension.
+// Basic deduction for tax year 2026 (令和8年分): 1,040,000 up to total income 4.89M. Above that the 67万/62万 band
+// boundaries were not confirmed, so the lower 620,000 is used (conservative). Applied to 2027 as an assumption.
+export const basicDeductionFor = income => income <= 4_890_000 ? 1_040_000 : 620_000;
+export const incomeTax = taxable => { const t = Math.max(0, Math.floor(taxable / 1000) * 1000); const [, r, d] = REF.incomeTaxBrackets.find(([ub]) => t <= ub); return Math.max(0, t * r - d) * 1.021; };
+
+// Sole-proprietor personal tax estimate (ASSUMPTIONS; confirm with the tax office or a 税理士).
+// Negative business income gives zero income tax; the national pension is still owed.
+// blueDeduction 650,000 = double-entry + e-filing (a 750,000 tier from 2027 needs electronic books or invoice-data links).
 export function personalTaxEstimate(businessIncome, {
-  blueDeduction = 650_000, basicDeduction = 580_000, nhiRate = 0.11, nhiCap = 1_090_000, pensionYear = 210_000,
-  residentRate = 0.10, residentFlat = 5_000, businessTaxApplies = true, businessTaxRate = 0.05, businessTaxAllowance = 2_900_000,
+  blueDeduction = 650_000, nhiRate = 0.11, nhiCap = 1_090_000, pensionYear = REF.pensionMonthlyFY2026 * 12,
+  residentRate = 0.10, residentFlat = 5_000, residentBasic = 430_000, businessTaxApplies = true, businessTaxRate = 0.05, businessTaxAllowance = 2_900_000,
 } = {}) {
   if (!fin(businessIncome)) throw new RangeError('Invalid income');
   const inc = Math.max(0, businessIncome);
   const afterBlue = Math.max(0, inc - Math.min(blueDeduction, inc));
   const nhi = Math.min(nhiCap, Math.max(0, afterBlue - 430_000) * nhiRate);
-  const social = nhi + (inc > 0 ? pensionYear : 0);
-  const taxableNat = Math.max(0, Math.floor((afterBlue - social - basicDeduction) / 1000) * 1000);
-  const [, rate, ded] = REF.incomeTaxBrackets.find(([ub]) => taxableNat <= ub);
-  const incomeTax = Math.max(0, taxableNat * rate - ded) * 1.021;
-  const taxableRes = Math.max(0, afterBlue - social - (basicDeduction - 50_000)); // resident basic deduction is lower
+  const social = nhi + pensionYear;
+  const it = incomeTax(afterBlue - social - basicDeductionFor(afterBlue));
+  const taxableRes = Math.max(0, afterBlue - social - residentBasic);
   const residentTax = taxableRes > 0 ? taxableRes * residentRate + residentFlat : 0;
   const businessTax = businessTaxApplies ? Math.max(0, inc - businessTaxAllowance) * businessTaxRate : 0;
-  const total = incomeTax + residentTax + businessTax + social;
-  return { businessIncome: inc, incomeTax, residentTax, businessTax, socialInsurance: social, total, afterTax: inc - total,
-    note: 'Estimate only. Brackets are the national income tax quick table; deductions and insurance rates are assumptions.' };
+  const total = it + residentTax + businessTax + social;
+  return { businessIncome, incomeTax: it, residentTax, businessTax, socialInsurance: social, total, afterTax: businessIncome - total,
+    note: 'Estimate only. Brackets = national income tax quick table; deductions and insurance rates are assumptions.' };
 }
 
 export function allScenarios() {
   return Object.fromEntries(Object.entries(SCENARIOS).map(([k, s]) => {
     const r = runScenario(s);
-    return [k, { label: s.label, cumulativeIncome: r.cumulativeIncome, runRate: r.runRate, cumulativeCash: r.cumulativeCash,
-      exitPv: r.months[11].pv, exitMembers: r.months[11].members, meetsCumulative: r.meetsCumulative, meetsRunRate: r.meetsRunRate,
+    return [k, { label: s.label, cumulativeIncome: r.cumulativeIncome, runRate: r.runRate, cumulativeCash: r.cumulativeCash, minCumulativeCash: r.minCumulativeCash,
+      exitPv: r.months[11].pv, exitMembers: r.months[11].members, lossMonths: r.lossMonths, meetsCumulative: r.meetsCumulative, meetsRunRate: r.meetsRunRate,
       requiredPv0: requiredPv0(s), requiredPv0RunRate: requiredPv0(s, { basis: 'runRate' }), requiredGrowth: requiredGrowth(s) }];
   }));
 }
 
 if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const fmt = n => n === null ? '—' : Math.round(n).toLocaleString('ja-JP');
-  for (const [k, r] of Object.entries(allScenarios()))
-    console.log(`${r.label}: 12か月の事業所得 ${fmt(r.cumulativeIncome)} 円 / 最終月×12 ${fmt(r.runRate)} 円 / 現金 ${fmt(r.cumulativeCash)} 円 / 最終月PV ${fmt(r.exitPv)} / 有料会員 ${fmt(r.exitMembers)} / 目標に必要な初月PV（累計）${fmt(r.requiredPv0)}・（年換算）${fmt(r.requiredPv0RunRate)} / 必要な月の伸び ${r.requiredGrowth === null ? '—' : (r.requiredGrowth * 100).toFixed(1) + '%'}`);
+  for (const [, r] of Object.entries(allScenarios()))
+    console.log(`${r.label}: 12か月の事業所得 ${fmt(r.cumulativeIncome)} 円 / 最終月×12 ${fmt(r.runRate)} 円 / 現金 ${fmt(r.cumulativeCash)}（いちばん少ない時 ${fmt(r.minCumulativeCash)}）/ 最終月PV ${fmt(r.exitPv)} / 有料会員 ${fmt(r.exitMembers)} / 赤字の月 ${r.lossMonths.join(',') || 'なし'} / 目標に必要な初月PV（累計）${fmt(r.requiredPv0)} / 必要な月の伸び ${r.requiredGrowth === null ? '—' : (r.requiredGrowth * 100).toFixed(1) + '%'}`);
 }

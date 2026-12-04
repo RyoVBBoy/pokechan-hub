@@ -1,5 +1,6 @@
 // 検索向けページの技術的な点検（読むだけ。ネットワーク・書き込みなし）
-// 使い方: node tools/business/seo-audit.mjs [dist] [--site https://example] [--json]
+// 使い方: node tools/business/seo-audit.mjs [dist] [--site https://example] [--json] [--gate]
+// --gate: 重大な問題（CRITICAL）があるときだけ終了コード1（公開の流れで使う）
 // 出力: 問題の一覧（error=公開前に直す / warn=直すと良い）と集計。error があれば終了コード1。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,6 +50,8 @@ export function auditDist(dir,{site=''}={}){
   dup('title','title-dup');dup('desc','desc-dup');
   // robots.txt と sitemap
   const robots=fs.existsSync(path.join(dir,'robots.txt'))?fs.readFileSync(path.join(dir,'robots.txt'),'utf8'):null;
+  const home=res.find(r=>r.rel==='index.html');if(home&&home.noindex)g('error','home-noindex','トップページに noindex がある','index.html');
+  if(robots){let star=false;for(const l of robots.split(/\r?\n/)){const m=l.match(/^\s*(user-agent|disallow)\s*:\s*(\S*)/i);if(!m)continue;if(/user-agent/i.test(m[1]))star=m[2]==='*';else if(star&&m[2]==='/')g('error','robots-blockall','robots.txt が全ページを止めている（Disallow: /）')}}
   if(!robots)g('error','robots-missing','robots.txt がない');else if(!/^Sitemap:\s*https:\/\//mi.test(robots))g('error','robots-sitemap','robots.txt に Sitemap がない');
   const smf=path.join(dir,'sitemap.xml');let sm=[];let lastmods=[];
   if(!fs.existsSync(smf))g('error','sitemap-missing','sitemap.xml がない');
@@ -65,9 +68,13 @@ export function auditDist(dir,{site=''}={}){
   return {pages:res.length,indexable:res.filter(r=>!r.noindex).length,sitemap:sm.length,errors:count('error'),warnings:count('warn'),issues};
 }
 
+// 公開を止める条件（2026/12/04）：検索から消える・大きく壊れることが確かな error だけ。説明の長さ・重複などは止めない。
+export const CRITICAL=new Set(['robots-missing','robots-sitemap','robots-blockall','home-noindex','sitemap-missing','sitemap-404','sitemap-noindex','sitemap-dup','canonical-relative','canonical-mismatch','404-indexable','title-missing','jsonld-invalid']);
+export const gateFail=r=>r.issues.filter(i=>i.sev==='error'&&CRITICAL.has(i.code));
+
 if(import.meta.url===`file://${process.argv[1]}`){
   const a=process.argv.slice(2);const dir=a.find(x=>!x.startsWith('--')&&a[a.indexOf(x)-1]!=='--site')||'dist';
-  const si=a.indexOf('--site');const site=si>=0?a[si+1]:(process.env.SITE_URL||'');
+  const si=a.indexOf('--site');let site=(si>=0?a[si+1]:(process.env.SITE_URL||'')).trim().replace(/\/+$/,'');if(site&&!/^https?:\/\//.test(site))site='https://'+site;
   const r=auditDist(dir,{site});
   if(a.includes('--json'))console.log(JSON.stringify(r,null,1));
   else{
@@ -75,5 +82,6 @@ if(import.meta.url===`file://${process.argv[1]}`){
     const by={};for(const i of r.issues)(by[i.sev+' '+i.code]||(by[i.sev+' '+i.code]=[])).push(i);
     for(const[k,l]of Object.entries(by))console.log(`${k} ×${l.length}  例: ${l[0].rel} ${l[0].msg}`);
   }
+  if(a.includes('--gate')){const f=gateFail(r);if(f.length){console.log(`公開を止めます：重大な問題 ${f.length}件`);for(const i of f.slice(0,20))console.log(`  ${i.code} ${i.rel} ${i.msg}`)}else console.log('重大な問題はありません（公開の条件を満たします）');process.exit(f.length?1:0)}
   process.exit(r.errors?1:0);
 }

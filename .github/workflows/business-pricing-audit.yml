@@ -32,4 +32,4 @@ jobs:
 
       - run: node docs/business/dashboard-preview.test.mjs
       - run: node tests/business.mjs
-      - run: node tools/build.mjs && SITE_URL=https://pokechan-hub.pages.dev node tools/gen-pages.cjs && node tools/business/seo-audit.mjs dist --site https://pokechan-hub.pages.dev
+      - run: node tools/build.mjs && SITE_URL=https://pokechan-hub.pages.dev node tools/gen-pages.cjs && node tools/business/seo-audit.mjs dist --site https://pokechan-hub.pages.dev && node tools/business/seo-audit.mjs dist --gate --site https://pokechan-hub.pages.dev

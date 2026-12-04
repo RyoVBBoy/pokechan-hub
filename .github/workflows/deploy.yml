@@ -43,10 +43,18 @@ jobs:
       - name: 組み立て（サイト・サーバー・検索向けページ）
         env:
           SITE_URL: ${{ vars.SITE_URL }}
+          # Search Console の確認用の値（任意・公開してよい値）。静的ページの解析は STATIC_ANALYTICS=1 のときだけ（既定は無効）
+          GSC_VERIFICATION: ${{ vars.GSC_VERIFICATION }}
+          STATIC_ANALYTICS: ${{ vars.STATIC_ANALYTICS }}
         run: |
           node tools/build.mjs
           python3 worker/build.py
           node tools/gen-pages.cjs
+
+      - name: 検索向けページの重大な問題の点検（あれば公開しない）
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: node tools/business/seo-audit.mjs dist --gate
 
       - name: テスト
         run: node tests/run.mjs

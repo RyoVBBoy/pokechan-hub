@@ -144,17 +144,26 @@ ${mvIds.length?`<div class="sec"><h2>よく使う技</h2></div><div class="pills
  await b.close();
  const esc=s=>s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
  const NAV=[['','ホーム','<path d="M3 10.9 12 3.7l9 7.2V20a1 1 0 0 1-1 1h-5.1v-6.1H9.1V21H4a1 1 0 0 1-1-1z"/>'],['#/dex','図鑑','<path d="M4 5.3c3.6-.8 6.3-.3 8 1.4 1.7-1.7 4.4-2.2 8-1.4v13.1c-3.6-.8-6.3-.3-8 1.4-1.7-1.7-4.4-2.2-8-1.4z"/><path d="M12 6.7v13.1"/>'],['#/types','相性','<path d="M13.3 2.5 4.9 13.6h5.9l-1.1 7.9 8.4-11.1h-5.9z"/>'],['#/team','編成','<path d="M4.2 4.4h6.2v6.2H4.2zM13.6 4.4h6.2v6.2h-6.2zM4.2 13.4h6.2v6.2H4.2zM13.6 13.4h6.2v6.2h-6.2z"/>'],['#/guide','ルール','<path d="M5 7h14M5 12h14M5 17h9"/>']];
+ /* 検索向けページの解析（2026/12/04 事業の点検。既定で無効）：STATIC_ANALYTICS=1 で作ったときだけ、自分のサイトの assets/sa.js を読み、
+    ページの種類（p・counter など）と「訪問の最初か・どこから来たか」だけを送る。ページの名前・クッキー・番号は送らない。
+    サーバー側も STATIC_ANALYTICS_ENABLED='1' のときだけ数える。GPC・Do Not Track の端末は送らない */
+ const SA_ON=process.env.STATIC_ANALYTICS==='1',SA_API='https://pokechan-tap.pokechan.workers.dev';
+ const saSec=rel=>({pokemon:'p',counter:'counter',ranking:'ranking',build:'build',type:'type',tool:'tool'})[rel.split('/')[0]]||null;
+ /* Search Console の確認用の値（公開してよい値。DNS で確認するなら不要）。英数字・-・_ だけ受け付ける */
+ const GSC=(process.env.GSC_VERIFICATION||'').trim();
+ if(GSC&&!/^[A-Za-z0-9_-]{10,100}$/.test(GSC))throw new Error('GSC_VERIFICATION の形が正しくありません');
+ const gscMeta=GSC?`<meta name="google-site-verification" content="${GSC}">`:'';
  const page=({rel,title,desc,body,crumbs,noindex,ldx})=>{
   const depth=rel.split('/').filter(Boolean).length,root=depth?'../'.repeat(depth):'./';
   const url=SITE_URL+'/'+rel;
   const ld=[{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":crumbs.map((c,i)=>({"@type":"ListItem","position":i+1,"name":c[0],"item":SITE_URL+'/'+c[1]}))},...(ldx||[])];
   return `<!DOCTYPE html>
-<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<html lang="ja"${SA_ON&&!noindex&&saSec(rel)?` data-sa="${saSec(rel)}"`:''}><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>${esc(title)}</title>${noindex?'<meta name="robots" content="noindex">':`<meta name="description" content="${esc(desc)}"><link rel="canonical" href="${url}">`}
 <meta name="theme-color" content="#000000"><meta property="og:type" content="article"><meta property="og:site_name" content="${SITE}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${SITE_URL}/og-site.png"><meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="${root}assets/site.css">
-<script type="application/ld+json">${JSON.stringify(ld)}</script></head>
+<script type="application/ld+json">${JSON.stringify(ld)}</script>${gscMeta}${SA_ON&&!noindex&&saSec(rel)?`<script src="${root}assets/sa.js" defer></script>`:''}</head>
 <body><div class="app sp"><header class="hdr"><div class="hdr-in"><a href="${root}" style="display:flex;align-items:center;gap:20px;min-width:0"><span class="mark" aria-hidden="true">PC</span><b style="font-size:20px;font-weight:800;white-space:nowrap">${SITE}</b></a></div></header>
 <main>${body.replace(/__ROOT__/g,root)}</main>
 <footer class="foot"><a href="${root}#/sources" style="color:var(--acc)">データの出典と確認状況</a>　<a href="${root}#/contact/${encodeURIComponent('#/'+(rel.startsWith('pokemon/')?'p/'+rel.split('/')[1]:rel.startsWith('counter/')?'counter/'+rel.split('/')[1]:''))}" style="color:var(--acc)">このページの間違いを報告</a>　<a href="${root}#/contact" style="color:var(--acc)">お問い合わせ</a><br>非公式のファンサイトです。ポケモンおよび関連する名称は各権利者の商標です。画像は使用していません。</footer></div>
@@ -192,12 +201,19 @@ ${mvIds.length?`<div class="sec"><h2>よく使う技</h2></div><div class="pills
  if(tools.length){urls.push('tool/');write('tool/',page({rel:'tool/',title:`ツール一覧（${tools.length}種類）｜ポケモンチャンピオンズ｜${SITE}`,desc:`ポケモンチャンピオンズの無料ツール${tools.length}種類。ダメージ計算・パーティ診断・選出アシスト・タイプ相性など、それぞれの使い方と開き方をまとめています。`,
   body:`<nav class="crumb"><a href="__ROOT__">ホーム</a> › ツール一覧</nav><div class="sh1"><h1>ツール一覧</h1></div>`+tools.map(h=>`<a class="row" href="__ROOT__tool/${h.k}/"><div class="row-m"><div class="row-t">${ex(TOOL_SEO[h.k])}</div><div class="row-s">${ex(h.lead)}</div></div></a>`).join(''),crumbs:[['ホーム',''],['ツール一覧','tool/']]}))}
  // app index with SEO head + links to static pages
- let idx=app.replace('<meta name="theme-color" content="#000000">',`<meta name="theme-color" content="#000000">\n<link rel="canonical" href="${SITE_URL}/">\n<meta property="og:url" content="${SITE_URL}/">\n<meta property="og:image" content="${SITE_URL}/og-site.png">\n<meta name="twitter:card" content="summary_large_image">\n<script type="application/ld+json">${JSON.stringify({"@context":"https://schema.org","@type":"WebSite","name":SITE,"url":SITE_URL+'/',"inLanguage":"ja"})}</script>`);
+ let idx=app.replace('<meta name="theme-color" content="#000000">',`<meta name="theme-color" content="#000000">\n<link rel="canonical" href="${SITE_URL}/">\n<meta property="og:url" content="${SITE_URL}/">\n<meta property="og:image" content="${SITE_URL}/og-site.png">\n<meta name="twitter:card" content="summary_large_image">${gscMeta?'\n'+gscMeta:''}\n<script type="application/ld+json">${JSON.stringify({"@context":"https://schema.org","@type":"WebSite","name":SITE,"url":SITE_URL+'/',"inLanguage":"ja"})}</script>`);
  idx=idx.replace('<main id="view"></main>',`<main id="view"></main>\n  <nav class="seo-links" aria-label="ページ一覧" style="padding:8px 16px 0;font-size:12.5px;color:var(--dim)"><a href="pokemon/" style="color:var(--acc)">ポケモン一覧（${D.mons.length}匹）</a>　<a href="ranking/" style="color:var(--acc)">強いポケモンランキング</a>　<a href="type/" style="color:var(--acc)">タイプ相性一覧</a>　<a href="build/" style="color:var(--acc)">構築の型</a>${tools.length?'　<a href="tool/" style="color:var(--acc)">ツール一覧</a>':''}</nav>`);
  fs.writeFileSync(OUT+'/index.html',idx);
  fs.writeFileSync(OUT+'/404.html',page({rel:'404/',noindex:true,title:`ページが見つかりません｜${SITE}`,desc:'',body:`<div class="sh1"><h1>ページが見つかりません</h1></div><div class="cta"><a class="btn btn-p" href="${SITE_URL}/">ホームへ</a></div>`,crumbs:[['ホーム','']]}).replace(/href="\.\.\/assets/,`href="${SITE_URL}/assets`));
  fs.writeFileSync(OUT+'/.nojekyll','');
  /* サーバーのプログラム（tools/tap-worker.js）は公開しない（2026/11/05 セキュリティ対策。背面タップ連携は削除済み） */
+ if(SA_ON){fs.mkdirSync(OUT+'/assets',{recursive:true});fs.writeFileSync(OUT+'/assets/sa.js',`(function(){try{
+if(navigator.webdriver||navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'||location.protocol==='file:')return;
+var s=document.documentElement.getAttribute('data-sa');if(!s||!navigator.sendBeacon)return;
+var b={s:s};try{if(!sessionStorage.getItem('pcsa')){sessionStorage.setItem('pcsa','1');b.v=1;var h='';try{h=document.referrer?new URL(document.referrer).hostname:''}catch(e){h='?'}
+var r=!h?'direct':h===location.hostname?'':/(^|\\.)(google|bing|yahoo|duckduckgo|yandex|baidu|naver|ecosia)\\./.test(h)?'search':/(^|\\.)(t\\.co|x\\.com|twitter\\.com|facebook\\.com|instagram\\.com|youtube\\.com|tiktok\\.com|reddit\\.com|line\\.me|discord\\.com)$/.test(h)?'social':'other';if(r)b.r=r}}catch(e){}
+navigator.sendBeacon('${SA_API}/api/hit',new Blob([JSON.stringify(b)],{type:'text/plain'}));
+}catch(e){}})();\n`)}
  fs.writeFileSync(OUT+'/robots.txt',`User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
  const today=new Date().toISOString().slice(0,10);
  fs.writeFileSync(OUT+'/sitemap.xml',`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u=>`<url><loc>${SITE_URL}/${u}</loc>${u==='ranking/'?`<lastmod>${today}</lastmod>`:''}</url>`).join('\n')}\n</urlset>\n`);

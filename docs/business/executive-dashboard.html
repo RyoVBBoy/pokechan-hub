@@ -13,6 +13,8 @@ button{padding:8px 14px;border-radius:8px;border:1px solid var(--line);cursor:po
 .tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13.5px}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
 th:first-child,td:first-child{text-align:left;min-width:9em}.tw table{min-width:640px}thead th{font-size:12px;color:var(--dim);font-weight:600}td.d{text-align:left;color:var(--dim);font-size:12px;min-width:220px}
 .b{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid currentColor;white-space:nowrap}
+.s-measured,.s-on_track,.s-b-measured{color:var(--ok)}.s-b-estimated{color:var(--warn)}.s-b-unknown{color:var(--dim);border-style:dashed}
+.pri{list-style:none;padding:0;margin:0}.pri li{border-bottom:1px solid var(--line);padding:8px 0}.pri small{display:block;color:var(--dim)}
 .s-measured,.s-on_track{color:var(--ok)}.s-watch{color:var(--warn)}.s-intervene,.s-no_data{color:var(--bad)}.s-disabled,.s-manual,.s-none,.s-unknown{color:var(--dim)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:10px 0}.kpi{border:1px solid var(--line);border-radius:10px;padding:10px}
 .kpi b{display:block;font-size:1.35rem}.kpi small{color:var(--dim)}.err{color:var(--bad);white-space:pre-wrap}
@@ -20,6 +22,10 @@ th:first-child,td:first-child{text-align:left;min-width:9em}.tw table{min-width:
 <body><main>
 <h1>Game Kid/s｜経営ダッシュボード</h1>
 <p class="notice">非公開・この端末の中だけで動きます（入力は送信・保存しません）。「架空のサンプル」は形を確かめるための作り話の数で、実績ではありません。計画の数はすべて仮定です。</p>
+
+<section id="s-pri"><h2>0. 今週・今月やること</h2>
+<p class="notice">貼った実績と計画のくらべだけから決めます。札：<span class="b s-b-measured">実測</span>＝集計した数／<span class="b s-b-estimated">推定</span>＝抜き取り・換算した数／<span class="b s-b-unknown">不明</span>＝データがない。</p>
+<ul class="pri" id="pri"></ul></section>
 
 <section id="s-in"><h2>1. 実績を読み込む</h2>
 <p class="notice">管理画面の「アクセス」で使っている <code>/api/admin/hits?days=30&amp;cmp=1</code> の返事（JSON）を貼ります。登録人数は <code>/api/admin/quota</code> の返事（任意）。</p>
@@ -30,14 +36,14 @@ th:first-child,td:first-child{text-align:left;min-width:9em}.tw table{min-width:
 
 <section id="s-kpi"><h2>2. KPI（指標）と、データがあるか</h2>
 <div class="kpis" id="cards"></div>
-<div class="tw"><table><thead><tr><th>指標</th><th>今の期間</th><th>前の期間</th><th>変化</th><th>状態</th><th>定義・出どころ</th></tr></thead><tbody id="kpis"><tr><td colspan="6" class="d">まだ集計していません</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>指標</th><th>今の期間</th><th>前の期間</th><th>変化</th><th>状態</th><th>根拠</th><th>定義・出どころ</th></tr></thead><tbody id="kpis"><tr><td colspan="7" class="d">まだ集計していません</td></tr></tbody></table></div>
 <h3 style="font-size:1rem">週ごとの定着（コホート）</h3><div class="tw" id="coh"><p class="notice">定着の計測は無効です（承認後に有効化）。有効になるまで表は空のままです。</p></div></section>
 
 <section id="s-plan"><h2>3. 計画と実績のくらべ（介入の目安）</h2>
 <div class="grid"><label>計画のシナリオ<select id="pscen"></select></label><label>くらべる月<select id="pmonth"></select></label>
 <label>その月の売上（円・帳簿）<input id="a-rev" type="number" min="0" step="1"></label><label>有料会員（人）<input id="a-mem" type="number" min="0" step="1"></label>
 <label>事業所得（円・帳簿）<input id="a-inc" type="number" step="1"></label></div>
-<p class="notice">表示回数は1.で読み込んだ期間から30日分に直した値（アプリの画面だけ。検索向けページは数えていません）。90%以上＝順調、70〜90%＝注意、70%未満＝介入。</p>
+<p class="notice">表示回数は1.で読み込んだ期間から30日分に直した値（推定）（アプリの画面だけ。検索向けページは数えていません）。90%以上＝順調、70〜90%＝注意、70%未満＝介入。</p>
 <button class="p" id="cmp">くらべる</button>
 <div class="tw"><table><thead><tr><th>項目</th><th>計画</th><th>実績</th><th>達成率</th><th>判定</th></tr></thead><tbody id="chk"></tbody></table></div></section>
 
@@ -48,20 +54,29 @@ th:first-child,td:first-child{text-align:left;min-width:9em}.tw table{min-width:
 <div class="tw"><table><thead><tr><th>月</th><th>表示回数</th><th>有料会員</th><th>広告</th><th>会員</th><th>そのほか</th><th>費用</th><th>事業所得</th><th>累計</th><th>現金の累計</th></tr></thead><tbody id="simt"></tbody></table></div>
 <h3 style="font-size:1rem">効きやすい前提（±20%で12か月の事業所得がどれだけ動くか）</h3><div class="tw"><table><thead><tr><th>前提</th><th>−20%</th><th>+20%</th><th>振れ幅</th></tr></thead><tbody id="sens"></tbody></table></div>
 <h3 style="font-size:1rem">税金・社会保険のおおよそ（12か月の事業所得で計算・要確認）</h3><div class="tw"><table><tbody id="tax"></tbody></table></div></section>
+
+<section id="s-ent"><h2>5. 個人事業・合同会社・株式会社のくらべ（仮定・税理士に確認）</h2>
+<p class="notice">上の4.の「事業の利益（報酬の前）」を、そのまま3つの形にあてはめます。会社の役員報酬は1年同じ額（定期同額）で、利益が増えても途中で上げられません。</p>
+<div class="grid"><label>役員報酬（円/月）<input id="e-comp" type="number" step="10000" value="850000"></label></div>
+<div class="kpis" id="entk"></div>
+<div class="tw"><table><thead><tr><th>項目</th><th>個人事業</th><th>合同会社</th><th>株式会社</th></tr></thead><tbody id="ent"></tbody></table></div></section>
 </main>
 <script type="module">
 import {SCENARIOS,MONTHS,TARGET,runScenario,requiredPv0,requiredGrowth,sensitivity,checkpoint,personalTaxEstimate} from './financial-model.mjs';
-import {computeKpis,monthlyViewsFromPeriod} from './kpi.mjs';
+import {computeKpis,monthlyViewsFromPeriod,priorities} from './kpi.mjs';
+import {compareEntities,requiredProfitForTarget} from './entity-model.mjs';
 const $=id=>document.getElementById(id);
 const yen=n=>n===null||n===undefined||!Number.isFinite(n)?'—':Math.round(n).toLocaleString('ja-JP')+'円';
 const num=n=>n===null||n===undefined||!Number.isFinite(n)?'—':(Math.abs(n)<10&&!Number.isInteger(n)?n.toFixed(2):Math.round(n).toLocaleString('ja-JP'));
 const pct=n=>n===null||!Number.isFinite(n)?'—':(n*100).toFixed(1)+'%';
 const ST={measured:'測定中',no_data:'データなし',disabled:'無効（承認待ち）',manual:'手入力',none:'未導入',on_track:'順調',watch:'注意',intervene:'介入',unknown:'未確認'};
 const badge=s=>`<span class="b s-${s}">${ST[s]||s}</span>`;
+const BS={measured:'実測',estimated:'推定',unknown:'不明'};const bbadge=s=>`<span class="b s-b-${s}">${BS[s]}</span>`;
+let CHK=null;function pri(){$('pri').innerHTML=priorities(K,CHK).map(p=>`<li data-p="${p.basis}"><b>${p.when}</b>　${esc(p.what)} ${bbadge(p.basis)}<small>${esc(p.why)}</small></li>`).join('')}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let K=null;
 const fmtV=r=>r.value===null?'—':/Share|Rate|activation|retention/.test(r.id)?pct(r.value):num(r.value);
-function clear(){K=null;$('kpis').innerHTML='<tr><td colspan="6" class="d">まだ集計していません</td></tr>';$('cards').innerHTML='';$('chk').innerHTML='';$('err').textContent=''}
+function clear(){K=null;CHK=null;pri();$('kpis').innerHTML='<tr><td colspan="7" class="d">まだ集計していません</td></tr>';$('cards').innerHTML='';$('chk').innerHTML='';$('err').textContent=''}
 for(const id of ['hits','quota'])$(id).addEventListener('input',()=>{clear();$('src').textContent='入力が変わりました・未集計'});
 $('sample').onclick=()=>{
   const d=k=>new Date(Date.UTC(2026,10,30)-k*864e5).toISOString().slice(0,10),rows=[];
@@ -71,10 +86,10 @@ $('sample').onclick=()=>{
 $('run').onclick=()=>{clear();try{
   const h=JSON.parse($('hits').value);const q=$('quota').value.trim()?JSON.parse($('quota').value):null;
   K=computeKpis(h,q);
-  $('kpis').innerHTML=K.rows.map(r=>`<tr data-k="${r.id}"><td>${esc(r.name)}${r.north?' ★':''}</td><td>${fmtV(r)}</td><td>${r.previous===null?'—':fmtV({...r,value:r.previous})}</td><td>${pct(r.change)}</td><td>${badge(r.status)}</td><td class="d">${esc(r.def)}<br>${esc(r.src)}</td></tr>`).join('');
-  $('cards').innerHTML=K.rows.filter(r=>['coreActions','visits','actionsPerVisit','searchShare'].includes(r.id)).map(r=>`<div class="kpi"><small>${esc(r.name)}</small><b>${fmtV(r)}</b><small>${K.period.from}〜${K.period.to}</small></div>`).join('');
-  const co=K.cohorts;$('coh').innerHTML=co.length?`<table><thead><tr><th>はじめて来た週</th><th>新しい端末</th><th>使い始め</th>${[1,2,4,8,12].map(w=>`<th>${w}週後</th>`).join('')}</tr></thead><tbody>${co.map(c=>`<tr><td>${c.week}</td><td>${num(c.newDevices)}</td><td>${pct(c.activation)}</td>${[1,2,4,8,12].map(w=>`<td>${pct(c.retention[w])}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p class="notice">定着の計測は無効です（承認後に有効化）。有効になるまで表は空のままです。</p>';
-  $('src').textContent='集計しました（'+K.period.from+'〜'+K.period.to+'）';
+  $('kpis').innerHTML=K.rows.map(r=>`<tr data-k="${r.id}"><td>${esc(r.name)}${r.north?' ★':''}</td><td>${fmtV(r)}</td><td>${r.previous===null?'—':fmtV({...r,value:r.previous})}</td><td>${pct(r.change)}</td><td>${badge(r.status)}</td><td>${bbadge(r.basis)}</td><td class="d">${esc(r.def)}<br>${esc(r.src)}</td></tr>`).join('');
+  $('cards').innerHTML=K.rows.filter(r=>['coreActions','visits','actionsPerVisit','searchShare'].includes(r.id)).map(r=>`<div class="kpi"><small>${esc(r.name)}</small><b>${fmtV(r)}</b>${bbadge(r.basis)} <small>${K.period.from}〜${K.period.to}</small></div>`).join('');
+  const co=K.cohorts;$('coh').innerHTML=co.length?`<table><thead><tr><th>はじめて来た週</th><th>新しい端末</th><th>使い始め</th>${[1,2,4,8,12].map(w=>`<th>${w}週後</th>`).join('')}</tr></thead><tbody>${co.map(c=>`<tr><td>${c.week}${c.flags.length?' ⚠':''}</td><td>${esc(c.newDevicesBand)}</td><td>${c.suppressed?'少数のため非表示':pct(c.activation)}</td>${[1,2,4,8,12].map(w=>`<td>${c.incomplete[w]?'途中':c.suppressed?'—':pct(c.retention[w])}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="notice">端末単位（人数ではない）。新しい端末が10未満の週は割合を出しません。「途中」はまだ終わっていない週です。</p>`:'<p class="notice">定着の計測は無効です（承認後に有効化）。有効になるまで表は空のままです。</p>';
+  $('src').textContent='集計しました（'+K.period.from+'〜'+K.period.to+'）'+(K.flags.length?'。確かめてほしい点：'+K.flags.join(' / '):'');pri();
 }catch(e){$('err').textContent='読み込めませんでした：'+(e instanceof SyntaxError?'JSON の形が正しくありません':e.message)}};
 for(const [k,s] of Object.entries(SCENARIOS))$('pscen').insertAdjacentHTML('beforeend',`<option value="${k}"${k==='base'?' selected':''}>${s.label}</option>`);
 MONTHS.forEach((m,i)=>$('pmonth').insertAdjacentHTML('beforeend',`<option value="${i}">${m}</option>`));
@@ -83,18 +98,24 @@ $('cmp').onclick=()=>{
   const v=id=>$(id).value.trim()===''?undefined:Number($(id).value);
   const act={pv:K?monthlyViewsFromPeriod(K)??undefined:undefined,revenue:v('a-rev'),members:v('a-mem'),businessIncome:v('a-inc')};
   const c=checkpoint(plan,act),L={pv:'表示回数（30日）',members:'有料会員',revenue:'売上',businessIncome:'事業所得'};
-  $('chk').innerHTML=Object.entries(c).map(([k,x])=>`<tr data-c="${k}"><td>${L[k]}</td><td>${k==='pv'||k==='members'?num(x.plan):yen(x.plan)}</td><td>${x.actual===null?'—':(k==='pv'||k==='members'?num(x.actual):yen(x.actual))}</td><td>${pct(x.ratio)}</td><td>${badge(x.status)}</td></tr>`).join('')};
-const F=[['pv0','初月の表示回数',1000],['pvGrowth','表示回数の月の伸び（0.12＝12%）',0.01],['rpm','広告：1000表示あたりの収入（円）',10],['adCoverage','広告を出すページの割合',0.05],['adStartMonth','広告を始める月（0＝12月）',1],['price','月額（円・500まで）',10],['paidConv','月の利用者のうち新しく有料になる割合',0.001],['churn','有料会員の月の解約率',0.01],['subStartMonth','会員を始める月',1],['affRevPer1000PV','紹介料：1000表示あたり（円）',1],['aiPerMember','会員1人あたりのAI費用（円/月）',5],['freeAiPerMonth','無料の利用者のAI費用（円/月）',500],['fixedJPY','固定費（円/月）',500],['consumptionTax','消費税率（免税なら0）',0.1]];
+  $('chk').innerHTML=Object.entries(c).map(([k,x])=>`<tr data-c="${k}"><td>${L[k]}</td><td>${k==='pv'||k==='members'?num(x.plan):yen(x.plan)}</td><td>${x.actual===null?'—':(k==='pv'||k==='members'?num(x.actual):yen(x.actual))}</td><td>${pct(x.ratio)}</td><td>${badge(x.status)}</td></tr>`).join('');CHK=c;pri()};
+const F=[['pv0','初月の表示回数（実測に置きかえる）',1000],['pvGrowth','表示回数の月の伸び（0.12＝12%）',0.01],['pagesPerVisit','1訪問あたりの表示',0.1],['visitsPerUser','1人の月の訪問',0.1],['retM1','翌月も来る人の割合',0.01],['retDecay','その後の毎月の残り方',0.01],['rpm','広告：1000表示あたりの収入（円）',10],['adCoverage','広告を出すページの割合',0.05],['adStartMonth','広告を始める月（0＝12月）',1],['price','月額（円・500まで）',10],['convNew','新しい人が有料になる割合',0.001],['convLater','戻ってきた無料の人が有料になる割合（月）',0.001],['churn1','有料の最初の月の解約率',0.01],['churn','2か月目からの解約率',0.01],['subStartMonth','会員を始める月',1],['affRevPer1000PV','紹介料：1000表示あたり（円）',1],['aiCallsPerFreeUser','無料の人1人の月のAI回数',0.01],['aiCallsPerMember','会員1人の月のAI回数',1],['aiTokIn','AI 1回の入力トークン',100],['aiTokOut','AI 1回の出力トークン',50],['staticShare','検索向けページの表示の割合',0.05],['apiPerAppView','画面1回あたりのサーバー呼び出し',1],['toolsMonthlyJPY','道具の固定費（円/月）',500],['consumptionTax','消費税率（免税なら0）',0.1]];
 function fillSim(k){const s=SCENARIOS[k];$('simf').innerHTML=`<label>もとにするシナリオ<select id="sscen">${Object.entries(SCENARIOS).map(([x,v])=>`<option value="${x}"${x===k?' selected':''}>${v.label}</option>`).join('')}</select></label>`+F.map(([id,l,st])=>`<label>${l}<input id="f-${id}" type="number" step="${st}" value="${s[id]}"></label>`).join('');$('sscen').onchange=e=>{fillSim(e.target.value);sim()}}
 function sim(){try{
   const k=$('sscen').value,a={...SCENARIOS[k]};for(const [id] of F){const x=$('f-'+id);if(x.value.trim()===''||!Number.isFinite(+x.value))throw new RangeError(`「${x.parentNode.firstChild.textContent}」を入れてください`);a[id]=+x.value}
   const r=runScenario(a),need=requiredPv0(a),needR=requiredPv0(a,{basis:'runRate'}),g=requiredGrowth(a),t=personalTaxEstimate(r.cumulativeIncome);
-  $('simk').innerHTML=[['12か月の事業所得（2026/12〜2027/11）',yen(r.cumulativeIncome)+(r.meetsCumulative?' ✓':'')],['最終月×12（年換算）',yen(r.runRate)+(r.meetsRunRate?' ✓':'')],['現金の累計',yen(r.cumulativeCash)],['目標に必要な初月の表示回数（12か月の累計で1,000万円）',num(need)],['（年換算で1,000万円）',num(needR)],['初月そのままで必要な月の伸び',g===null?'—':pct(g)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
+  $('simk').innerHTML=[['12か月の事業所得（2026/12〜2027/11）',yen(r.cumulativeIncome)+(r.meetsCumulative?' ✓':'')],['最終月×12（年換算）',yen(r.runRate)+(r.meetsRunRate?' ✓':'')],['現金の累計（いちばん少ない時）',yen(r.cumulativeCash)+'（'+yen(r.minCumulativeCash)+'）'],['赤字の月',r.lossMonths.length?r.lossMonths.join('、'):'なし'],['目標に必要な初月の表示回数（12か月の累計で1,000万円）',num(need)],['（年換算で1,000万円）',num(needR)],['初月そのままで必要な月の伸び',g===null?'—':pct(g)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
   $('simt').innerHTML=r.months.map(m=>`<tr><td>${m.month}</td><td>${num(m.pv)}</td><td>${num(m.members)}</td><td>${yen(m.revenue.ad)}</td><td>${yen(m.revenue.sub)}</td><td>${yen(m.revenue.aff+m.revenue.donation)}</td><td>${yen(m.costs.total)}</td><td>${yen(m.businessIncome)}</td><td>${yen(m.cumulativeIncome)}</td><td>${yen(m.cumulativeCash)}</td></tr>`).join('');
-  const N={pv0:'初月の表示回数',pvGrowth:'表示回数の伸び',rpm:'広告の単価',adCoverage:'広告の割合',paidConv:'有料になる割合',churn:'解約率',price:'月額',aiPerMember:'AI費用'};
+  const N={pv0:'初月の表示回数',pvGrowth:'表示回数の伸び',retM1:'翌月も来る割合',convNew:'新しい人の入会率',convLater:'戻った人の入会率',churn:'解約率',price:'月額',rpm:'広告の単価',aiCallsPerMember:'会員のAI回数'};
   $('sens').innerHTML=sensitivity(a).map(s=>`<tr><td>${N[s.key]}</td><td>${yen(s.low)}</td><td>${yen(s.high)}</td><td>${yen(s.swing)}</td></tr>`).join('');
-  $('tax').innerHTML=[['事業所得',t.businessIncome],['所得税（復興税込み）',t.incomeTax],['住民税',t.residentTax],['個人事業税（対象なら）',t.businessTax],['国民健康保険・国民年金',t.socialInsurance],['引いたあとの手取りの目安',t.afterTax]].map(([l,v])=>`<tr><td>${l}</td><td>${yen(v)}</td></tr>`).join('')+'<tr><td colspan="2" class="d">目安です。青色申告特別控除65万円（複式簿記と e-Tax が条件）・基礎控除58万円などを仮定。税務署か税理士に確かめてください。</td></tr>';
-  $('err').textContent='';
+  $('tax').innerHTML=[['事業所得',t.businessIncome],['所得税（復興税込み）',t.incomeTax],['住民税',t.residentTax],['個人事業税（対象なら）',t.businessTax],['国民健康保険・国民年金',t.socialInsurance],['引いたあとの手取りの目安',t.afterTax]].map(([l,v])=>`<tr><td>${l}</td><td>${yen(v)}</td></tr>`).join('')+'<tr><td colspan="2" class="d">目安です。青色申告特別控除65万円（複式簿記と e-Tax が条件）・基礎控除（令和8年分：所得489万円以下は104万円、それより上は62万円で慎重に計算）・国民年金（月17,920円）などを仮定。赤字の月も12か月の合計に含めます。税務署か税理士に確かめてください。</td></tr>';
+  ent(r);$('err').textContent='';
 }catch(e){$('err').textContent='計算できませんでした：'+e.message}}
-fillSim('base');$('sim').onclick=sim;sim();
+let LAST=null;function ent(r){if(r)LAST=r;if(!LAST)return;const comp=+$('e-comp').value;if(!(comp>=0))return;
+  const c=compareEntities(LAST.months.map(m=>m.operatingProfit),{comp}),E=['sole','gk','kk'];
+  $('entk').innerHTML=E.map(e=>`<div class="kpi"><small>目標に必要な事業の利益（報酬の前）・${c[e].label}</small><b>${yen(requiredProfitForTarget(e))}</b></div>`).join('');
+  const L=[['founderPreTax','本人の税引前（目標の判定）'],['founderComp','役員報酬（年）'],['corporateProfit','会社の利益（報酬・社会保険のあと）'],['corporateTax','法人の税（均等割を含む）'],['socialInsurance','社会保険（会社と本人の合計）'],['personalTax','本人の所得税・住民税'],['founderAfterTax','本人の手取り'],['cashReserve','会社に残る現金'],['setupCost','設立の費用']];
+  $('ent').innerHTML=L.map(([k,l])=>`<tr><td>${l}</td>${E.map(e=>`<td>${c[e][k]===null?'—':yen(c[e][k])}</td>`).join('')}</tr>`).join('')+`<tr><td>現金が足りない月</td>${E.map(e=>`<td>${c[e].cashShortMonths.length?c[e].cashShortMonths.length+'か月':'なし'}</td>`).join('')}</tr><tr><td>1,000万円に届くか</td>${E.map(e=>`<td>${c[e].meetsTarget?'届く':'届かない'}</td>`).join('')}</tr><tr><td colspan="4" class="d">会社の行は東京都・40歳未満・役員1人で仮定。法人住民税の率・健康保険の上限・税理士の費用・官報の費用は仮定（source-verification-2026-12.md）。会社の現金がマイナスの月は報酬を払えません。</td></tr>`}
+$('e-comp').addEventListener('input',()=>ent());
+fillSim('base');$('sim').onclick=sim;sim();pri();
 </script></body></html>

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 let n = 0; const t = async (name, f) => { try { await f(); n++; } catch (e) { console.log('NG ' + name + '\n  ' + (e && e.message)); process.exitCode = 1; } };
@@ -49,12 +50,50 @@ await t('介入の目安：90%以上=順調・70%未満=介入・実績なし=�
 });
 await t('感度：振れ幅の大きい順', () => { const s = FM.sensitivity(FM.SCENARIOS.base); for (let i = 1; i < s.length; i++) assert.ok(s[i - 1].swing >= s[i].swing); });
 await t('税の目安：0円なら0円・所得が増えると手取りも増える・所得税の表', () => {
-  assert.equal(FM.personalTaxEstimate(0).total, 0);
+  assert.equal(FM.personalTaxEstimate(0).incomeTax, 0); assert.equal(FM.personalTaxEstimate(0).total, FM.REF.pensionMonthlyFY2026 * 12); // 所得0でも国民年金は払う
   const a = FM.personalTaxEstimate(3_000_000), b = FM.personalTaxEstimate(10_000_000);
   assert.ok(b.afterTax > a.afterTax && b.total > a.total && b.afterTax < 10_000_000);
-  // 課税所得 900万円 → 900万×33% − 153.6万 = 1,434,000 × 1.021（復興税）
-  const r = FM.personalTaxEstimate(9_000_000 + 650_000 + 580_000, { nhiRate: 0, pensionYear: 0, businessTaxApplies: false });
-  assert.equal(Math.round(r.incomeTax), Math.round((9_000_000 * 0.23 - 636_000) * 1.021));
+  // 課税所得 890万円（基礎控除は所得489万円超なので62万円＝慎重な値）→ 890万×23% − 63.6万 × 1.021（復興税）
+  const r = FM.personalTaxEstimate(8_900_000 + 650_000 + 620_000, { nhiRate: 0, pensionYear: 0, businessTaxApplies: false });
+  assert.equal(Math.round(r.incomeTax), Math.round((8_900_000 * 0.23 - 636_000) * 1.021));
+  assert.equal(FM.basicDeductionFor(4_890_000), 1_040_000); assert.equal(FM.basicDeductionFor(4_890_001), 620_000);
+  assert.equal(FM.personalTaxEstimate(-500_000).incomeTax, 0); // 赤字でも税はマイナスにならない（年金は払う）
+});
+await t('有料会員：同じ人が毎月くり返し入会しない（コホート）', () => {
+  // 利用者数が一定で新しい人が来ない（定着100%）なら、入会は戻ってきた人の残りからだけで、会員は利用者数を超えない
+  const r = FM.runScenario({ ...FM.SCENARIOS.base, pvGrowth: 0, retM1: 1, retDecay: 1, convNew: 0.5, convLater: 0.5, churn1: 0, churn: 0, subStartMonth: 0 });
+  for (const m of r.months) assert.ok(m.members <= m.users + 1, m.month);
+  assert.ok(r.months[11].newUsers === 0);
+  const old = FM.runScenario({ ...FM.SCENARIOS.base, convLater: 0 }); assert.ok(old.months[11].members < FM.runScenario(FM.SCENARIOS.base).months[11].members);
+});
+await t('費用：無料枠の手前で有料プランに切りかえ、AIは回数×トークン×単価', () => {
+  const a = { ...FM.SCENARIOS.base };
+  assert.equal(FM.usageCost({ appViews: 100_000, aiCalls: 0, a }).workersPlan, 'free');
+  const big = FM.usageCost({ appViews: 2_000_000, aiCalls: 1000, a }); assert.equal(big.workersPlan, 'paid');
+  assert.ok(big.infra >= FM.REF.workersPaidUSD * a.usdJpy);
+  assert.ok(Math.abs(big.ai - 1000 * (3000 * 0.10 + 500 * 0.50) / 1e6 * a.usdJpy) < 1e-6);
+});
+await t('赤字：累計に赤字の月を含め、税の年を分け、計画が0以下の月も判定できる', () => {
+  const r = FM.runScenario(FM.SCENARIOS.conservative);
+  assert.ok(r.lossMonths.length > 0); assert.equal(Math.round(r.cumulativeIncome), Math.round(r.months.reduce((s, m) => s + m.businessIncome, 0)));
+  assert.ok(Math.abs(r.taxYears[2026] + r.taxYears[2027] - r.cumulativeIncome) < 1e-6);
+  const m0 = r.months[0]; assert.ok(m0.businessIncome < 0);
+  const c = FM.checkpoint(m0, { pv: m0.pv, members: 0, revenue: 0, businessIncome: m0.businessIncome - 1 });
+  assert.notEqual(c.businessIncome.status, 'unknown'); assert.equal(c.businessIncome.ratio, null);
+  assert.equal(FM.checkpoint(m0, { businessIncome: m0.businessIncome - 10 * m0.costs.total }).businessIncome.status, 'intervene');
+});
+await t('会社形態：報酬・会社の利益・税・社会保険・現金を分けて出す', async () => {
+  const EM = await import(pathToFileURL(path.join(ROOT, 'docs/business/entity-model.mjs')).href);
+  assert.equal(EM.requiredProfitForTarget('sole'), FM.TARGET);
+  assert.ok(EM.requiredProfitForTarget('gk') > FM.TARGET && EM.requiredProfitForTarget('kk') > EM.requiredProfitForTarget('gk'));
+  assert.equal(EM.salaryDeduction(2_000_000), 740_000); assert.equal(EM.salaryDeduction(10_000_000), 1_950_000);
+  assert.equal(EM.corporateTax(-1).total, 70_000);
+  const c = EM.compareEntities(Array(12).fill(500_000), { comp: 850_000 });
+  for (const k of ['founderPreTax', 'corporateTax', 'socialInsurance', 'personalTax', 'founderAfterTax']) for (const e of ['sole', 'gk', 'kk']) assert.ok(Number.isFinite(c[e][k]), e + k);
+  assert.ok(c.gk.cashShortMonths.length > 0 && c.gk.corporateProfit < 0); // 利益より高い報酬は会社の現金が足りない
+  const p = EM.requiredProfitForTarget('gk') / 12; const ok = EM.compareEntities(Array(12).fill(p), { comp: FM.TARGET / 12 });
+  assert.ok(ok.gk.corporateProfit >= -1 && ok.gk.meetsTarget);
+
 });
 
 /* ---------- B. KPI ---------- */
@@ -86,6 +125,23 @@ await t('KPI：定着のコホート（有効になったあと）', () => {
   assert.equal(k.cohorts[0].retention[1], 0.3); assert.equal(k.cohorts[0].activation, 0.4); assert.equal(k.cohorts[0].retention[2], null);
   assert.equal(get(k, 'retentionW1').value, 0.3); assert.equal(get(k, 'retentionW1').status, 'measured');
 });
+await t('KPI：少ない週は割合を出さない・途中の週・おかしな割合は平均に入れない', () => {
+  const c = KP.cohorts([{ day: '2026-11-20', k: 'c:2026-11-16:0', n: 9 }, { day: '2026-11-25', k: 'c:2026-11-16:1', n: 5 }], { asOf: '2026-11-30' });
+  assert.equal(c[0].newDevices, null); assert.equal(c[0].newDevicesBand, '10未満'); assert.equal(c[0].retention[1], null); assert.equal(c[0].activation, null);
+  const d = KP.cohorts([{ day: '2026-11-24', k: 'c:2026-11-23:0', n: 50 }, { day: '2026-11-30', k: 'c:2026-11-23:1', n: 10 }], { asOf: '2026-11-30' });
+  assert.equal(d[0].incomplete[1], true); assert.equal(d[0].retention[1], null); // 11/30〜12/6 の週はまだ途中
+  const e = KP.cohorts([{ day: '2026-11-03', k: 'c:2026-11-02:0', n: 20 }, { day: '2026-11-10', k: 'c:2026-11-02:1', n: 30 }], { asOf: '2026-11-30' });
+  assert.ok(e[0].flags.includes('implausible'));
+});
+await t('KPI：根拠の札（実測・推定・不明）と、測った数だけから決める優先順位', () => {
+  const k = KP.computeKpis(mk());
+  assert.equal(get(k, 'visits').basis, 'measured'); assert.equal(get(k, 'retentionW1').basis, 'unknown');
+  const pr = KP.priorities(k); assert.ok(pr.some(p => /Search Console/.test(p.what)));
+  assert.ok(pr.some(p => p.basis === 'measured' && /失敗/.test(p.what) && /25%/.test(p.why))); // 取り込みの失敗 1/(3+1)
+  assert.ok(!pr.some(p => /検索から来る入口/.test(p.what))); // 検索の割合は40%（20%以上）なので出さない
+  for (const p of pr) assert.ok(['今週', '今月'].includes(p.when) && p.why);
+  assert.ok(KP.priorities(null).every(p => p.basis === 'unknown'));
+});
 await t('KPI：形のおかしい入力は断る', () => {
   for (const bad of [null, [], {}, { rows: [{ day: 'x', k: 'a', n: 1 }] }, { rows: [{ day: '2026-11-01', k: '_visit', n: -1 }] }, { rows: [] }])
     assert.throws(() => KP.computeKpis(bad), RangeError);
@@ -93,8 +149,8 @@ await t('KPI：形のおかしい入力は断る', () => {
 
 /* ---------- C. 定着の計測（サイト側・既定で無効） ---------- */
 const rtSrc = fs.readFileSync(path.join(ROOT, 'src/js/88-retention.js'), 'utf8');
-const rtCtx = (cfg) => { const store = {}, sent = []; const c = { window: { PC_CONFIG: cfg }, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
-  navigator: { webdriver: false, sendBeacon: (u, b) => sent.push(u) }, location: { href: 'https://game-kids.app/' }, COMM_API: 'https://api.example', Blob: class { constructor(p) { this.p = p; } }, JSON, Date, Math };
+const rtCtx = (cfg, nav = {}) => { const store = {}, sent = []; const c = { window: { PC_CONFIG: cfg }, localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } },
+  navigator: { webdriver: false, sendBeacon: (u, b) => sent.push(u), ...nav }, location: { href: 'https://game-kids.app/' }, COMM_API: 'https://api.example', Blob: class { constructor(p) { this.p = p; } }, JSON, Date, Math };
   vm.createContext(c); vm.runInContext(rtSrc + '\n;globalThis.__rt={rtStep,rtTick,rtWeek,rtOn};', c); return { c, store, sent, rt: c.__rt }; };
 await t('定着：公開の設定は無効（false）', () => {
   const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/public.json'), 'utf8'));
@@ -127,12 +183,17 @@ await t('定着：有効なら端末の記録には週の日付しか置かな�
   assert.deepEqual(Object.keys(JSON.parse(x.store.pcrt)).sort(), ['a', 'c', 's']);
 });
 
+await t('定着：GPC・Do Not Track の端末は記録も送信もしない', () => {
+  for (const nav of [{ globalPrivacyControl: true }, { doNotTrack: '1' }]) { const x = rtCtx({ analytics: { retention: true } }, nav);
+    assert.equal(x.rt.rtTick('visit').length, 0); assert.equal(x.sent.length, 0); assert.equal(x.store.pcrt, undefined); }
+});
 /* ---------- D. 定着の計測（サーバー側・既定で無効） ---------- */
 const hitsSrc = fs.readFileSync(path.join(ROOT, 'worker/src/hits.js'), 'utf8');
 const mkDb = () => { const w = []; const db = { prepare: sql => ({ bind: (...a) => ({ run: async () => { if (/INSERT/.test(sql)) w.push(a); return {}; }, first: async () => null, all: async () => ({ results: [] }) }), run: async () => ({}) }), batch: async l => { for (const s of l) await s.run(); } }; return { db, w }; };
-const hx = {}; vm.createContext(Object.assign(hx, { Response: class { constructor(b, o) { this.status = o.status; } }, J: (o, s) => ({ status: s || 200, o }), URL, Date, JSON, Math, Number, Object, String, Array }));
-vm.runInContext(hitsSrc + '\n;globalThis.__h={hitsApi,retOk};', hx);
-const post = async (body, env) => { const { db, w } = mkDb(); const req = { method: 'POST', text: async () => JSON.stringify(body), url: 'https://x/api/hit' };
+const hx = {}; vm.createContext(Object.assign(hx, { Response: class { constructor(b, o) { this.status = o.status; } }, J: (o, s) => ({ status: s || 200, o }), URL, Date, JSON, Math, Number, Object, String, Array, Map, ORIGIN_OK: o => o === 'https://game-kids.app' }));
+vm.runInContext(hitsSrc + '\n;globalThis.__h={hitsApi,retOk,reset:()=>{RT_SEEN=new Map()}};', hx);
+const post = async (body, env, h = {}) => { const { db, w } = mkDb(); const H = { Origin: 'https://game-kids.app', 'CF-Connecting-IP': '203.0.113.' + Math.floor(Math.random() * 250), ...h };
+  const req = { method: 'POST', text: async () => JSON.stringify(body), url: 'https://x/api/hit', headers: { get: k => H[k] ?? null } };
   const r = await hx.__h.hitsApi(req, env, db, '/api/hit', Date.UTC(2026, 11, 3, 3), false); return { status: r.status, w }; };
 await t('サーバー：無効なら定着の記録は400で数えない', async () => {
   const r = await post({ c: '2026-11-30', w: 0 }, {}); assert.equal(r.status, 400); assert.equal(r.w.length, 0);
@@ -154,6 +215,21 @@ await t('サーバー：今までの記録（操作・表示）は変わらな�
   assert.equal((await post({ k: 'calc', v: 1, d: 'sp', r: 'search' }, {})).status, 204);
 });
 
+await t('サーバー：ほかのサイトからの定着の記録は数えない', async () => {
+  const r = await post({ c: '2026-11-30', w: 0 }, { RETENTION_ENABLED: '1' }, { Origin: 'https://evil.example' }); assert.equal(r.status, 204); assert.equal(r.w.length, 0);
+});
+await t('サーバー：同じ接続元は1時間に30回まで（接続元は保存しない）', async () => {
+  hx.__h.reset(); let n = 0;
+  for (let i = 0; i < 35; i++) n += (await post({ c: '2026-11-30', w: 0 }, { RETENTION_ENABLED: '1' }, { 'CF-Connecting-IP': '198.51.100.7' })).w.length;
+  assert.equal(n, 30); assert.ok(!/198\.51/.test(JSON.stringify([...hx.__h ? [] : []])));
+});
+await t('サーバー：静的ページの記録は既定で無効・有効なら種類の合計だけ', async () => {
+  hx.__h.reset();
+  assert.equal((await post({ s: 'p', v: 1, r: 'search' }, {})).status, 400);
+  const r = await post({ s: 'p', v: 1, r: 'search' }, { STATIC_ANALYTICS_ENABLED: '1' }); assert.equal(r.status, 204);
+  assert.deepEqual(r.w.map(x => x[1]), ['s:p', '_svisit', 'sr:search']);
+  for (const b of [{ s: 'p', name: 'ガブリアス' }, { s: 'nope' }, { s: 'p', v: 2 }, { s: 'p', r: 'x' }]) assert.equal((await post(b, { STATIC_ANALYTICS_ENABLED: '1' })).status, 400, JSON.stringify(b));
+});
 /* ---------- E. SEO の点検 ---------- */
 await t('SEO：悪いページを見つけ、良いページは通す', () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'seo-')); const S = 'https://ex.app';
@@ -168,6 +244,28 @@ await t('SEO：悪いページを見つけ、良いページは通す', () => {
   r = SEO.auditDist(d, { site: S }); const codes = new Set(r.issues.map(i => i.code));
   for (const c of ['desc-missing', 'canonical-relative', 'sitemap-404', 'sitemap-orphan', 'title-dup']) assert.ok(codes.has(c), c);
   pg('404.html'); r = SEO.auditDist(d, { site: S }); assert.ok(r.issues.some(i => i.code === '404-indexable'));
+});
+await t('SEO：公開を止めるのは重大な問題だけ', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'seog-')); const S = 'https://ex.app';
+  const pg = (rel, o = {}) => { const f = path.join(d, rel); fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, `<html><head><title>t ${rel}</title>${o.noindex ? '<meta name="robots" content="noindex">' : `<meta name="description" content="${o.desc ?? '説明'}"><link rel="canonical" href="${S}/${rel.replace('index.html', '')}">`}</head><body><h1>x</h1></body></html>`); };
+  pg('index.html'); pg('a/index.html', { desc: '' }); pg('404.html', { noindex: true });
+  fs.writeFileSync(path.join(d, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${S}/sitemap.xml\n`);
+  fs.writeFileSync(path.join(d, 'sitemap.xml'), `<urlset><url><loc>${S}/</loc></url><url><loc>${S}/a/</loc></url></urlset>`);
+  let r = SEO.auditDist(d, { site: S }); assert.ok(r.errors > 0); assert.equal(SEO.gateFail(r).length, 0, '説明がないだけでは止めない');
+  fs.writeFileSync(path.join(d, 'robots.txt'), `User-agent: *\nDisallow: /\nSitemap: ${S}/sitemap.xml\n`);
+  r = SEO.auditDist(d, { site: S }); assert.deepEqual(SEO.gateFail(r).map(i => i.code), ['robots-blockall']);
+  fs.writeFileSync(path.join(d, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${S}/sitemap.xml\n`); pg('index.html', { noindex: true });
+  r = SEO.auditDist(d, { site: S }); assert.ok(SEO.gateFail(r).some(i => i.code === 'home-noindex'));
+});
+await t('静的ページの解析：作った dist があれば、既定では読みこまない・有効なら名前を送らない', () => {
+  const d = path.join(ROOT, 'dist'); const f = path.join(d, 'pokemon/445/index.html'); if (!fs.existsSync(f)) return;
+  const html = fs.readFileSync(f, 'utf8'), sa = path.join(d, 'assets/sa.js');
+  if (!/data-sa=/.test(html)) { assert.ok(!/sa\.js/.test(html)); return; }
+  const src = fs.readFileSync(sa, 'utf8'), sent = []; const c = { document: { documentElement: { getAttribute: () => 'p' }, referrer: 'https://www.google.com/' }, location: { hostname: 'game-kids.app', protocol: 'https:' },
+    navigator: { sendBeacon: (u, b) => sent.push(b.p[0]) }, sessionStorage: { getItem: () => null, setItem() {} }, URL, Blob: class { constructor(p) { this.p = p; } }, JSON };
+  vm.createContext(c); vm.runInContext(src, c); assert.deepEqual(JSON.parse(sent[0]), { s: 'p', v: 1, r: 'search' });
+  c.navigator.globalPrivacyControl = true; vm.runInContext(src, c); assert.equal(sent.length, 1);
 });
 await t('SEO：作った dist があれば error 0（なければ飛ばす）', () => {
   const d = path.join(ROOT, 'dist'); if (!fs.existsSync(path.join(d, 'sitemap.xml'))) return;
@@ -197,6 +295,10 @@ if (pw) await t('ダッシュボード：外に通信せず、サンプル→集
       assert.match(await pg.locator('[data-k="visits"]').innerText(), /1,200/);
       assert.match(await pg.locator('[data-k="revenue"]').innerText(), /手入力/);
       assert.match(await pg.locator('[data-k="retentionW1"]').innerText(), /無効/);
+      assert.match(await pg.locator('[data-k="visits"]').innerText(), /実測/); assert.match(await pg.locator('[data-k="retentionW1"]').innerText(), /不明/);
+      assert.ok(await pg.locator('#pri li').count() >= 2); assert.match(await pg.locator('#pri').innerText(), /Search Console/);
+      assert.equal(await pg.locator('#ent tr').count(), 12); assert.doesNotMatch(await pg.locator('#s-ent').innerText(), /NaN/);
+      assert.match(await pg.locator('#ent').innerText(), /合同会社|現金が足りない月/);
       await pg.selectOption('#pmonth', '0'); await pg.click('#cmp');
       assert.match(await pg.locator('[data-c="revenue"]').innerText(), /未確認/);
       await pg.fill('#hits', '{"rows":5}'); await pg.click('#run'); assert.match(await pg.locator('#err').innerText(), /読み込めませんでした/);

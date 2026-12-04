@@ -23,14 +23,21 @@ function rtStep(st,now,kind){
   if(kind==='core'&&!st.a){st.a=1;send.push({a:st.c,w})}
   return{st,send};
 }
+/* 止める合図（Global Privacy Control・Do Not Track）が出ている端末は、記録も送信もしない（2026/12/04 事業の点検） */
+function rtOptOut(){try{return navigator.globalPrivacyControl===true||navigator.doNotTrack==='1'||window.doNotTrack==='1'}catch(e){return false}}
+function rtRun(kind){
+  let st=null;try{st=JSON.parse(localStorage.getItem('pcrt')||'null')}catch(e){}
+  const r=rtStep(st,Date.now(),kind);
+  try{localStorage.setItem('pcrt',JSON.stringify(r.st))}catch(e){return []}
+  if(navigator.webdriver||/^file:|\/\/(localhost|127\.)/.test(location.href)||typeof COMM_API==='undefined'||!COMM_API)return r.send;
+  r.send.forEach(b=>navigator.sendBeacon(COMM_API+'/api/hit',new Blob([JSON.stringify(b)],{type:'text/plain'})));
+  return r.send;
+}
+/* 同じ端末の2つのタブが同時に開いても1回だけ送るよう、使えるブラウザでは Web Locks で読む→書く→送るを1つずつにする */
 function rtTick(kind){
   try{
-    if(!rtOn())return [];
-    let st=null;try{st=JSON.parse(localStorage.getItem('pcrt')||'null')}catch(e){}
-    const r=rtStep(st,Date.now(),kind);
-    try{localStorage.setItem('pcrt',JSON.stringify(r.st))}catch(e){return []}
-    if(navigator.webdriver||/^file:|\/\/(localhost|127\.)/.test(location.href)||typeof COMM_API==='undefined'||!COMM_API)return r.send;
-    r.send.forEach(b=>navigator.sendBeacon(COMM_API+'/api/hit',new Blob([JSON.stringify(b)],{type:'text/plain'})));
-    return r.send;
+    if(!rtOn()||rtOptOut())return [];
+    if(navigator.locks&&navigator.locks.request){navigator.locks.request('pcrt',()=>{try{rtRun(kind)}catch(e){}});return []}
+    return rtRun(kind);
   }catch(e){return []}
 }
