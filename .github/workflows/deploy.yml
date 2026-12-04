@@ -59,6 +59,9 @@ jobs:
       - name: テスト
         run: node tests/run.mjs
 
+      - name: 事業の基盤のテスト（財務モデル・定着の計測〔無効〕・SEO の点検・経営ダッシュボード）
+        run: node tests/business.mjs
+
       - name: 設定の確認
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

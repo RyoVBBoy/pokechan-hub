@@ -82,6 +82,18 @@ await t('赤字：累計に赤字の月を含め、税の年を分け、計画�
   assert.notEqual(c.businessIncome.status, 'unknown'); assert.equal(c.businessIncome.ratio, null);
   assert.equal(FM.checkpoint(m0, { businessIncome: m0.businessIncome - 10 * m0.costs.total }).businessIncome.status, 'intervene');
 });
+await t('目標の達成：累計に加えて、どの月も現金・税の備え・続くか（年換算では判定しない）', () => {
+  const r = FM.runScenario(FM.SCENARIOS.base); const f = r.founderSuccess;
+  assert.equal(f.checks.target, false); assert.equal(f.met, false);
+  assert.equal(f.checks.cashEveryMonth, false); assert.ok(f.openingCashNeeded > 0); // 自己資金0だと最初の月に足りない
+  const need = FM.requiredPv0({ ...FM.SCENARIOS.base, openingCash: 100_000 }, { basis: 'success' });
+  const ok = FM.runScenario({ ...FM.SCENARIOS.base, openingCash: 100_000, pv0: need }).founderSuccess; assert.ok(ok.met, JSON.stringify(ok.checks));
+  // 年換算だけで届いても、累計が足りなければ達成にしない
+  const rr = FM.runScenario({ ...FM.SCENARIOS.base, openingCash: 1e6, pv0: FM.requiredPv0(FM.SCENARIOS.base, { basis: 'runRate' }) });
+  assert.ok(rr.meetsRunRate && !rr.founderSuccess.met);
+  // 借入があると現金の判定に入る
+  const L = FM.runScenario({ ...FM.SCENARIOS.base, openingCash: 100_000, openingLiabilities: 100_000, pv0: need }).founderSuccess; assert.equal(L.checks.cashEveryMonth, false);
+});
 await t('会社形態：報酬・会社の利益・税・社会保険・現金を分けて出す', async () => {
   const EM = await import(pathToFileURL(path.join(ROOT, 'docs/business/entity-model.mjs')).href);
   assert.equal(EM.requiredProfitForTarget('sole'), FM.TARGET);
@@ -93,6 +105,11 @@ await t('会社形態：報酬・会社の利益・税・社会保険・現金�
   assert.ok(c.gk.cashShortMonths.length > 0 && c.gk.corporateProfit < 0); // 利益より高い報酬は会社の現金が足りない
   const p = EM.requiredProfitForTarget('gk') / 12; const ok = EM.compareEntities(Array(12).fill(p), { comp: FM.TARGET / 12 });
   assert.ok(ok.gk.corporateProfit >= -1 && ok.gk.meetsTarget);
+  assert.equal(ok.gk.success, false, '資本金0だと最初の月に報酬を払う現金がない'); assert.ok(ok.gk.capitalNeeded > 0);
+  const ok2 = EM.compareEntities(Array(12).fill(p), { comp: FM.TARGET / 12, capital: ok.gk.capitalNeeded }); assert.ok(ok2.gk.checks.cashEveryMonth && ok2.gk.checks.sustainable);
+  const lag = EM.compareEntities(Array.from({ length: 12 }, () => ({ operatingProfit: p, cash: 0 })), { comp: FM.TARGET / 12, capital: 1e7 });
+  assert.equal(lag.gk.checks.sustainable, false, '入金がなければ報酬を払い続けられない');
+  assert.ok(EM.SIMPLIFIED && EM.UNVERIFIED.length >= 3);
 
 });
 
@@ -297,8 +314,10 @@ if (pw) await t('ダッシュボード：外に通信せず、サンプル→集
       assert.match(await pg.locator('[data-k="retentionW1"]').innerText(), /無効/);
       assert.match(await pg.locator('[data-k="visits"]').innerText(), /実測/); assert.match(await pg.locator('[data-k="retentionW1"]').innerText(), /不明/);
       assert.ok(await pg.locator('#pri li').count() >= 2); assert.match(await pg.locator('#pri').innerText(), /Search Console/);
-      assert.equal(await pg.locator('#ent tr').count(), 12); assert.doesNotMatch(await pg.locator('#s-ent').innerText(), /NaN/);
+      assert.equal(await pg.locator('#ent tr').count(), 15); assert.doesNotMatch(await pg.locator('#s-ent').innerText(), /NaN/);
       assert.match(await pg.locator('#ent').innerText(), /合同会社|現金が足りない月/);
+      assert.match(await pg.locator('#simk').innerText(), /目標の達成[\s\S]*未達/); assert.match(await pg.locator('#simk').innerText(), /参考・目標の判定には使わない/);
+      assert.match(await pg.locator('#s-ent').innerText(), /簡略化した計算/); assert.match(await pg.locator('#s-ent').innerText(), /確かめられていない値/);
       await pg.selectOption('#pmonth', '0'); await pg.click('#cmp');
       assert.match(await pg.locator('[data-c="revenue"]').innerText(), /未確認/);
       await pg.fill('#hits', '{"rows":5}'); await pg.click('#run'); assert.match(await pg.locator('#err').innerText(), /読み込めませんでした/);

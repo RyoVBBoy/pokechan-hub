@@ -56,8 +56,8 @@ th:first-child,td:first-child{text-align:left;min-width:9em}.tw table{min-width:
 <h3 style="font-size:1rem">税金・社会保険のおおよそ（12か月の事業所得で計算・要確認）</h3><div class="tw"><table><tbody id="tax"></tbody></table></div></section>
 
 <section id="s-ent"><h2>5. 個人事業・合同会社・株式会社のくらべ（仮定・税理士に確認）</h2>
-<p class="notice">上の4.の「事業の利益（報酬の前）」を、そのまま3つの形にあてはめます。会社の役員報酬は1年同じ額（定期同額）で、利益が増えても途中で上げられません。</p>
-<div class="grid"><label>役員報酬（円/月）<input id="e-comp" type="number" step="10000" value="850000"></label></div>
+<p class="notice">上の4.の月ごとの利益と、入金の時期どおりの現金を、そのまま3つの形にあてはめます。目標の達成は「報酬（個人事業は事業所得）が1,000万円以上」「どの月も現金がマイナスにならない」「最後に払う税を払える」「最後の3か月の現金で報酬を払い続けられる」のすべてです。会社の役員報酬は1年同じ額（定期同額）で、利益が増えても途中で上げられません。</p>
+<div class="grid"><label>役員報酬（円/月）<input id="e-comp" type="number" step="10000" value="850000"></label><label>会社に入れる資本金（円・実際の額）<input id="e-cap" type="number" step="10000" value="0"></label><label>はじめにある未払い・借入（円）<input id="e-liab" type="number" step="10000" value="0"></label></div>
 <div class="kpis" id="entk"></div>
 <div class="tw"><table><thead><tr><th>項目</th><th>個人事業</th><th>合同会社</th><th>株式会社</th></tr></thead><tbody id="ent"></tbody></table></div></section>
 </main>
@@ -74,7 +74,12 @@ th:first-child,td:first-child{text-align:left;min-width:9em}.tw table{min-width:
 //   businessIncome  = operatingProfit for a sole proprietor (事業所得, before the blue-return deduction)
 // Founder target: cumulative personal pre-tax income JPY 10,000,000 over the 12 plan months (2026-12..2027-11),
 // losses included (a loss month reduces the cumulative total). Sole proprietor: sum of businessIncome.
-// Company: founder's gross compensation (entity-model.mjs). Run-rate (final month x 12) is reference only.
+// Company: founder's gross compensation (entity-model.mjs). Run-rate (final month x 12) is REFERENCE ONLY: the
+// target is never judged on run-rate unless the founder explicitly approves a change of definition.
+// Success (founderSuccess) needs ALL of: (1) cumulative pre-tax income >= TARGET, (2) cash never below zero in any
+// month, counting opening cash and opening liabilities and real payment timing (ads/affiliate paid later),
+// (3) cash at the end covers the estimated tax and social insurance on that income (simplified estimate),
+// (4) the last 3 months still earn cash (the income is not a one-off). Taxes here are SIMPLIFIED estimates.
 //
 // Audit corrections in this revision:
 //   * Paid members come from acquisition cohorts. The old model converted paidConv of ALL monthly users every
@@ -123,6 +128,8 @@ const COMMON = {
   aiPriceIn: REF.haikuInPerMTokUSD, aiPriceOut: REF.haikuOutPerMTokUSD,
   domainYearJPY: 2_500,            // game-kids.app renewal (assumption, unverified)
   lossCarryForward: true,          // blue return approved in time (founder action)
+  openingCash: 0,                  // founder's money put into the business at the start (enter the real amount; 0 = none assumed)
+  openingLiabilities: 0,           // unpaid bills / loans at the start (enter the real amount)
 };
 
 // pv0 is a PLACEHOLDER: replace it with the measured 30-day views. Nothing here is a measured Game Kid/s value.
@@ -148,7 +155,7 @@ const fin = v => Number.isFinite(v);
 const NUMS = ['pv0', 'pvGrowth', 'pagesPerVisit', 'visitsPerUser', 'retM1', 'retDecay', 'rpm', 'adCoverage', 'price', 'convNew', 'convLater',
   'churn1', 'churn', 'refundRate', 'affRevPer1000PV', 'donationPerMonth', 'aiCallsPerFreeUser', 'aiCallsPerMember', 'aiTokIn', 'aiTokOut',
   'aiPriceIn', 'aiPriceOut', 'apiPerAppView', 'dbReadsPerRequest', 'staticShare', 'domainYearJPY', 'toolsMonthlyJPY', 'usdJpy', 'consumptionTax',
-  'adPayoutThreshold', 'adStartMonth', 'subStartMonth', 'affStartMonth'];
+  'adPayoutThreshold', 'adStartMonth', 'subStartMonth', 'affStartMonth', 'openingCash', 'openingLiabilities'];
 const RATES = ['retM1', 'retDecay', 'adCoverage', 'convNew', 'convLater', 'churn1', 'churn', 'refundRate', 'consumptionTax', 'staticShare'];
 function check(a) {
   for (const k of NUMS) if (!fin(a[k]) || (k !== 'pvGrowth' && a[k] < 0)) throw new RangeError(`Invalid ${k}`);
@@ -212,7 +219,8 @@ function runScenario(input, { overrides = {} } = {}) {
     months.push({ month: MONTHS[i], pv, users: Math.round(users), newUsers: Math.round(newUsers), returning: Math.round(returning),
       members: Math.round(members), newPaid: next[0], workersPlan: u.workersPlan, workerRequests: Math.round(u.workerRequests), aiCalls: Math.round(aiCalls),
       revenue: { ad, sub: subNet, aff, donation, total: revenue }, costs: { paymentFees, infra: u.infra, ai: u.ai, oneOff, total: costs },
-      operatingProfit, businessIncome: operatingProfit, cumulativeIncome: cumIncome, cash, cumulativeCash: cumCash });
+      operatingProfit, businessIncome: operatingProfit, cumulativeIncome: cumIncome, cash, cumulativeCash: cumCash,
+      cashBalance: a.openingCash - a.openingLiabilities + cumCash });
   }
   const last = months[11];
   const y2026 = months[0].businessIncome, y2027 = months.slice(1).reduce((s, m) => s + m.businessIncome, 0);
@@ -220,10 +228,28 @@ function runScenario(input, { overrides = {} } = {}) {
     adUnpaidAtEnd: adUnpaid, affiliateUnpaidAtEnd: affQ.reduce((x, y) => x + y, 0),
     lossMonths: months.filter(m => m.businessIncome < 0).map(m => m.month), minCumulativeCash: Math.min(...months.map(m => m.cumulativeCash)),
     taxYears: { 2026: y2026, 2027: y2027, taxable2027BeforeBlue: Math.max(0, y2027 + (a.lossCarryForward ? Math.min(0, y2026) : 0)) },
-    meetsCumulative: cumIncome >= TARGET, meetsRunRate: last.businessIncome * 12 >= TARGET };
+    meetsCumulative: cumIncome >= TARGET, meetsRunRate: last.businessIncome * 12 >= TARGET,
+    founderSuccess: founderSuccess(months, cumIncome) };
+}
+
+// Success test for a sole proprietor (see the header). Simplified: tax/insurance reserve = personalTaxEstimate on the
+// 12-month income, which ignores the exact tax-year split, payment dates and pension already paid from personal money.
+function founderSuccess(months, cumIncome) {
+  const minBalance = Math.min(...months.map(m => m.cashBalance)), endBalance = months[months.length - 1].cashBalance;
+  const taxReserve = personalTaxEstimate(cumIncome).total;
+  const last3 = months.slice(-3).reduce((s, m) => s + m.cash, 0) / 3;
+  const checks = { target: cumIncome >= TARGET, cashEveryMonth: minBalance >= 0, taxCovered: endBalance >= taxReserve, sustainable: last3 > 0 };
+  return { met: Object.values(checks).every(Boolean), checks, minBalance, endBalance, taxReserve, last3MonthCash: last3,
+    openingCashNeeded: Math.max(0, -minBalance), simplified: true };
 }
 
 function requiredPv0(input, { basis = 'cumulative', target = TARGET } = {}) {
+  if (basis === 'success') {   // smallest pv0 meeting every success check (checks rise with traffic in these scenarios)
+    const ok = pv0 => runScenario({ ...input, pv0 }).founderSuccess.met;
+    let lo = 0, hi = 1_000; while (!ok(hi)) { hi *= 2; if (hi > 1e12) return null; }
+    for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+    return Math.ceil(hi);
+  }
   const val = pv0 => { const r = runScenario({ ...input, pv0 }); return basis === 'runRate' ? r.runRate : r.cumulativeIncome; };
   let lo = 0, hi = 1_000;
   while (val(hi) < target) { hi *= 2; if (hi > 1e12) return null; }
@@ -272,7 +298,8 @@ function checkpoint(planMonth, actual) {
 const basicDeductionFor = income => income <= 4_890_000 ? 1_040_000 : 620_000;
 const incomeTax = taxable => { const t = Math.max(0, Math.floor(taxable / 1000) * 1000); const [, r, d] = REF.incomeTaxBrackets.find(([ub]) => t <= ub); return Math.max(0, t * r - d) * 1.021; };
 
-// Sole-proprietor personal tax estimate (ASSUMPTIONS; confirm with the tax office or a 税理士).
+// Sole-proprietor personal tax estimate. SIMPLIFIED (not a tax return): flat NHI rate and cap, no other deductions,
+// resident tax and business tax shown in the same year. Some inputs are unverified (source-verification-2026-12.md).
 // Negative business income gives zero income tax; the national pension is still owed.
 // blueDeduction 650,000 = double-entry + e-filing (a 750,000 tier from 2027 needs electronic books or invoice-data links).
 function personalTaxEstimate(businessIncome, {
@@ -297,7 +324,7 @@ function allScenarios() {
   return Object.fromEntries(Object.entries(SCENARIOS).map(([k, s]) => {
     const r = runScenario(s);
     return [k, { label: s.label, cumulativeIncome: r.cumulativeIncome, runRate: r.runRate, cumulativeCash: r.cumulativeCash, minCumulativeCash: r.minCumulativeCash,
-      exitPv: r.months[11].pv, exitMembers: r.months[11].members, lossMonths: r.lossMonths, meetsCumulative: r.meetsCumulative, meetsRunRate: r.meetsRunRate,
+      success: r.founderSuccess.met, openingCashNeeded: r.founderSuccess.openingCashNeeded, requiredPv0Success: requiredPv0(s, { basis: 'success' }), exitPv: r.months[11].pv, exitMembers: r.months[11].members, lossMonths: r.lossMonths, meetsCumulative: r.meetsCumulative, meetsRunRate: r.meetsRunRate,
       requiredPv0: requiredPv0(s), requiredPv0RunRate: requiredPv0(s, { basis: 'runRate' }), requiredGrowth: requiredGrowth(s) }];
   }));
 }
@@ -358,29 +385,44 @@ function salaryTaxEstimate(gross, employeeSocial) {
   return { salaryIncome: inc, incomeTax: it, residentTax: resident, total: it + resident };
 }
 
-// Compare entities for one operatingProfit stream (12 months). comp = fixed monthly founder compensation (定期同額:
-// set within 3 months of the fiscal year start and not raised mid-year when profits grow).
-function compareEntities(profits, { comp = 850_000 } = {}) {
-  const R = ENTITY_REF, sumP = profits.reduce((s, x) => s + x, 0);
+// Compare entities. Input: the months from financial-model.mjs runScenario (operatingProfit for profit/tax, cash for the
+// real payment timing). comp = fixed monthly founder compensation (定期同額: set within 3 months of the fiscal year start,
+// not raised mid-year). capital = money the founder puts into the company at formation; liabilities = unpaid bills/loans
+// taken over at the start. Corporate tax is paid ~2 months after the year end, so it is a LIABILITY at the end of the plan.
+// Success for a company needs: compensation >= TARGET, company cash >= 0 in every month, cash after the corporate tax
+// liability >= 0, and the last 3 months' cash flow covers compensation + employer insurance + fixed costs (sustainable).
+const SIMPLIFIED = '簡略化した計算：1年を12か月の計画期間で代用・源泉徴収や住民税の納付時期は考えない・均等割と標準の税率だけ・介護保険と雇用保険なし（40歳未満の役員1人）・税理士の確認前';
+const UNVERIFIED = ['健康保険の標準報酬の上限 139万円', '東京都の法人住民税の法人税割 7%', '税理士の費用 年30万円', '株式会社の官報の決算公告 年7万円', '基礎控除の67万円の段階・扶養の新しい上限', '均等割 7万円（おそらく）'];
+function compareEntities(months, { comp = 850_000, capital = 0, liabilities = 0, soleOpeningCash = 0 } = {}) {
+  const R = ENTITY_REF;
+  if (typeof months[0] === 'number') months = months.map(p => ({ operatingProfit: p, cash: p }));   // profits only: cash = profit (no timing)
+  const profits = months.map(m => m.operatingProfit), sumP = profits.reduce((s, x) => s + x, 0);
   const sole = personalTaxEstimate(sumP);
+  let sc = soleOpeningCash - liabilities; const soleBal = months.map(m => (sc += m.cash));
+  const soleLast3 = months.slice(-3).reduce((s, m) => s + m.cash, 0) / 3;
+  const soleChecks = { target: sumP >= TARGET, cashEveryMonth: Math.min(...soleBal) >= 0, cashAfterLiabilities: soleBal[11] >= sole.total, sustainable: soleLast3 > 0 };
   const out = { sole: { entity: 'sole', label: '個人事業', founderPreTax: sumP, founderComp: null, corporateProfit: null,
     corporateTax: 0, socialInsurance: sole.socialInsurance, personalTax: sole.incomeTax + sole.residentTax + sole.businessTax,
-    founderAfterTax: sole.afterTax, cashReserve: null, cashShortMonths: [], setupCost: 0, meetsTarget: sumP >= TARGET } };
+    founderAfterTax: sole.afterTax, cashReserve: soleBal[11], liabilitiesAtEnd: sole.total, cashShortMonths: soleBal.map((b, m) => b < 0 ? m : -1).filter(m => m >= 0),
+    setupCost: 0, meetsTarget: sumP >= TARGET, checks: soleChecks, success: Object.values(soleChecks).every(Boolean) } };
   for (const e of ['gk', 'kk']) {
-    let cash = -R.formation[e], erSI = 0, eeSI = 0, short = [];
+    let cash = capital - liabilities - R.formation[e], erSI = 0, eeSI = 0; const short = [], bal = [];
     const fixed = R.accountantYear / 12 + (e === 'kk' ? R.kkPublicNoticeYear / 12 : 0);
-    profits.forEach((p, m) => {
-      const s = socialOnComp(comp, m); erSI += s.employer; eeSI += s.employee;
-      cash += p - comp - s.employer - fixed;      // company pays the gross salary (employee part withheld and paid on)
-      if (cash < 0) short.push(m);
+    months.forEach((m, i) => {
+      const s = socialOnComp(comp, i); erSI += s.employer; eeSI += s.employee;
+      cash += m.cash - comp - s.employer - fixed;      // company pays the gross salary (employee part withheld and paid on)
+      bal.push(cash); if (cash < 0) short.push(i);
     });
     const corpProfit = sumP - comp * 12 - erSI - fixed * 12 - R.formation[e];
     const ct = corporateTax(corpProfit);
     const st = salaryTaxEstimate(comp * 12, eeSI);
+    const monthlyNeed = comp + socialOnComp(comp, 11).employer + fixed;
+    const last3 = months.slice(-3).reduce((s, m) => s + m.cash, 0) / 3;
+    const checks = { target: comp * 12 >= TARGET, cashEveryMonth: short.length === 0, cashAfterLiabilities: cash - ct.total >= 0, sustainable: last3 >= monthlyNeed };
     out[e] = { entity: e, label: e === 'gk' ? '合同会社' : '株式会社', founderPreTax: comp * 12, founderComp: comp * 12,
       corporateProfit: corpProfit, corporateTax: ct.total, socialInsurance: erSI + eeSI, personalTax: st.total,
-      founderAfterTax: comp * 12 - eeSI - st.total, cashReserve: cash - ct.total, cashShortMonths: short, setupCost: R.formation[e],
-      meetsTarget: comp * 12 >= TARGET };
+      founderAfterTax: comp * 12 - eeSI - st.total, cashReserve: cash - ct.total, liabilitiesAtEnd: ct.total, cashShortMonths: short, setupCost: R.formation[e],
+      meetsTarget: comp * 12 >= TARGET, checks, success: Object.values(checks).every(Boolean), capitalNeeded: Math.max(0, -Math.min(...bal)) + capital };
   }
   return out;
 }
@@ -565,23 +607,24 @@ $('cmp').onclick=()=>{
   const act={pv:K?monthlyViewsFromPeriod(K)??undefined:undefined,revenue:v('a-rev'),members:v('a-mem'),businessIncome:v('a-inc')};
   const c=checkpoint(plan,act),L={pv:'表示回数（30日）',members:'有料会員',revenue:'売上',businessIncome:'事業所得'};
   $('chk').innerHTML=Object.entries(c).map(([k,x])=>`<tr data-c="${k}"><td>${L[k]}</td><td>${k==='pv'||k==='members'?num(x.plan):yen(x.plan)}</td><td>${x.actual===null?'—':(k==='pv'||k==='members'?num(x.actual):yen(x.actual))}</td><td>${pct(x.ratio)}</td><td>${badge(x.status)}</td></tr>`).join('');CHK=c;pri()};
-const F=[['pv0','初月の表示回数（実測に置きかえる）',1000],['pvGrowth','表示回数の月の伸び（0.12＝12%）',0.01],['pagesPerVisit','1訪問あたりの表示',0.1],['visitsPerUser','1人の月の訪問',0.1],['retM1','翌月も来る人の割合',0.01],['retDecay','その後の毎月の残り方',0.01],['rpm','広告：1000表示あたりの収入（円）',10],['adCoverage','広告を出すページの割合',0.05],['adStartMonth','広告を始める月（0＝12月）',1],['price','月額（円・500まで）',10],['convNew','新しい人が有料になる割合',0.001],['convLater','戻ってきた無料の人が有料になる割合（月）',0.001],['churn1','有料の最初の月の解約率',0.01],['churn','2か月目からの解約率',0.01],['subStartMonth','会員を始める月',1],['affRevPer1000PV','紹介料：1000表示あたり（円）',1],['aiCallsPerFreeUser','無料の人1人の月のAI回数',0.01],['aiCallsPerMember','会員1人の月のAI回数',1],['aiTokIn','AI 1回の入力トークン',100],['aiTokOut','AI 1回の出力トークン',50],['staticShare','検索向けページの表示の割合',0.05],['apiPerAppView','画面1回あたりのサーバー呼び出し',1],['toolsMonthlyJPY','道具の固定費（円/月）',500],['consumptionTax','消費税率（免税なら0）',0.1]];
+const F=[['pv0','初月の表示回数（実測に置きかえる）',1000],['pvGrowth','表示回数の月の伸び（0.12＝12%）',0.01],['pagesPerVisit','1訪問あたりの表示',0.1],['visitsPerUser','1人の月の訪問',0.1],['retM1','翌月も来る人の割合',0.01],['retDecay','その後の毎月の残り方',0.01],['rpm','広告：1000表示あたりの収入（円）',10],['adCoverage','広告を出すページの割合',0.05],['adStartMonth','広告を始める月（0＝12月）',1],['price','月額（円・500まで）',10],['convNew','新しい人が有料になる割合',0.001],['convLater','戻ってきた無料の人が有料になる割合（月）',0.001],['churn1','有料の最初の月の解約率',0.01],['churn','2か月目からの解約率',0.01],['subStartMonth','会員を始める月',1],['affRevPer1000PV','紹介料：1000表示あたり（円）',1],['aiCallsPerFreeUser','無料の人1人の月のAI回数',0.01],['aiCallsPerMember','会員1人の月のAI回数',1],['aiTokIn','AI 1回の入力トークン',100],['aiTokOut','AI 1回の出力トークン',50],['staticShare','検索向けページの表示の割合',0.05],['apiPerAppView','画面1回あたりのサーバー呼び出し',1],['toolsMonthlyJPY','道具の固定費（円/月）',500],['openingCash','はじめに入れる自己資金（円・実際の額）',10000],['openingLiabilities','はじめにある未払い・借入（円）',10000],['consumptionTax','消費税率（免税なら0）',0.1]];
 function fillSim(k){const s=SCENARIOS[k];$('simf').innerHTML=`<label>もとにするシナリオ<select id="sscen">${Object.entries(SCENARIOS).map(([x,v])=>`<option value="${x}"${x===k?' selected':''}>${v.label}</option>`).join('')}</select></label>`+F.map(([id,l,st])=>`<label>${l}<input id="f-${id}" type="number" step="${st}" value="${s[id]}"></label>`).join('');$('sscen').onchange=e=>{fillSim(e.target.value);sim()}}
 function sim(){try{
   const k=$('sscen').value,a={...SCENARIOS[k]};for(const [id] of F){const x=$('f-'+id);if(x.value.trim()===''||!Number.isFinite(+x.value))throw new RangeError(`「${x.parentNode.firstChild.textContent}」を入れてください`);a[id]=+x.value}
   const r=runScenario(a),need=requiredPv0(a),needR=requiredPv0(a,{basis:'runRate'}),g=requiredGrowth(a),t=personalTaxEstimate(r.cumulativeIncome);
-  $('simk').innerHTML=[['12か月の事業所得（2026/12〜2027/11）',yen(r.cumulativeIncome)+(r.meetsCumulative?' ✓':'')],['最終月×12（年換算）',yen(r.runRate)+(r.meetsRunRate?' ✓':'')],['現金の累計（いちばん少ない時）',yen(r.cumulativeCash)+'（'+yen(r.minCumulativeCash)+'）'],['赤字の月',r.lossMonths.length?r.lossMonths.join('、'):'なし'],['目標に必要な初月の表示回数（12か月の累計で1,000万円）',num(need)],['（年換算で1,000万円）',num(needR)],['初月そのままで必要な月の伸び',g===null?'—':pct(g)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
+  const fs=r.founderSuccess,ck=(b,l)=>(b?'✓ ':'✗ ')+l,needS=requiredPv0(a,{basis:'success'});
+  $('simk').innerHTML=[['目標の達成（4つすべて）',fs.met?'達成':'未達'],['判定の内訳',[ck(fs.checks.target,'12か月の事業所得が1,000万円以上'),ck(fs.checks.cashEveryMonth,'どの月も現金がマイナスにならない（自己資金を含む）'),ck(fs.checks.taxCovered,'最後に税・保険の目安 '+yen(fs.taxReserve)+' を払える'),ck(fs.checks.sustainable,'最後の3か月も現金が増えている')].map(x=>`<span style="display:block;font-size:13px;font-weight:400">${x}</span>`).join('')],['12か月の事業所得（2026/12〜2027/11・目標の判定）',yen(r.cumulativeIncome)],['現金が足りない月をなくす自己資金',yen(fs.openingCashNeeded)],['4つすべてを満たす初月の表示回数',num(needS)],['最終月×12（参考・目標の判定には使わない）',yen(r.runRate)],['現金の累計（いちばん少ない時）',yen(r.cumulativeCash)+'（'+yen(r.minCumulativeCash)+'）'],['赤字の月',r.lossMonths.length?r.lossMonths.join('、'):'なし'],['事業所得の累計だけで1,000万円に要る初月の表示回数',num(need)],['（参考）年換算で1,000万円',num(needR)],['初月そのままで必要な月の伸び',g===null?'—':pct(g)]].map(([l,v])=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
   $('simt').innerHTML=r.months.map(m=>`<tr><td>${m.month}</td><td>${num(m.pv)}</td><td>${num(m.members)}</td><td>${yen(m.revenue.ad)}</td><td>${yen(m.revenue.sub)}</td><td>${yen(m.revenue.aff+m.revenue.donation)}</td><td>${yen(m.costs.total)}</td><td>${yen(m.businessIncome)}</td><td>${yen(m.cumulativeIncome)}</td><td>${yen(m.cumulativeCash)}</td></tr>`).join('');
   const N={pv0:'初月の表示回数',pvGrowth:'表示回数の伸び',retM1:'翌月も来る割合',convNew:'新しい人の入会率',convLater:'戻った人の入会率',churn:'解約率',price:'月額',rpm:'広告の単価',aiCallsPerMember:'会員のAI回数'};
   $('sens').innerHTML=sensitivity(a).map(s=>`<tr><td>${N[s.key]}</td><td>${yen(s.low)}</td><td>${yen(s.high)}</td><td>${yen(s.swing)}</td></tr>`).join('');
-  $('tax').innerHTML=[['事業所得',t.businessIncome],['所得税（復興税込み）',t.incomeTax],['住民税',t.residentTax],['個人事業税（対象なら）',t.businessTax],['国民健康保険・国民年金',t.socialInsurance],['引いたあとの手取りの目安',t.afterTax]].map(([l,v])=>`<tr><td>${l}</td><td>${yen(v)}</td></tr>`).join('')+'<tr><td colspan="2" class="d">目安です。青色申告特別控除65万円（複式簿記と e-Tax が条件）・基礎控除（令和8年分：所得489万円以下は104万円、それより上は62万円で慎重に計算）・国民年金（月17,920円）などを仮定。赤字の月も12か月の合計に含めます。税務署か税理士に確かめてください。</td></tr>';
+  $('tax').innerHTML=[['事業所得',t.businessIncome],['所得税（復興税込み）',t.incomeTax],['住民税',t.residentTax],['個人事業税（対象なら）',t.businessTax],['国民健康保険・国民年金',t.socialInsurance],['引いたあとの手取りの目安',t.afterTax]].map(([l,v])=>`<tr><td>${l}</td><td>${yen(v)}</td></tr>`).join('')+'<tr><td colspan="2" class="d">目安です。青色申告特別控除65万円（複式簿記と e-Tax が条件）・基礎控除（令和8年分：所得489万円以下は104万円、それより上は62万円で慎重に計算）・国民年金（月17,920円）などを仮定した<b>簡略化した計算</b>で、申告の計算ではありません。赤字の月も12か月の合計に含めます。目標は12か月の累計で判定し、年換算に変えるのは依頼主が決めたときだけです。税務署か税理士に確かめてください。</td></tr>';
   ent(r);$('err').textContent='';
 }catch(e){$('err').textContent='計算できませんでした：'+e.message}}
-let LAST=null;function ent(r){if(r)LAST=r;if(!LAST)return;const comp=+$('e-comp').value;if(!(comp>=0))return;
-  const c=compareEntities(LAST.months.map(m=>m.operatingProfit),{comp}),E=['sole','gk','kk'];
+let LAST=null;function ent(r){if(r)LAST=r;if(!LAST)return;const comp=+$('e-comp').value,cap=+$('e-cap').value,liab=+$('e-liab').value;if(!(comp>=0&&cap>=0&&liab>=0))return;
+  const c=compareEntities(LAST.months,{comp,capital:cap,liabilities:liab,soleOpeningCash:LAST.assumptions.openingCash}),E=['sole','gk','kk'];
   $('entk').innerHTML=E.map(e=>`<div class="kpi"><small>目標に必要な事業の利益（報酬の前）・${c[e].label}</small><b>${yen(requiredProfitForTarget(e))}</b></div>`).join('');
-  const L=[['founderPreTax','本人の税引前（目標の判定）'],['founderComp','役員報酬（年）'],['corporateProfit','会社の利益（報酬・社会保険のあと）'],['corporateTax','法人の税（均等割を含む）'],['socialInsurance','社会保険（会社と本人の合計）'],['personalTax','本人の所得税・住民税'],['founderAfterTax','本人の手取り'],['cashReserve','会社に残る現金'],['setupCost','設立の費用']];
-  $('ent').innerHTML=L.map(([k,l])=>`<tr><td>${l}</td>${E.map(e=>`<td>${c[e][k]===null?'—':yen(c[e][k])}</td>`).join('')}</tr>`).join('')+`<tr><td>現金が足りない月</td>${E.map(e=>`<td>${c[e].cashShortMonths.length?c[e].cashShortMonths.length+'か月':'なし'}</td>`).join('')}</tr><tr><td>1,000万円に届くか</td>${E.map(e=>`<td>${c[e].meetsTarget?'届く':'届かない'}</td>`).join('')}</tr><tr><td colspan="4" class="d">会社の行は東京都・40歳未満・役員1人で仮定。法人住民税の率・健康保険の上限・税理士の費用・官報の費用は仮定（source-verification-2026-12.md）。会社の現金がマイナスの月は報酬を払えません。</td></tr>`}
-$('e-comp').addEventListener('input',()=>ent());
+  const L=[['founderPreTax','本人の税引前（目標の判定）'],['founderComp','役員報酬（年）'],['corporateProfit','会社の利益（報酬・社会保険のあと）'],['corporateTax','法人の税（均等割を含む）'],['socialInsurance','社会保険（会社と本人の合計）'],['personalTax','本人の所得税・住民税'],['founderAfterTax','本人の手取り'],['cashReserve','最後に残る現金（個人事業は手元）'],['liabilitiesAtEnd','最後にまだ払っていない税（目安）'],['setupCost','設立の費用']];
+  $('ent').innerHTML=L.map(([k,l])=>`<tr><td>${l}</td>${E.map(e=>`<td>${c[e][k]===null?'—':yen(c[e][k])}</td>`).join('')}</tr>`).join('')+`<tr><td>現金が足りない月</td>${E.map(e=>`<td>${c[e].cashShortMonths.length?c[e].cashShortMonths.length+'か月':'なし'}</td>`).join('')}</tr><tr><td>報酬・所得が1,000万円以上</td>${E.map(e=>`<td>${c[e].checks.target?'✓':'✗'}</td>`).join('')}</tr><tr><td>報酬を払い続けられる（最後の3か月）</td>${E.map(e=>`<td>${c[e].checks.sustainable?'✓':'✗'}</td>`).join('')}</tr><tr><td><b>目標の達成（すべて）</b></td>${E.map(e=>`<td><b>${c[e].success?'達成':'未達'}</b></td>`).join('')}</tr><tr><td colspan="4" class="d">${esc(SIMPLIFIED)}。一次の出典で確かめられていない値：${UNVERIFIED.map(esc).join('・')}（source-verification-2026-12.md）。会社の現金がマイナスの月は報酬を払えません。</td></tr>`}
+for(const id of ['e-comp','e-cap','e-liab'])$(id).addEventListener('input',()=>ent());
 fillSim('base');$('sim').onclick=sim;sim();pri();
 </script></body></html>
