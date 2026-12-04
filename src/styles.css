@@ -4630,3 +4630,114 @@ body:has(#view .dxd-h.dxd-a:not(.dxd-out)) #view #seg{top:env(safe-area-inset-to
 #view .dxg-pvn{margin:6px 0 0;font-size:12px;color:var(--dxdim)}
 #view .dxg-t .dxg-sub{white-space:nowrap}
 @media (max-width:359px){#view .dxg-t .dxg-sub{white-space:normal}}
+/* ===== ガブリアス：図で姿を比べる案（95-dexgraph.js・?dxdir=g・別のブランチだけ） ===== */
+/* 見出し：姿の札は上の切りかえ（押されている姿）と同じなので名前の横から外し、名前と☆を1行に */
+#view .dxd-h.dxd-g:has(.fam-pills) .ph-nm .ftag{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+#view .dxd-h.dxd-g .ph-nm{flex-wrap:nowrap}
+#view .dxd-h.dxd-g .ph-nm h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view .dxk{--dxk-slow:color-mix(in srgb,var(--t1) 70%,var(--fg));--dxk-zone:color-mix(in srgb,var(--t1) 13%,transparent)}
+:root[data-theme=light] #view .dxk{--dxk-slow:color-mix(in srgb,var(--t1) 55%,#000)}
+#view .dxk-top{margin:6px 0 0}
+#view .dxk-h{margin:0 0 2px;font-size:18px;line-height:1.35;font-weight:800;letter-spacing:-.01em;color:var(--fg);text-wrap:balance}
+#view .dxk-nw{display:inline-block;white-space:nowrap}
+#view .dxk-h b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--dxk-slow)}
+/* 図 */
+#view .dxk-pl{margin:0;position:relative}
+#view .dxk-pl svg{display:block;max-width:100%;height:auto;overflow:visible;font-family:inherit}
+#view .dxk-zone{fill:var(--dxk-zone)}
+#view .dxk-grid{stroke:color-mix(in srgb,var(--fg) 10%,transparent);stroke-width:1}
+#view .dxk-axis{stroke:color-mix(in srgb,var(--fg) 30%,transparent);stroke-width:1}
+#view .dxk-tk{font-size:12px;fill:var(--dxdim);font-variant-numeric:tabular-nums}
+#view .dxk-at{font-size:12px;font-weight:700;fill:var(--dxdim)}
+#view .dxk-zl{font-size:12px;font-weight:700;fill:var(--dxk-slow)}
+#view .dxk-ru{stroke-width:2;stroke-linecap:round}
+#view .dxk-ru.is-slow{stroke:var(--dxk-slow)}
+#view .dxk-ru.is-fast{stroke:color-mix(in srgb,var(--fg) 32%,transparent)}
+#view .dxk-ru.is-tie{fill:var(--fg);stroke:none}
+#view .dxk-cur{stroke:var(--fg);stroke-width:1.5;stroke-dasharray:3 3}
+#view .dxk-pt{cursor:pointer}
+#view .dxk-hit{fill:transparent}
+#view .dxk-hx{stroke:var(--bg);stroke-width:2}
+#view .dxk-pt:not(.is-cur) .dxk-hx{opacity:.78}
+#view .dxk-ring{fill:none;stroke:var(--fg);stroke-width:2}
+#view .dxk-n1,#view .dxk-n2{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+#view .dxk-n1{font-size:15px;font-weight:800;fill:var(--fg)}
+#view .dxk-pt:not(.is-cur) .dxk-n1{font-weight:700}
+#view .dxk-n2{font-size:12px;font-weight:600;fill:var(--dxdim);font-variant-numeric:tabular-nums}
+#view .dxk-pt:hover .dxk-hx{opacity:1}
+#view .dxk-key{margin:2px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:12px;color:var(--dxdim)}
+#view .dxk-k1{display:inline-block;width:2px;height:10px;border-radius:1px;background:var(--dxk-slow);margin-left:2px}
+#view .dxk-k2{display:inline-block;width:8px;height:8px;transform:rotate(45deg);background:var(--fg);margin-left:8px}
+#view .dxk-k3{display:inline-block;width:2px;height:10px;border-radius:1px;background:color-mix(in srgb,var(--fg) 32%,transparent);margin-left:8px}
+#view .dxk-asg{margin-left:auto;min-height:44px;display:inline-flex;align-items:center;padding:0 2px;font-size:13px;font-weight:700;color:var(--fg);text-decoration:underline;text-underline-offset:3px}
+/* 姿のカード（図の印と同じ六角形） */
+#view .dxk-fcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 0}
+#view .dxk-fc{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);grid-template-rows:auto auto;column-gap:6px;align-items:center;padding:6px 8px 5px;min-height:48px;border-radius:12px 12px 4px 4px;border:1px solid var(--line);border-bottom:0;color:var(--fg);text-decoration:none;background:color-mix(in srgb,var(--fg) 3%,var(--bg));transition:background-color .2s}
+#view .dxk-fh{grid-row:1/3;width:22px;height:22px}
+#view .dxk-fc b{font-size:15px;font-weight:800;line-height:1.2;white-space:nowrap}
+#view .dxk-fv{font-size:12px;font-weight:600;color:var(--fg);line-height:1.3;white-space:nowrap}
+#view .dxk-fc.is-cur{background:color-mix(in srgb,var(--t1) 14%,var(--bg));border-color:color-mix(in srgb,var(--t1) 60%,var(--line))}
+#view .dxk-fc.is-cur::before{content:"";position:absolute;left:10px;right:10px;top:-1px;height:3px;border-radius:0 0 3px 3px;background:linear-gradient(90deg,var(--t1),var(--t2))}
+#view .dxk-fc:not(.is-cur):hover{background:color-mix(in srgb,var(--fg) 7%,var(--bg))}
+#view .dxk-fc:active{transform:scale(.98)}
+#view .dxk-fc:focus-visible,#view .dxk-asg:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+/* 選んだ姿の得るもの・引きかえ（カードとつながる面） */
+#view .dxk-pn{padding:12px 12px 12px;border:1px solid color-mix(in srgb,var(--t1) 60%,var(--line));border-radius:4px 4px 14px 14px;background:color-mix(in srgb,var(--t1) 6%,var(--bg))}
+#view .dxk-v{margin:0 0 4px;font-size:16px;font-weight:800;line-height:1.45;color:var(--fg);text-wrap:pretty}
+#view .dxk-tr{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:12px}
+@media (min-width:420px){#view .dxk-tr{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+#view .dxk-tr h3{margin:0 0 4px;padding-top:6px;font-size:13px;font-weight:800;color:var(--dxdim);border-top:2px solid var(--dxg-up)}
+#view .dxk-c h3{border-top-color:var(--dxg-dn)}
+#view .dxk-tr ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#view .dxk-tr li{display:grid;gap:1px;font-size:14px;line-height:1.45;color:var(--fg)}
+#view .dxk-tr li b{font-weight:800}
+#view .dxk-tr li span{font-size:13px;color:var(--dxdim)}
+#view .dxk-tr li.is-cnd b::after{content:"条件つき";margin-left:6px;padding:0 5px;border-radius:5px;border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--dxdim);vertical-align:1px}
+#view .dxk-u{margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--dxdim)}
+#view .dxk-u b{margin-right:6px;color:var(--fg);font-weight:700}
+#view .dxk-pn .dxg-wk{margin:0;padding:0 0 0 10px;row-gap:0}
+#view .dxk-b{margin:6px 0 0;padding:8px 0 0;border-top:1px solid var(--line)}
+#view .dxk-bk{margin:0;display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;font-size:13px;font-weight:800;color:var(--fg)}
+#view .dxk-bk span{font-weight:600;color:var(--dxdim)}
+#view .dxk-bt{margin:0 0 6px;font-size:16px;font-weight:800;line-height:1.35;color:var(--fg)}
+#view .dxk-bt small{margin-right:8px;font-size:13px;font-weight:700;color:var(--dxdim)}
+#view .dxk-bs{margin:4px 0 0;font-size:12px;color:var(--dxdim)}
+#view .dxk-bl{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px;font-size:13px;line-height:1.4;color:var(--fg)}
+#view .dxk-bl span{padding:1px 7px;border-radius:6px;background:color-mix(in srgb,var(--fg) 7%,var(--bg))}
+#view .dxk-bl span:first-child{font-weight:800}
+#view .dxk-ba{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#view .dxk-ba .btn{min-height:48px;font-size:15px;font-weight:800}
+#view .dxk-ba .btn-p{font-size:16px}
+/* 前提・相手の一覧 */
+#view .dxk-asl{margin:0;padding-left:1.2em;display:grid;gap:4px;font-size:14px;line-height:1.55;color:var(--fg)}
+#view .dxk-asn{margin:4px 0 8px;font-size:14px;line-height:1.6;color:var(--fg)}
+#view .dxk-asn a{color:var(--fg);text-decoration:underline}
+#view .dxk-tw{overflow-x:auto}
+#view .dxk-tb{width:100%;border-collapse:collapse;font-size:13px;color:var(--fg);font-variant-numeric:tabular-nums}
+#view .dxk-tb th,#view .dxk-tb td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+#view .dxk-tb thead th{font-weight:700;color:var(--dxdim)}
+#view .dxk-tb td small{display:block;color:var(--dxdim)}
+#view .dxk-ol{list-style:none;margin:0 0 8px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;font-size:13px;color:var(--fg)}
+#view .dxk-ol li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:6px;padding:3px 0;border-bottom:1px solid var(--line)}
+#view .dxk-ol b{font-variant-numeric:tabular-nums}
+#view .dxk-ol em{grid-column:1/-1;font-style:normal;font-size:12px;color:var(--dxdim)}
+#view .dxk-ol .is-slow em{color:var(--dxk-slow);font-weight:700}
+#view .dxk-ol .is-tie em{color:var(--fg);font-weight:800}
+#view .dxk :is(a,button,summary){scroll-margin-top:140px;scroll-margin-bottom:calc(var(--tbB,8px) + 100px)}
+@media (prefers-reduced-motion:reduce){#view .dxk-fc{transition:none}}
+#view .dxk-wk{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;width:100%;min-height:44px;margin:4px 0 0;padding:4px 28px 4px 10px;position:relative;border:0;border-left:3px solid var(--dxg-dn);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--fg) 4%,transparent);font:inherit;color:var(--fg);text-align:left;cursor:pointer}
+#view .dxk-wk:hover{background:color-mix(in srgb,var(--fg) 8%,transparent)}
+#view .dxk-wk:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#view .dxk-wl{font-size:13px;font-weight:800}
+#view .dxk-wg{display:contents}
+#view .dxk-wg b{font-size:13px;font-weight:800;margin:0 -4px 0 4px}
+#view .dxk-wg small{font-size:12px;color:var(--dxdim);margin:0 3px 0 1px}
+#view .dxk-wk .chip{font-size:12px}
+#view .dxk-wk>i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;font-size:18px;font-weight:700;color:var(--dxdim)}
+/* 見出しの姿・形式の切りかえも押しやすく（高さ44px） */
+#view .dxd-h.dxd-g .dxd-seg :is(a,button){min-height:44px}
+/* 見本の特性名のリンク（マリルリ・ペリッパーなど）：押す所を44pxに（図の案のときだけ。ほかの案は変えない） */
+body:has(.dxd-h.dxd-g) #view .dxc-wn a{display:flex;align-items:center;min-height:44px}
+#view .dxk-as>summary{min-height:44px;display:flex;align-items:center}
+#view .dxk-ruler{position:absolute;left:0;top:0;font-size:12px;line-height:1;visibility:hidden;pointer-events:none}
+#view .dxk-wi{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
