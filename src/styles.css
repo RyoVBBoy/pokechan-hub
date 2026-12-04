@@ -4414,3 +4414,77 @@ body:has(#view .dxd-h.dxd-a:not(.dxd-out)) #view #seg{top:env(safe-area-inset-to
 #view .dxa-kpi dd.dxa-ks>span+span::before{content:"・"}
 #view .dxa-kpi dd.dxa-ks>span{display:block}
 #view .dxa-kpi dd.dxa-ks>span+span::before{content:none}
+/* ===== 図鑑の見本3匹：次の案（93-dexnext.js・?dxdir=m|d・プレビューだけ） ===== */
+#view .dxn-card{position:relative;margin:14px 0 0;padding:16px 14px 14px;border-radius:18px;border:1px solid var(--line);background:color-mix(in srgb,var(--fg) 4%,var(--bg));overflow:hidden}
+#view .dxn-card::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,var(--t1),var(--t2))}
+#view .dxn-k{margin:0;font-size:13px;font-weight:700;color:var(--dxdim)}
+#view .dxn-fxt{margin:2px 0 12px;font-size:20px;line-height:1.35;font-weight:800;color:var(--fg);text-wrap:balance}
+#view .dxn-card .dxc-fig{margin:0}
+#view .dxn-card .dxa-b{margin:0;padding:12px 0 0;border:0;border-radius:0;background:none;border-top:1px dashed var(--line)}
+#view .dxn-bridge{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:0 0 10px;font-size:14px;font-weight:700;color:var(--fg)}
+#view .dxn-bridge span{display:grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--fg);color:var(--bg);font-size:14px;box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--t1)}
+#view .dxn-card .dxn-bridge+.dxa-b{border-top:0;padding-top:0}
+/* 姿の比べ */
+#view .dxn-forms{margin:0;display:grid;gap:10px}
+#view .dxn-fh,#view .dxn-fr{display:grid;grid-template-columns:5.6em repeat(var(--n),minmax(0,1fr));gap:6px;align-items:end}
+#view .dxn-fn{display:grid;gap:3px;align-content:start;padding:8px 6px;min-height:44px;border-radius:12px;border:1px solid var(--line);color:var(--fg);text-decoration:none;align-self:stretch}
+#view .dxn-fn b{font-size:14px;font-weight:800}
+#view .dxn-fn small{font-size:12px;line-height:1.35;color:var(--dxdim);word-break:keep-all;overflow-wrap:anywhere}
+#view .dxn-ft{display:flex;flex-wrap:wrap;gap:2px}#view .dxn-ft .chip{font-size:11px;padding:1px 5px}
+#view .dxn-fn.is-cur{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc);background:var(--acc-t)}
+#view .dxn-fn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#view .dxn-fl{font-size:13px;line-height:1.3;color:var(--dxdim);align-self:center}
+#view .dxn-fc{display:grid;gap:4px}
+#view .dxn-fc b{font-size:18px;font-weight:700;color:var(--dxdim);font-variant-numeric:tabular-nums}
+#view .dxn-fc.is-max b{color:var(--fg);font-weight:800}
+#view .dxn-fc.is-cur b{color:var(--fg)}
+#view .dxn-fb{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#view .dxn-fb>i{display:block;height:100%;border-radius:3px;background:color-mix(in srgb,var(--fg) 40%,var(--bg))}
+#view .dxn-fc.is-max .dxn-fb>i{background:linear-gradient(90deg,var(--t2),var(--t1))}
+#view .dxn-fd{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:4px;font-size:14px;line-height:1.55;color:var(--fg)}
+#view .dxn-fd b{font-weight:800}
+#view .dxn-forms figcaption{font-size:13px;line-height:1.6;color:var(--dxdim)}
+#view .dxn-forms figcaption b{color:var(--fg);font-weight:700}
+/* 出すか、出さないか */
+#view .dxn-dc{margin:14px 0 0;padding:14px;border-radius:18px;border:1px solid var(--line);background:color-mix(in srgb,var(--fg) 4%,var(--bg))}
+#view .dxn-st{margin:0 0 10px;font-size:17px;font-weight:800;color:var(--fg)}
+#view .dxn-dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:12px}
+#view .dxn-dl{margin:0 0 4px;font-size:13px;font-weight:800;color:var(--fg)}
+#view .dxn-dl.is-good::before,#view .dxn-dl.is-bad::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px;background:#1f9d63}
+#view .dxn-dl.is-bad::before{background:#e0464e}
+#view .dxn-dm{list-style:none;margin:0;padding:0;display:grid}
+#view .dxn-dm li{display:grid;gap:0;padding:6px 0;border-bottom:1px solid var(--line)}
+#view .dxn-dm a{display:inline-flex;align-items:center;min-height:32px;font-size:16px;font-weight:800;color:var(--fg)}
+#view .dxn-dm span,#view .dxn-dn{font-size:13px;line-height:1.5;color:var(--dxdim);margin:0}
+#view .dxn-dw{margin:12px 0 0}
+#view .dxn-wk{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center}
+#view .dxn-w{display:contents}#view .dxn-w dt{font-size:13px;font-weight:800;color:var(--fg)}#view .dxn-w dd{margin:0;display:flex;flex-wrap:wrap;gap:4px}
+#view .dxn-note{margin:10px 0 0;font-size:13px;line-height:1.6;color:var(--dxdim)}
+#view .dxn-lk{background:none;border:0;padding:0 2px;min-height:44px;font:inherit;font-weight:700;color:var(--fg);text-decoration:underline;cursor:pointer}
+#view .dxn-go{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}#view .dxn-go .btn{flex:1 1 auto;min-height:44px}
+@media (max-width:359px){#view .dxn-fh,#view .dxn-fr{grid-template-columns:4.4em repeat(var(--n),minmax(0,1fr));gap:4px}#view .dxn-fc b{font-size:16px}#view .dxn-fxt{font-size:18px}}
+#view .dxn-fn small{display:grid}
+#view .dxn-ex{display:inline-block;margin-left:8px;padding:0 7px;border-radius:6px;border:1px solid var(--line);font-size:12px;font-weight:700;line-height:20px;color:var(--fg)}
+#view .dxn-ft .chip{font-size:11px;padding:0 4px;max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}
+#view .dxn-fn{padding:8px 5px}
+@media (max-width:430px){#view .dxn-fh,#view .dxn-fr{grid-template-columns:4.9em repeat(var(--n),minmax(0,1fr));gap:5px}}
+#view .dxn-fn{min-width:0;overflow:hidden}#view .dxn-fn b{overflow-wrap:anywhere}
+/* 姿の比べ：狭いとき（文字を大きくしたとき）は姿ごとに縦に */
+#view .dxn-forms{container-type:inline-size}
+#view .dxn-fwide{display:grid;gap:10px}
+#view .dxn-fnar{display:none}
+@container (max-width:19em){
+ #view .dxn-fwide{display:none}
+ #view .dxn-fnar{display:grid;gap:8px}
+}
+#view .dxn-n1{padding:8px 10px;border-radius:12px;border:1px solid var(--line)}
+#view .dxn-n1.is-cur{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+#view .dxn-n1h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:44px;color:var(--fg);text-decoration:none}
+#view .dxn-n1h b{font-size:15px;font-weight:800}
+#view .dxn-n1h small{font-size:13px;color:var(--dxdim)}
+#view .dxn-n1h .dxn-ft .chip{font-size:12px}
+#view .dxn-n1v{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:2px 16px}
+#view .dxn-n1v>div{display:flex;align-items:baseline;gap:6px}
+#view .dxn-n1v dt{font-size:13px;color:var(--dxdim)}
+#view .dxn-n1v dd{margin:0;font-size:16px;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+#view .dxn-n1v .is-max dd{font-weight:800;text-decoration:underline;text-decoration-color:var(--t1);text-decoration-thickness:3px;text-underline-offset:4px}

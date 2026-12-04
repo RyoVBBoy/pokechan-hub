@@ -7,8 +7,10 @@
    どれも：名前と形式を1つの低い見出しにまとめる・役割の図を最初の画面に・役割は主な2〜3個（ほかはたたむ）・おすすめの型と持ち物を最初の画面に・
    下のメニューと⚡で中身を隠さない。計算・型・保存・形式の切りかえは前と同じもの（bgEntries・bgToCalc・dxBind・DPF）を使う。 */
 const DX_DIR=(()=>{try{const q=(location.search.match(/[?&]dxdir=([a-z]+)/)||[])[1];
-  if(q){if(q==='off')localStorage.removeItem('pcdxdir');else if(/^[abc]$/.test(q))localStorage.setItem('pcdxdir',q)}
-  const v=localStorage.getItem('pcdxdir');return /^[abc]$/.test(v||'')?v:''}catch(e){return''}})();
+  if(q){if(q==='off')localStorage.removeItem('pcdxdir');else if(/^[abcmd]$/.test(q))localStorage.setItem('pcdxdir',q)}
+  const v=localStorage.getItem('pcdxdir');return /^[abcmd]$/.test(v||'')?v:''}catch(e){return''}})();
+/* A++ の見出し（戻る・名前・図鑑のリンク）を使う案：a・m・d */
+const DX_HD=/^[amd]$/.test(DX_DIR);
 const dxDirOn=p=>!!DX_DIR&&dxRefOn(p);
 const DX_DIR_N={a:'A+ スコアボード',b:'スポットライト',c:'ワークベンチ'};
 /* 主な役割：特性・型が根拠のものを、そのポケモンらしさの強い順に3つまで */
@@ -21,12 +23,12 @@ function dxRolesSplit(tags){
 function dxHeadHTML(p,fam){
   const f=DPF||FMT,r=typeof bgReg==='function'?bgReg(p):null,u=typeof zukanUrl==='function'?zukanUrl(p):'';
   const c1=COL[p.t[0]],c2=COL[p.t[1]||p.t[0]];
-  return `<section class="dxd-h dxd-${DX_DIR}" style="--t1:${c1};--t2:${c2}">
-    <div class="dxd-id">${DX_DIR==='a'?`<a class="ibtn dxa-back" href="#/dex" data-back aria-label="戻る">${SVG(I.back,22)}</a>`:''}
+  return `<section class="dxd-h dxd-${DX_HD?'a':DX_DIR}${DX_HD&&DX_DIR!=='a'?' dxd-'+DX_DIR:''}" style="--t1:${c1};--t2:${c2}">
+    <div class="dxd-id">${DX_HD?`<a class="ibtn dxa-back" href="#/dex" data-back aria-label="戻る">${SVG(I.back,22)}</a>`:''}
       <div class="dxd-art" id="artslot" aria-hidden="true">${artHTML(p)}</div>
       <div class="dxd-nm">
-        <p class="dxd-no">No.${String(p.dno).padStart(4,'0')}<span class="dxd-ty">${p.t.map(chip).join('')}</span>${DX_DIR==='a'?u?`<a class="dxd-zk" href="${u}" target="_blank" rel="noopener noreferrer nofollow" aria-label="ポケモンずかん（公式）で姿を見る（新しいタブ）" title="ポケモンずかん（公式）で姿を見る">${SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',18)}</a>`:'':''}${r&&DX_DIR!=='a'?`<span class="dxd-reg bg-reg-${r.st}" title="${esc(r.t)}">${esc(r.s.replace(' 参加一覧に掲載',''))}<span class="dxo-sr">（${esc(r.t)}）</span></span>`:''}</p>
-        <div class="ph-nm"><h2 class="jwrap">${nm(p,{no:false,big:true})}</h2>${typeof favBtn==='function'?favBtn(p.no,{cls:'fav-big',size:22}):''}${DX_DIR==='a'?'':u?`<a class="dxd-zk" href="${u}" target="_blank" rel="noopener noreferrer nofollow" aria-label="ポケモンずかん（公式）で姿を見る（新しいタブ）" title="ポケモンずかん（公式）で姿を見る">${SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',18)}</a>`:''}</div>
+        <p class="dxd-no">No.${String(p.dno).padStart(4,'0')}<span class="dxd-ty">${p.t.map(chip).join('')}</span>${DX_HD?u?`<a class="dxd-zk" href="${u}" target="_blank" rel="noopener noreferrer nofollow" aria-label="ポケモンずかん（公式）で姿を見る（新しいタブ）" title="ポケモンずかん（公式）で姿を見る">${SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',18)}</a>`:'':''}${r&&!DX_HD?`<span class="dxd-reg bg-reg-${r.st}" title="${esc(r.t)}">${esc(r.s.replace(' 参加一覧に掲載',''))}<span class="dxo-sr">（${esc(r.t)}）</span></span>`:''}</p>
+        <div class="ph-nm"><h2 class="jwrap">${nm(p,{no:false,big:true})}</h2>${typeof favBtn==='function'?favBtn(p.no,{cls:'fav-big',size:22}):''}${DX_HD?'':u?`<a class="dxd-zk" href="${u}" target="_blank" rel="noopener noreferrer nofollow" aria-label="ポケモンずかん（公式）で姿を見る（新しいタブ）" title="ポケモンずかん（公式）で姿を見る">${SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',18)}</a>`:''}</div>
       </div>
     </div>
     <div class="dxd-ctl">
@@ -117,6 +119,7 @@ function dxRestHTML(p,g,rest){
 function dxDirOverviewHTML(p,g,rest){
   const d=DX_DIR,f=DPF||FMT,tags=dxTags(p,g,f),head=`<h2 class="dxd-hl" id="dxo-h">${esc(DX_HEAD[p.no]||'')}</h2>`;
   if(d==='a')return dxAPOverviewHTML(p,g,rest);
+  if((d==='m'||d==='d')&&typeof dxnOverviewHTML==='function')return dxnOverviewHTML(p,g,rest);
   if(d==='b')return `<div class="dxo dxd-o dxd-ob" style="--t1:${COL[p.t[0]]};--t2:${COL[p.t[1]||p.t[0]]}">
     <section class="dxd-spot" aria-labelledby="dxo-h">${head}${dxRolesHTML(tags,'b')}${dxBuildLine(p,g)}${dxHeroC(p)}</section>
     <p class="dxo-plan">${dxPlan(p)}</p>${dxRestHTML(p,g,rest)}</div>`;
@@ -226,19 +229,24 @@ function dxAPOverviewHTML(p,g,rest){
     <p class="dxo-plan">${dxPlan(p)}</p>${dxRestHTML(p,g,rest)}</div>`;
 }
 /* 名前を1回だけ・型を正確に計算へ。detail()（09-pokemon.js）から呼ぶ */
-let DXA_CTX=null,DXA_IO=null;
+let DXA_CTX=null,DXA_IO=null,DXA_RET=null;
 function dxDirBind(p,getG){
   DXA_CTX={p,getG};
   {const hb=document.querySelector('#hdr [data-back]'),mb=document.querySelector('#view .dxa-back');if(hb&&mb)mb.setAttribute('href',hb.getAttribute('href'));const hd=document.getElementById('hdr');if(hd)document.documentElement.style.setProperty('--dxa-hd',hd.offsetHeight+'px')}
   if(DXA_IO){DXA_IO.disconnect();DXA_IO=null}
   const h=document.querySelector('#view .dxd-nm h2'),box=document.querySelector('#view .dxd-h');
   if(h&&box&&'IntersectionObserver' in window){DXA_IO=new IntersectionObserver(es=>es.forEach(x=>box.classList.toggle('dxd-out',!x.isIntersecting)),{rootMargin:'-64px 0px 0px 0px'});DXA_IO.observe(h)}
+  /* 計算から戻ったとき：前の位置へ。概要の中身はあとから入る（setTimeout）ので、中身ができてから合わせる（前は途中の392pxで止まっていた） */
+  const r=DXA_RET;DXA_RET=null;
+  if(r&&r.no===p.no&&Date.now()-r.at<30*60*1000&&r.y>0){const t0=Date.now(),go=()=>{if(curNo!==p.no)return;
+    if(document.querySelector('#ovpanel .dxd-o')){scrTo(0,r.y);return}if(Date.now()-t0<1500)requestAnimationFrame(go)};requestAnimationFrame(go)}
 }
 document.addEventListener('click',ev=>{
   const b=ev.target.closest&&ev.target.closest('[data-dxacalc]');if(!b||!DXA_CTX)return;
   const {p,getG}=DXA_CTX,g=getG(),f=DPF||FMT;let L=[];try{L=bgEntries(p,g,f)}catch(e){}
   const e=L.find(x=>dxSig(x)===b.dataset.dxacalc);
   if(!e){toast('型の中身が新しくなりました。表示を新しくしたので、もう一度押してください');if(typeof DX_OV==='function')DX_OV();return}
+  DXA_RET={no:p.no,y:scrY(),at:Date.now()};
   bgToCalc(p,e,f,L.indexOf(e));
   /* 概要から計算へ移ったときは、戻ると概要に（型のタブではなく） */
   if(BG_RET&&BG_RET.no===p.no)BG_RET.tab=0;
