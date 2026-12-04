@@ -39,7 +39,9 @@ function teamsFromStore(v){
   if(k==='team'&&document.getElementById('slots'))teamRender();
   else if(k==='edit'||k==='share')route();
 }
-addEventListener('storage',e=>{if(e.storageArea===localStorage&&(e.key==='pcteams'||e.key===null))teamsFromStore(e.key===null?null:e.newValue)});
+/* 知らせの中身（newValue・key が null の「全部消した」）は信じず、いま保存されている値を読む（2026/12/04。
+   保存は残っているのに key が null の知らせが届くと、画面の中のパーティだけが空になり、次の保存で端末の分を消していた） */
+addEventListener('storage',e=>{if(e.storageArea===localStorage&&(e.key==='pcteams'||e.key===null)){let v=null;try{v=localStorage.getItem('pcteams')}catch(_){return}teamsFromStore(v)}});
 let tq='';
 let TEAM_DGMODE='ready';
 /* 選ぶ画面を閉じずに続けて足す（2026/11/12）。重なり・6匹の上限は addTeam と同じ決まり。描き直しは選ぶ画面を閉じたあと1回だけ（teamPickMany） */

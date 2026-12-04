@@ -58,7 +58,8 @@ async function memoPull(){
 /* 同じブラウザのほかのタブでメモを変えたら、このタブの中身も読み直す（2026/11/12。書いている途中の画面は描き直さない） */
 addEventListener('storage',e=>{
   if(e.storageArea!==localStorage||(e.key!=='pcmemo'&&e.key!==null))return;
-  let m=null;try{m=e.key===null?null:JSON.parse(e.newValue||'null')}catch(_){return}
+  /* 知らせの中身ではなく、いま保存されている値を読む（2026/12/04。お気に入り・パーティと同じ） */
+  let m=null;try{m=JSON.parse(localStorage.getItem('pcmemo')||'null')}catch(_){return}
   m=m&&typeof m==='object'?m:{};
   MEMO.mon=m.mon||{};MEMO.type=m.type||{};MEMO.party=m.party&&typeof m.party==='object'?m.party:{};MEMO.mode=m.mode==='manual'?'manual':'hybrid';
   const typing=document.activeElement&&/^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName);

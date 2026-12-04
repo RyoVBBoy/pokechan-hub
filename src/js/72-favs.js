@@ -63,7 +63,9 @@ function monRecentAdd(no){const p=byNo[no];if(!p)return;const v=p.base||p.no;if(
 /* 同じブラウザのほかのタブで ☆ を変えたら、このタブの ☆ も合わせる（2026/11/12。前は古い中身のまま保存して、ほかのタブの変更を消していた） */
 addEventListener('storage',e=>{
   if(e.storageArea!==localStorage||(e.key!=='pcfavs'&&e.key!==null))return;
-  let o={};try{o=JSON.parse(e.key===null?'{}':e.newValue||'{}')||{}}catch(_){return}
+  /* 知らせの中身（newValue・key が null の「全部消した」）は信じず、いま保存されている値を読む（2026/12/04。
+     保存は残っているのに key が null の知らせが届くと、画面の中のお気に入りだけが空になり、次に ☆ を押すと保存も消えていた） */
+  let o={};try{o=JSON.parse(localStorage.getItem('pcfavs')||'{}')||{}}catch(_){return}
   if(typeof o!=='object'||Array.isArray(o))o={};
   const nos=new Set([...Object.keys(FAV),...Object.keys(o)]);
   Object.keys(FAV).forEach(k=>delete FAV[k]);Object.assign(FAV,o);

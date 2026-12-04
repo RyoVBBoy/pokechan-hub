@@ -142,8 +142,31 @@ for(const W of [390,1280]){
   await openPick(pg,'party');ok((await listNos(pg)).join()==='6,445',W+'：パーティのカテゴリ');await closePick(pg);
   /* ⑤ ログアウト中は端末に残る */
   /* 読み直したあと、サイトのプログラムを読み終えるまで待つ（GitHub の公開の機械は遅く、0.5秒では足りないことがあった） */
-  await pg.reload();await pg.waitForFunction(()=>typeof favOn==='function'&&typeof FAV!=='undefined',null,{timeout:20000});await pg.waitForTimeout(300);
+  /* 読み直す前に、端末に実際に保存されている中身を確かめて覚える */
+  const saved0=await pg.evaluate(()=>localStorage.getItem('pcfavs'));
+  ok(saved0&&JSON.parse(saved0)['25']?.on===1&&JSON.parse(saved0)['6']?.on===0,W+'：読み直す前に端末に保存されている '+saved0);
+  /* 読み直したあとは、決まった時間を待たず、サイトのプログラムを読み終えて画面を描いたことを確かめてから見る */
+  await pg.reload();
+  await pg.waitForFunction(()=>document.readyState==='complete'&&typeof favOn==='function'&&typeof FAV!=='undefined'&&!!document.querySelector('#view [data-fav]'),null,{timeout:20000});
+  ok(await pg.evaluate(()=>localStorage.getItem('pcfavs'))===saved0,W+'：読み直したあとも保存の中身が同じ');
+  ok(await pg.evaluate(()=>JSON.stringify(FAV)===localStorage.getItem('pcfavs')),W+'：画面の中のお気に入り＝保存の中身');
   ok(await pg.evaluate(()=>favOn(25)&&!favOn(6)),W+'：読み直しても端末に残る');
+  /* ほかのタブの知らせ（storage）は中身を信じず、いまの保存を読む（2026/12/04。保存が残っているのに key が null の知らせで、
+     画面の中のお気に入り・パーティ・戦術メモが空になり、次の保存で端末の分を消していた） */
+  const ev=await pg.evaluate(()=>{
+    MEMO.mon[445]={t:'テストのメモ',at:1};localStorage.setItem('pcmemo',JSON.stringify(MEMO));
+    const T0=localStorage.getItem('pcteams'),M0=localStorage.getItem('pcmemo');
+    const fire=(key,newValue)=>dispatchEvent(new StorageEvent('storage',{key,newValue,storageArea:localStorage}));
+    fire(null,null);
+    const r={favNull:favOn(25)&&!favOn(6),teamNull:JSON.stringify(TEAMS.list.map(s=>s.team.map(x=>x.no)))===JSON.stringify(JSON.parse(T0||'{"list":[]}').list.slice(0,TEAM_N).map(s=>(s.team||[]).map(x=>x.no))),memoNull:MEMO.mon[445]?.t==='テストのメモ'&&JSON.stringify(MEMO.mon)===JSON.stringify(JSON.parse(M0).mon)};
+    fire('pcfavs',JSON.stringify({6:{on:1,at:1}}));r.favStale=favOn(25)&&!favOn(6);
+    favSet(3,true);const s=JSON.parse(localStorage.getItem('pcfavs'));r.saveKeeps=s['25']?.on===1&&s['3']?.on===1&&s['6']?.on===0;favSet(3,false);
+    return r});
+  ok(ev.favNull,W+'：key が null の知らせでもお気に入りは消えない');
+  ok(ev.teamNull,W+'：key が null の知らせでもパーティは保存のまま');
+  ok(ev.memoNull,W+'：key が null の知らせでも戦術メモは保存のまま');
+  ok(ev.favStale,W+'：古い中身の知らせでもいまの保存を読む');
+  ok(ev.saveKeeps,W+'：知らせのあとに ☆ を押しても前のお気に入りは消えない');
   ok(pg.errs.length===0,W+'：エラーなし '+pg.errs.join('|'));
   await pg.ctx.close();
 }
