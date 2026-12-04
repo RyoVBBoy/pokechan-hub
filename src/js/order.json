@@ -95,6 +95,7 @@
  "91-dexref.js",
  "92-dexdir.js",
  "93-dexnext.js",
+ "94-dexgc.js",
  "97-dict-en.js",
  "98-i18n.js",
  "99-start.js"
