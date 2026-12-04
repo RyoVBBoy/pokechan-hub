@@ -170,6 +170,32 @@ try{
       assert.equal(await rows.count(),4);
       assert.equal(await page.locator('#sensitivity tr.current-scenario').count(),1);
       await page.evaluate(()=>{document.documentElement.style.fontSize='';});
+      // Multiple invalid fields must be announced together, with focus on the first.
+      for(const [id,value] of [['price','501'],['members','1.5'],['ai','']]){
+        await page.locator('#'+id).fill(value);
+      }
+      await page.click('#calc');
+      assert.equal(await page.locator('#profit').textContent(),'入力条件を確認してください：月額料金、有料会員数、会員1人あたりAI原価');
+      assert.equal(await page.locator('#price').evaluate(el=>el===document.activeElement),true);
+      assert.deepEqual(await page.locator('input[aria-invalid="true"]').evaluateAll(els=>els.map(el=>el.id)),['price','members','ai']);
+      for(const id of ['price','members','ai']){
+        assert.equal(await page.locator('#'+id).getAttribute('aria-describedby'),'profit');
+        assert.equal(await page.locator('#'+id).evaluate(el=>getComputedStyle(el).outlineStyle),'dashed');
+      }
+      assert.equal(await rows.count(),0);
+      assert.equal(await aiRows.count(),0);
+      await page.locator('#price').fill('480');
+      await page.click('#calc');
+      assert.equal(await page.locator('#profit').textContent(),'入力条件を確認してください：有料会員数、会員1人あたりAI原価');
+      assert.equal(await page.locator('#members').evaluate(el=>el===document.activeElement),true);
+      assert.deepEqual(await page.locator('input[aria-invalid="true"]').evaluateAll(els=>els.map(el=>el.id)),['members','ai']);
+      await page.locator('#members').fill('2500');
+      await page.locator('#ai').fill('60');
+      await page.click('#calc');
+      assert.equal(await page.locator('input[aria-invalid]').count(),0);
+      assert.equal(await page.locator('input[aria-describedby="profit"]').count(),0);
+      assert.equal(await rows.count(),4);
+      assert.equal(await aiRows.count(),aiExpected.length);
       for(const [id,bad,good,label] of [['price','501','480','月額料金'],['members','1.5','2500','有料会員数'],['ai','','60','会員1人あたりAI原価'],['fixed','-1','150000','月間固定費・無料AI原価'],['growth','-1','0','毎月の純増会員数']]){
         await page.locator('#'+id).fill(bad);
         assert.equal(await rows.count(),0);
