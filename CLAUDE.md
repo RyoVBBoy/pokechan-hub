@@ -130,6 +130,7 @@
 - 型の比べる相手と条件つきの技（2026/12/03、88-buildcheck.js・16-assist.js・docs/md-build-audit.md §7）：`bcBench(fmt)`＝その形式の使用データ（MVP_DATA、前のレギュレーション M-C）の上位から M-D で使える・メガストーン確認済みの24匹（`src` に出どころ。無ければ合計種族値の上位＝理論上の相手と書く）。図鑑の「注意したい対面」も同じ相手。まもる以外の変化技を持つ型は計算で性格・能力ポイントを選ばず、もとの振り方からの変更が最小の候補。`bcBenchmark`＝監査用（一撃・耐える・先に動ける・最小の素早さ）、`node tools/build-audit.mjs --pre … --post dist --bench`。estHit は1回だけの技（もえつきる等）に2回目からの技 `next`・`seq` を付け、`estTwo`／`estMvName`（条件つきの名前）を対策ページ・相性・戦術メモで使う。先制技の数え方は `prioAtkKind`（sure／cond）。
 - 素早さの能力ポイント（2026/12/03 P2、88-buildcheck.js の `bcFixSpeed`・`bcFillAP`・`bcSpdTiers`・`bcSpeedAlt`、docs/md-build-audit.md の8・tests/speed-ap.mjs）：比べる相手24匹を抜けたままでも素早さは削らない。M-D で使える全部のポケモンの最速・準速・無振り・最遅（と1.5倍・2倍）と比べる相手の型の素早さに対して、自分×1・1.5・2の関係が1つも変わらないときだけ下げ、浮いた分は受けるダメージがどれも増えず減るとき（パレート）だけ HP・防御・特防へ（いまのデータでは0件）。トリックルーム・ジャイロボール/エレキボール・スロースタート・集計の型は対象外。合計66未満の型（受けの型の64）は同じ決め方で埋める。監査は `--speed`。
 - 能力ポイントの P3（2026/12/04、88-buildcheck.js・tests/doubles-ap.mjs・docs/md-build-audit.md §9）：計算の失敗は0にせず比べない（err）・計算外の特性/持ち物の場面は null（skip）・防御/HPで威力の変わる技（`BC_BULK_OUT`）は与えるダメージを計算し直す・素早さの基準は M-D 確認済み（`bcSpdOk`）と未確認を分けて数える（両方守る）。ダブルは `bcScen`（範囲技・てだすけ・フレンドガード・いかく・天気）と `bcDblOrder`（おいかぜ・トリックルームの行動順）、入れていない場面は `BC_SPD_DBL.unverified`。図鑑の型のカードの「能力ポイントのほかの案」＝`bcApAlts`/`bcApAltsHTML`（開いたときだけ、型は変えない、良い案と交換の案でほかに負けないものだけ、点数なし）。
+- 型の品質 P0〜P3 の区切り（2026/12/04）：リリース候補 `release/build-quality-rc-20261204`。残りと図鑑の作り直しへの引き継ぎは `docs/build-quality-backlog.md`（新しい監査は始めない。図鑑の見た目は仕様を受け取るまで変えない）。
 ### 手元で確かめる
 ```
 npm install

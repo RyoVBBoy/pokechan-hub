@@ -95,7 +95,11 @@ async function run(file, ui) {
       const wx = B.weather; bcScen({ ...x, ab: 'drizzle' }).filter(s => s.wx).forEach(s => bcDmg(o, mv, a, s, 'take')); ok(B.weather === wx, '天気は元に戻す');
       const u = FX.unsupportedOwn, us = chooseSet(byNo[u.no], true, 'double'), uv = bcSpdVec(byNo[u.no], { form: u.no, no: u.no, ab: u.ab, item: us.item || null, moves: us.moves.map(m => m.id), sp: us.sp, up: us.up, dn: us.dn, fmt: 'double' });
       ok(us.ab === u.ab && uv.take.every(t => t == null) && uv.give.every(t => t == null) && uv.skip > 0, '計算に入っていない自分の特性は比べない', { ab: us.ab, skip: uv.skip });
-      ok(us.sp.reduce((t, v) => t + v, 0) < 66, '比べられないので使っていない能力ポイントも埋めない', us.sp) }
+      ok(us.sp.reduce((t, v) => t + v, 0) < 66, '比べられないので使っていない能力ポイントも埋めない', us.sp);
+      /* 比べられない型は「案がない」と書かない（2026/12/04 RC で見つけた表示の誤り） */
+      const ua = bcApAlts({ form: u.no, no: u.no, ab: u.ab, item: us.item || null, moves: us.moves.map(m => m.id), sp: us.sp, up: us.up, dn: us.dn, fmt: 'double' }), uh = bcApAltsHTML(ua);
+      ok(ua && ua.uncomparable && ua.why.some(t => /てんきや/.test(t)) && !ua.alts.length, '比べられない型は uncomparable と理由', ua);
+      ok(/比べられません/.test(uh) && /てんきや/.test(uh) && !/ありませんでした/.test(uh), '比べられない型の画面の文', uh.replace(/<[^>]+>/g, '').slice(0, 120)) }
     /* ⑤ほかの案 */
     { const c = FX.alts, x = mk(c), before = JSON.stringify(x), s0 = JSON.stringify(chooseSet(byNo[c.no], true, 'double'));
       const r = bcApAlts(x);
@@ -138,6 +142,7 @@ const MUT = [
   ['天気の場面を作らない', 'if(wk)S.push({lb:', 'if(0)S.push({lb:'],
   ['素早さの関係を失っても良い案にする', 'worse=Object.keys(tw).length||Object.keys(gw).length||lost.length||', 'worse=Object.keys(tw).length||Object.keys(gw).length||'],
   ['計算に入っていない自分の特性も比べる', "if(bcUnsup(x)||bcUnsup(d))return null;", ''],
+  ['比べられない型を「案がない」と書く', 'if(!v0.take.some(x=>x!=null)&&!v0.give.some(x=>x!=null)){', 'if(0){'],
   ['天気を元に戻さない', 'finally{d.disg=dg;B.weather=wx}', 'finally{d.disg=dg}'],
 ];
 const html = fs.readFileSync(dist, 'utf8'), appRef = html.match(/src="(assets\/app\.[0-9a-f]+\.js)"/)[1];

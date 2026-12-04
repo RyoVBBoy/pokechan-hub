@@ -586,6 +586,10 @@ function bcApAlts(b){
   BC_NOEVAL++;
   try{
     const v0=bcSpdVec(form,b);if(v0.err)return{err:v0.err,alts:[]};
+    /* 比べられる場面が1つも無い（自分の特性・持ち物が計算に入っていない等）：比べていないので「案がない」とは書かない */
+    if(!v0.take.some(x=>x!=null)&&!v0.give.some(x=>x!=null)){const a=mkMon(form,'me',bcToSet(b)),why=[];
+      if(bcUnsup({ab:a.ab}))why.push(`特性「${(typeof ABN!=='undefined'&&ABN[a.ab])||a.ab}」`);if(a.item&&bcUnsup({item:a.item}))why.push(`持ち物「${(typeof ITEMN!=='undefined'&&ITEMN[a.item])||a.item}」`);
+      return{uncomparable:true,why,skip:v0.skip,alts:[]}}
     const ord0=bcDblOrder(form,b),extra=bcSpdBenchT(b.fmt),so=bcSpdOf(form,b,b.sp[5]);
     const C=[],seen=new Set([b.sp.join()]);
     const add=(kind,label,sp)=>{if(!sp||seen.has(sp.join())||sp.some(v=>v<0||v>32)||sp.reduce((t,v)=>t+v,0)>66)return;seen.add(sp.join());C.push({kind,label,sp})};
@@ -627,6 +631,7 @@ function bcApAlts(b){
 function bcApAltsHTML(r,cur){
   if(!r)return'<p class="note" style="padding:0">能力ポイントの無い型です。</p>';
   if(r.crash||r.err)return'<p class="note" style="padding:0">計算の途中で失敗した場面があるため、ほかの案を比べられませんでした（0として数えていません）。</p>';
+  if(r.uncomparable)return`<p class="note" style="padding:0">この型は${esc(r.why.length?r.why.join('・')+'が':'特性・持ち物などが')}当サイトのダメージ計算に入っていないため、受けるダメージ・与えるダメージで比べられません。ほかの案は出していません（比べた結果ではありません）。元の型は変えていません。</p>`;
   const SNx=['HP','攻撃','防御','特攻','特防','素早さ'],spT=sp=>sp.map((v,i)=>v?`${SNx[i]}${v}`:'').filter(Boolean).join('・');
   const cnt=o=>Object.entries(o).map(([k,n])=>`${k.replace(/^ダブル・/,'')} ${n}件`).join('、');
   const rows=r.alts.filter(a=>!a.err).map(a=>`<div class="apalt"><b>${esc(a.label)}</b>：${esc(spT(a.sp))}<span class="atag" style="margin-left:6px">${a.verdict==='better'?'元より良い':'交換'}</span>
