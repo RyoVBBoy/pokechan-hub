@@ -3077,6 +3077,7 @@ button.mon-card-row{width:calc(100% - 32px);text-align:left;color:inherit;font-f
 .gset-meta .gsm-f{background:var(--acc-t);color:var(--acc);box-shadow:none}
 .gsm-ext{color:#17bf63!important;box-shadow:inset 0 0 0 1px rgba(23,191,99,.45)!important}.gsm-site{color:#1d9bf0!important}.gsm-calc{color:#e8a317!important;box-shadow:inset 0 0 0 1px rgba(232,163,23,.45)!important}
 .gset-alt{margin-top:10px}.gset-alt>summary{cursor:pointer;font-weight:800;font-size:14px;min-height:40px;display:flex;align-items:center;color:var(--acc)}
+.apalt{padding:8px 0;border-top:1px solid var(--line)}.apalt:first-child{border-top:0}.apalt .gtips{margin:4px 0 0}
 /* ===== 図鑑のページの見た目（2026/11/15 依頼主「Premium UI」）=====
    枠の中に枠を重ねない：上の見出し・数字・概要は枠を外し、見出し・余白・区切り線で分ける。色はテーマの色（操作）とタイプの色（タイプ）だけ */
 #view .phead.dp-head{margin:0;padding:18px 16px 10px;border:0;border-radius:0;background:none;box-shadow:none;align-items:flex-start}

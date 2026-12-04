@@ -90,14 +90,14 @@ function prHit(c,q){
   if(PR_HIT[k])return PR_HIT[k];
   const spd=m=>m.st[5]*(m.item==='choicescarf'?1.5:1);
   const me=mkMon(c,'me',detSet(c)),op=mkMon(q,'op',q.base&&byNo[q.base]?{...detSet(byNo[q.base]),ab:q.ab,item:null}:detSet(q)),a=estHit(me,op),b=estHit(op,me);
-  return PR_HIT[k]={a:a.pct,mv:a.mv&&a.mv.id,b:b.pct,fast:spd(me)>spd(op)};
+  return PR_HIT[k]={a:a.pct,a2:estTwo(a),mv:a.mv&&a.mv.id,mvn:estMvName(a),b:b.pct,b2:estTwo(b),fast:spd(me)>spd(op)};
 }
 function prThreatCheck(o,mem){
   const c=o.c;
   const done=new Set();
   mem.forEach(m=>prThreats(m).forEach(q=>{if(done.has(q.no)||q.no===c.no)return;
     try{const h=prHit(c,q);
-      if((h.a>=50&&h.b<50)||(h.fast&&h.a>=100)){done.add(q.no);o.R.push({k:'answer',pts:done.size<=2?2:.5,txt:`${formInfo(m).base}が苦手な${formInfo(q).base}に強い（${h.mv?mName(h.mv):'技'}で最大${Math.min(100,Math.round(h.a))}%）`})}}catch(e){}}));
+      if((h.a2>=100&&h.b2<100)||(h.fast&&h.a>=100)){done.add(q.no);o.R.push({k:'answer',pts:done.size<=2?2:.5,txt:`${formInfo(m).base}が苦手な${formInfo(q).base}に強い（${h.mvn||'技'}で最大${Math.min(100,Math.round(h.a))}%）`})}}catch(e){}}));
 }
 function prRank(mem){
   const have=new Set(mem.map(m=>m.base||m.no));

@@ -261,7 +261,7 @@ function genTeam(){
   return{name:'ランダム構築',src:'sample',nos:shuf(pool).slice(0,6).map(x=>x.no)};
 }
 /* 技構成と特性を自動で決める（使用率データがないため、威力・タイプ一致・攻め範囲から選びます） */
-function chooseSet(p,det){
+function chooseSet(p,det,fmt){
   const nz=()=>det?1:(.85+Math.random()*.3);
   /* メガシンカの姿は、元の姿の覚える技＋メガシンカ後の特性＋そのメガストーン（2026/11/20：前はメガの番号で技を探して見つからず、タイプの名前の仮の技「〇〇わざ」で計算していた） */
   const lb=learnBase(p),mg=lb!==p;
@@ -285,7 +285,10 @@ function chooseSet(p,det){
   }
   if(ls[0])chosen.push(PROT);
   else{let best=null;pool.forEach(m=>{if(chosen.includes(m))return;const v=sc(m)*nz();if(!best||v>best.v)best={m,v}});if(best)chosen.push(best.m)}
-  return mg?{ab:abk,item:p.stone,moves:chosen}:{ab:abk,moves:chosen};
+  const out=mg?{ab:abk,item:p.stone,moves:chosen}:{ab:abk,moves:chosen};
+  /* 特性・持ち物・技・性格・能力ポイントを筋の通った組み合わせに直す（88-buildcheck.js、2026/12/03 M-D 監査）。
+     形式（シングル/ダブル）で働く特性が違う（コマンダー等）ので、形式を渡す。fmt を省くといまの形式（FMT） */
+  return typeof bcSet==='function'?bcSet(p,out,fmt||FMT,det):out;
 }
 /* 戦闘中にだけ変わる姿の能力（種族値） */
 const BATTLE_FORM={'zero-to-hero':{no:964,s:[100,160,97,106,87,100],always:true,name:'マイティフォルム'},'stance-change':{no:681,s:[60,140,50,140,50,60],name:'ブレードフォルム'}};
@@ -365,7 +368,6 @@ const MRECH=new Set(['hyperbeam','gigaimpact','blastburn','frenzyplant','hydroca
 const mvTurnK=(a,mv,d)=>{const k=mkey(mv);if(MCHG.has(k)){const w=wxEffK(a,d);if((k==='solarbeam'||k==='solarblade')&&(w==='sun'||(a&&a.ab==='mega-sol')))return null;if(k==='electroshot'&&w==='rain')return null;return'charge'}return MRECH.has(k)?'recharge':null};
 const MSELFKO=new Set(['explosion','selfdestruct','mistyexplosion','finalgambit']);
 const MFIRST=new Set(['fakeout','firstimpression']);
-const MFAIL=new Set(['belch','lastresort','steelroller','snore','focuspunch']);
 /* 計算に入れてよい技か（2026/11/20 1か所にまとめる。対策・1対1・診断・ランキング・選出・メモが使う）。
    決まりはサイトの対戦の計算と同じ＝本編の決まり（チャンピオンズのゲーム内では未確認＝mechanics:'main-series-assumed'、Q8）。
    フィールドは計算に入れないので、アイアンローラーはいつも失敗。ねこだまし・であいがしら（ctx.turn）は依頼主の判断 D8 の待ちなので、turn を渡さない限り数える（前と同じ） */
@@ -374,19 +376,66 @@ const MFAIL=new Set(['belch','lastresort','steelroller','snore','focuspunch']);
 const PROTEAN_ASSUME='へんげんじざい・リベロは発動しない前提で計算しています（技と同じタイプにならず、タイプ一致の1.5倍は入れていません。ゲーム内での発動のしかたは未確認）。';
 /* 先制技を受けない特性（2026/11/24）：テイルアーマー（リキキリン）・じょおうのいげん（アマージョ）。本編（第9世代）の決まり＝前提、かたやぶりは無視できる */
 const PRIO_BLOCK=new Set(['armor-tail','queenly-majesty','dazzling']);
-const moveUsable=(mv,ctx)=>{const k=mkey(mv);
+/* 成功に条件がある攻撃技（2026/12/03、1か所にまとめる）。決まりは Pokémon Showdown（コミット dd7a835cdc34cc02cbbfbc5c2e5dd6e21179ed24）の data/moves.ts の
+   onTry・beforeMoveCallback と、champions の mod（data/mods/champions/moves.ts。ねこだまし・であいがしら・とっておき・ゲップは「選べるか」の上書きだけで、成否の決まりは同じ）。
+   ゲーム内では未確認＝mechanics:'main-series-assumed'。かみなりのはどう（thunderclap）はチャンピオンズで覚えるポケモンがいない（learnsets に無い）が、決まりはふいうちと同じなので入れておく。
+   state：met＝条件を満たす／unmet＝満たさない（失敗する）／unknown＝この計算では分からない（assume＝1対1の撃ち合いの前提〔相手はいちばん痛い攻撃技を選ぶ〕での見こみ）／
+   unsupported＝サイトがその状態（フィールド・きのみを食べたか・ほかの技を使ったか・攻撃を受けたか）を持っていない。none＝条件のない技 */
+const MCOND_ATK={suckerpunch:'tgt-attack',thunderclap:'tgt-attack',upperhand:'tgt-prio',fakeout:'first',firstimpression:'first',poltergeist:'tgt-item',
+  steelroller:'terrain',snore:'asleep',focuspunch:'not-hit',belch:'berry',lastresort:'others-used',burnup:'own-type',doubleshock:'own-type'};
+/* 1回出てから1度しか成功しない技（ねこだまし・であいがしら＝出た最初の行動だけ、もえつきる・でんこうそうげき＝使うと自分のそのタイプがなくなる） */
+const MONCE=new Set(['fakeout','firstimpression','burnup','doubleshock']);
+/* 先に動く手段として数えてよい先制技か（2026/12/04。パーティのチェック・構築の診断・戦術メモの下書きが使う。前は優先度の数字だけで数えていた）：
+   'sure'＝いつでも先に出せる攻撃の先制技／'cond'＝条件つき（ねこだまし・であいがしら＝出た最初の行動だけ、ふいうち・かみなりのはどう＝相手が攻撃技を選んだとき、
+   はやてがえし＝相手が先制技を選んだとき、はやてのつばさのひこう技＝HPが満タンのときだけ優先度+1）／null＝先制技でない */
+const PRIO_COND_TXT={'tgt-attack':'相手が攻撃技を選んだときだけ成功','tgt-prio':'相手が先制技を選んだときだけ成功','first':'場に出た最初の行動だけ成功','gale-wings':'はやてのつばさ：HPが満タンのときだけ先制'};
+const prioAtkKind=(id,ab)=>{const i=typeof mvInfo==='function'?mvInfo(id):null;if(!i||!(i.pow>0)||i.cls===2)return null;const k=(MD[id]&&MD[id][3])||'';
+  if(i.pri>0)return MCOND_ATK[k]?'cond':'sure';
+  return ab==='gale-wings'&&i.t==='ひこう'?'cond':null};
+const prioCondTxt=(id,ab)=>{const k=(MD[id]&&MD[id][3])||'',i=typeof mvInfo==='function'?mvInfo(id):null;return i&&i.pri>0?PRIO_COND_TXT[MCOND_ATK[k]]||'':ab==='gale-wings'?PRIO_COND_TXT['gale-wings']:''};
+function mvCond(mv,ctx){
+  const k=mkey(mv),c=MCOND_ATK[k];if(!c)return{state:'none'};
+  const x=ctx||{},a=x.a,d=x.d;
+  const r=(state,why,assume)=>({state,why,cond:c,k,assume:assume||null,mechanics:'main-series-assumed'});
+  if(c==='tgt-attack'||c==='tgt-prio'){
+    const wy=c==='tgt-prio'?'needs-target-priority':'needs-target-attack';
+    /* 相手がこのターンに選んだ技（target）。前の呼び方 targetPri・targetStatus も同じ意味 */
+    const t=x.target||(x.targetPri!=null||x.targetStatus!=null?{pri:x.targetPri,status:!!x.targetStatus}:null);
+    if(!t)return r('unknown',wy,c==='tgt-prio'?'unmet':'met');
+    if(t.none||t.status)return r('unmet',wy);
+    if(c==='tgt-prio'&&!(t.pri>0))return r('unmet',wy);
+    /* 相手がもう動いていたら失敗（queue.willMove）。acted が無ければ、優先度と素早さ（first：+1 相手が先・0 同速・−1 こちらが先）から決める */
+    let acted=t.acted;
+    if(acted==null&&t.pri!=null){const mp=effPri(a,mv);acted=t.pri>mp?true:t.pri<mp?false:t.first>0?true:t.first<0?false:null}
+    if(acted==null)return r('unknown',wy+(t.first===0?'-speed-tie':''),'unmet');
+    return acted?r('unmet','target-already-moved'):r('met')}
+  if(c==='first'){if(x.turn==='later')return r('unmet','first-turn-only');if(x.turn==='first')return r('met');return r('unknown','first-turn-only','met')}
+  if(c==='own-type'){const T=k==='burnup'?'ほのお':'でんき';
+    if(a&&a.p&&a.p.t&&!a.p.t.includes(T))return r('unmet','needs-own-type');
+    if(x.use==='later')return r('unmet','needs-own-type');if(x.use==='first')return r('met');return r('unknown','needs-own-type','met')}
+  /* ポルターガイスト：計算用の型の item が空なのは「持ち物を決めていない（自動の型）」ことが多いので、持っていないと分かるとき（ctx.itemKnown＝対戦の計算の場の状態）だけ失敗 */
+  if(c==='tgt-item'){if(d&&d.item)return r('met');if(d&&x.itemKnown)return r('unmet','needs-target-item');return r('unknown','needs-target-item','met')}
+  if(c==='asleep'){if(!a)return r('unmet','needs-condition');/* いびき：サイトの計算で眠ったまま技を出す場面は無い（対戦の計算も、眠っている間は技を出さない） */return a.status==='slp'||a.ab==='comatose'?r('met'):r('unmet','needs-condition')}
+  if(c==='not-hit'){if(x.hit!=null)return x.hit?r('unmet','lost-focus'):r('met');return r('unsupported','needs-condition')}
+  if(c==='terrain')return x.terrain?r('met'):r('unsupported','fails-without-terrain');
+  return r('unsupported','needs-condition')}
+/* 計算に入れてよいか：met・none は使える。unmet・unsupported は使えない。unknown は見こみ（assume）が met のときだけ使える。
+   ただし ctx.sure（「確実に成功する技だけ」で数える：診断の確定の回数・先制技のとどめ・改善案）なら unknown は使わない */
+const moveUsable=(mv,ctx)=>{
   if(ctx&&ctx.d&&mv&&effPri(ctx.a,mv)>0&&PRIO_BLOCK.has(ctx.d.ab)&&!(ctx.a&&ctx.a.ab==='mold-breaker'))return{ok:false,why:'blocked-priority',mechanics:'main-series-assumed'};
-  if(MFAIL.has(k))return{ok:false,why:k==='steelroller'?'fails-without-terrain':'needs-condition',mechanics:'main-series-assumed'};
-  if(MFIRST.has(k)&&ctx&&ctx.turn==='later')return{ok:false,why:'first-turn-only',mechanics:'main-series-assumed'};
-  return{ok:true}};
+  const c=mvCond(mv,ctx);
+  if(c.state==='none'||c.state==='met')return c.state==='met'?{ok:true,state:'met',cond:c.cond,mechanics:c.mechanics}:{ok:true};
+  /* 状況がまったく無い呼び方（説明の画面など）は、前と同じく「見こみ」で答える（はやてがえしは使える扱い＝技そのものは出せる） */
+  if(c.state==='unknown'&&(!ctx||(!ctx.sure&&(c.assume==='met'||!ctx.d))))return{ok:true,state:'unknown',note:c.why,cond:c.cond,mechanics:c.mechanics};
+  return{ok:false,why:c.why,state:c.state,cond:c.cond,mechanics:c.mechanics}};
 /* 条件つきで威力2倍：計算画面のチェックで指定（模擬戦では使わない） */
 const MCOND={payback:'相手より後に動く',avalanche:'先に相手から攻撃を受けている',assurance:'このターン、相手がすでにダメージを受けている',stompingtantrum:'前のターンに自分の技が失敗した',temperflare:'前のターンに自分の技が失敗した',lashout:'このターンに能力を下げられた',boltbeak:'相手より先に動く',fishiousrend:'相手より先に動く',ficklebeam:'威力2倍が出た（30%の確率）'};
 const MCOUNT={ragefist:['攻撃を受けた回数',6],lastrespects:['倒れた味方の数',5]};
 /* 自動の型づくり・相手の技選びでの使いやすさ（ためる・反動で動けない・自分が倒れる技などは下げる） */
 function simF(b,mv){
   const k=mkey(mv);
-  if(MFAIL.has(k)||k==='steelroller')return 0;
-  if(MFIRST.has(k))return b&&B.turn!=null&&b.inTurn!=null&&B.turn-b.inTurn>1?0:.3;
+  {const c=mvCond(mv,{a:b,turn:b&&B.turn!=null&&b.inTurn!=null&&B.turn-b.inTurn>1?'later':undefined});if(c.state==='unmet'||c.state==='unsupported')return 0}
+  if(MFIRST.has(k))return .3;
   if(k==='upperhand')return .2;
   if(MSELFKO.has(k))return .2;
   if(MCHG.has(k)){const w=B.weather&&B.weather.k;if((k==='solarbeam'||k==='solarblade')&&(w==='sun'||(b&&b.ab==='mega-sol')))return 1;if(k==='electroshot'&&w==='rain')return 1;return .45}
@@ -811,7 +860,10 @@ const REVIEWED_SELF_STAGES={276:{atk:-1,def:-1},370:{def:-1,spd:-1},315:{spa:-2}
 // Isolated self-inflicted stage changes: these abilities do not alter
 // the reviewed move deltas (except the explicit multipliers and Sheer Force). External stage drops and end-turn effects
 // are not part of this predicate.
-const REVIEWED_POST_STAGE_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','contrary','simple','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','sheer-force']);
+const REVIEWED_POST_STAGE_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','contrary','simple','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','sheer-force','keen-eye','scrappy','clear-body','sharpness','unnerve','battle-armor','magic-bounce','lightning-rod','strong-jaw','tough-claws','regenerator','solar-power','fire-mane','gluttony','speed-boost','drought','guts','chlorophyll','flash-fire','slush-rush','iron-fist','sap-sipper','torrent','heatproof','aerilate','skill-link','adaptability','swift-swim','infiltrator','bulletproof','no-guard','intimidate','sturdy','filter','solid-rock','pure-power','oblivious','prankster','defiant','static','flame-body','mold-breaker']);
+// Drought is not activated here: these are already-established neutral-field states.
+// These two abilities do not alter immediate self-stage deltas. The isolated
+// benchmark excludes turn-end Speed Boost and quarter-HP-triggered berries.
 function reviewedSelfStageAfterHit(a,mv,connected){
   const out={...a,stg:{...a.stg}},expected=REVIEWED_SELF_STAGES[mv.id];
   if(!expected)return null;
@@ -830,7 +882,7 @@ function reviewedSelfStageAfterHit(a,mv,connected){
    target. Reference: Showdown data/abilities.ts, data/moves.ts; Covert Cloak
    blocks secondary effects, including guaranteed drops. No reflection chains,
    Substitute, Mist, Flower Veil, Ability Shield or field state modeled. */
-const REVIEWED_TARGET_STAGES={491:{spd:-2},855:{spd:-2},886:{atk:-1},679:{atk:-1},688:{atk:-1}};
+const REVIEWED_TARGET_STAGES={491:{spd:-2},855:{spd:-2},886:{atk:-1},679:{atk:-1},688:{atk:-1},595:{spa:-1},555:{spa:-1},788:{def:-1}};
 const REVIEWED_TARGET_AB=new Set(['multiscale','huge-power','rough-skin','pressure','levitate','inner-focus','magic-guard','clear-body','white-smoke','full-metal-body','hyper-cutter','shield-dust','contrary','simple','defiant','competitive']);
 function reviewedTargetStageAfterHit(a,mv,d,connected){
   const delta=REVIEWED_TARGET_STAGES[mv.id];
@@ -875,7 +927,7 @@ function reviewedSteelBeamCost(a,mv,executed){
   if(executed&&a.hp>0&&a.ab!=='magic-guard')out.hp=Math.max(0,a.hp-Math.ceil(a.max/2));
   return out;
 }
-const REVIEWED_RECOIL={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100]};
+const REVIEWED_RECOIL={36:[1,4],38:[33,100],394:[33,100],413:[33,100],452:[33,100],834:[33,100],528:[1,4],457:[1,2],344:[33,100],617:[1,2]};
 function reviewedMoveRecoilAfterHit(a,mv,dealt){
   const ratio=REVIEWED_RECOIL[mv.id];
   if(!ratio||!Number.isSafeInteger(dealt)||dealt<0||!Number.isInteger(a.hp)||!Number.isInteger(a.max)||a.max<1||a.hp<0||a.hp>a.max)return null;
@@ -902,8 +954,14 @@ function reviewedDrainAfterHit(a,mv,dealt,d){
    Reference: Showdown e7f50cd data/moves.ts. No entry effects or turn end.
    Caller validates learnset, selected move, format and action legality.
    Keep the ability/item scope explicit; expand only after separate review. */
-const REVIEWED_SETUP={349:{atk:1,spe:1},14:{atk:2},417:{spa:2},483:{spa:1,spd:1,spe:1},504:{atk:2,spa:2,spe:2,def:-1,spd:-1},347:{spa:1,spd:1},339:{atk:1,def:1},97:{spe:2},334:{def:2},133:{spd:2},397:{spe:2},187:{atk:6}};
-const REVIEWED_SETUP_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary']);
+// Pure stat-boost self-actions with no HP cost. Growth is +1/+1 with no weather (×2 sun is
+// outside this weatherless benchmark). Coil's accuracy boost and Tidy Up's hazard/substitute
+// clearing are not stat stages, so they are not represented (conservative, never inflating).
+const REVIEWED_SETUP={349:{atk:1,spe:1},14:{atk:2},417:{spa:2},483:{spa:1,spd:1,spe:1},504:{atk:2,spa:2,spe:2,def:-1,spd:-1},347:{spa:1,spd:1},339:{atk:1,def:1},97:{spe:2},334:{def:2},133:{spd:2},397:{spe:2},187:{atk:6},174:{atk:1,def:1,spe:-1},74:{atk:1,spa:1},489:{atk:1,def:1},508:{atk:1,spe:2},336:{atk:1},882:{atk:1,spe:1}};
+// Magic Bounce and Sharpness do not modify the user's isolated self-boost action.
+const REVIEWED_SETUP_AB=new Set(['multiscale','huge-power','inner-focus','rough-skin','technician','magic-guard','cursed-body','levitate','thick-fat','reckless','hyper-cutter','shell-armor','pressure','soundproof','simple','contrary','magic-bounce','sharpness','guts','chlorophyll','quick-feet','flash-fire','sheer-force','sand-rush','slush-rush','iron-fist','tough-claws','scrappy','liquid-voice','keen-eye','sap-sipper','torrent','heatproof','mega-launcher','aerilate','skill-link','solar-power','adaptability','swift-swim','sand-force','infiltrator','bulletproof','no-guard','aura-guard','intimidate','sand-stream','speed-boost','dry-skin','ice-body','flame-body','oblivious','defiant','emergency-exit','prankster','poison-point','good-as-gold','shadow-tag','mold-breaker','snow-warning','stalwart','berserk','sturdy','solid-rock','strong-jaw','guard-dog','filter']);
+// Added abilities are evaluated only after a successful isolated self-boost;
+// weather, entry effects, contact reactions, and end-turn effects are not simulated.
 // A stone is inert in these isolated actions once the exact Mega form is resolved.
 function reviewedFixedMegaItem(a){
   if(!a||!a.p||!a.item||a.formErr||!MEGA[a.item])return false;
@@ -912,6 +970,8 @@ function reviewedFixedMegaItem(a){
 }
 function reviewedSetupState(me,id,op){
   const stages=REVIEWED_SETUP[id];
+  // Curse's Ghost branch is not a self-boost. Require resolved, ordinary typing.
+  if(id===174&&(!me||me.formErr||!Array.isArray(me.p?.t)||me.p.t.length<1||me.p.t.length>2||new Set(me.p.t).size!==me.p.t.length||me.p.t.some(t=>!T.includes(t))||me.p.t.includes('ゴースト')||me.ab==='protean'||me.ab==='libero'||me.volatiles&&Object.keys(me.volatiles).length))return null;
   if(!stages||!op||!REVIEWED_SETUP_AB.has(me.ab)||(![null,'lifeorb','sitrusberry','expertbelt','muscleband','wiseglasses','leftovers'].includes(me.item)&&!reviewedFixedMegaItem(me)))return null;
   if(!Number.isInteger(me.hp)||!Number.isInteger(me.max)||me.hp<1||me.hp>me.max||!me.stg||['atk','def','spa','spd','spe'].some(k=>!Number.isInteger(me.stg[k])||Math.abs(me.stg[k])>6))return null;
   const a={...me,stg:{...me.stg}};
@@ -932,13 +992,17 @@ function reviewedSetupState(me,id,op){
    Plain immediate self-heal only. Roost, weather, sleep, delayed recovery,
    PP, action denial, Heal Block and post-action effects are separate.
    Caller must establish that the move may legally be used in this state. */
-const REVIEWED_DIRECT_HEAL=new Set([105,303,135,208,456]);
+// 105 Recover / 303 Slack Off / 135 Soft-Boiled / 208 Milk Drink / 456 (reviewed 1/2 heals).
+// 234 Morning Sun / 235 Synthesis / 236 Moonlight heal exactly 1/2 with no weather; the
+// weather-dependent amount is outside this weatherless benchmark, and no typing change occurs.
+// 791 Life Dew heals a flat 1/4 (the ally heal in doubles is a separate target, not modeled here).
+const REVIEWED_DIRECT_HEAL=new Set([105,303,135,208,456,234,235,236,791]);
 function reviewedDirectHeal(a,id,canAct){
   if(!REVIEWED_DIRECT_HEAL.has(id)||typeof canAct!=='boolean'||!Number.isInteger(a.hp)||!Number.isInteger(a.max)||a.max<1||a.hp<0||a.hp>a.max)return null;
   if(a.healblock||a.volatiles?.healblock)return null;
   const out={...a,stg:{...a.stg}};
   if(!canAct||a.hp===0||a.hp===a.max)return out;
-  out.hp=Math.min(a.max,a.hp+Math.round(a.max/2));
+  out.hp=Math.min(a.max,a.hp+(id===791?Math.floor(a.max/4):Math.round(a.max/2)));
   return out;
 }
 /* Restricted one-action recovery scenario. The caller provides the actual
@@ -979,6 +1043,185 @@ function reviewedDoubleOrder(a,m,d,n,field={}){
   if(![sa,sd,pa,pd].every(Number.isFinite)||sa<1||sd<1)return null;
   return {sa,sd,pa,pd,order:Math.sign(pa-pd)||Math.sign(sa-sd)*(field.trickRoom===true?-1:1)};
 }
+// Isolated, already-landed status action on a neutral field; not a turn simulator.
+// Only reviewed source/target abilities and itemless targets are accepted.
+// Reference mechanics: Showdown data/moves.ts and data/abilities.ts; Champions device validation pending.
+// User abilities that change a status action beyond what accOf already models: Corrosion
+// bypasses Poison/Steel immunity, the Mold-Breaker family and Neutralizing Gas suppress/ignore the
+// target's blocking ability, and Victory Star's accuracy boost is not in accOf. These are
+// conservatively unsupported here. Every other user ability is inert for applying a status move
+// (No Guard / Compound Eyes / Hustle / Unaware accuracy effects are already handled by accOf).
+// Prankster is handled explicitly (priority and the Dark-type immunity to it).
+const STATUS_USER_INTERACT=new Set(['corrosion','mold-breaker','teravolt','turboblaze','victory-star','neutralizing-gas']);
+function reviewedStatusState(a,id,d){
+  // 86 Thunder Wave / 137 Glare apply paralysis; 261 Will-O-Wisp burn; 92 Toxic badly-poisoned.
+  const spec={86:['thunderwave','par'],137:['glare','par'],261:['willowisp','brn'],92:['toxic','tox']}[id];
+  if(!spec||MD[id]?.[3]!==spec[0]||!a||!d||a.formErr||d.formErr||!Array.isArray(d.p?.t)||d.hp<=0||a.hp<=0||d.item||d.status||d.prot)return null;
+  if(STATUS_USER_INTERACT.has(a.ab))return null;
+  // Thunder Wave is Electric (Ground immune); paralysis itself cannot land on Electric-types.
+  // Will-O-Wisp cannot burn Fire-types; Toxic cannot poison Poison/Steel-types.
+  const immuneType={86:['でんき','じめん'],137:['でんき'],261:['ほのお'],92:['どく','はがね']}[id];
+  if(d.p.t.some(t=>immuneType.includes(t)))return {blocked:true,reason:'type'};
+  // Poison Heal is NOT poison immunity: Toxic still lands, but the holder gains HP instead of taking
+  // residual damage. That recovery is not modelled here, so Poison-Heal targets fall through to the
+  // unsupported path below rather than being treated as blocked. Immunity / Pastel Veil truly prevent poison.
+  const immuneAb={86:['limber','volt-absorb','lightning-rod','motor-drive'],137:['limber'],261:['water-veil','water-bubble','thermal-exchange','flash-fire'],92:['immunity','pastel-veil']}[id];
+  if(['magic-bounce','good-as-gold','comatose','purifying-salt'].includes(d.ab)||immuneAb.includes(d.ab)||(a.ab==='prankster'&&d.p.t.includes('あく')))return {blocked:true,reason:'ability or priority'};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  const state={...d,stg:{...d.stg},status:spec[1]};
+  if(spec[1]==='tox')state.toxN=0;
+  return {blocked:false,state};
+}
+// Taunt evidence for a declared target move list, after successful application.
+// No turn-duration, forced Struggle, switching, or prediction of move choice.
+// Source-only abilities below do not modify this isolated non-contact Taunt action.
+function reviewedTauntOptions(a,d,ids){
+  if(!a||!d||a.formErr||d.formErr||a.hp<=0||d.hp<=0||d.item||d.prot||!Array.isArray(d.p?.t)||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!MD[id]||!MVU[id]||![0,1,2].includes(MVU[id][1])))return null;
+  if(!['pressure','prankster','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','contrary','sturdy','intimidate','wandering-spirit'].includes(a.ab))return null;
+  if((a.ab==='prankster'&&d.p.t.includes('あく'))||['oblivious','aroma-veil','magic-bounce','good-as-gold'].includes(d.ab))return {blocked:true,disabled:[],available:ids.slice()};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  return {blocked:false,disabled:ids.filter(id=>MVU[id][1]===2),available:ids.filter(id=>MVU[id][1]!==2)};
+}
+// Independent Encore eligibility after a specified successful previous action.
+// Deliberately excludes PP depletion, active volatiles, reflection resolution,
+// switching, duration and moves with special Encore restrictions.
+function reviewedEncoreOptions(a,d,ids,last,pp){
+  if(!a||!d||a.formErr||d.formErr||a.hp<=0||d.hp<=0||d.item||d.prot||!Array.isArray(d.p?.t)||!Array.isArray(ids)||!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!MD[id])||!ids.includes(last)||!Number.isInteger(pp)||pp<=0)return null;
+  if(!['pressure','prankster','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','contrary'].includes(a.ab))return null;
+  // Restrict initial coverage to explicitly reviewed ordinary moves.
+  if(![89,58,85,94,337,245,453,583,14,349,187,105,355,113,115,446,182,197].includes(last))return null;
+  if((a.ab==='prankster'&&d.p.t.includes('あく'))||['aroma-veil','magic-bounce','good-as-gold'].includes(d.ab))return {blocked:true,available:ids.slice(),disabled:[]};
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','oblivious'].includes(d.ab))return null;
+  return {blocked:false,available:[last],disabled:ids.filter(id=>id!==last)};
+}
+// Isolated entry damage with Stealth Rock already established.
+// Standard reference arithmetic, Champions device rounding not yet verified.
+// Exclude held items and unreviewed form/type/ability interactions; no other hazards.
+function reviewedStealthRockEntry(d){
+  if(!d||d.formErr||d.item!=null||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<1||d.hp>d.max)return null;
+  const types=d.p?.t;
+  if(!Array.isArray(types)||types.length<1||types.length>2||new Set(types).size!==types.length||types.some(t=>!T.includes(t)))return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','sturdy','disguise','contrary','prankster'].includes(d.ab))return null;
+  const eff=mult('いわ',types);
+  if(![.25,.5,1,2,4].includes(eff))return null;
+  const loss=d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max*eff/8)));
+  const hp=d.hp-loss;
+  return {eff,loss,hp,fainted:hp===0,fullHP:hp===d.max};
+}
+// Independent established-hazard state followed by a caller-supplied attack
+// evaluation. No simulated switching order, ability activation or other hazards.
+function reviewedRockFollowup(d,evaluate){
+  return reviewedEntryFollowup(d,reviewedStealthRockEntry(d),evaluate);
+}
+function reviewedSpikesFollowup(d,layers,evaluate){
+  return reviewedEntryFollowup(d,reviewedSpikesEntry(d,layers),evaluate);
+}
+// Shared post-entry evaluation for independently established hazards.
+function reviewedEntryFollowup(d,entry,evaluate){
+  if(!entry||typeof evaluate!=='function'||!d.stg)return null;
+  if(entry.fainted)return {...entry,remaining:[0,0],attackEvaluated:false};
+  const state={...d,stg:{...d.stg},hp:entry.hp,fainted:false};
+  const remaining=evaluate(state);
+  if(!Array.isArray(remaining)||remaining.length!==2||!remaining.every(n=>Number.isInteger(n)&&n>=0&&n<=entry.hp)||remaining[0]>remaining[1])return null;
+  return {...entry,remaining:[...remaining],attackEvaluated:true};
+}
+// Isolated established Spikes; ordinary grounding only. No held item,
+// gravity, temporary grounding/airborne effects or simultaneous hazards.
+function reviewedSpikesEntry(d,layers){
+  if(![1,2,3].includes(layers)||!d||d.item!=null||d.gravity||d.grounded||d.volatiles&&Object.keys(d.volatiles).length)return null;
+  // Reuse the restricted entry-state validation, not the rock damage.
+  if(!reviewedStealthRockEntry(d))return null;
+  const airborne=d.p.t.includes('ひこう')||d.ab==='levitate';
+  const divisor=[0,8,6,4][layers];
+  const loss=airborne||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max/divisor)));
+  const hp=d.hp-loss;
+  return {layers,airborne,loss,hp,fainted:hp===0,fullHP:hp===d.max};
+}
+// Isolated established Toxic Spikes: ordinary grounding, no held item,
+// field protection, reflection or other entry effects. Reference model only.
+function reviewedToxicSpikesEntry(d,layers){
+  if(![1,2].includes(layers)||!reviewedSpikesEntry(d,layers))return null;
+  if(![undefined,null,'','brn','par','psn','tox','slp','frz'].includes(d.status))return null;
+  const airborne=d.p.t.includes('ひこう')||d.ab==='levitate';
+  if(!d.stg)return null;
+  const state={...d,stg:{...d.stg}};
+  if(airborne)return {reason:'airborne',absorbed:false,state};
+  if(d.p.t.includes('どく'))return {reason:'absorb',absorbed:true,state};
+  if(d.p.t.includes('はがね'))return {reason:'type',absorbed:false,state};
+  if(d.status)return {reason:'existing status',absorbed:false,state};
+  state.status=layers===1?'psn':'tox';
+  state.toxN=0;
+  return {reason:'applied',absorbed:false,state};
+}
+// One isolated poison residual tick; no healing, weather, switching or other effects.
+// Reference formula, not independent device verification. Only reviewed abilities.
+function reviewedPoisonEnd(d){
+  if(!d||!['psn','tox'].includes(d.status)||d.item!=null||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<0||d.hp>d.max)return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter','sturdy','disguise','contrary','prankster'].includes(d.ab))return null;
+  if(d.status==='tox'&&(!Number.isInteger(d.toxN)||d.toxN<0||d.toxN>15))return null;
+  const next=d.status==='tox'?Math.min(15,d.toxN+1):0;
+  const loss=d.hp===0||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.status==='tox'?d.max*next/16:d.max/8)));
+  return {loss,hp:d.hp-loss,fainted:d.hp===loss,toxN:d.hp===0?d.toxN??0:next};
+}
+// Independent established Toxic Spikes and one residual tick on entry.
+// No incoming attack, healing, turn-order claim or hazard placement simulation.
+function reviewedToxicSpikesResidual(d,layers){
+  const entry=reviewedToxicSpikesEntry(d,layers);
+  if(!entry)return null;
+  if(entry.reason!=='applied')return {...entry,residual:null,loss:0};
+  const residual=reviewedPoisonEnd(entry.state);
+  return residual?{...entry,residual,loss:residual.loss}:null;
+}
+// Independent end-of-turn burn loss, with no other residual effects.
+// Reference formula already used by the legacy battle engine; device verification pending.
+function reviewedBurnEnd(d){
+  if(!d||d.status!=='brn'||d.item||!Number.isSafeInteger(d.hp)||!Number.isSafeInteger(d.max)||d.max<1||d.hp<0||d.hp>d.max)return null;
+  if(!['pressure','levitate','inner-focus','rough-skin','technician','multiscale','huge-power','magic-guard','guts','quick-feet','marvel-scale','shell-armor','battle-armor','thick-fat','soundproof','hyper-cutter'].includes(d.ab))return null;
+  const loss=d.hp===0||d.ab==='magic-guard'?0:Math.min(d.hp,Math.max(1,Math.floor(d.max/16)));
+  return {loss,hp:d.hp-loss,fainted:d.hp-loss===0};
+}
+// Conditional status move accuracy, not probability of completing a turn.
+// Standard reference values; reject local metadata drift where the usage table supplies accuracy.
+function reviewedStatusAccuracy(a,id,d){
+  const v=reviewedStatusState(a,id,d);if(!v)return null;
+  if(v.blocked)return 0;
+  const spec={86:{t:'でんき',acc:90},137:{t:'ノーマル',acc:100},261:{t:'ほのお',acc:85},92:{t:'どく',acc:90}}[id];
+  // A Poison-type user's Toxic bypasses accuracy and evasion entirely.
+  if(id===92&&a.p?.t?.includes('どく'))return 100;
+  const m={id,t:spec.t,acc:spec.acc,cls:2,pri:0};
+  if(!a.stg||!d.stg)return null;
+  const acc=accOf(a,m,d);
+  return Number.isFinite(acc)&&acc>=0&&acc<=100?acc:null;
+}
+// Independent exchange: one incoming attack lands, no secondary effects or full paralysis.
+// Both hit and miss branches are retained; unknown order uses both possibilities.
+function reviewedStatusExchange(hp,order,acc,plain,modified){
+  if(!Number.isSafeInteger(hp)||hp<1||![null,-1,0,1].includes(order)||!Number.isFinite(acc)||acc<0||acc>100||![plain,modified].every(n=>Number.isSafeInteger(n)&&n>=0))return null;
+  const orders=order===1?[true]:order===-1?[false]:[true,false];
+  const rows=orders.map(first=>{
+    const missHP=Math.max(0,hp-plain),canAct=first||missHP>0;
+    const hitHP=first?Math.max(0,hp-modified):missHP;
+    const chance=canAct?acc:0;
+    const worst=chance===100?hitHP:chance===0?missHP:Math.min(hitHP,missHP);
+    return {first,missHP,hitHP,canAct,chance,worst};
+  });
+  return {rows,minHP:Math.min(...rows.map(r=>r.worst)),minChance:Math.min(...rows.map(r=>r.chance))};
+}
+function reviewedStatusActionOrder(a,id,d,m){
+  if(![86,261,92,137].includes(id))return null;
+  // Same neutral-field priority mechanics as the reviewed self-side screen action.
+  return reviewedScreenOrder(a,113,d,m);
+}
+// Neutral-field screen order. Prankster boosts self-side status moves, not opposing attacks.
+// Unknown priority effects deliberately return null; callers use unshielded damage.
+function reviewedScreenOrder(a,id,d,m){
+  if(![113,115].includes(id)||!a||!d||!m||a.formErr||d.formErr||m.prot||m.cls===2)return null;
+  const unknown=['quick-draw','stall','mycelium-might'];
+  if([a,d].some(x=>unknown.includes(x.ab)||['quickclaw','custapberry','laggingtail','fullincense'].includes(x.item))||d.ab==='triage')return null;
+  const pa=a.ab==='prankster'?1:0,pd=effPri(d,m),sa=effSpd(a,d),sd=effSpd(d,a);
+  if(![pa,pd,sa,sd].every(Number.isFinite)||sa<1||sd<1)return null;
+  return {sa,sd,pa,pd,order:Math.sign(pa-pd)||Math.sign(sa-sd)};
+}
 // Exhaustive single-donor transfers for one declared field scenario.
 function reviewedSpeedTransfers(sp,evaluate){
   if(!Array.isArray(sp)||sp.length!==6||sp.some(n=>!Number.isInteger(n)||n<0||n>32)||sp.reduce((a,b)=>a+b,0)>66||typeof evaluate!=='function')return null;
@@ -1016,9 +1259,15 @@ function reviewedDoubleFirstTurn(m){
 function reviewedDoubleRepeatable(attacks){
   return attacks.filter(m=>!reviewedDoubleFirstTurn(m));
 }
-function reviewedDoublePostAttack(a,m,d,maxDamage,connected){
+function reviewedDoublePostAttack(a,m,d,maxDamage,connected,minDamage=null){
   if(!a||!m||!d||typeof connected!=='boolean'||!Number.isSafeInteger(maxDamage)||maxDamage<0)return null;
   let post=a;
+  // Independent executed Steel Beam: fixed HP cost even on a miss.
+  // Do not approximate the immediate berry trigger.
+  if(m.id===796){
+    if(m.tg||m.maxH!==1||a.item==='sitrusberry')return null;
+    post=reviewedSteelBeamCost(a,m,true);if(!post)return null;
+  }
   if(Object.prototype.hasOwnProperty.call(REVIEWED_SELF_STAGES,m.id)){
     if(m.tg||m.maxH!==1||!REVIEWED_POST_STAGE_AB.has(a.ab))return null;
     post=reviewedSelfStageAfterHit(a,m,connected);if(!post)return null;
@@ -1026,6 +1275,12 @@ function reviewedDoublePostAttack(a,m,d,maxDamage,connected){
   if(Object.prototype.hasOwnProperty.call(REVIEWED_RECOIL,m.id)){
     if(m.tg||m.maxH!==1||d.disg||d.item)return null;
     post=reviewedMoveRecoilAfterHit(post,m,connected?Math.min(d.hp,maxDamage):0);if(!post)return null;
+  }
+  // Drain uses a conservative lower bound, not the recoil upper bound.
+  // Do not credit healing on an uncertain connection or unsupported target state.
+  if(Object.prototype.hasOwnProperty.call(REVIEWED_DRAIN,m.id)){
+    if(m.tg||m.maxH!==1||d.disg||d.item||!Number.isSafeInteger(minDamage)||minDamage<0||minDamage>maxDamage)return null;
+    post=reviewedDrainAfterHit(post,m,connected?Math.min(d.hp,minDamage):0,d);if(!post)return null;
   }
   return reviewedLifeOrbAfterHit(post,m,connected);
 }
@@ -1222,7 +1477,8 @@ function runTurn(){
   const lg=[];const log=x=>lg.push(x);B.turn++;B.hit=[];
   const acts=[...B.plan];
   alive(B.op).forEach(b=>{const ally=alive(B.op).find(x=>x!==b);acts.push(aiChoose(b,alive(B.me),ally))});
-  acts.forEach(a=>{a.pri=a.mv?a.mv.pri:0;a.r=Math.random()});
+  /* 行動の順は実際の優先度（effPri：はやてのつばさ等）で。2026/12/04：前は技の優先度の数字だけで、はやてがえしの成否（effPri）と食い違っていた */
+  acts.forEach(a=>{a.pri=a.mv?effPri(a.b,a.mv):0;a.r=Math.random()});
   acts.sort((x,y)=>y.pri-x.pri||effSpd(y.b)-effSpd(x.b)||x.r-y.r);
   for(const a of acts){
     if(a.b.fainted)continue;
@@ -1251,12 +1507,15 @@ function runTurn(){
     const mk=mkey(mv);
     if(!wasCharging&&MCHG.has(mk)&&simF(b,mv)<1){b.charging=mv;log(`${bn(b)}の <b>${mv.n}</b>！ ${bn(b)}は 力を ためている！`);if(mk==='meteorbeam'||mk==='electroshot')chg(b,'spa',1,log);continue}
     log(`${bn(b)}の <b>${mv.n}</b>！`);
-    {const t0=tgs[0],ta=acts.find(x=>x.b===t0);let fail=MFAIL.has(mk)||mk==='steelroller'||(MFIRST.has(mk)&&B.turn-(b.inTurn||0)>1);
-      if(mk==='suckerpunch'&&(!ta||ta.done||!ta.mv||ta.mv.prot||ta.mv.cls===2))fail=true;
-      if(mk==='upperhand'&&(!ta||ta.done||!ta.mv||!(ta.mv.pri>0)))fail=true;
-      if(mk==='poltergeist'&&!t0.item)fail=true;
-      if(mk==='focuspunch'&&B.hit.includes(b))fail=true;
-      if(fail){log('しかし うまく 決まらなかった！');continue}}
+    {const t0=tgs[0],ta=acts.find(x=>x.b===t0);
+      /* 成功の条件は mvCond にまとめた（2026/12/03）。相手の行動 ta：まだ動いていないか（done）・選んだ技（まもる＝変化技）。
+         はやてがえしは相手の技の実際の優先度（effPri、はやてのつばさ等も入る）で見る（前は技の優先度の数字だけで、変化技の先制技でも成功していた） */
+      const tgt=ta&&ta.mv?{mv:ta.mv,pri:effPri(t0,ta.mv),status:!!ta.mv.prot||ta.mv.cls===2,acted:!!ta.done}:{none:true};
+      const cd=mvCond(mv,{a:b,d:t0,itemKnown:true,turn:B.turn-(b.inTurn||0)>1?'later':'first',use:b.spent&&b.spent[mk]?'later':'first',hit:B.hit.includes(b),target:tgt});
+      if(cd.state==='unmet'||cd.state==='unsupported'){log('しかし うまく 決まらなかった！');continue}
+      /* もえつきる・でんこうそうげき：当たると自分のそのタイプがなくなるので、2回目からは失敗（タイプが変わる表示はしていない）。
+         2026/12/04：外れた・まもられたときはタイプが残る（本編の決まり：onHit の self）ので、当たったときだけ印を付ける（下の didHit） */
+      a.ownType=cd.cond==='own-type'?mk:null}
     const spread=tgs.length>1;let didHit=false;
     for(const t of tgs){
       if(t.fainted)continue;
@@ -1317,6 +1576,7 @@ function runTurn(){
         if(t.status==='frz'&&hitType(b,mv)==='ほのお'){t.status=null;log(`${bn(t)}の こおりが 溶けた！`)}}
     }
     if(MSELFKO.has(mk)&&!b.fainted){b.hp=0;b.fainted=true;log(`<span class="ko">${bn(b)}は たおれた！</span>`)}
+    if(didHit&&a.ownType)(b.spent=b.spent||{})[a.ownType]=1;
     if(didHit&&MRECH.has(mk)&&!b.fainted)b.recharge=true;
     if(didHit&&!b.fainted&&mv.e&&mv.e.s)mv.e.s.forEach(([k,n,c])=>{if(n>0&&sfSup(b,mv))return;if(Math.random()*100<c)chg(b,k,n,log)});
     if(b.item==='lifeorb'&&!b.fainted&&b.hp>0&&didHit&&!sfSup(b,mv)){b.hp=Math.max(0,b.hp-Math.max(1,Math.floor(b.max/10)));if(!b.hp){b.fainted=true;log(`<span class="ko">${bn(b)}は いのちのたまで たおれた！</span>`)}}

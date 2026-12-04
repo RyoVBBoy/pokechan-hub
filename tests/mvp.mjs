@@ -27,7 +27,7 @@ const R=await pg.evaluate(()=>{
   r.oppFmt=mvpOpps('double').list.every(o=>dIds.has(o.key))&&mvpOpps('single').list.every(o=>sIds.has(o.key));
   r.meta=['single','double'].map(f=>{const m=mvpMeta(f);return !!(m&&m.month&&m.battles>0&&m.format&&m.fetched&&/PokéKit/.test(m.source))});
   /* 能力ポイント：PokéKit の evs は持たず、仮定の振り方だけ */
-  r.noEvs=!/"evs"/.test(JSON.stringify(MVP_DATA))&&rowsS.slice(0,30).every(x=>{const s=mvpSet('single',x.no,{stone:x.stone,anyLegal:true,anyMv:true});return s.st!=='ok'||[MVP_SP.phys.join(),MVP_SP.spec.join()].includes(s.sv.sp.join())});
+  r.noEvs=!/"evs"/.test(JSON.stringify(MVP_DATA))&&rowsS.slice(0,30).every(x=>{const s=mvpSet('single',x.no,{stone:x.stone,anyLegal:true,anyMv:true});return s.st!=='ok'||s.sv.sp.every(v=>[0,2,32].includes(v))&&s.sv.sp.reduce((a,c)=>a+c,0)<=66});
   /* ---- 6匹 ---- */
   const base=[N('ドドゲザン'),N('ガオガエン'),N('ゴリランダー'),N('ブリジュラス'),N('カバルドン'),N('アシレーヌ')].map(no=>({no,sel:false}));
   const withStone=(e,i,no)=>e.map((x,k)=>k===i?{no,sel:false,set:{it:{k:stoneOf(no),n:''}}}:x);

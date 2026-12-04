@@ -1,0 +1,18 @@
+{
+  "_note": "2026/12/03 P2。手で計算した値（Lv.50：素早さ＝floor((種族値+能力ポイント+20)×性格)、HP＝種族値+能力ポイント+75）。比べる相手は使用データ M-C（tests の時点の 75-mvp-data.js）",
+  "tiers": [
+    { "no": 445, "name": "ガブリアス", "base": 102, "has": [169, 154, 122, 109, 253, 338, 231, 308] },
+    { "no": 143, "name": "カビゴン", "base": 30, "has": [90, 82, 50, 45, 135, 180, 123, 164] }
+  ],
+  "benchOnly": { "no": 445, "moves": ["earthquake", "dragonclaw", "stoneedge", "protect"], "ab": "rough-skin", "sp": [2, 32, 0, 0, 0, 32], "up": 1, "dn": 3, "fmt": "single",
+    "_why": "準速154。比べる相手24匹だけなら30で足りる（spNeed）が、M-D の全体では32から1減らすだけで準速のリザードン等と同速でなくなる",
+    "spe": 154, "spNeedBelow": 32, "spFloor": 32 },
+  "sparse": [
+    { "id": "snorlax-single", "no": 143, "moves": ["bodyslam", "earthquake", "crunch", "protect"], "ab": "thick-fat", "sp": [2, 32, 0, 0, 0, 32], "up": 1, "dn": 3, "fmt": "single",
+      "_why": "基準を比べる相手の型の素早さだけにしたとき。素早さ82→81（×2で164→162）。80にすると×2で160になり、比べる相手のイエッサン（オス）の161を下回るので31で止まる",
+      "spe": 82, "floor": 31, "blocker": 161 },
+    { "id": "snorlax-double", "no": 143, "moves": ["bodyslam", "earthquake", "crunch", "protect"], "ab": "thick-fat", "sp": [2, 32, 0, 0, 0, 32], "up": 1, "dn": 3, "fmt": "double" }
+  ],
+  "fill": { "no": 9, "name": "カメックス", "sp": [32, 0, 0, 32, 0, 0], "total": 64 },
+  "observed": { "fmt": "single", "no": 10248, "sp": [32, 0, 0, 32, 0, 0] }
+}
