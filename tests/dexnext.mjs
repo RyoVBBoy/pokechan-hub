@@ -7,10 +7,10 @@ import {fileURLToPath} from 'url';import path from 'path';
 const dist=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..','dist');
 const b=await chromium.launch(process.env.CHROMIUM?{executablePath:process.env.CHROMIUM}:{});
 let fail=0,n=0;const ok=(c,m)=>{n++;if(!c){fail++;console.log('NG',m)}};
-const FOCUS={445:'.dxn-forms',184:'.dxc-pow',279:'.dxc-wx'},ABIL={184:'huge-power',279:'drizzle'};
+const FOCUS={445:'.dxn-forms',10058:'.dxn-forms',10309:'.dxn-forms',184:'.dxc-pow',279:'.dxc-wx'},ABIL={184:'huge-power',279:'drizzle'};
 const M=[];for(const W of [320,390,430,1280])for(const th of ['dark','light'])for(const fs of [1,2])M.push(['m',W,th,fs]);
 for(const W of [390,1280])for(const th of ['dark','light'])M.push(['d',W,th,1]);
-for(const [d,W,th,fs] of M)for(const no of ['445','184','279']){
+for(const [d,W,th,fs] of M)for(const no of d==='m'?['445','10058','10309','184','279']:['445','184','279']){
  const pg=await b.newPage({viewport:{width:W,height:W<700?844:900},locale:'ja-JP',colorScheme:th,isMobile:W<700,hasTouch:W<700});
  const errs=[];pg.on('pageerror',e=>errs.push(String(e)));
  await pg.addInitScript(d=>{localStorage.setItem('pctoolsguide','1');localStorage.setItem('pchowto','{"all":1}');localStorage.setItem('pcdxdir',d)},d);
@@ -22,7 +22,7 @@ for(const [d,W,th,fs] of M)for(const no of ['445','184','279']){
   const bgOf=el=>{for(let e=el;e;e=e.parentElement){const c=getComputedStyle(e).backgroundColor;const l=lum(c);if(l&&l.a>.9)return l.L}return lum(getComputedStyle(document.body).backgroundColor).L};
   for(const el of V.querySelectorAll('.dxd-h *,.dxd-o *')){if(el.closest('details:not([open])')&&!el.matches('summary')&&!el.closest('summary'))continue;const R=el.getBoundingClientRect();if(!R.width)continue;
    if(R.right>vr.right+1||R.left<vr.left-1)out.push(el.className||el.tagName);
-   if(el.childNodes.length&&[...el.childNodes].some(t=>t.nodeType===3&&t.textContent.trim())){if(el.closest('.chip'))continue;const cs=getComputedStyle(el);if(cs.visibility==='hidden'||+cs.opacity<.5||el.closest('.dxo-sr'))continue;const f=lum(cs.color);if(!f)continue;const bg=bgOf(el);const cr=(Math.max(f.L,bg)+.05)/(Math.min(f.L,bg)+.05);if(cr<4.5)lo.push((el.className||el.tagName)+':'+cr.toFixed(2)+':'+el.textContent.trim().slice(0,8))}}
+   if(el.childNodes.length&&[...el.childNodes].some(t=>t.nodeType===3&&t.textContent.trim())){if(el.closest('.chip'))continue;/* 姿の札（.ftag）は全画面共通の部品で、グラデーションの上の黒い文字（比6以上）。背景色を読めないので別に確かめる */if(el.closest('.ftag'))continue;const cs=getComputedStyle(el);if(cs.visibility==='hidden'||+cs.opacity<.5||el.closest('.dxo-sr'))continue;const f=lum(cs.color);if(!f)continue;const bg=bgOf(el);const cr=(Math.max(f.L,bg)+.05)/(Math.min(f.L,bg)+.05);if(cr<4.5)lo.push((el.className||el.tagName)+':'+cr.toFixed(2)+':'+el.textContent.trim().slice(0,8))}}
   for(const el of V.querySelectorAll('.dxd-h a,.dxd-h button,.dxd-o button,.dxd-o summary,.dxd-o .dxl-m')){if(el.closest('details:not([open])')&&!el.matches('summary'))continue;if(el.closest('.dxo-rest'))continue;const R=el.getBoundingClientRect();if(!R.width)continue;if(R.height<38||R.width<44)sm.push((el.className||el.tagName)+':'+Math.round(R.width)+'x'+Math.round(R.height)+':'+el.textContent.trim().slice(0,6))}
   return {out:[...new Set(out)].slice(0,5),lo:[...new Set(lo)].slice(0,5),sm:[...new Set(sm)].slice(0,5),roles:document.querySelectorAll('.dxd-roles>ul>li,.dxd-roles-t>span,.dxa-roles>ul>li').length}});
  ok(!errs.length,tag+' error '+errs[0]);ok(!r.out.length,tag+' はみ出し '+r.out);ok(!r.lo.length,tag+' 明るさ '+r.lo);ok(!r.sm.length,tag+' 小さい '+r.sm);ok(r.roles>=1&&r.roles<=3,tag+' 役割の数 '+r.roles);
@@ -64,12 +64,18 @@ for(const [d,W,th,fs] of M)for(const no of ['445','184','279']){
    ok(/#\/calc/.test(got.h)&&got.it===it&&got.ab===ab&&got.sp===sp&&String(got.up)===up&&String(got.dn)===dn,tag+' M：持ち物・特性・能力ポイント・性格がそのまま '+JSON.stringify([shown.sig,got]));
    ok(got.mv.length&&got.mv.every(id=>atk.includes(id)),tag+' M：技は型の技だけ '+got.mv);
    ok(got.lab.includes(title),tag+' M：計算の画面に型の名前 '+got.lab);
-   await pg.goBack();await pg.waitForTimeout(1200);
-   const back=await pg.evaluate(()=>({tab:document.querySelector('#seg [data-i="0"]').getAttribute('aria-selected'),y:scrY(),h:location.hash}));
-   ok(back.tab==='true'&&Math.abs(back.y-shown.y)<=4,tag+' M：計算から戻ると概要の同じ位置 '+JSON.stringify([back,shown.y]));
+   /* 戻る：1コマずつ位置を記録し、図鑑の画面が出てから途中の位置（前は392px）が見えないこと */
+   await pg.evaluate(()=>{window.__F=[];const t0=performance.now();const f=()=>{window.__F.push([scrY(),!!document.querySelector('#view .dxd-h')]);if(performance.now()-t0<900)requestAnimationFrame(f)};requestAnimationFrame(f);history.back()});
+   await pg.waitForTimeout(1300);
+   const back=await pg.evaluate(()=>({tab:document.querySelector('#seg [data-i="0"]').getAttribute('aria-selected'),y:scrY(),h:location.hash,F:window.__F}));
+   ok(back.tab==='true'&&Math.abs(back.y-shown.y)<=4,tag+' M：計算から戻ると概要の同じ位置 '+JSON.stringify([back.y,back.tab,shown.y]));
+   const flash=back.F.filter(x=>x[1]&&Math.abs(x[0]-shown.y)>4).map(x=>x[0]);
+   ok(!flash.length,tag+' M：戻るとき途中の位置が見えない '+[...new Set(flash)].join(','));
    if(no==='445'){
     /* 図の中の姿の名前で切りかえられる・メガストーンが未確認なら書く */
-    ok(await pg.evaluate(()=>/確かめられていません/.test(document.querySelector('.dxn-forms figcaption').textContent)),tag+' M：メガストーンの確認の状況を書く');
+    const cap=await pg.evaluate(()=>({t:document.querySelector('.dxn-forms figcaption').textContent,href:(document.querySelector('.dxn-forms figcaption a')||{}).href||'',lab:[...document.querySelectorAll('.dxn-fwide .dxn-fl')].map(e=>e.textContent)}));
+    ok(/ガブリアスナイト・ガブリアスナイトZは、公式の「使える持ち物」（レギュレーションM-D）に載っています/.test(cap.t)&&!/確かめられていません/.test(cap.t)&&/pokemonchampions\.jp/.test(cap.href),tag+' M：メガストーン2つは公式の M-D の持ち物一覧に載っていると書く '+cap.t);
+    ok(cap.lab.join('|')==='最速の素早さ実数値|攻撃種族値|特攻種族値',tag+' M：図の中に実数値と種族値の区別 '+cap.lab);
     await pg.click('.dxn-forms a[href="#/p/10309"]:visible');await pg.waitForTimeout(1200);
     const z=await pg.evaluate(()=>({h:location.hash,cur:([...document.querySelectorAll('.dxn-forms .is-cur b')].find(e=>e.offsetWidth)||{}).textContent,pill:(document.querySelector('.dxd-h .fam-pills [aria-pressed="true"]')||{}).textContent,ctx:(document.querySelector('#view .dxn-card .dxa-ctx')||{}).textContent||''}));
     ok(z.h==='#/p/10309'&&/Z/.test(z.cur)&&/Z/.test(z.pill)&&/Z/.test(z.ctx),tag+' M：姿の切りかえ（図・上の切りかえ・型の行がそろう） '+JSON.stringify(z));

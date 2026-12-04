@@ -4488,3 +4488,11 @@ body:has(#view .dxd-h.dxd-a:not(.dxd-out)) #view #seg{top:env(safe-area-inset-to
 #view .dxn-n1v dt{font-size:13px;color:var(--dxdim)}
 #view .dxn-n1v dd{margin:0;font-size:16px;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
 #view .dxn-n1v .is-max dd{font-weight:800;text-decoration:underline;text-decoration-color:var(--t1);text-decoration-thickness:3px;text-underline-offset:4px}
+#view .dxn-fl small{display:block;font-size:12px;font-weight:400;color:var(--dxdim)}
+#view .dxn-n1v dt small{font-size:12px}
+#view .dxn-forms figcaption a{color:var(--fg);text-decoration:underline}
+#view .dxn-fl .jwrap{word-break:keep-all;overflow-wrap:anywhere}
+/* 次の案：姿の札は上の切りかえ（押されている姿）と同じなので、名前の横では見た目から外す（読み上げには残す） */
+#view .dxd-h.dxd-m:has(.fam-pills) .ph-nm .ftag{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+/* キーボードで移ったとき、上の帯・タブ・下のメニュー・⚡に隠れない位置まで送る（WCAG 2.4.11） */
+#view .dxn :is(a,button,summary){scroll-margin-top:140px;scroll-margin-bottom:calc(var(--tbB,8px) + 100px)}

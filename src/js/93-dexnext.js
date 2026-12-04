@@ -5,8 +5,11 @@
    見出し（戻る・名前・タイプ・姿・形式）・6つのタブ・計算への受けわたし（data-dxacalc・dxSig・bgToCalc）は A++ と同じものを使う。
    データ：種族値・タイプ・特性・覚える技（当サイトの表）、型（bgEntries）、1対1の目安（estHit：monCounters と同じ計算）。新しい判定は作らない。 */
 /* メガシンカの姿の見出し（種族値・タイプ・特性の違いから。次の案だけ） */
-Object.assign(DX_HEAD,{10058:'速さを手放し、火力を取る。',10309:'じめんタイプを捨て、速さで上を取る。'});
-Object.assign(DX_HEAD_BR,{10058:'速さを手放し、|火力を取る。',10309:'じめんタイプを|捨て、|速さで上を取る。'});
+Object.assign(DX_HEAD,{10058:'速さを手放し、火力を取る。',10309:'速さと特攻へ、姿を変える。'});
+Object.assign(DX_HEAD_BR,{10058:'速さを手放し、|火力を取る。',10309:'速さと特攻へ、|姿を変える。'});
+/* 公式の「使える持ち物」（レギュレーションM-D、2026/12/04 に読んだ。docs/dex-reference/md-item-list-20261204.md）に載っているメガストーン。
+   図鑑の試作の注記だけに使う。共通の判定（76-mvp.js の mvpStoneSt）は変えていない（点検で決める） */
+const DXN_ITEM_MD={url:'https://web-view.app.pokemonchampions.jp/battle/pages/events/rs179440087330payxlf/ja/item.html',read:'2026/12/04',stones:new Set(['garchompite','garchompitez'])};
 const dxnFmt=()=>(DPF||FMT)==='double'?'ダブル':'シングル';
 const dxnReg=p=>{const r=typeof bgReg==='function'?bgReg(p):null;return r&&r.st==='ok'&&typeof MVP_CURRENT!=='undefined'&&MVP_CURRENT.reg?MVP_CURRENT.reg:''};
 const dxnForm=p=>p.base?(formInfo(p).tag||'メガ'):'元の姿';
@@ -14,28 +17,27 @@ const dxnFormsOf=p=>{const b=byNo[p.base||p.no];return b?[b,...(typeof megasOf==
 /* ---- そのポケモンを決めるしくみ（1匹に1つ） ---- */
 function dxnFocus(p){
   const abs=dxAbs(p),wx=abs.find(k=>WSET[k]),hp=abs.find(k=>k==='huge-power'||k==='pure-power'),fs=dxnFormsOf(p);
-  if(wx)return{k:'wx',ab:wx,t:`場に出るだけで${GM_WN[WSET[wx]]}に`,s:`特性${ABN[wx]}のしくみ`,fig:()=>dxWeatherAP(p,wx),why:`${ABN[wx]}の型を、そのまま計算で確かめる`};
-  if(hp)return{k:'hp',ab:hp,t:`${ABN[hp]}で、攻撃が2倍`,s:'特性で変わる攻撃',ex:true,fig:()=>dxPowerC(p,hp),why:`${ABN[hp]}の型を、そのまま計算で確かめる`};
-  if(fs.length>1)return{k:'form',t:`${fs.length}つの姿で、強みが変わる`,s:'姿ごとの違い',ex:true,fig:()=>dxnFormsFig(p),why:'この姿の型を、そのまま計算で確かめる'};
-  return{k:'radar',t:'種族値',s:'種族値',fig:()=>dxRadarAP(p),why:'おすすめの型を、そのまま計算で確かめる'};
+  if(wx)return{k:'wx',ab:wx,t:`場に出るだけで${GM_WN[WSET[wx]]}に`,s:`特性${ABN[wx]}のしくみ`,fig:()=>dxWeatherAP(p,wx),why:`${ABN[wx]}の型で計算`};
+  if(hp)return{k:'hp',ab:hp,t:`${ABN[hp]}で、攻撃が2倍`,s:'特性で変わる攻撃',ex:true,fig:()=>dxPowerC(p,hp),why:`${ABN[hp]}の型で計算`};
+  if(fs.length>1)return{k:'form',t:`${fs.length}つの姿で、強みが変わる`,s:'姿ごとの違い',ex:true,fig:()=>dxnFormsFig(p),why:'この姿の型で計算'};
+  return{k:'radar',t:'種族値',s:'種族値',fig:()=>dxRadarAP(p),why:'おすすめの型で計算'};
 }
 /* 姿の違い（ガブリアス）：種族値の差と最速の素早さを、同じ目盛りで横に並べる。名前の行は姿の切りかえ */
 function dxnFormsFig(p){
   const fs=dxnFormsOf(p),b=fs[0];
-  const rows=[['最速の素早さ',q=>maxSpe(q),'レベル50・素早さの能力ポイント32・素早さが上がる性格'],['攻撃',q=>q.s[1],'種族値'],['特攻',q=>q.s[3],'種族値']];
+  const rows=[['最速の素早さ',q=>maxSpe(q),'実数値'],['攻撃',q=>q.s[1],'種族値'],['特攻',q=>q.s[3],'種族値']];
   const diff=q=>{const d=[0,1,2,3,4,5].map(i=>[i,q.s[i]-b.s[i]]).filter(x=>x[1]).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])).slice(0,3).map(([i,v])=>`${SN[i]}${v>0?'+':'−'}${Math.abs(v)}`);
     const lost=b.t.filter(t=>!q.t.includes(t)),gain=q.t.filter(t=>!b.t.includes(t));
     return [...d,...lost.map(t=>`${t}タイプがなくなる`),...gain.map(t=>`${t}タイプが加わる`)].join('・')};
-  const st=q=>q.stone&&typeof mvpStoneSt==='function'?mvpStoneSt(q.stone):'';
-  const unv=fs.filter(q=>q.stone&&st(q)!=='ok');
-  return `<figure class="dxn-forms" role="group" aria-label="${esc(`${b.n}の${fs.length}つの姿の比べ。`+fs.map(q=>`${dxnForm(q)}：最速の素早さ${maxSpe(q)}・攻撃${q.s[1]}・特攻${q.s[3]}・タイプ${q.t.join('/')}・特性${dxAbs(q).map(k=>ABN[k]||k).join('/')}`).join('。'))}">
+  const stones=fs.filter(q=>q.stone),okS=stones.filter(q=>DXN_ITEM_MD.stones.has(q.stone)),unv=stones.filter(q=>!DXN_ITEM_MD.stones.has(q.stone));
+  return `<figure class="dxn-forms" role="group" aria-label="${esc(`${b.n}の${fs.length}つの姿の比べ。`+fs.map(q=>`${dxnForm(q)}：最速の素早さ（実数値）${maxSpe(q)}・攻撃（種族値）${q.s[1]}・特攻（種族値）${q.s[3]}・タイプ${q.t.join('/')}・特性${dxAbs(q).map(k=>ABN[k]||k).join('/')}`).join('。'))}">
     <div class="dxn-fwide"><div class="dxn-fh" style="--n:${fs.length}"><span></span>${fs.map(q=>`<a href="#/p/${q.no}" class="dxn-fn${q.no===p.no?' is-cur':''}"${q.no===p.no?' aria-current="page"':''}><b>${esc(dxnForm(q))}</b><span class="dxn-ft">${q.t.map(chip).join('')}</span><small>${dxAbs(q).map(k=>`<span>${esc(ABN[k]||k)}</span>`).join('')}</small></a>`).join('')}</div>
     ${rows.map(([l,f,n])=>{const vs=fs.map(f),M=Math.max(...vs);
-      return `<div class="dxn-fr" style="--n:${fs.length}"><span class="dxn-fl">${l}</span>${fs.map((q,i)=>`<span class="dxn-fc${q.no===p.no?' is-cur':''}${vs[i]===M?' is-max':''}"><b>${vs[i]}</b><i class="dxn-fb"><i style="width:${(vs[i]/M*100).toFixed(1)}%"></i></i></span>`).join('')}</div>`}).join('')}</div>
+      return `<div class="dxn-fr" style="--n:${fs.length}"><span class="dxn-fl">${jaWrapHTML(l)}<small>${n}</small></span>${fs.map((q,i)=>`<span class="dxn-fc${q.no===p.no?' is-cur':''}${vs[i]===M?' is-max':''}"><b>${vs[i]}</b><i class="dxn-fb"><i style="width:${(vs[i]/M*100).toFixed(1)}%"></i></i></span>`).join('')}</div>`}).join('')}</div>
     <div class="dxn-fnar">${fs.map(q=>`<div class="dxn-n1${q.no===p.no?' is-cur':''}"><a href="#/p/${q.no}" class="dxn-n1h"${q.no===p.no?' aria-current="page"':''}><b>${esc(dxnForm(q))}</b><span class="dxn-ft">${q.t.map(chip).join('')}</span><small>${dxAbs(q).map(k=>esc(ABN[k]||k)).join('・')}</small></a>
-      <dl class="dxn-n1v">${rows.map(([l,f])=>{const M=Math.max(...fs.map(f)),v=f(q);return `<div class="${v===M?'is-max':''}"><dt>${l}</dt><dd>${v}</dd></div>`}).join('')}</dl></div>`).join('')}</div>
+      <dl class="dxn-n1v">${rows.map(([l,f,n])=>{const M=Math.max(...fs.map(f)),v=f(q);return `<div class="${v===M?'is-max':''}"><dt>${l}<small>（${n}）</small></dt><dd>${v}</dd></div>`}).join('')}</dl></div>`).join('')}</div>
     <ul class="dxn-fd">${fs.slice(1).map(q=>`<li><b>${esc(dxnForm(q))}</b>：${esc(diff(q))}</li>`).join('')}</ul>
-    <figcaption>種族値・タイプ・特性は当サイトの表から。最速の素早さは${esc(rows[0][2])}。${unv.length?`<b>${unv.map(q=>esc(ITEMN[q.stone]||q.stone)).join('・')}がランクバトルで使えるかは、公式の一覧で確かめられていません。</b>`:''}</figcaption></figure>`;
+    <figcaption>最速の素早さは実数値（レベル50・素早さの能力ポイント32・素早さが上がる性格）、攻撃と特攻は種族値。種族値・タイプ・特性は当サイトの表から。${stones.length?`${okS.length?`${okS.map(q=>esc(ITEMN[q.stone]||q.stone)).join('・')}は、公式の<a href="${DXN_ITEM_MD.url}" target="_blank" rel="noopener noreferrer nofollow">「使える持ち物」（レギュレーションM-D）</a>に載っています（${DXN_ITEM_MD.read}に確認）。`:''}${unv.length?`<b>${unv.map(q=>esc(ITEMN[q.stone]||q.stone)).join('・')}が M-D で使えるかは確かめられていません。</b>`:''}`:''}</figcaption></figure>`;
 }
 /* ---- その型をそのまま計算へ（しくみが働く型を選ぶ。性格・能力ポイントまで出す＝計算に入る中身） ---- */
 const dxnSpTxt=sp=>(sp||[]).map((v,i)=>v?`${SN[i]}${v}`:'').filter(Boolean).join('・')||'なし';

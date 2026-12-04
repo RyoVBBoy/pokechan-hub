@@ -237,16 +237,23 @@ function dxDirBind(p,getG){
   const h=document.querySelector('#view .dxd-nm h2'),box=document.querySelector('#view .dxd-h');
   if(h&&box&&'IntersectionObserver' in window){DXA_IO=new IntersectionObserver(es=>es.forEach(x=>box.classList.toggle('dxd-out',!x.isIntersecting)),{rootMargin:'-64px 0px 0px 0px'});DXA_IO.observe(h)}
   /* 計算から戻ったとき：前の位置へ。概要の中身はあとから入る（setTimeout）ので、中身ができてから合わせる（前は途中の392pxで止まっていた） */
+  /* 前は rAF で合わせていたので、途中の位置（392px）が約0.15秒見えた。いまは：戻る前にページの高さを #view の min-height で取っておき、
+     router の scrTo がはじめから正しい位置に届くようにする。中身ができたら min-height を外し、ずれていれば合わせる */
   const r=DXA_RET;DXA_RET=null;
-  if(r&&r.no===p.no&&Date.now()-r.at<30*60*1000&&r.y>0){const t0=Date.now(),go=()=>{if(curNo!==p.no)return;
-    if(document.querySelector('#ovpanel .dxd-o')){scrTo(0,r.y);return}if(Date.now()-t0<1500)requestAnimationFrame(go)};requestAnimationFrame(go)}
+  if(r&&r.no===p.no&&Date.now()-r.at<30*60*1000&&r.y>0){const V=document.getElementById('view');if(V&&r.vh)V.style.minHeight=r.vh+'px';
+    /* 中身が入るとブラウザのスクロールの固定（overflow-anchor）で位置が動くので、合わせ終わるまで止める */
+    const AN=[document.documentElement,document.body];AN.forEach(e=>e.style.overflowAnchor='none');const done=()=>{if(V)V.style.minHeight='';setTimeout(()=>AN.forEach(e=>e.style.overflowAnchor=''),200)};
+    const t0=Date.now(),go=()=>{if(curNo!==p.no){done();return}
+      if(document.querySelector('#ovpanel .dxd-o')){if(V)V.style.minHeight='';if(Math.abs(scrY()-r.y)>2)scrTo(0,r.y);done();return}
+      if(Date.now()-t0<1500)requestAnimationFrame(go);else done()};
+    setTimeout(()=>requestAnimationFrame(go),0)}
 }
 document.addEventListener('click',ev=>{
   const b=ev.target.closest&&ev.target.closest('[data-dxacalc]');if(!b||!DXA_CTX)return;
   const {p,getG}=DXA_CTX,g=getG(),f=DPF||FMT;let L=[];try{L=bgEntries(p,g,f)}catch(e){}
   const e=L.find(x=>dxSig(x)===b.dataset.dxacalc);
   if(!e){toast('型の中身が新しくなりました。表示を新しくしたので、もう一度押してください');if(typeof DX_OV==='function')DX_OV();return}
-  DXA_RET={no:p.no,y:scrY(),at:Date.now()};
+  DXA_RET={no:p.no,y:scrY(),at:Date.now(),vh:(document.getElementById('view')||{}).offsetHeight||0};
   bgToCalc(p,e,f,L.indexOf(e));
   /* 概要から計算へ移ったときは、戻ると概要に（型のタブではなく） */
   if(BG_RET&&BG_RET.no===p.no)BG_RET.tab=0;
