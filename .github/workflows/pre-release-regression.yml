@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [release/search-and-tool-stars-20261125]
+    branches: [ci/release-integration-ac86bed, release/search-and-tool-stars-20261125]
 # Only superseded runs of this same verification workflow and PR/ref are cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
