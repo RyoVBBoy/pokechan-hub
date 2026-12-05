@@ -341,5 +341,18 @@ for(const d of ['u','s']){
   const u=await pg.evaluate(()=>({v:!!document.querySelector('.dvx-x,#dvx-side'),x:!!document.querySelector(document.querySelector('#ovpanel .ds-x')?'#ds-toc':'#du-toc')}));
   ok(!u.v&&u.x,`案${d.toUpperCase()} はそのまま（${JSON.stringify(u)}）`);await pg.close();
 }
+/* 案Z：紋章と景色。形はデータから（丸み＝耐久の割合・石の印＝いちばん高い種族値・模様＝タイプ）。公式の絵は使わない */
+{const Z={};for(const no of [445,184,279,10058]){const {pg}=await open(no,390,'dark');
+  Z[no]=await pg.evaluate(no=>{const p=byNo[no],h=document.querySelector('#view .dxd-h'),e=h.querySelector('.dvz-env'),por=document.querySelector('#ovpanel .dvz-por'),cap=por.querySelector('.dvz-cap');
+    const mx=Math.max(...p.s),i=[0,1,2,5,4,3].map(k=>p.s[k]).indexOf(mx);
+    return {e1:e.dataset.e1,e2:e.dataset.e2||'',t:p.t,hid:e.getAttribute('aria-hidden'),kids:[e.querySelector('.dvz-e1').childElementCount,(e.querySelector('.dvz-e2')||{childElementCount:0}).childElementCount],
+      capB:+cap.querySelector('b').textContent,mx,capT:cap.textContent,sn:SN[[0,1,2,5,4,3][i]],jw:por.querySelectorAll('.dvz-jw').length,img:document.querySelectorAll('#view .dxd-h img,#ovpanel img').length,
+      rim:por.querySelector('.dvz-rim').getAttribute('d'),w:por.getBoundingClientRect().width,fs:parseFloat(getComputedStyle(cap).fontSize),pe:getComputedStyle(e).pointerEvents,
+      mark:[...e.querySelector('.dvz-e1').children].map(c=>c.tagName).join('').slice(0,24),bulk:(p.s[0]+p.s[2]+p.s[4])/p.s.reduce((a,b)=>a+b,0)}},no);await pg.close()}
+  for(const [no,z] of Object.entries(Z)){ok(z.e1===z.t[0]&&z.e2===(z.t[1]||'')&&z.hid==='true'&&z.pe==='none'&&z.kids[0]>3,`${no} 景色＝タイプの模様（${z.e1}・${z.e2}）・飾りなので読み上げない・押せない`);
+    ok(z.capB===z.mx&&z.capT.includes(z.sn)&&z.jw===1,`${no} 紋章の印＝いちばん高い種族値（${z.capT}）`);ok(z.img===0,`${no} 画像を使っていない`);ok(z.fs>=12&&z.w>=88,`${no} 紋章の大きさ・文字（${z.w}px・${z.fs}px）`)}
+  ok(Z[184].rim!==Z[445].rim&&Z[184].bulk>Z[445].bulk,'紋章の枠：耐久の割合が高いマリルリは丸く、ガブリアスは角ばる');
+  ok(Z[184].mark!==Z[445].mark&&Z[184].e2!==Z[279].e2,'景色はポケモンごとに模様がちがう（色だけの違いではない）');
+  ok(Z[445].e1===Z[10058].e1,'メガシンカの姿にも同じ決まりで景色が付く')}
 await b.close();
 console.log(`dexv: ${n-fail}/${n} OK`);if(fail)process.exit(1);

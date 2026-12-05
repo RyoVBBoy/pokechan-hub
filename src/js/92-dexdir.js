@@ -24,6 +24,7 @@ function dxHeadHTML(p,fam){
   const f=DPF||FMT,r=typeof bgReg==='function'?bgReg(p):null,u=typeof zukanUrl==='function'?zukanUrl(p):'';
   const c1=COL[p.t[0]],c2=COL[p.t[1]||p.t[0]];
   return `<section class="dxd-h dxd-${DX_HD?'a':DX_DIR}${DX_HD&&DX_DIR!=='a'?' dxd-'+DX_DIR:''}${DX_DIR==='s'||DX_DIR==='v'?' dxd-u':''}" style="--t1:${c1};--t2:${c2}">
+    ${DX_DIR==='v'&&typeof dvzEnv==='function'?dvzEnv(p):''}
     <div class="dxd-id">${DX_HD?`<a class="ibtn dxa-back" href="#/dex" data-back aria-label="戻る">${SVG(I.back,22)}</a>`:''}
       <div class="dxd-art" id="artslot" aria-hidden="true">${artHTML(p)}</div>
       <div class="dxd-nm">

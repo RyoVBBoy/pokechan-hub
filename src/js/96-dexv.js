@@ -263,6 +263,56 @@ function dvyFigs(M){
   const F=[[SN[k],dbl?st[k]*2:st[k],dbl?'×2':''],[SN[5],M.spe!=null?M.spe:st[5],''],[SN[0],st[0],'']];
   return `<dl class="dvy-figs" aria-label="この型の実数値（レベル50）">${F.map(([n,v,x])=>`<div><dt>${esc(n)}</dt><dd>${v}${x?`<small>${x}</small>`:''}</dd></div>`).join('')}</dl>`;
 }
+
+/* ---- 案Z：そのポケモンだけの「紋章」と「景色」（公式の絵・輪郭は使わない。形は種族値とタイプから作る） ---- */
+/* 紋章：外の枠の丸みは「耐久の割合（HP・防御・特防／合計）」で決まる（硬いほど丸く、攻めるほど角ばる）。
+   中の石は種族値の形を6つの面に切って、左上からの光で明るさを変える。いちばん高い能力の位置に石の印 */
+function dvzEmblem(q){
+  const id='dvz'+(++_dvy),f=n=>n.toFixed(1),R=42,ref=150,tot=q.s.reduce((a,b)=>a+b,0),bulk=(q.s[0]+q.s[2]+q.s[4])/tot;
+  const rr=Math.max(0,Math.min(1,(bulk-.44)/.2)),c1=COL[q.t[0]],c2=COL[q.t[1]||q.t[0]];
+  const P=AXO.map((si,k)=>polar(k,R*Math.min(1,Math.max(.1,q.s[si]/ref))));
+  const round=(rad,t)=>{const V=AXO.map((_,k)=>polar(k,rad)),n=V.length;let d='';
+    for(let k=0;k<n;k++){const a=V[(k+n-1)%n],b=V[k],c=V[(k+1)%n],p1=[b[0]+(a[0]-b[0])*t,b[1]+(a[1]-b[1])*t],p2=[b[0]+(c[0]-b[0])*t,b[1]+(c[1]-b[1])*t];
+      d+=`${k?'L':'M'}${f(p1[0])},${f(p1[1])}Q${f(b[0])},${f(b[1])} ${f(p2[0])},${f(p2[1])}`}return d+'Z'};
+  const t=.06+rr*.44,bez=round(55,t),bez2=round(50,t),bez3=round(27,t);
+  const facets=P.map((a,k)=>{const b=P[(k+1)%6],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,l=Math.hypot(mx,my)||1,sh=(mx/l)*-.55+(my/l)*-.83;
+    return `<polygon points="0,0 ${f(a[0])},${f(a[1])} ${f(b[0])},${f(b[1])}" fill="${sh>0?'#fff':'#000'}" opacity="${(Math.abs(sh)*.3).toFixed(2)}"/>`}).join('');
+  const pts=P.map(a=>a.map(f).join(',')).join(' ');let mx=0;AXO.forEach((si,k)=>{if(q.s[si]>q.s[AXO[mx]])mx=k});
+  const pegs=AXO.map((_,k)=>{const[x,y]=polar(k,52.5);return k===mx?`<circle class="dvz-jw" cx="${f(x)}" cy="${f(y)}" r="3.4" fill="url(#${id})"/>`:`<circle class="dvz-pg" cx="${f(x)}" cy="${f(y)}" r="1.3"/>`}).join('');
+  return `<svg class="dvz-em" viewBox="-60 -60 120 120" aria-hidden="true" focusable="false"><defs>
+    <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+    <linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset=".5" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>
+    <clipPath id="${id}c"><path d="${bez2}"/></clipPath></defs>
+    <path class="dvz-rim" d="${bez}"/><path d="${bez}" fill="none" stroke="url(#${id})" stroke-width="2.4" opacity=".9"/><path d="${bez}" fill="none" stroke="url(#${id}r)" stroke-width="2.4"/>
+    <path class="dvz-plate" d="${bez2}"/><path class="dvz-gr" d="${bez3}"/>${AXO.map((_,k)=>{const[x,y]=polar(k,47);return `<line class="dvz-gr" x1="0" y1="0" x2="${f(x)}" y2="${f(y)}"/>`}).join('')}
+    <g class="dvz-gem"><polygon points="${pts}" fill="url(#${id})"/>${facets}${P.map(a=>`<line x1="0" y1="0" x2="${f(a[0])}" y2="${f(a[1])}" stroke="#fff" stroke-opacity=".34" stroke-width=".7"/>`).join('')}<polygon points="${pts}" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.1" stroke-linejoin="round"/></g>
+    <g clip-path="url(#${id}c)"><ellipse cx="-22" cy="-40" rx="52" ry="26" fill="#fff" opacity=".1" transform="rotate(-24)"/></g>${pegs}</svg>`;
+}
+/* いちばん高い種族値（紋章の石の印が指す能力） */
+function dvzTop(q){let m=0;AXO.forEach((si,k)=>{if(q.s[si]>q.s[AXO[m]])m=k});return [SN[AXO[m]],q.s[AXO[m]]]}
+/* 景色：タイプごとの模様（色を変えるだけにしない）。1つ目のタイプは紋章のまわり、2つ目は見出し全体に重ねる。
+   まだ模様を決めていないタイプは同心の輪（DVZ_ENV に足すだけで全ポケモンに広げられる） */
+const DVZ_ENV={
+  /* みず：水面にひろがる波紋（だ円の輪） */
+  みず:(c,x,y,sd)=>{let o='';for(let i=0;i<7;i++){const r=34+i*(30+sd%7);o+=`<ellipse cx="${x}" cy="${y}" rx="${r}" ry="${(r*.46).toFixed(1)}" fill="none" stroke="${c}" stroke-width="${(1.6-i*.15).toFixed(2)}" opacity="${(.85-i*.11).toFixed(2)}"/>`}return o},
+  /* フェアリー：四つ角の小さなきらめき */
+  フェアリー:(c,x,y,sd)=>{let o='',r=sd*7+3;for(let i=0;i<14;i++){r=(r*73+41)%997;const px=30+(r%350),py=14+((r*7)%300),s=4+(r%8);
+    o+=`<path d="M${px} ${py-s}Q${px} ${py} ${px+s} ${py}Q${px} ${py} ${px} ${py+s}Q${px} ${py} ${px-s} ${py}Q${px} ${py} ${px} ${py-s}Z" fill="${c}" opacity="${(.35+(r%5)*.12).toFixed(2)}"/>`}return o},
+  /* ドラゴン：ななめに走る、先のとがった刃のような線（速さと鋭さ） */
+  ドラゴン:(c,x,y,sd)=>{let o='';for(let i=0;i<6;i++){const ox=x+70-i*44,oy=y-150+i*14,L=250-i*18,w=9-i;
+    o+=`<polygon points="${ox},${oy} ${ox+w},${oy+3} ${ox-L*.55+w*.3},${oy+L} ${ox-L*.55},${oy+L-2}" fill="${c}" opacity="${(.5-i*.06).toFixed(2)}"/>`}return o},
+  /* じめん：重なる地層の線 */
+  じめん:(c,x,y,sd)=>{let o='';for(let i=0;i<6;i++){const yy=250+i*46,a=10+((sd+i*5)%9);
+    o+=`<path d="M-10 ${yy}C80 ${yy-a} 150 ${yy+a} 230 ${yy-a*.4}S350 ${yy+a} 420 ${yy-a}" fill="none" stroke="${c}" stroke-width="${(2.2-i*.2).toFixed(2)}" opacity="${(.7-i*.08).toFixed(2)}"/>`}return o},
+  /* ひこう：大きくうねる風の線 */
+  ひこう:(c,x,y,sd)=>{let o='';for(let i=0;i<6;i++){const yy=60+i*52,b=40+((sd+i*3)%20);
+    o+=`<path d="M-20 ${yy+70}C90 ${yy-b} 200 ${yy+b+30} 300 ${yy-10}S400 ${yy-70} 430 ${yy-90}" fill="none" stroke="${c}" stroke-width="${(2-i*.18).toFixed(2)}" stroke-linecap="round" opacity="${(.75-i*.09).toFixed(2)}"/>`}return o},
+  _:(c,x,y)=>{let o='';for(let i=0;i<5;i++)o+=`<circle cx="${x}" cy="${y}" r="${40+i*38}" fill="none" stroke="${c}" stroke-width="1.2" opacity="${(.6-i*.1).toFixed(2)}"/>`;return o}
+};
+function dvzEnv(q){
+  const sd=q.s.reduce((a,b)=>a+b,0)%17,t1=q.t[0],t2=q.t[1],e=k=>DVZ_ENV[k]||DVZ_ENV._;
+  return `<svg class="dvz-env" data-e1="${t1}"${t2?` data-e2="${t2}"`:''} viewBox="0 0 400 520" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" focusable="false"><g class="dvz-e1">${e(t1)('var(--t1)',318,318,sd)}</g>${t2?`<g class="dvz-e2">${e(t2)('var(--t2)',318,318,sd)}</g>`:''}</svg>`;
+}
 const DVX_LAB={};
 const dvxLabState=no=>DVX_LAB[no]||(DVX_LAB[no]={});
 const dvxCalcBtn=(v,t)=>`<button type="button" class="dvx-b2 dvx-b-alt" data-dvxk="alt" data-dvxcalc="${esc(v)}">${SVG(DXU_IC.calc,18)}<span>${dsJw(esc(t))}</span></button>`;
@@ -448,7 +498,7 @@ function dvxOverviewHTML(p,g,rest){
   dvxPartnerLoad();
   return `<div class="dxo dxd-o du-x dvx-x dvx-a-${A.k}" data-du="${p.no}" data-q="${q.no}" data-arch="${A.k}" data-sig="${kind}" style="--ty1:${COL[q.t[0]]};--ty2:${COL[q.t[1]||q.t[0]]}">
     <section class="dvx-know" id="dvx-know" aria-labelledby="dvx-head">
-      <div class="dvx-hero"><span class="dvy-por" aria-hidden="true">${dvyPortrait(q)}</span>
+      <div class="dvx-hero"><span class="dvy-por dvz-por">${dvzEmblem(q)}<span class="dvz-cap" title="種族値でいちばん高い能力"><small>最高</small>${dvzTop(q)[0]}<b>${dvzTop(q)[1]}</b></span></span>
         <p class="dvx-role"><span class="ds-hex" aria-hidden="true"></span><span>${esc(DS_ARCHN[A.k](A.k==='weather'?A.w:A.side))}</span><span class="dvx-pt"${dvxIsPartner(q)?'':' hidden'}>あなたの相棒</span></p>
         ${V?`<p class="dvx-voice">${V.map(esc).join('<br>')}</p>`:''}
         <h2 class="dvx-head${V?' dvx-ans':''}" id="dvx-head">${jaWrapHTML(dsHeadline(M,A))}</h2>

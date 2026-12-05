@@ -5954,3 +5954,37 @@ body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg
 /* 案Y：見直し4（参考の画面と並べて：空気がひとことの所まで届くように） */
 #view .dxd-h.dxd-v::before{height:660px;background:radial-gradient(80% 46% at 90% 44%,color-mix(in oklab,var(--t1) var(--gy-air1),transparent),transparent 72%),radial-gradient(74% 40% at 2% 4%,color-mix(in oklab,var(--t2) var(--gy-air2),transparent),transparent 70%);-webkit-mask-image:linear-gradient(#000 50%,transparent);mask-image:linear-gradient(#000 50%,transparent)}
 @media (min-width:700px){#view .dxd-h.dxd-v::before{height:620px}}
+
+/* ===== 案Z（2026/12/05）：紋章・景色・ブランドの形。案Yの上に重ねる（`?dxdir=v`） ===== */
+:root:has(#view .dxd-h.dxd-v){--dvz-o:.34;--dvz-plate:#fff;--dvz-rim:#fff;--dvz-gr:rgba(20,24,30,.1);--dvz-sh:0 10px 22px -8px rgba(30,36,50,.32),0 2px 5px rgba(30,36,50,.14)}
+:root[data-theme=dark]:has(#view .dxd-h.dxd-v){--dvz-o:.42;--dvz-plate:#14171c;--dvz-rim:#0b0d10;--dvz-gr:rgba(255,255,255,.1);--dvz-sh:0 12px 26px -8px rgba(0,0,0,.7),0 0 34px -6px color-mix(in oklab,var(--pk-ty1) 46%,transparent)}
+/* 景色：タイプごとの模様。見出し→タブ→ひとこと の後ろにひとつづきで置き、下と左へ消える */
+#view .dxd-h.dxd-v>.dvz-env{position:absolute;z-index:-1;pointer-events:none;top:-72px;right:-16px;width:calc(100% + 32px);height:560px;opacity:var(--dvz-o);
+  -webkit-mask-image:linear-gradient(#000 52%,transparent 96%),linear-gradient(100deg,transparent 4%,#000 62%);-webkit-mask-composite:source-in;mask-image:linear-gradient(#000 52%,transparent 96%),linear-gradient(100deg,transparent 4%,#000 62%);mask-composite:intersect}
+#view .dvz-env .dvz-e2{opacity:.78}
+/* 紋章 */
+#view .dvy-por.dvz-por{width:124px;height:auto;margin:-22px -8px -8px 0;display:grid;justify-items:center;gap:2px;color:var(--du-1)}
+#view .dvz-em{display:block;width:100%;height:auto;aspect-ratio:1;filter:drop-shadow(var(--dvz-sh));overflow:visible}
+#view .dvz-rim{fill:var(--dvz-rim)}#view .dvz-plate{fill:var(--dvz-plate)}
+#view .dvz-gr{fill:none;stroke:var(--dvz-gr);stroke-width:.8}
+#view .dvz-pg{fill:var(--du-3)}#view .dvz-jw{stroke:var(--dvz-plate);stroke-width:1.2}
+#view .dvz-cap{font:500 12px/1.2 var(--ff);letter-spacing:.04em;color:var(--du-2);text-align:center;overflow-wrap:anywhere}
+#view .dvz-cap small{font:inherit;color:var(--du-3);margin-right:4px}
+#view .dvz-cap b{font:700 17px/1 var(--gy-num);color:var(--du-1);margin-left:5px;font-variant-numeric:tabular-nums;letter-spacing:0}
+@media (max-width:389px){#view .dvy-por.dvz-por{width:96px}}
+@media (min-width:700px){#view .dvy-por.dvz-por{width:148px;margin-top:-18px}#view .dxd-h.dxd-v>.dvz-env{right:-24px;width:calc(100% + 48px)}}
+@media (prefers-reduced-motion:no-preference){#view .dvz-gem{transform-origin:0 0;animation:dvzIn .55s var(--gk-ease,cubic-bezier(.2,.8,.2,1)) both}}
+@keyframes dvzIn{from{transform:scale(.72);opacity:0}}
+/* 案Z：押すものの形をそろえる（六角形＝Game Kid/s の印）。計算のボタンの絵・右の端のつまみ・下のメニュー */
+#view .dvx-cta>svg,.dvx-side .dvx-cta>svg{box-sizing:content-box;padding:6px;margin:-6px 2px -6px -4px;background:var(--gk-play);color:#fff;clip-path:polygon(50% 0,93.3% 25%,93.3% 75%,50% 100%,6.7% 75%,6.7% 25%)}
+#view .dvz-env .dvz-e2 path[d$="Z"]{opacity:.9}
+@media (max-width:699px){
+  body:has(#view .dxd-h.dxd-v) .tabbar{background:color-mix(in oklab,var(--du-s) 94%,transparent)!important;-webkit-backdrop-filter:blur(18px) saturate(1.4)!important;backdrop-filter:blur(18px) saturate(1.4)!important;border:1px solid var(--du-ln)!important;box-shadow:var(--gy-card)!important}
+  body:has(#view .dxd-h.dxd-v) .tabbar::before{display:none!important}
+  body:has(#view .dxd-h.dxd-v) .tabbar .tb-pill{background:var(--du-s2)!important;border-radius:var(--gy-r2)!important}
+  body:has(#view .dxd-h.dxd-v) .tabbar .tb[aria-current=page] svg{color:var(--gk-play)}
+  body:has(#view .dxd-h.dxd-v) .fabwrap.dock .fab{width:30px!important;height:48px!important;border-radius:0!important;background:var(--du-s)!important;color:var(--gk-play)!important;
+    clip-path:polygon(46% 0,100% 0,100% 100%,46% 100%,0 50%)!important;box-shadow:none!important;padding-left:8px!important}
+  body:has(#view .dxd-h.dxd-v) .fabwrap.dock{filter:drop-shadow(0 2px 6px rgba(0,0,0,.22)) drop-shadow(0 0 0.6px var(--du-3))}
+}
+#view .dvy-por.dvz-por{min-width:0;max-width:100%}#view .dvz-cap{max-width:100%;min-width:0}
