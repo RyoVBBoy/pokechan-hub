@@ -314,31 +314,45 @@ const DVZ_ENV={
    draw(c1,c2,F)：F＝紋章の中心。奥（.dvz-far）・主役の形（.dvz-sig）・手前（.dvz-near）の3層。公式の絵・輪郭は使わない。
    ここに無いポケモンはタイプの模様（DVZ_ENV）で描く。足すときは図鑑番号で1つ足す（メガシンカの姿は元の姿と同じ景色） */
 const DVZ_ID={
-  /* ガブリアス：砂の地面を切りさいて、空から飛びこんでくる */
-  445:{k:'dive',sig:'地面をさく刃のあと',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    far+=`<line x1="0" y1="${fy-18}" x2="400" y2="${fy-18}" stroke="${c2}" stroke-width="1" opacity=".5"/>`;
-    [338,366,406,462,520].forEach((y,i)=>{far+=`<path d="M-10 ${y}Q${fx-120} ${y-10-i*3} 410 ${y+4}" fill="none" stroke="${c2}" stroke-width="${(.9+i*.35).toFixed(2)}" opacity="${(.34+i*.07).toFixed(2)}"/>`});
-    for(let i=0;i<11;i++){const tx=-60+i*52,w=(.8+Math.abs(i-5)*.16).toFixed(2);far+=`<line x1="${fx}" y1="${fy}" x2="${tx}" y2="540" stroke="${c2}" stroke-width="${w}" opacity=".42"/>`}
-    [[150,-20,10,.62],[232,-20,7,.46],[316,-20,5,.34],[60,-20,4,.26]].forEach(([x,y,w,o],i)=>{const dx=fx-x,dy=fy-y,l=Math.hypot(dx,dy),ex=x+dx*.9,ey=y+dy*.9;
+  /* ガブリアス：火山の山にすみ、風の刃を引いて獲物へ飛びこむ（図鑑：音速で飛ぶ・つばさが空気の刃を生む・火山の山。地熱のほら穴・宝石・頭のセンサーは、文字と重なるので景色には入れていない） */
+  445:{k:'dive',sig:'風の刃と火山の山',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';const hy=fy-18;
+    far+=`<path d="M150 ${hy}L206 ${hy-26} 232 ${hy-20} 268 ${hy-62} 300 ${hy-96} 318 ${hy-88} 346 ${hy-150} 366 ${hy-132} 384 ${hy-168} 410 ${hy-150} 410 ${hy}Z" fill="${c2}" opacity=".3"/><path d="M346 ${hy-150}l-12 26 10-6 5 12 8-15 9 4z" fill="${c2}" opacity=".28"/>`;
+    far+=`<line x1="0" y1="${hy}" x2="400" y2="${hy}" stroke="${c2}" stroke-width="1" opacity=".55"/>`;
+    [340,372,420,486].forEach((y,i)=>{far+=`<path d="M-10 ${y}Q${fx-120} ${y-10-i*3} 410 ${y+4}" fill="none" stroke="${c2}" stroke-width="${(.9+i*.4).toFixed(2)}" opacity="${(.3+i*.07).toFixed(2)}"/>`});
+    for(let i=0;i<9;i++){const tx=-70+i*66,w=(.8+Math.abs(i-4)*.2).toFixed(2);far+=`<line x1="${fx}" y1="${fy}" x2="${tx}" y2="540" stroke="${c2}" stroke-width="${w}" opacity=".36"/>`}
+    [[150,-20,10,.62],[232,-20,7,.46],[316,-20,5,.34],[60,-20,4,.26]].forEach(([x,y,w,o],i)=>{const dx=fx-x,dy=fy-y,ex=x+dx*.9,ey=y+dy*.9;
       sig+=`<polygon points="${x-w},${y} ${x+w},${y} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="${c1}" opacity="${o}"/>${i<2?`<line x1="${x+w}" y1="${y}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#fff" stroke-width=".8" opacity=".5"/>`:''}`});
-    let r=7;for(let i=0;i<18;i++){r=(r*61+17)%211;const x=fx-170+(r%250),y=fy+26+((r*5)%170),l=3+(r%7);near+=`<line x1="${x}" y1="${y}" x2="${x-l*2}" y2="${y+l*.5}" stroke="${c2}" stroke-width="1.4" stroke-linecap="round" opacity="${(.4+(r%4)*.12).toFixed(2)}"/>`}
+    /* 手前：切られて後ろへ飛ぶ、うろこのようにとがったかけら */
+    let r=7;for(let i=0;i<12;i++){r=(r*61+17)%211;const x=fx-150+(r%230),y=fy+34+((r*5)%160),l=4+(r%6);near+=`<path d="M${x} ${y}l${-l*2.2} ${l*.3} ${l*1.2} ${l*.5}z" fill="${c2}" opacity="${(.34+(r%4)*.12).toFixed(2)}"/>`}
     return [far,sig,near]}},
-  /* マリルリ：静かな水面の上は小さく、下に大きな力 */
-  184:{k:'deep',sig:'水面の下の大きな玉',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
+  /* マリルリ：晴れた日の水面に浮かぶ。あわで小さな子を守り、耳で水の中の音を聞く。水面の下に大きな力（図鑑：空気のあわでルリリを包む・おぼれた子を助ける・耳はセンサー・おなかのあわ模様・ひなたぼっこ） */
+  184:{k:'deep',sig:'守るあわと水面の下の大きな玉',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
     far+=`<line x1="0" y1="${fy}" x2="400" y2="${fy}" stroke="${c1}" stroke-width="1" opacity=".5"/>`;
+    /* 晴れた日の水面の光 */
+    [[150,22],[186,12],[212,30],[372,20],[128,8]].forEach(([x,w],i)=>{far+=`<line x1="${x}" y1="${fy-5-(i%2)*5}" x2="${x+w}" y2="${fy-5-(i%2)*5}" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`});
+    /* 耳をすます：水の中へ広がる音の輪 */
     [74,112,156].forEach((rx,i)=>{far+=`<ellipse cx="${fx}" cy="${fy}" rx="${rx}" ry="${(rx*.2).toFixed(1)}" fill="none" stroke="${c1}" stroke-width="${(1.5-i*.3).toFixed(1)}" opacity="${(.7-i*.18).toFixed(2)}"/>`});
-    sig+=`<circle cx="${fx-26}" cy="${fy+168}" r="142" fill="url(#dvzdeep)"/><circle cx="${fx-26}" cy="${fy+168}" r="142" fill="none" stroke="${c1}" stroke-width="1.6" opacity=".7"/><path d="M${fx-136} ${fy+118}A118 118 0 0 1 ${fx-52} ${fy+52}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>`;
-    sig+=`<circle cx="${fx-92}" cy="${fy-34}" r="8" fill="none" stroke="${c1}" stroke-width="1.6" opacity=".9"/><path d="M${fx-97} ${fy-36}a5 5 0 0 1 4-4" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>`;
+    const bx=fx-26,by=fy+168;
+    sig+=`<circle cx="${bx}" cy="${by}" r="142" fill="url(#dvzdeep)"/><circle cx="${bx}" cy="${by}" r="142" fill="none" stroke="${c1}" stroke-width="1.6" opacity=".7"/><path d="M${fx-136} ${fy+118}A118 118 0 0 1 ${fx-52} ${fy+52}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>`;
+    /* おなかのあわ模様 */
+    [[-58,-52,20],[-8,-84,12],[-96,-6,11]].forEach(([dx,dy,r])=>{sig+=`<circle cx="${bx+dx}" cy="${by+dy}" r="${r}" fill="#fff" opacity=".2"/>`});
+    /* 守るあわ：大きなあわの中に、小さな子 */
+    sig+=`<circle cx="${fx-98}" cy="${fy-38}" r="15" fill="${c2}" fill-opacity=".16" stroke="${c1}" stroke-width="1.6" opacity=".95"/><path d="M${fx-108} ${fy-42}a11 11 0 0 1 8-9" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/><circle cx="${fx-96}" cy="${fy-35}" r="4.2" fill="${c2}" opacity=".95"/>`;
     [[-150,60,13,c2],[-118,128,7,c1],[52,64,10,c1],[-190,150,5,c2],[30,150,16,c2],[-60,30,5,c1],[64,196,6,c1]].forEach(([dx,dy,rr,c],i)=>{const x=fx+dx,y=fy+dy;
       near+=`<g class="dvz-bob" style="--i:${i}"><circle cx="${x}" cy="${y}" r="${rr}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="1.3" opacity=".85"/><path d="M${x-rr*.55} ${y-rr*.2}a${rr*.6} ${rr*.6} 0 0 1 ${rr*.45}-${rr*.42}" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".75"/></g>`});
     return [`<defs><radialGradient id="dvzdeep" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${c2}" stop-opacity=".5"/><stop offset=".55" stop-color="${c1}" stop-opacity=".36"/><stop offset="1" stop-color="${c1}" stop-opacity=".08"/></radialGradient></defs>`+far,sig,near]}},
-  /* ペリッパー：海の上の空を渡って、雨を運んでくる */
-  279:{k:'front',sig:'雨を運ぶ道すじ',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    [70,108,150,196,246].forEach((rx,i)=>{far+=`<ellipse cx="250" cy="86" rx="${rx}" ry="${(rx*.56).toFixed(1)}" transform="rotate(-14 250 86)" fill="none" stroke="${c2}" stroke-width="${(1.5-i*.18).toFixed(2)}" opacity="${(.6-i*.08).toFixed(2)}"/>`});
+  /* ペリッパー：波すれすれを飛び、あずかったものを海辺のがけの巣（安全な場所）へ届ける。雨もいっしょに運ぶ（図鑑：空の運び屋・海面すれすれ・けわしいがけに巣・上昇気流／特性あめふらし） */
+  279:{k:'front',sig:'がけの巣へ届ける道すじ',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
+    [70,108,150,196,246].forEach((rx,i)=>{far+=`<ellipse cx="236" cy="86" rx="${rx}" ry="${(rx*.56).toFixed(1)}" transform="rotate(-14 236 86)" fill="none" stroke="${c2}" stroke-width="${(1.5-i*.18).toFixed(2)}" opacity="${(.56-i*.08).toFixed(2)}"/>`});
     far+=`<path d="M-10 496q52-12 104 0t104 0 104 0 108 0" fill="none" stroke="${c1}" stroke-width="1.2" opacity=".5"/><path d="M-10 512q52-10 104 0t104 0 104 0 108 0" fill="none" stroke="${c1}" stroke-width="1" opacity=".34"/>`;
-    sig+=`<path d="M-20 452C96 446 168 268 ${fx} ${fy-6}S402 250 430 196" fill="none" stroke="${c2}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2 11" opacity=".95"/>`;
-    sig+=`<path d="M176 ${fy+36}q28-16 56 0t56 0 56 0 62 0" fill="none" stroke="${c1}" stroke-width="9" stroke-linecap="round" opacity=".3"/>`;
-    let r=5,d='';for(let i=0;i<34;i++){r=(r*53+29)%199;const x=186+(r%214),y=fy+52+((r*3)%150);d+=`M${x} ${y}l-6 17`}
+    /* けわしい海辺のがけと、上昇気流 */
+    far+=`<path d="M410 ${fy-134}L360 ${fy-134} 360 ${fy-124} 378 ${fy-122} 374 ${fy-40} 384 ${fy-34} 380 ${fy+70} 388 ${fy+76} 384 ${fy+214} 410 ${fy+214}Z" fill="${c2}" opacity=".34"/>`;
+    [366,374].forEach((x,i)=>{far+=`<path d="M${x} ${fy+190}q-8-50 0-96t0-160" fill="none" stroke="${c2}" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round" opacity="${.6-i*.2}"/>`});
+    /* 道すじ：波すれすれ → 紋章 → がけの巣 */
+    sig+=`<path d="M-20 474C70 484 140 478 196 410S262 ${fy+10} ${fx} ${fy-4}S352 ${fy-60} 364 ${fy-134}" fill="none" stroke="${c2}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2 11" opacity=".95"/>`;
+    sig+=`<path d="M356 ${fy-142}a11 8 0 0 0 22 0" fill="none" stroke="${c2}" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="367" cy="${fy-146}" rx="3.6" ry="4.6" fill="#fff" opacity=".92"/>`;
+    sig+=`<path d="M150 ${fy+36}q28-16 56 0t56 0 56 0 40 0" fill="none" stroke="${c1}" stroke-width="9" stroke-linecap="round" opacity=".3"/>`;
+    let r=5,d='';for(let i=0;i<30;i++){r=(r*53+29)%199;const x=160+(r%188),y=fy+52+((r*3)%140);d+=`M${x} ${y}l-6 17`}
     near+=`<path class="dvz-rainf" d="${d}" fill="none" stroke="${c1}" stroke-width="1.5" stroke-linecap="round" opacity=".75"/>`;
     return [far,sig,near]}}
 };
