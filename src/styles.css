@@ -6006,3 +6006,38 @@ body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg
 @keyframes dvzDive{from{transform:scale(1.7);opacity:0}}
 @keyframes dvzBob{from{transform:translateY(5px)}to{transform:translateY(-7px)}}
 @keyframes dvzRain{from{transform:translate(4px,-11px);opacity:.25}30%{opacity:1}to{transform:translate(-4px,11px);opacity:.25}}
+/* ===== 素材の決まり（2026/12/05 依頼主「背景だけでなく、カード・線・影・光・透明感をそろえる」） =====
+   光は右上（紋章の側）から1つ。面は少しだけ透けて景色とつながり、右上にその子の色がうすくうつる。くぼみもその子の色をほんの少し含む。
+   角は 20／14／10、影は1種類（--gy-card）のまま。ぼかしは使わない（重くしない） */
+#view .dvx-x .dvx-bd,#view .dvx-x .dvx-sig{background:radial-gradient(120% 80% at 100% 0,color-mix(in srgb,var(--ty1) 10%,transparent),transparent 60%),color-mix(in srgb,var(--du-s) 88%,transparent);
+  box-shadow:var(--gy-card),inset 0 1px 0 color-mix(in srgb,var(--ty1) 24%,transparent)}
+#view .dvx-x{--du-s2:color-mix(in srgb,var(--ty1) 7%,#1e2228)}
+:root[data-theme=light] #view .dvx-x{--du-s2:#f0f0ec}
+@media (prefers-color-scheme:light){:root:not([data-theme]) #view .dvx-x{--du-s2:#f0f0ec}}
+/* いちばん大事なボタンの印は、紋章の石と同じ2色 */
+#view .dvx-x .dvx-cta>svg{background:linear-gradient(135deg,color-mix(in srgb,var(--ty1) 82%,#000),color-mix(in srgb,var(--ty2,var(--ty1)) 82%,#000))}
+/* 8匹での検証（2026/12/05）：その子の動き方 */
+@media (prefers-reduced-motion:no-preference){
+  #view .dvz-k-sleep .dvz-breath{transform-origin:250px 540px;animation:dvzBreath 5.2s ease-in-out infinite alternate}
+  #view .dvz-k-sleep .dvz-zz{animation:dvzZz 5.2s ease-in-out infinite;animation-delay:calc(var(--i)*.5s)}
+  #view .dvz-k-sleep .dvz-hop{animation:dvzHop 1.3s cubic-bezier(.3,0,.4,1) infinite alternate;animation-delay:calc(var(--i)*-.6s)}
+  #view .dvz-k-veil .dvz-sway{transform-origin:250px 300px;animation:dvzSway 6s ease-in-out infinite alternate}
+  #view .dvz-k-shadow .dvz-slip{animation:dvzSlip 7s cubic-bezier(.6,0,.3,1) infinite}
+  #view .dvz-k-forge .dvz-vent{animation:dvzVent .18s steps(2) infinite;animation-delay:calc(var(--i)*-.05s)}
+  #view .dvz-k-guard .dvz-rise{animation:dvzRise 7s ease-in-out infinite;animation-delay:calc(var(--i)*-1s)}
+  #view .dvz-k-sun .dvz-ember{animation:dvzEmber 4.6s linear infinite;animation-delay:calc(var(--i)*-.66s)}
+  #view .dvz-k-stance .dvz-blade{animation:dvzStA 6s ease-in-out infinite alternate}
+  #view .dvz-k-stance .dvz-ward{animation:dvzStB 6s ease-in-out infinite alternate}
+  #view .dvz-k-copy .dvz-wob{transform-origin:168px 288px;animation:dvzWob 5s ease-in-out infinite alternate}
+}
+@keyframes dvzBreath{from{transform:scaleY(1)}to{transform:scaleY(1.035)}}
+@keyframes dvzZz{0%,100%{opacity:.15;transform:translateY(6px)}50%{opacity:1;transform:translateY(-4px)}}
+@keyframes dvzHop{from{transform:translateY(0)}to{transform:translateY(-12px)}}
+@keyframes dvzSway{from{transform:skewX(-1.6deg)}to{transform:skewX(1.6deg)}}
+@keyframes dvzSlip{0%,55%,100%{transform:translate(0,0)}70%,85%{transform:translate(-22px,10px)}}
+@keyframes dvzVent{from{transform:translateX(-1px)}to{transform:translateX(1px)}}
+@keyframes dvzRise{0%{transform:translateY(14px);opacity:0}30%,70%{opacity:1}100%{transform:translateY(-30px);opacity:0}}
+@keyframes dvzEmber{0%{transform:translate(6px,-26px);opacity:0}20%,80%{opacity:1}100%{transform:translate(-6px,30px);opacity:0}}
+@keyframes dvzStA{from{opacity:1}to{opacity:.35}}
+@keyframes dvzStB{from{opacity:.35}to{opacity:1}}
+@keyframes dvzWob{from{transform:scale(1) rotate(0)}to{transform:scale(1.05,.95) rotate(-3deg)}}

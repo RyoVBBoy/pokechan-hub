@@ -363,5 +363,10 @@ for(const d of ['u','s']){
   ok(new Set([O[445].k,O[184].k,O[279].k]).size===3&&new Set([O[445].s,O[184].s,O[279].s]).size===3&&new Set([O[445].near,O[184].near,O[279].near]).size===3,'3匹の景色は主役の形も手前の形もちがう（色だけの違いではない）');
   ok(O[10058].id==='445'&&O[10058].k===O[445].k,'メガシンカの姿は元の姿と同じ景色');
   {const {pg}=await open(184,390,'light');await pg.emulateMedia({reducedMotion:'reduce'});const an=await pg.evaluate(()=>[...document.querySelectorAll('#view .dvz-env *')].filter(x=>getComputedStyle(x).animationName!=='none').length);ok(an===0,`動きを減らす設定では景色が動かない（${an}）`);await pg.close()}}
+/* 景色の検証（8匹）：決まりどおりか＝動き方・主役の形がすべてちがう、3層とも中身がある、絵や文字を入れていない。ふだん（?dxstudy なし）は見本の3匹だけ */
+{const {pg}=await open(445,390,'dark');const r=await pg.evaluate(()=>{const ids=Object.keys(DVZ_ID).map(Number),out=ids.map(n=>{const I=DVZ_ID[n],L=I.draw('#111','#222',[309,288]);return {n,k:I.k,sig:I.sig,ok:L.length===3&&L.every(x=>x.length>40),bad:/<image|<text|<use|href/.test(L.join(''))}});
+  return {out,study:DVZ_STUDY.slice(),ref:DVZ_STUDY.filter(n=>DXREF.has(n)).length,all:DVZ_STUDY.every(n=>byNo[n]&&DVZ_ID[n])}});await pg.close();
+  ok(r.out.length===11&&r.all,`景色のあるポケモン＝見本3匹＋検証8匹（${r.out.length}）`);ok(new Set(r.out.map(x=>x.k)).size===r.out.length&&new Set(r.out.map(x=>x.sig)).size===r.out.length,'11匹とも動き方と主役の形がちがう');
+  ok(r.out.every(x=>x.ok&&!x.bad),'11匹とも3層に中身があり、絵・文字を入れていない');ok(r.ref===0,'検証の8匹は、ふだんは新しいページに出さない（?dxstudy=1 のときだけ）')}
 await b.close();
 console.log(`dexv: ${n-fail}/${n} OK`);if(fail)process.exit(1);
