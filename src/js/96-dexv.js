@@ -169,7 +169,7 @@ const dvxMvList=sv=>(sv.mv||[]).filter(x=>x&&x.id!=null).map(x=>{const i=mvInfo(
 /* おすすめの型（あなたの型があるときは「おすすめの型」と呼び分ける） */
 function dvxRecPanel(M,two){
   const {p,sv,src}=M;
-  const isData=src.k==='data',row=isData?M.row:null,role=bgRoleName(sv,bgTy(p,sv)),K=dvxSrcKind(M);
+  const isData=src.k==='data',row=isData?M.row:null,role=dvxCardName(p,sv),K=dvxSrcKind(M);
   const pc=(list,k)=>{const x=(list||[]).find(a=>a[0]===k);return x?x[1]:null};
   const it=sv.it&&sv.it.k,ab=sv.ab&&sv.ab.k;
   const itPc=row?pc(row.it.map(([k,v])=>[k==='leek'?'stick':k,v]),it):null,abPc=row?pc(row.ab.map(([k,v])=>[ABK[nrm(k)],v]),ab):null;
@@ -210,7 +210,7 @@ function dvxMinePanel(M,mine){
   const e=mine[0],c=dvxNorm(M.base,e.saved);if(!c)return '';
   return `<details class="dvx-bdd"><summary>
       <span class="dvx-bdk"><span class="dvx-ql">あなたの型</span><span class="dvx-src dvx-src-mine">${esc(e.team||'パーティ')}</span></span>
-      <span class="dvx-bdm"><b class="dvx-bt">${dsJw(esc(bgRoleName(e.saved,bgTy(M.p,e.saved))))}</b><span class="dvx-bds">${dvxDots(`${ITEMN[c.it]||c.it||'持ち物なし'}・${ABN[c.ab]||c.ab||''}`)}</span></span>
+      <span class="dvx-bdm"><b class="dvx-bt">${dsJw(esc(dvxCardName(M.p,e.saved)))}</b><span class="dvx-bds">${dvxDots(`${ITEMN[c.it]||c.it||'持ち物なし'}・${ABN[c.ab]||c.ab||''}`)}</span></span>
       <span class="dvx-more"><span class="dvx-mo">中身を見る</span><span class="dvx-mc">たたむ</span><span class="dvx-arr" aria-hidden="true"></span></span></summary>
       <div class="dvx-bdb"><ul class="dvx-mv" aria-label="技">${dvxMvList(e.saved)}</ul><p class="dvx-sp"><span>能力ポイント</span>${esc(dxuSpTxt(c.sp))}</p>
         <p class="dvx-prov">あなたがパーティ「${esc(e.team||'パーティ')}」に登録した育成です。${mine.length>1?`ほかに${mine.length-1}つのパーティにも登録しています。`:''}</p></div>
@@ -310,10 +310,12 @@ const DVZ_ENV={
   _:(c,x,y)=>{let o='';for(let i=0;i<5;i++)o+=`<circle cx="${x}" cy="${y}" r="${40+i*38}" fill="none" stroke="${c}" stroke-width="1.2" opacity="${(.6-i*.1).toFixed(2)}"/>`;return o}
 };
 /* そのポケモンだけの景色（DVZ_ID）と編集部の言葉（DVX_ED）は 96-dexid.js */
+/* ひとことの行：紋章を上に置く構図では横が広いので、13文字までは1行にまとめる */
+function dvxVoiceLines(V,lay){if(lay!=='pano'&&lay!=='center')return V;const o=[];V.forEach(l=>{if(o.length&&(o[o.length-1]+l).length<=13)o[o.length-1]+=l;else o.push(l)});return o}
 function dvzEnv(q){
   const sd=q.s.reduce((a,b)=>a+b,0)%17,t1=q.t[0],t2=q.t[1],e=k=>DVZ_ENV[k]||DVZ_ENV._,base=byNo[q.base]||q,I=DVZ_ID[q.no]||DVZ_ID[base.no];
   const head=`<svg class="dvz-env${I?' dvz-own dvz-k-'+I.k:''}" data-e1="${t1}"${t2?` data-e2="${t2}"`:''}${I?` data-id="${base.no}" data-sig="${esc(I.sig)}"`:''} viewBox="0 0 400 520" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" focusable="false">`;
-  if(I){const F=DVZ_F||[309,288],[far,sig,near]=I.draw('var(--z1)','var(--z2)','var(--zk)',F,'z'+base.no);dvzFitSoon();
+  if(I){const F=DVZ_F||[309,288],[far,sig,near]=dvzL(I,'var(--z1)','var(--z2)','var(--zk)',F,'z'+base.no);dvzFitSoon();
     const at=`style="--zb:${I.acc||(t2?'var(--t2)':'var(--t1)')};--fx:${F[0]}px;--fy:${F[1]}px" data-comp="${I.comp}" data-f="${F.join(',')}" class="dvz-c-${I.comp} dvz-env`;
     return `${head.replace('class="dvz-env',at)}<g class="dvz-e1"><g class="dvz-far">${far}</g><g class="dvz-sig">${sig}</g></g><g class="dvz-e2 dvz-near">${near}</g></svg>`}
   return `${head}<g class="dvz-e1">${e(t1)('var(--t1)',318,318,sd)}</g>${t2?`<g class="dvz-e2">${e(t2)('var(--t2)',318,318,sd)}</g>`:''}</svg>`;
@@ -500,11 +502,11 @@ function dvxOverviewHTML(p,g,rest){
   const A=dsArch(M),q=M.form||p,kind=dvxSigKind(M,A),alt=dvxAlt(M,A),V=dvxVoice(q);DVX_LAST={no:p.no,A:A.k};
   dvxPartnerLoad();
   dvzFitSoon();
-  return `<div class="dxo dxd-o du-x dvx-x dvx-a-${A.k}" data-du="${p.no}" data-q="${q.no}" data-arch="${A.k}" data-sig="${kind}" style="--ty1:${COL[q.t[0]]};--ty2:${COL[q.t[1]||q.t[0]]}">
+  return `<div class="dxo dxd-o du-x dvx-x dvx-a-${A.k}${dvzLay(q)?' dvx-l-'+dvzLay(q):''}" data-du="${p.no}" data-q="${q.no}" data-arch="${A.k}" data-sig="${kind}" style="--ty1:${COL[q.t[0]]};--ty2:${COL[q.t[1]||q.t[0]]}">
     <section class="dvx-know" id="dvx-know" aria-labelledby="dvx-head">
       <div class="dvx-hero"><span class="dvy-por dvz-por">${dvzEmblem(q)}<span class="dvz-cap" title="種族値でいちばん高い能力"><small>最高</small>${dvzTop(q)[0]}<b>${dvzTop(q)[1]}</b></span></span>
         <p class="dvx-role"><span class="ds-hex" aria-hidden="true"></span><span>${esc(dvxRole(M,A))}</span><span class="dvx-pt"${dvxIsPartner(q)?'':' hidden'}>あなたの相棒</span></p>
-        ${V?`<p class="dvx-voice">${V.map(esc).join('<br>')}</p>`:''}
+        ${V?`<p class="dvx-voice">${dvxVoiceLines(V,dvzLay(q)).map(esc).join('<br>')}</p>`:''}
         <h2 class="dvx-head${V?' dvx-ans':''}" id="dvx-head">${jaWrapHTML(dvxHead(M,A))}</h2>
       </div>
       ${dvxWeakHTML(M)}

@@ -41,7 +41,7 @@ for(const no of PAGES)for(const fmt of ['single','double']){
       tabs:[...X.querySelectorAll('.dvx-ex .dvx-rows > li > button[data-dpgo]')].map(e=>+e.dataset.dpgo),
       folds:[...X.querySelectorAll('.dvx-fold:not(#dvx-f-num)')].map(e=>({id:e.id,open:e.open})),
       past:(document.getElementById('dvx-f-past')||{}).textContent||'',
-      sumTxt:(X.querySelector('#dvx-bdd>summary')||{}).textContent||'',roleWant:bgRoleName(M.sv,bgTy(M.p,M.sv)),srcK:(X.querySelector('#dvx-bdd .dvx-src')||{}).textContent||'',srcWant:M.src.k==='data'?'集計から組んだ型':'当サイトの提案',
+      sumTxt:(X.querySelector('#dvx-bdd>summary')||{}).textContent||'',roleWant:dvxCardName(M.p,M.sv),srcK:(X.querySelector('#dvx-bdd .dvx-src')||{}).textContent||'',srcWant:M.src.k==='data'?'集計から組んだ型':'当サイトの提案',
       dup:X.querySelectorAll('.dvx-b-calc').length,cta:X.querySelectorAll('.dvx-cta').length,
       altIn:(()=>{const a=X.querySelector('.dvx-b-alt');return a?(a.closest('.dvx-lab')?'lab':a.closest('.dvx-use')?'use':'?'):null})(),alts:X.querySelectorAll('.dvx-b-alt').length,
       addHidden:(()=>{const a=document.getElementById('addbtn');return !a||getComputedStyle(a).display==='none'})(),party:X.querySelectorAll('[data-duparty]').length,
@@ -364,19 +364,33 @@ for(const d of ['u','s']){
   ok(O[10058].id==='445'&&O[10058].k===O[445].k,'メガシンカの姿は元の姿と同じ景色');
   {const {pg}=await open(184,390,'light');await pg.emulateMedia({reducedMotion:'reduce'});const an=await pg.evaluate(()=>[...document.querySelectorAll('#view .dvz-env *')].filter(x=>getComputedStyle(x).animationName!=='none').length);ok(an===0,`動きを減らす設定では景色が動かない（${an}）`);await pg.close()}}
 /* 景色と言葉（17匹）：動き方・主役の形がすべてちがう、3層とも中身がある、絵や文字を入れていない。ふだん（?dxstudy なし）は見本の3匹だけ */
-{const {pg}=await open(445,390,'dark');const r=await pg.evaluate(()=>{const ids=Object.keys(DVZ_ID).map(Number),out=ids.map(n=>{const I=DVZ_ID[n],L=I.draw('#111','#222','#000',[309,288],'t'+n);return {n,k:I.k,sig:I.sig,comp:I.comp,ok:L.length===3&&L.every(x=>x.length>40),bad:/<image|<text|<use|href/.test(L.join('')),grad:/Gradient/.test(L[0])}});
+{const {pg}=await open(445,390,'dark');const r=await pg.evaluate(()=>{const ids=Object.keys(DVZ_ID).map(Number),out=ids.map(n=>{const I=DVZ_ID[n],L=I.draw('#111','#222','#000',[309,288],'t'+n);return {n,k:I.k,sig:I.sig,comp:I.comp,ok:L.length===3&&L.every(x=>x.length>40),bad:/<image|<text|<use|href/.test(L.join('')),grad:/Gradient/.test(L[0]),mat:/fe(Diffuse|Specular)Lighting|feDisplacementMap|feTurbulence/.test(L.join('')),mats:['Diffuse','Specular','Displacement','turbulence"','fractalNoise'].map(t=>(L.join('').match(new RegExp(t,'g'))||[]).length).join('-'),animMat:/class="dvz-(breath|zz|hop|bob|sway|slip|vent|rise|ember|wob|flow|spin|fall|sand|thud|ring|beat|rainf)[^"]*"[^>]*filter="url\(#t\d+[MSLW]\)/.test(L.join(''))}});
   /* 言葉：17匹×2形式。役わり・事実の一文が出る。文に出てくる技・特性・持ち物は、その型に本当に入っている。今の形式で使える */
-  const ed=[];for(const n of ids){const p=byNo[n],g=monGuide(p,{parts:true}),E=DVX_ED[n];for(const f of ['single','double']){const sv=FMT;FMT=f;if(typeof DPF!=='undefined')DPF=f;const M=dxuModel(p,g);FMT=sv;if(typeof DPF!=='undefined')DPF=sv;
+  const ed=[];for(const n0 of ids)for(const p of [byNo[n0],...MEGAP.filter(m=>m.base===n0)]){const n=n0,mega=p.no!==n0,g=monGuide(p,{parts:true}),E=DVX_ED[p.no]||DVX_ED[n0];for(const f of ['single','double']){const sv=FMT;FMT=f;if(typeof DPF!=='undefined')DPF=f;const M=dxuModel(p,g);FMT=sv;if(typeof DPF!=='undefined')DPF=sv;
       if(!M.sv){ed.push({n,f,none:1});continue}const A=dsArch(M),h=dvxHead(M,A),ro=dvxRole(M,A),own=!!(E&&E.head&&(()=>{try{return E.head(dvxB(M))}catch(e){return null}})());
       const mv=(M.sv.mv||[]).filter(x=>x&&x.id!=null).map(x=>mName(x.id)),ls=((LSD[n]||[0,[]])[1]||[]).map(i=>mName(i)).filter(x=>x&&x.length>=3);
       const wrongMv=ls.filter(x=>h.includes(x)&&!mv.includes(x)&&!mv.some(m=>m.includes(x)&&h.includes(m))),abs=(ABD[n]||[]).map(a=>ABN[a[0]]).filter(Boolean),wrongAb=abs.filter(x=>h.includes(x)&&!(M.sv.ab&&M.sv.ab.n===x));
       const its=['きあいのタスキ','こだわりスカーフ','たべのこし','オボンのみ','いのちのたま'],wrongIt=its.filter(x=>h.includes(x)&&!(M.sv.it&&M.sv.it.n===x));
-      ed.push({n,f,h,ro,own,v:(E&&E.v)||null,wrong:[...wrongMv,...wrongAb,...wrongIt],legal:mvpLegal(n).st})}}
+      const K=dvxKindM(M),sp=M.sv.sp||[],P=bgMvParts(M.sv,bgTy(M.p,M.sv));
+      /* 戦術の整合：役わりと型の名前は同じ判定 K から。文の言いすぎを数字で確かめる */
+      const claim=[];if(/先に動/.test(h)&&!/先に動け(る|ば)|先に出せる/.test(h)&&(sp[5]||0)<=4&&!P.prio.length&&!/スカーフ|いたずらごころ|おいかぜ|トリックルーム/.test(h+(M.sv.it?M.sv.it.n:'')+(M.sv.ab?M.sv.ab.n:'')))claim.push('素早さに振っていないのに「先に動く」');
+      if(/高い特攻/.test(h)&&M.st[3]<M.st[1])claim.push('特攻が攻撃より低いのに「高い特攻」');if(/高い攻撃/.test(h)&&M.st[1]<M.st[3])claim.push('攻撃が特攻より低いのに「高い攻撃」');
+      if(/必ず|確実に|絶対/.test(h))claim.push('言い切り（必ず・確実に・絶対）');
+      if(/きあいのタスキ/.test(h)&&!/満タン/.test(h))claim.push('きあいのタスキの条件（HP満タン）が無い');if(/ばけのかわ/.test(h)&&!/8分の1/.test(h))claim.push('ばけのかわで減るHPが無い');
+      if(/いたずらごころ/.test(h)&&!/あく/.test(h))claim.push('いたずらごころが あくタイプに効かないことが無い');if(/はらだいこ/.test(h)&&!/半分/.test(h))claim.push('はらだいこのHP半分が無い');
+      if(/かげふみ/.test(h)&&!/ゴースト/.test(h))claim.push('かげふみがゴーストに効かないことが無い');
+      ed.push({n:p.no,base:n0,mega,f,h,ro,own,k:K.k,card:dvxCardName(M.p,M.sv),kRole:K.role,kCard:K.card,claim,v:(E&&E.v)||null,wrong:[...wrongMv,...wrongAb,...wrongIt],legal:mvpLegal(n).st})}}
   return {out,ed,study:DVZ_STUDY.slice(),ref:DVZ_STUDY.filter(n=>DXREF.has(n)).length,all:DVZ_STUDY.every(n=>byNo[n]&&DVZ_ID[n]&&DVX_ED[n])}});await pg.close();
   ok(r.out.length===17&&r.all&&r.study.length===14,`景色と言葉のあるポケモン＝見本3匹＋検証14匹（${r.out.length}）`);ok(new Set(r.out.map(x=>x.k)).size===17&&new Set(r.out.map(x=>x.sig)).size===17,'17匹とも動き方と主役の形がちがう');
   ok(r.out.every(x=>x.ok&&!x.bad&&x.grad),'17匹とも3層に中身があり、光のぼかし（グラデーション）を使い、絵・文字を入れていない');ok(new Set(r.out.map(x=>x.comp)).size===4,'構図は4種類（紋章のまわり・包みこむ・景色・状態で変わる）');
+  ok(r.out.every(x=>x.mat),`17匹とも、主役に素材（光で照らした表面）を使っている ${r.out.filter(x=>!x.mat).map(x=>x.n).join(' ')}`);ok(new Set(r.out.map(x=>x.mats)).size>=9,`素材の組み合わせは ${new Set(r.out.map(x=>x.mats)).size} 通り`);ok(r.out.every(x=>!x.animMat),'動かす部品には素材の計算を付けていない（重くしない）');
   ok(r.ref===0,'検証の14匹は、ふだんは新しいページに出さない（?dxstudy=1 のときだけ）');
-  const E=r.ed.filter(x=>!x.none);ok(E.length>=32&&E.every(x=>x.h&&x.ro&&x.v&&x.v.length===2),`17匹×2形式に、ひとこと・役わり・事実の一文がある（${E.length}）`);
+  const EA=r.ed.filter(x=>!x.none);ok(EA.length>=48,`17匹とメガシンカの姿×2形式を調べた（${EA.length}）`);
+  ok(EA.every(x=>x.ro===x.kRole&&x.card===x.kCard&&x.k),'役わりの札と型の名前は、同じ1つの判定から出ている（メガシンカの姿・ダブルも）');
+  {const m={};EA.forEach(x=>{(m[x.k]=m[x.k]||new Set()).add(x.kRole.replace(/（.*?）/,'')+'|'+x.kCard.replace(/^(あめ|はれ|すなあらし|ゆき|物理|特殊|両刀|タスキ|スカーフ|耐久振り)+/,''))});ok(Object.keys(m).length>=8,`型の種類 ${Object.keys(m).length}：${Object.keys(m).join('・')}`)}
+  {const c=EA.filter(x=>x.claim.length);ok(!c.length,`文の言いすぎ・条件の書きもれが無い ${c.map(x=>x.n+x.f+':'+x.claim.join('/')).join(' ')}`)}
+  {const w=EA.filter(x=>x.wrong.length);ok(!w.length,`メガシンカの姿・ダブルでも、文に出る技・特性・持ち物は型に入っている ${w.map(x=>x.n+x.f+':'+x.wrong.join('/')).join(' ')}`)}
+  const E=EA.filter(x=>!x.mega);ok(E.length>=32&&E.every(x=>x.h&&x.ro&&x.v&&x.v.length===2),`17匹×2形式に、ひとこと・役わり・事実の一文がある（${E.length}）`);
   const bad=E.filter(x=>x.wrong.length);ok(!bad.length,`事実の一文に出てくる技・特性・持ち物は、その型に入っている ${bad.map(x=>x.n+x.f+':'+x.wrong.join('/')).join(' ')}`);
   ok(E.every(x=>x.legal==='ok'),'17匹とも、今のルールで使えると確認できた');
   const sg=E.filter(x=>x.f==='single');ok(new Set(sg.map(x=>x.h)).size===sg.length&&new Set(sg.map(x=>x.v.join(''))).size===sg.length,'17匹の事実の一文・ひとことは、すべてちがう（使い回さない）');
@@ -393,5 +407,20 @@ for(const [no,W] of [[445,390],[445,1280],[681,390],[143,390],[94,1280],[132,320
 {const {pg}=await open(445,390,'dark');await pg.addInitScript(()=>{localStorage.setItem('pcdxstudy','1')});await pg.evaluate(()=>{location.hash='#/p/681'});await pg.reload();await pg.waitForSelector('#ovpanel .dvx-x',{timeout:20000});await pg.emulateMedia({reducedMotion:'reduce'});
   const g=()=>pg.evaluate(()=>[+getComputedStyle(document.querySelector('#view .dvz-blade')).opacity,+getComputedStyle(document.querySelector('#view .dvz-ward')).opacity]);
   const a=await g();await pg.locator('#bsw').click();await pg.waitForTimeout(300);const c=await g();ok(a[0]<a[1]&&c[0]>c[1],`ギルガルド：スイッチで剣と盾の強さが入れかわる ${a} → ${c}`);await pg.close()}
+/* 構図（17匹）：景色の見せ方が3種類。どの構図でも、紋章と景色の中心が合い、横にはみ出さず、スマホでは「ダメージ計算」が最初の画面に入る */
+for(const W of [390,1280]){const {pg}=await open(445,W,'dark');await pg.addInitScript(()=>{localStorage.setItem('pcdxstudy','1')});await pg.reload();await pg.waitForSelector('#ovpanel .dvx-x',{timeout:20000});
+  const ids=await pg.evaluate(()=>Object.keys(DVZ_ID).map(Number)),R=[];
+  for(const no of ids){await pg.evaluate(no=>{location.hash='#/p/'+no},no);await pg.waitForFunction(no=>{const x=document.querySelector('#ovpanel .dvx-x');return x&&x.dataset.du==String(no)},no,{timeout:20000});await pg.waitForTimeout(700);
+    R.push(await pg.evaluate(no=>{const X=document.querySelector('#view .dvx-x'),b=X.querySelector('.dvx-b-calc'),el=document.querySelector('#view .dvz-env.dvz-own'),em=document.querySelector('#view .dvz-por .dvz-em'),F=(el.dataset.f||'').split(',').map(Number),r=el.getBoundingClientRect(),e=em.getBoundingClientRect(),k=Math.max(r.width/400,r.height/520),x0=r.right-400*k,sc=document.scrollingElement;
+      return {no,lay:(X.className.match(/dvx-l-(\w+)/)||[])[1],want:dvzLay(byNo[no]),tight:X.classList.contains('dvx-tight'),back:X.dataset.lay0||'',calc:b?Math.round(b.getBoundingClientRect().bottom):0,d:Math.round(Math.max(Math.abs((e.left+e.width/2-x0)/k-F[0]),Math.abs((e.top+e.height/2-r.top)/k-F[1]))),
+        over:Math.max(document.body.scrollWidth,sc.scrollWidth)-window.innerWidth,vo:(()=>{const v=X.querySelector('.dvx-voice');return v?Math.round(v.getBoundingClientRect().height/parseFloat(getComputedStyle(v).lineHeight)):0})()}},no))}
+  await pg.close();
+  ok(R.length===17&&new Set(R.map(x=>x.want)).size===3,`幅${W}：構図は3種類（${[...new Set(R.map(x=>x.want))].join('・')}）`);
+  const al=R.filter(x=>x.d>=6);ok(!al.length,`幅${W}：どの構図でも紋章と景色の中心が合う ${al.map(x=>x.no+':'+x.d).join(' ')}`);
+  const ov=R.filter(x=>x.over>1);ok(!ov.length,`幅${W}：横にはみ出さない ${ov.map(x=>x.no).join(' ')}`);
+  ok(R.every(x=>x.vo>=1&&x.vo<=3),`幅${W}：ひとことは3行まで ${R.filter(x=>x.vo>3).map(x=>x.no).join(' ')}`);
+  if(W===390){const c=R.filter(x=>x.no!==681&&!(x.calc>0&&x.calc<=844));ok(!c.length,`スマホ：どの構図でも「ダメージ計算」が最初の画面に入る（ギルガルドは姿の切りかえの欄があるので前から対象外） ${c.map(x=>x.no+':'+x.calc).join(' ')}`);
+    ok(R.filter(x=>x.lay!=='side').length>=8,`スマホ：景色の帯の上に紋章を置く構図が ${R.filter(x=>x.lay!=='side').length}匹で保てている（入らないときだけ今までの形に戻す）`)}
+  else ok(R.every(x=>x.lay===x.want&&!x.tight),'PC：決めた構図のまま（低くしない）')}
 await b.close();
 console.log(`dexv: ${n-fail}/${n} OK`);if(fail)process.exit(1);

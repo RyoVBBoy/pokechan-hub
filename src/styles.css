@@ -6072,3 +6072,31 @@ body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg
 @keyframes dvzRing{0%{transform:scale(.8);opacity:0}40%{opacity:1}100%{transform:scale(1)}}
 @keyframes dvzBeat{0%,100%{transform:scale(1)}30%{transform:scale(1.3)}}
 @keyframes dvzArmor{from{transform:scale(1.25) rotate(8deg);opacity:0}}
+
+/* 素材（2026/12/05）：写真のつぶ・水の中の光。つぶは景色をなじませるだけなので、うすく */
+.dvz-grain{opacity:.5;mix-blend-mode:overlay;pointer-events:none}
+:root[data-theme=light] .dvz-grain{opacity:.3}
+.dvz-caus{mix-blend-mode:screen}
+:root[data-theme=light] .dvz-caus{mix-blend-mode:normal;opacity:.8}
+
+/* 構図（2026/12/05 依頼主「左に文・右に紋章のくり返しをやめ、ポケモンごとの構図を」）
+   景色に「舞台」を作る：紋章のまわりは景色をはっきり見せ（素材が見える）、文のある所ではうすくする。紋章の位置 --ex/--ey は dvzFit が測る。 */
+:root:has(#view .dxd-h.dxd-v){--dvz-oo:.92}:root[data-theme=dark]:has(#view .dxd-h.dxd-v){--dvz-oo:.94}
+#view .dxd-h.dxd-v>.dvz-env.dvz-own{-webkit-mask-image:radial-gradient(circle at var(--ex,78%) var(--ey,300px),#000 92px,rgba(0,0,0,.5) 150px,rgba(0,0,0,.13) 250px),linear-gradient(rgba(0,0,0,.62) 0,#000 calc(var(--ey,300px) - 90px),#000 calc(var(--ey,300px) + 110px),transparent calc(var(--ey,300px) + 290px));mask-image:radial-gradient(circle at var(--ex,78%) var(--ey,300px),#000 92px,rgba(0,0,0,.5) 150px,rgba(0,0,0,.13) 250px),linear-gradient(rgba(0,0,0,.62) 0,#000 calc(var(--ey,300px) - 90px),#000 calc(var(--ey,300px) + 110px),transparent calc(var(--ey,300px) + 290px));-webkit-mask-composite:source-in;mask-composite:intersect}
+#view:has(.dvx-l-pano) .dxd-h.dxd-v>.dvz-env.dvz-own,#view:has(.dvx-l-center) .dxd-h.dxd-v>.dvz-env.dvz-own{-webkit-mask-image:linear-gradient(rgba(0,0,0,.5) 0,rgba(0,0,0,.62) calc(var(--ey,300px) - 150px),#000 calc(var(--ey,300px) - 92px),#000 calc(var(--ey,300px) + 88px),rgba(0,0,0,.2) calc(var(--ey,300px) + 150px),transparent calc(var(--ey,300px) + 330px));mask-image:linear-gradient(rgba(0,0,0,.5) 0,rgba(0,0,0,.62) calc(var(--ey,300px) - 150px),#000 calc(var(--ey,300px) - 92px),#000 calc(var(--ey,300px) + 88px),rgba(0,0,0,.2) calc(var(--ey,300px) + 150px),transparent calc(var(--ey,300px) + 330px));-webkit-mask-composite:source-over;mask-composite:add}
+#view .dvx-l-pano .dvx-hero,#view .dvx-l-center .dvx-hero{grid-template-columns:minmax(0,1fr);grid-template-areas:"p" "r" "v" "a"}
+#view .dvx-l-center .dvy-por.dvz-por{justify-self:center;width:132px;margin:2px 0 14px}
+#view .dvx-l-pano .dvy-por.dvz-por{justify-self:end;width:124px;margin:2px 22px 14px 0}
+@media (min-width:700px){
+  #view:has(.dvx-l-pano) .dxd-h.dxd-v>.dvz-env.dvz-own,#view:has(.dvx-l-center) .dxd-h.dxd-v>.dvz-env.dvz-own{width:calc(100% + 48px);height:680px}
+  #view .dvx-l-center .dvy-por.dvz-por{width:164px;margin:8px 0 20px}
+  #view .dvx-l-pano .dvy-por.dvz-por{width:156px;margin:8px 56px 20px 0}
+}
+:root[data-theme=light] #view .dvz-own .dvz-far{opacity:.56}
+@media (prefers-color-scheme:light){:root:not([data-theme]) #view .dvz-own .dvz-far{opacity:.56}:root:not([data-theme]) .dvz-grain{opacity:.3}:root:not([data-theme]) .dvz-caus{mix-blend-mode:normal;opacity:.8}}
+:root[data-theme=light] #view .dvz-env.dvz-own{--zk:color-mix(in srgb,var(--t1) 26%,#5d6373)}
+@media (prefers-color-scheme:light){:root:not([data-theme]) #view .dvz-env.dvz-own{--zk:color-mix(in srgb,var(--t1) 26%,#5d6373)}}
+#view .dvx-tight .dvy-por.dvz-por{display:flex;flex-direction:row-reverse;align-items:center;gap:10px;width:auto;margin:0 10px 8px 0;justify-self:end}
+#view .dvx-tight .dvy-por.dvz-por .dvz-em{width:92px;flex:none}
+#view .dvx-tight.dvx-l-center .dvy-por.dvz-por{justify-self:center;margin-right:0}
+#view:has(.dvx-tight) .dxd-h.dxd-v>.dvz-env.dvz-own{-webkit-mask-image:linear-gradient(rgba(0,0,0,.5) 0,rgba(0,0,0,.62) calc(var(--ey,300px) - 110px),#000 calc(var(--ey,300px) - 64px),#000 calc(var(--ey,300px) + 36px),rgba(0,0,0,.5) calc(var(--ey,300px) + 62px),rgba(0,0,0,.14) calc(var(--ey,300px) + 110px),transparent calc(var(--ey,300px) + 230px));mask-image:linear-gradient(rgba(0,0,0,.5) 0,rgba(0,0,0,.62) calc(var(--ey,300px) - 110px),#000 calc(var(--ey,300px) - 64px),#000 calc(var(--ey,300px) + 36px),rgba(0,0,0,.5) calc(var(--ey,300px) + 62px),rgba(0,0,0,.14) calc(var(--ey,300px) + 110px),transparent calc(var(--ey,300px) + 230px))}
