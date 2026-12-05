@@ -5988,3 +5988,21 @@ body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg
   body:has(#view .dxd-h.dxd-v) .fabwrap.dock{filter:drop-shadow(0 2px 6px rgba(0,0,0,.22)) drop-shadow(0 0 0.6px var(--du-3))}
 }
 #view .dvy-por.dvz-por{min-width:0;max-width:100%}#view .dvz-cap{max-width:100%;min-width:0}
+
+/* ===== そのポケモンだけの景色（2026/12/05）：.dvz-own＝1匹ずつ作った景色。奥・主役・手前の3層 ===== */
+:root:has(#view .dxd-h.dxd-v){--dvz-oo:.6}:root[data-theme=dark]:has(#view .dxd-h.dxd-v){--dvz-oo:.66}
+#view .dxd-h.dxd-v>.dvz-env.dvz-own{opacity:var(--dvz-oo);height:600px;
+  -webkit-mask-image:linear-gradient(#000 60%,transparent 98%),linear-gradient(96deg,rgba(0,0,0,.16) 0,rgba(0,0,0,.5) 34%,#000 66%);mask-image:linear-gradient(#000 60%,transparent 98%),linear-gradient(96deg,rgba(0,0,0,.16) 0,rgba(0,0,0,.5) 34%,#000 66%)}
+#view .dvz-own .dvz-e2{opacity:1}
+#view .dvz-own .dvz-far{opacity:.8}
+@media (prefers-reduced-motion:no-preference){
+  /* ガブリアス：刃のあとが一気に走る（1回だけ） */
+  #view .dvz-k-dive .dvz-sig{transform-origin:309px 288px;animation:dvzDive .5s cubic-bezier(.16,.9,.2,1) both}
+  /* マリルリ：あわがゆっくりはずむ */
+  #view .dvz-k-deep .dvz-bob{animation:dvzBob 3.6s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.52s)}
+  /* ペリッパー：雨が風にのって流れつづける */
+  #view .dvz-k-front .dvz-rainf{animation:dvzRain 1.1s linear infinite}
+}
+@keyframes dvzDive{from{transform:scale(1.7);opacity:0}}
+@keyframes dvzBob{from{transform:translateY(5px)}to{transform:translateY(-7px)}}
+@keyframes dvzRain{from{transform:translate(4px,-11px);opacity:.25}30%{opacity:1}to{transform:translate(-4px,11px);opacity:.25}}

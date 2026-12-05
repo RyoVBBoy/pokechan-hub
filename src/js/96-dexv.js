@@ -309,9 +309,44 @@ const DVZ_ENV={
     o+=`<path d="M-20 ${yy+70}C90 ${yy-b} 200 ${yy+b+30} 300 ${yy-10}S400 ${yy-70} 430 ${yy-90}" fill="none" stroke="${c}" stroke-width="${(2-i*.18).toFixed(2)}" stroke-linecap="round" opacity="${(.75-i*.09).toFixed(2)}"/>`}return o},
   _:(c,x,y)=>{let o='';for(let i=0;i<5;i++)o+=`<circle cx="${x}" cy="${y}" r="${40+i*38}" fill="none" stroke="${c}" stroke-width="1.2" opacity="${(.6-i*.1).toFixed(2)}"/>`;return o}
 };
+/* ---- そのポケモンだけの景色（2026/12/05）：タイプの色や模様の使い回しではなく、1匹ずつ「らしさ」から作る ----
+   id：①印象 ②戦い方 ③すみか ④好きになる所 ⑤景色への置きかえ（docs/design-system/identity.md に全文）。
+   draw(c1,c2,F)：F＝紋章の中心。奥（.dvz-far）・主役の形（.dvz-sig）・手前（.dvz-near）の3層。公式の絵・輪郭は使わない。
+   ここに無いポケモンはタイプの模様（DVZ_ENV）で描く。足すときは図鑑番号で1つ足す（メガシンカの姿は元の姿と同じ景色） */
+const DVZ_ID={
+  /* ガブリアス：砂の地面を切りさいて、空から飛びこんでくる */
+  445:{k:'dive',sig:'地面をさく刃のあと',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
+    far+=`<line x1="0" y1="${fy-18}" x2="400" y2="${fy-18}" stroke="${c2}" stroke-width="1" opacity=".5"/>`;
+    [338,366,406,462,520].forEach((y,i)=>{far+=`<path d="M-10 ${y}Q${fx-120} ${y-10-i*3} 410 ${y+4}" fill="none" stroke="${c2}" stroke-width="${(.9+i*.35).toFixed(2)}" opacity="${(.34+i*.07).toFixed(2)}"/>`});
+    for(let i=0;i<11;i++){const tx=-60+i*52,w=(.8+Math.abs(i-5)*.16).toFixed(2);far+=`<line x1="${fx}" y1="${fy}" x2="${tx}" y2="540" stroke="${c2}" stroke-width="${w}" opacity=".42"/>`}
+    [[150,-20,10,.62],[232,-20,7,.46],[316,-20,5,.34],[60,-20,4,.26]].forEach(([x,y,w,o],i)=>{const dx=fx-x,dy=fy-y,l=Math.hypot(dx,dy),ex=x+dx*.9,ey=y+dy*.9;
+      sig+=`<polygon points="${x-w},${y} ${x+w},${y} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="${c1}" opacity="${o}"/>${i<2?`<line x1="${x+w}" y1="${y}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#fff" stroke-width=".8" opacity=".5"/>`:''}`});
+    let r=7;for(let i=0;i<18;i++){r=(r*61+17)%211;const x=fx-170+(r%250),y=fy+26+((r*5)%170),l=3+(r%7);near+=`<line x1="${x}" y1="${y}" x2="${x-l*2}" y2="${y+l*.5}" stroke="${c2}" stroke-width="1.4" stroke-linecap="round" opacity="${(.4+(r%4)*.12).toFixed(2)}"/>`}
+    return [far,sig,near]}},
+  /* マリルリ：静かな水面の上は小さく、下に大きな力 */
+  184:{k:'deep',sig:'水面の下の大きな玉',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
+    far+=`<line x1="0" y1="${fy}" x2="400" y2="${fy}" stroke="${c1}" stroke-width="1" opacity=".5"/>`;
+    [74,112,156].forEach((rx,i)=>{far+=`<ellipse cx="${fx}" cy="${fy}" rx="${rx}" ry="${(rx*.2).toFixed(1)}" fill="none" stroke="${c1}" stroke-width="${(1.5-i*.3).toFixed(1)}" opacity="${(.7-i*.18).toFixed(2)}"/>`});
+    sig+=`<circle cx="${fx-26}" cy="${fy+168}" r="142" fill="url(#dvzdeep)"/><circle cx="${fx-26}" cy="${fy+168}" r="142" fill="none" stroke="${c1}" stroke-width="1.6" opacity=".7"/><path d="M${fx-136} ${fy+118}A118 118 0 0 1 ${fx-52} ${fy+52}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>`;
+    sig+=`<circle cx="${fx-92}" cy="${fy-34}" r="8" fill="none" stroke="${c1}" stroke-width="1.6" opacity=".9"/><path d="M${fx-97} ${fy-36}a5 5 0 0 1 4-4" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>`;
+    [[-150,60,13,c2],[-118,128,7,c1],[52,64,10,c1],[-190,150,5,c2],[30,150,16,c2],[-60,30,5,c1],[64,196,6,c1]].forEach(([dx,dy,rr,c],i)=>{const x=fx+dx,y=fy+dy;
+      near+=`<g class="dvz-bob" style="--i:${i}"><circle cx="${x}" cy="${y}" r="${rr}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="1.3" opacity=".85"/><path d="M${x-rr*.55} ${y-rr*.2}a${rr*.6} ${rr*.6} 0 0 1 ${rr*.45}-${rr*.42}" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".75"/></g>`});
+    return [`<defs><radialGradient id="dvzdeep" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${c2}" stop-opacity=".5"/><stop offset=".55" stop-color="${c1}" stop-opacity=".36"/><stop offset="1" stop-color="${c1}" stop-opacity=".08"/></radialGradient></defs>`+far,sig,near]}},
+  /* ペリッパー：海の上の空を渡って、雨を運んでくる */
+  279:{k:'front',sig:'雨を運ぶ道すじ',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
+    [70,108,150,196,246].forEach((rx,i)=>{far+=`<ellipse cx="250" cy="86" rx="${rx}" ry="${(rx*.56).toFixed(1)}" transform="rotate(-14 250 86)" fill="none" stroke="${c2}" stroke-width="${(1.5-i*.18).toFixed(2)}" opacity="${(.6-i*.08).toFixed(2)}"/>`});
+    far+=`<path d="M-10 496q52-12 104 0t104 0 104 0 108 0" fill="none" stroke="${c1}" stroke-width="1.2" opacity=".5"/><path d="M-10 512q52-10 104 0t104 0 104 0 108 0" fill="none" stroke="${c1}" stroke-width="1" opacity=".34"/>`;
+    sig+=`<path d="M-20 452C96 446 168 268 ${fx} ${fy-6}S402 250 430 196" fill="none" stroke="${c2}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2 11" opacity=".95"/>`;
+    sig+=`<path d="M176 ${fy+36}q28-16 56 0t56 0 56 0 62 0" fill="none" stroke="${c1}" stroke-width="9" stroke-linecap="round" opacity=".3"/>`;
+    let r=5,d='';for(let i=0;i<34;i++){r=(r*53+29)%199;const x=186+(r%214),y=fy+52+((r*3)%150);d+=`M${x} ${y}l-6 17`}
+    near+=`<path class="dvz-rainf" d="${d}" fill="none" stroke="${c1}" stroke-width="1.5" stroke-linecap="round" opacity=".75"/>`;
+    return [far,sig,near]}}
+};
 function dvzEnv(q){
-  const sd=q.s.reduce((a,b)=>a+b,0)%17,t1=q.t[0],t2=q.t[1],e=k=>DVZ_ENV[k]||DVZ_ENV._;
-  return `<svg class="dvz-env" data-e1="${t1}"${t2?` data-e2="${t2}"`:''} viewBox="0 0 400 520" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" focusable="false"><g class="dvz-e1">${e(t1)('var(--t1)',318,318,sd)}</g>${t2?`<g class="dvz-e2">${e(t2)('var(--t2)',318,318,sd)}</g>`:''}</svg>`;
+  const sd=q.s.reduce((a,b)=>a+b,0)%17,t1=q.t[0],t2=q.t[1],e=k=>DVZ_ENV[k]||DVZ_ENV._,base=byNo[q.base]||q,I=DVZ_ID[q.no]||DVZ_ID[base.no];
+  const head=`<svg class="dvz-env${I?' dvz-own dvz-k-'+I.k:''}" data-e1="${t1}"${t2?` data-e2="${t2}"`:''}${I?` data-id="${base.no}" data-sig="${esc(I.sig)}"`:''} viewBox="0 0 400 520" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" focusable="false">`;
+  if(I){const[far,sig,near]=I.draw('var(--t1)','var(--t2)',[309,288]);return `${head}<g class="dvz-e1"><g class="dvz-far">${far}</g><g class="dvz-sig">${sig}</g></g><g class="dvz-e2 dvz-near">${near}</g></svg>`}
+  return `${head}<g class="dvz-e1">${e(t1)('var(--t1)',318,318,sd)}</g>${t2?`<g class="dvz-e2">${e(t2)('var(--t2)',318,318,sd)}</g>`:''}</svg>`;
 }
 const DVX_LAB={};
 const dvxLabState=no=>DVX_LAB[no]||(DVX_LAB[no]={});

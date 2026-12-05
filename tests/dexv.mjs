@@ -345,14 +345,23 @@ for(const d of ['u','s']){
 {const Z={};for(const no of [445,184,279,10058]){const {pg}=await open(no,390,'dark');
   Z[no]=await pg.evaluate(no=>{const p=byNo[no],h=document.querySelector('#view .dxd-h'),e=h.querySelector('.dvz-env'),por=document.querySelector('#ovpanel .dvz-por'),cap=por.querySelector('.dvz-cap');
     const mx=Math.max(...p.s),i=[0,1,2,5,4,3].map(k=>p.s[k]).indexOf(mx);
-    return {e1:e.dataset.e1,e2:e.dataset.e2||'',t:p.t,hid:e.getAttribute('aria-hidden'),kids:[e.querySelector('.dvz-e1').childElementCount,(e.querySelector('.dvz-e2')||{childElementCount:0}).childElementCount],
+    return {e1:e.dataset.e1,e2:e.dataset.e2||'',t:p.t,hid:e.getAttribute('aria-hidden'),kids:[e.querySelectorAll('.dvz-e1 *').length,(e.querySelector('.dvz-e2')||{childElementCount:0}).childElementCount],
       capB:+cap.querySelector('b').textContent,mx,capT:cap.textContent,sn:SN[[0,1,2,5,4,3][i]],jw:por.querySelectorAll('.dvz-jw').length,img:document.querySelectorAll('#view .dxd-h img,#ovpanel img').length,
       rim:por.querySelector('.dvz-rim').getAttribute('d'),w:por.getBoundingClientRect().width,fs:parseFloat(getComputedStyle(cap).fontSize),pe:getComputedStyle(e).pointerEvents,
-      mark:[...e.querySelector('.dvz-e1').children].map(c=>c.tagName).join('').slice(0,24),bulk:(p.s[0]+p.s[2]+p.s[4])/p.s.reduce((a,b)=>a+b,0)}},no);await pg.close()}
-  for(const [no,z] of Object.entries(Z)){ok(z.e1===z.t[0]&&z.e2===(z.t[1]||'')&&z.hid==='true'&&z.pe==='none'&&z.kids[0]>3,`${no} 景色＝タイプの模様（${z.e1}・${z.e2}）・飾りなので読み上げない・押せない`);
+      mark:(e.dataset.sig||'')+[...e.querySelectorAll('.dvz-e1 *')].map(c=>c.tagName).join('').slice(0,40),bulk:(p.s[0]+p.s[2]+p.s[4])/p.s.reduce((a,b)=>a+b,0)}},no);await pg.close()}
+  for(const [no,z] of Object.entries(Z)){ok(z.e1===z.t[0]&&z.e2===(z.t[1]||'')&&z.hid==='true'&&z.pe==='none'&&z.kids[0]>3,`${no} 景色にタイプの印（${z.e1}・${z.e2}）・飾りなので読み上げない・押せない`);
     ok(z.capB===z.mx&&z.capT.includes(z.sn)&&z.jw===1,`${no} 紋章の印＝いちばん高い種族値（${z.capT}）`);ok(z.img===0,`${no} 画像を使っていない`);ok(z.fs>=12&&z.w>=88,`${no} 紋章の大きさ・文字（${z.w}px・${z.fs}px）`)}
   ok(Z[184].rim!==Z[445].rim&&Z[184].bulk>Z[445].bulk,'紋章の枠：耐久の割合が高いマリルリは丸く、ガブリアスは角ばる');
   ok(Z[184].mark!==Z[445].mark&&Z[184].e2!==Z[279].e2,'景色はポケモンごとに模様がちがう（色だけの違いではない）');
   ok(Z[445].e1===Z[10058].e1,'メガシンカの姿にも同じ決まりで景色が付く')}
+/* そのポケモンだけの景色：見本の3匹（とメガシンカの姿）は1匹ずつ作った景色。色のちがいではなく、描いてある形がちがう */
+{const O={};for(const no of [445,10058,184,279]){const {pg}=await open(no,390,'light');
+  O[no]=await pg.evaluate(()=>{const e=document.querySelector('#view .dxd-h .dvz-env'),tags=g=>[...e.querySelectorAll(g+' *')].map(c=>c.tagName).sort().join(',');
+    return {own:e.classList.contains('dvz-own'),id:e.dataset.id,sig:e.dataset.sig,k:[...e.classList].find(c=>c.startsWith('dvz-k-')),far:tags('.dvz-far'),s:tags('.dvz-sig'),near:tags('.dvz-near'),
+      layers:['.dvz-far','.dvz-sig','.dvz-near'].map(q=>e.querySelector(q)?e.querySelector(q).childElementCount:0),img:e.querySelectorAll('image,use').length,txt:e.textContent.trim().length}});await pg.close()}
+  for(const [no,o] of Object.entries(O)){ok(o.own&&o.sig&&o.layers.every(n=>n>0),`${no} 自分だけの景色（${o.sig}）＝奥・主役・手前の3層 ${o.layers}`);ok(o.img===0&&o.txt===0,`${no} 景色に画像・文字を使っていない`)}
+  ok(new Set([O[445].k,O[184].k,O[279].k]).size===3&&new Set([O[445].s,O[184].s,O[279].s]).size===3&&new Set([O[445].near,O[184].near,O[279].near]).size===3,'3匹の景色は主役の形も手前の形もちがう（色だけの違いではない）');
+  ok(O[10058].id==='445'&&O[10058].k===O[445].k,'メガシンカの姿は元の姿と同じ景色');
+  {const {pg}=await open(184,390,'light');await pg.emulateMedia({reducedMotion:'reduce'});const an=await pg.evaluate(()=>[...document.querySelectorAll('#view .dvz-env *')].filter(x=>getComputedStyle(x).animationName!=='none').length);ok(an===0,`動きを減らす設定では景色が動かない（${an}）`);await pg.close()}}
 await b.close();
 console.log(`dexv: ${n-fail}/${n} OK`);if(fail)process.exit(1);
