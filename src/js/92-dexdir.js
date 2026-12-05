@@ -7,10 +7,10 @@
    どれも：名前と形式を1つの低い見出しにまとめる・役割の図を最初の画面に・役割は主な2〜3個（ほかはたたむ）・おすすめの型と持ち物を最初の画面に・
    下のメニューと⚡で中身を隠さない。計算・型・保存・形式の切りかえは前と同じもの（bgEntries・bgToCalc・dxBind・DPF）を使う。 */
 const DX_DIR=(()=>{try{const q=(location.search.match(/[?&]dxdir=([a-z]+)/)||[])[1];
-  if(q){if(q==='off')localStorage.removeItem('pcdxdir');else if(/^[abcmdftgpqr]$/.test(q))localStorage.setItem('pcdxdir',q)}
-  const v=localStorage.getItem('pcdxdir');return /^[abcmdftgpqr]$/.test(v||'')?v:''}catch(e){return''}})();
+  if(q){if(q==='off')localStorage.removeItem('pcdxdir');else if(/^[abcmdftgpqru]$/.test(q))localStorage.setItem('pcdxdir',q)}
+  const v=localStorage.getItem('pcdxdir');return /^[abcmdftgpqru]$/.test(v||'')?v:''}catch(e){return''}})();
 /* A++ の見出し（戻る・名前・図鑑のリンク）を使う案：a・m・d */
-const DX_HD=/^[amdftgpqr]$/.test(DX_DIR);
+const DX_HD=/^[amdftgpqru]$/.test(DX_DIR);
 const dxDirOn=p=>!!DX_DIR&&dxRefOn(p);
 const DX_DIR_N={a:'A+ スコアボード',b:'スポットライト',c:'ワークベンチ'};
 /* 主な役割：特性・型が根拠のものを、そのポケモンらしさの強い順に3つまで */
@@ -122,6 +122,7 @@ function dxDirOverviewHTML(p,g,rest){
   if((d==='f'||d==='t')&&typeof dxgOn==='function'&&dxgOn(p))return dxgOverviewHTML(p,g,rest);
   if(d==='g'&&typeof dxkOn==='function'&&dxkOn(p))return dxkOverviewHTML(p,g,rest);
   if(/^[pqr]$/.test(d)&&typeof dxaOn==='function'&&dxaOn(p))return dxaOverviewHTML(p,g,rest);
+  if(d==='u'&&typeof dxuOn==='function'&&dxuOn(p))return dxuOverviewHTML(p,g,rest);
   if((d==='m'||d==='d'||d==='f'||d==='t'||d==='g'||d==='p'||d==='q'||d==='r')&&typeof dxnOverviewHTML==='function')return dxnOverviewHTML(p,g,rest);
   if(d==='b')return `<div class="dxo dxd-o dxd-ob" style="--t1:${COL[p.t[0]]};--t2:${COL[p.t[1]||p.t[0]]}">
     <section class="dxd-spot" aria-labelledby="dxo-h">${head}${dxRolesHTML(tags,'b')}${dxBuildLine(p,g)}${dxHeroC(p)}</section>
