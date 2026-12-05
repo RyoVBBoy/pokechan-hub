@@ -50,7 +50,7 @@ for(const no of PAGES)for(const fmt of ['single','double']){
       out.forms=[...X.querySelectorAll('.dvx-fc')].map((a,i)=>({no:+a.getAttribute('href').split('/').pop(),cur:a.getAttribute('aria-current'),v:['a','c','s'].map(c=>+col(c,i).querySelector('.dvx-cv b').textContent),d:['a','c','s'].map(c=>(col(c,i).querySelector('.dvx-cv small')||{}).textContent||'')}));
       const b0=M.forms[0].q,sg=v=>v>0?'+'+v:v<0?'−'+(-v):'±0';
       out.formsWant=M.forms.map(({q})=>({no:q.no,cur:q.no===M.p.no?'page':'false',v:[q.s[1],q.s[3],q.s[5]],d:q.no===b0.no?['','','']:[1,3,5].map(i=>sg(q.s[i]-b0.s[i]))}));out.pills=!!X.querySelector('.dvx-forms.fam-pills');
-      out.rowsH=[...X.querySelectorAll('.dvx-ct tbody th')].map(e=>e.textContent);out.diff=[...X.querySelectorAll('.dvx-diff li')].map(e=>e.textContent);out.textures=['a','c','s'].map(c=>getComputedStyle(X.querySelector(`.dvx-m-${c}`),'::after').backgroundImage);}
+      out.rowsH=[...X.querySelectorAll('.dvx-ct tbody th')].map(e=>e.textContent);out.diff=[...X.querySelectorAll('.dvx-diff li')].map(e=>e.textContent);out.textures=[...X.querySelectorAll('.dvx-fm')].map(e=>e.querySelector('span b').textContent+(e.querySelector('.dvx-m')?'|bar':''));}
     if(out.kind==='power'){const k=DS_STK[A.su.k],base=M.st[k],hp=A.ab==='huge-power'||A.ab==='pure-power',two=hp&&k===1?base*2:base,sig=X.querySelector('.dvx-sig');
       out.pow={got:[...X.querySelectorAll('.dvx-seq .dvx-qa b')].map(e=>+e.textContent),want:[q.s[k],base,...(hp&&k===1?[two]:[]),Math.floor(two*dsMul(A.su.st))],
         kinds:[...X.querySelectorAll('.dvx-seq tbody tr')].map(e=>e.className.replace(/ ?is-last/,'')),
@@ -96,7 +96,7 @@ for(const no of PAGES)for(const fmt of ['single','double']){
    ok(!f['dvx-f-past']||await pg.evaluate(()=>/いまのルール/.test(document.getElementById('dvx-f-past').textContent)),`${k}：過去の使用データは「いまのルールとは別」と書く`)}
   if(r.forms){ok(r.pills&&JSON.stringify(r.forms)===JSON.stringify(r.formsWant),`${k}：姿の表＝データの種族値と元の姿との差 ${JSON.stringify(r.forms)}`);
     ok(/攻撃物理/.test(r.rowsH.join('|'))&&/特攻特殊/.test(r.rowsH.join('|'))&&r.rowsH.includes('素早さ'),`${k}：攻撃（物理）・特攻（特殊）・素早さを別の行 ${r.rowsH}`);
-    ok(new Set(r.textures).size===3,`${k}：3つの棒は色でなく形で見分ける`);
+    ok(new Set(r.textures).size===3&&r.textures.every(t=>/^(攻撃|特攻|素早さ)\|bar$/.test(t)),`${k}：3つの棒は色でなく、それぞれの名前で見分ける ${r.textures}`);
     ok(JSON.stringify(r.lab.btn)===JSON.stringify(r.formsWant.map(f=>[f.no,f.cur==='page'?'true':'false']))&&JSON.stringify(r.lab.v)===JSON.stringify(r.lab.vWant),`${k}：姿の図＝いまの姿を選んだ状態・種族値 ${JSON.stringify(r.lab)}`);
     ok(r.diff.length===r.forms.length-1&&r.diff.every(t=>/得る/.test(t)&&/代わりに/.test(t)),`${k}：姿ごとに得るものと代わりに失うもの ${r.diff.join(' / ').slice(0,200)}`)}
   if(r.pow){ok(JSON.stringify(r.pow.got)===JSON.stringify(r.pow.want),`${k}：種族値→実数値→特性→ランク（${r.pow.got}/${r.pow.want}）`);

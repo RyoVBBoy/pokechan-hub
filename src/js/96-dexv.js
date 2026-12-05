@@ -152,7 +152,7 @@ function dvxSwHTML(M,A,sig){
 /* 弱点のタイプ（最初の画面） */
 function dvxWeakHTML(M){
   const q=M.form||M.p,D=monDef(q).filter(x=>x.m>=2).sort((a,b)=>b.m-a.m);if(!D.length)return '';
-  return `<div class="dvx-qw"><span class="dvx-ql">弱点</span><ul class="dvx-tc" aria-label="弱点のタイプ">${D.map(x=>`<li style="--c:${COL[x.t]}"><span>${esc(x.t)}</span><b>×${x.m}</b></li>`).join('')}</ul></div>`;
+  return `<div class="dvx-qw"><span class="dvx-ql">弱点</span><ul class="dvx-tc" aria-label="弱点のタイプ">${D.map(x=>`<li style="--c:${COL[x.t]}"><span>${esc(x.t)}</span><b data-m="${x.m}">×${x.m}</b></li>`).join('')}</ul></div>`;
 }
 /* ---- 型（最初の画面。たたみで中身が開く） ---- */
 /* 型の種類は言葉で：集計から組んだ型／当サイトの提案（集計が割れていた・集計がない） */
@@ -178,7 +178,7 @@ function dvxRecPanel(M,two){
   return `<details class="dvx-bdd" id="dvx-bdd"><summary>
       <span class="dvx-bdk"><span class="dvx-ql">おすすめの型</span><span class="dvx-src dvx-src-${K.k}">${esc(K.t)}</span></span>
       <span class="dvx-bdm"><b class="dvx-bt" id="dvx-build-h">${dsJw(esc(role))}</b><span class="dvx-bds">${dvxDots(`${it?ITEMN[it]||it:'持ち物なし'}・${ABN[ab]||ab||''}`)}</span></span>
-      <span class="dvx-more"><span class="dvx-mo">中身を見る</span><span class="dvx-mc">たたむ</span><span class="dvx-arr" aria-hidden="true">›</span></span></summary>
+      <span class="dvx-more"><span class="dvx-mo">中身を見る</span><span class="dvx-mc">たたむ</span><span class="dvx-arr" aria-hidden="true"></span></span></summary>
       <div class="dvx-bdb">
         <dl class="dvx-spec">
           <div><dt>持ち物</dt><dd>${jaWrapHTML(it?ITEMN[it]||it:'なし')}${itPc!=null?`<small>${dxuPct(itPc)}</small>`:''}</dd></div>
@@ -190,6 +190,7 @@ function dvxRecPanel(M,two){
         ${prov}
       </div>
     </details>
+    ${dvyFigs(M)}
     <div class="dvx-acts"><button type="button" class="dvx-cta dvx-b-calc" data-dvxk="calc" ${isData?'data-ducalc="self"':`data-dxacalc="${esc(dxSig(src.e))}"`}>${SVG(DXU_IC.calc,18)}<span>${two?'おすすめの型で':'この型で'}ダメージ計算</span></button></div>`;
 }
 /* あなたがパーティに登録した型（同じ姿） */
@@ -210,7 +211,7 @@ function dvxMinePanel(M,mine){
   return `<details class="dvx-bdd"><summary>
       <span class="dvx-bdk"><span class="dvx-ql">あなたの型</span><span class="dvx-src dvx-src-mine">${esc(e.team||'パーティ')}</span></span>
       <span class="dvx-bdm"><b class="dvx-bt">${dsJw(esc(bgRoleName(e.saved,bgTy(M.p,e.saved))))}</b><span class="dvx-bds">${dvxDots(`${ITEMN[c.it]||c.it||'持ち物なし'}・${ABN[c.ab]||c.ab||''}`)}</span></span>
-      <span class="dvx-more"><span class="dvx-mo">中身を見る</span><span class="dvx-mc">たたむ</span><span class="dvx-arr" aria-hidden="true">›</span></span></summary>
+      <span class="dvx-more"><span class="dvx-mo">中身を見る</span><span class="dvx-mc">たたむ</span><span class="dvx-arr" aria-hidden="true"></span></span></summary>
       <div class="dvx-bdb"><ul class="dvx-mv" aria-label="技">${dvxMvList(e.saved)}</ul><p class="dvx-sp"><span>能力ポイント</span>${esc(dxuSpTxt(c.sp))}</p>
         <p class="dvx-prov">あなたがパーティ「${esc(e.team||'パーティ')}」に登録した育成です。${mine.length>1?`ほかに${mine.length-1}つのパーティにも登録しています。`:''}</p></div>
     </details>
@@ -242,6 +243,26 @@ document.addEventListener('click',ev=>{
   try{localStorage.setItem('pcdvxbp',b.dataset.bpsel)}catch(e){}dvxSide();
 });
 /* ---- 触って理解する（図の中で試す → その状態のまま計算へ） ---- */
+/* ---- 案Y：種族値の肖像（そのポケモンの形。輪は種族値50・100・150）。ghost＝くらべる元の姿、labels＝頂点に名前と値 ---- */
+let _dvy=0;
+function dvyPortrait(q,o){
+  o=o||{};const id='dvy'+(++_dvy),R=o.labels?44:50,ref=150,f=n=>n.toFixed(1);
+  const hex=m=>AXO.map((_,k)=>polar(k,R*m).map(f).join(',')).join(' ');
+  const pt=x=>AXO.map((si,k)=>polar(k,R*Math.min(1,Math.max(.08,x.s[si]/ref))));
+  const P=pt(q),pts=P.map(a=>a.map(f).join(',')).join(' '),c1=COL[q.t[0]],c2=COL[q.t[1]||q.t[0]],g=o.ghost&&o.ghost.no!==q.no?o.ghost:null;
+  const labs=o.labels?AXO.map((si,k)=>{const[x,y]=polar(k,R+9);const an=Math.abs(x)<1?'middle':x>0?'start':'end',dy=k===0?-9:k===3?8:-1,d=g?q.s[si]-g.s[si]:0;
+    return `<text class="dvy-ln" x="${f(x)}" y="${f(y+dy)}" text-anchor="${an}">${SN[si]}</text><text class="dvy-lv" x="${f(x)}" y="${f(y+dy+11)}" text-anchor="${an}">${q.s[si]}${d?`<tspan class="${d>0?'dvy-up':'dvy-dn'}" dx="2">${d>0?'+':'−'}${Math.abs(d)}</tspan>`:''}</text>`}).join(''):'';
+  return `<svg class="dvy-pt" viewBox="${o.labels?'-92 -72 184 146':'-56 -56 112 112'}" ${o.labels?`role="img" aria-label="${esc(q.n)}の種族値：${AXO.map(si=>SN[si]+q.s[si]).join('・')}"`:'aria-hidden="true"'} focusable="false"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient><linearGradient id="${id}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+    ${[1/3,2/3,1].map(m=>`<polygon class="dvy-ring" points="${hex(m)}"/>`).join('')}${AXO.map((_,k)=>{const[x,y]=polar(k,R);return `<line class="dvy-ring" x1="0" y1="0" x2="${f(x)}" y2="${f(y)}"/>`}).join('')}
+    <g class="dvy-body"><polygon points="${pts}" fill="url(#${id})"/><polygon points="${pts}" fill="url(#${id}h)"/><polygon class="dvy-edge" points="${pts}" stroke="url(#${id})"/></g>
+    ${g?`<polygon class="dvy-ghost" points="${pt(g).map(a=>a.map(f).join(',')).join(' ')}"/>`:''}${labs}</svg>`;
+}
+/* この型の実数値（レベル50）を3つ：主に使う攻撃の能力・素早さ・HP。特性で2倍になるときは、その値と印 */
+function dvyFigs(M){
+  const st=M.st;if(!st)return '';const sv=M.sv,ab=sv.ab&&sv.ab.k,k=st[3]>st[1]?3:1,dbl=k===1&&(ab==='huge-power'||ab==='pure-power');
+  const F=[[SN[k],dbl?st[k]*2:st[k],dbl?'×2':''],[SN[5],M.spe!=null?M.spe:st[5],''],[SN[0],st[0],'']];
+  return `<dl class="dvy-figs" aria-label="この型の実数値（レベル50）">${F.map(([n,v,x])=>`<div><dt>${esc(n)}</dt><dd>${v}${x?`<small>${x}</small>`:''}</dd></div>`).join('')}</dl>`;
+}
 const DVX_LAB={};
 const dvxLabState=no=>DVX_LAB[no]||(DVX_LAB[no]={});
 const dvxCalcBtn=(v,t)=>`<button type="button" class="dvx-b2 dvx-b-alt" data-dvxk="alt" data-dvxcalc="${esc(v)}">${SVG(DXU_IC.calc,18)}<span>${dsJw(esc(t))}</span></button>`;
@@ -259,8 +280,9 @@ function dvxLabPow(M,A){
   const cta=S.drum||off?dvxCalcBtn('lab',`この状態でダメージ計算（${[S.drum?`${sn}+${A.su.st}`:'',off?`特性${ABN[C.other[0]]||''}`:''].filter(Boolean).join('・')}）`):'';
   return `<div class="dvx-lab" data-lab="pow" data-no="${M.p.no}">
     <div class="dvx-rd">
-      <div class="dvx-rdi"><span class="dvx-ql">${esc(sn)}の計算上の値</span><b class="dvx-rdv">${C.v}</b><i class="dvx-rdb" data-anim="a" style="--w:${(C.v/C.max*100).toFixed(1)}%" aria-hidden="true"></i></div>
-      <div class="dvx-rdi"><span class="dvx-ql">残りHP</span><b class="dvx-rdv">${C.hp}<small> / ${H}</small></b><i class="dvx-rdb${C.hp<H?' is-cost':''}" data-anim="h" style="--w:${(C.hp/H*100).toFixed(1)}%" aria-hidden="true"></i></div>
+      <div class="dvx-rdi dvy-atk"><span class="dvx-ql">${esc(sn)}の計算上の値</span><span class="dvy-big"><b class="dvx-rdv">${C.v}</b><span class="dvy-x${C.v>M.st[k]?' is-up':''}" aria-hidden="true">×${+(C.v/M.st[k]).toFixed(1)}</span></span><span class="dvx-sr">もとの${M.st[k]}の${+(C.v/M.st[k]).toFixed(1)}倍</span>
+        <span class="dvy-scale" aria-hidden="true"><i class="dvx-rdb" data-anim="a" style="--w:${(C.v/C.max*100).toFixed(1)}%"></i>${[...new Set([M.st[k],dbl?M.st[k]*2:0,C.max].filter(Boolean))].map(t=>`<span class="dvy-tk${t===C.v?' is-on':''}" style="--x:${(t/C.max*100).toFixed(1)}%">${t}</span>`).join('')}</span></div>
+      <div class="dvx-rdi dvy-hp"><span class="dvx-ql">残りHP</span><b class="dvx-rdv">${C.hp}<small> / ${H}</small></b><i class="dvx-rdb${C.hp<H?' is-cost':''}" data-anim="h" style="--w:${(C.hp/H*100).toFixed(1)}%" aria-hidden="true"></i></div>
     </div>
     <ul class="dvx-ctl">
       ${dbl?`<li><span><b>${esc(ab)}</b><small>${esc(sn)}が2倍になる特性</small></span><button type="button" class="dvx-sw2" role="switch" aria-checked="${!off}" data-lab-ab><span class="dvx-sr">${esc(ab)}</span><span aria-hidden="true">${off?'無効':'有効'}</span></button></li>`:''}
@@ -286,7 +308,7 @@ function dvxLabRain(M,A){
   const R=w==='rain'?[['ダメージの補正','みず技','×1','×1.5'],['ダメージの補正','ほのお技','×1','×0.5'],['技が変わる',mName(311),`威力${wb.pow}・ノーマル`,`威力${wb.pow*2}・みず`],
     ['命中',`${mName(87)}・${mName(542)}`,`${th.acc}%・${hu.acc}%`,'必ず当たる'],['素早さ','すいすいのポケモン','×1','×2']]:(DX_WXFXL[w]||[]).map(([a,b])=>['',a,'—',b]);
   return `<div class="dvx-lab dvx-labr${on?' is-on':''}" data-lab="rain" data-no="${M.p.no}">
-    <div class="dvx-fld2"><span class="dvx-drops" aria-hidden="true"></span><span>こちら</span><b>${on?`${esc(wn)}（場全体）`:'天気なし'}</b><span>あいて</span></div>
+    <div class="dvx-fld2 dvy-sky"><span class="dvx-drops" aria-hidden="true"></span><span class="dvy-cloud" aria-hidden="true"></span><span>こちら</span><b>${on?`${esc(wn)}（場全体）`:'天気なし'}</b><span>あいて</span></div>
     <div class="dvx-ctl1"><button type="button" class="dvx-try" data-lab-rain aria-pressed="${on}">${on?`${esc(wn)}をやませる`:`${esc(wn)}を降らせる`}</button>
       <p class="dvx-msg" role="status" aria-live="polite">${on?`いま場全体が${esc(wn)}。こちらにもあいてにも同じように効きます。`:`${esc(q.n)}が場に出ると、こうなります。`}</p></div>
     <table class="dvx-wxt"><caption class="dvx-sr">${esc(wn)}で変わること</caption><thead><tr><th scope="col">変わること</th><th scope="col" class="dvx-c0">ふだん</th><th scope="col" class="dvx-c1">${esc(wn)}の中</th></tr></thead>
@@ -310,7 +332,7 @@ function dvxLabForms(M){
   return `<div class="dvx-lab" data-lab="forms" data-no="${M.p.no}">
     <div class="dvx-fsel" role="group" aria-label="くらべる姿">${F.map(({q})=>`<button type="button" data-lab-form="${q.no}" aria-pressed="${q.no===x.no}"><span class="dvx-fcm" aria-hidden="true">${stamp(q)}</span><span>${esc(dxuFormName(q))}</span>${q.no===M.p.no?'<small>表示中</small>':''}</button>`).join('')}</div>
     <div class="dvx-fview" style="--ty1:${COL[x.t[0]]};--ty2:${COL[x.t[1]||x.t[0]]}">
-      <span class="dvx-emb" aria-hidden="true">${stamp(x)}</span>
+      <span class="dvx-emb dvy-radar">${dvyPortrait(x,{ghost:b0,labels:true})}${x.no!==b0.no?`<span class="dvy-lg" aria-hidden="true"><i></i>点線は${esc(dxuFormName(b0))}</span>`:''}</span>
       <div class="dvx-fms">${st.map(s=>`<div class="dvx-fm"><span><b>${s.n}</b>${s.k?`<small>${s.k}</small>`:''}</span><b class="dvx-fmv">${s.v}${x.no!==b0.no&&s.d?`<small class="${s.d>0?'dvx-up':'dvx-dn'}">${dvxSg(s.d)}</small>`:''}</b><i class="dvx-m dvx-m-${s.c}" data-anim="${s.c}" style="--w:${Math.min(100,s.v/DVX_MAX*100).toFixed(1)}%" aria-hidden="true"></i></div>`).join('')}</div>
     </div>
     <div class="dvx-msg" role="status" aria-live="polite"><b>${esc(nm)}</b><ul>${L.map(t=>`<li>${dvxDots(t)}</li>`).join('')}</ul></div>
@@ -326,7 +348,7 @@ function dvxLabHTML(M,A,kind){
   const ns={forms:'3つの姿の表・得るものと失うもの',power:'種族値 → 実数値 → 特性 → ランク',rain:'はじまり・終わりの条件'}[kind];
   return `<section class="dvx-sig dvx-sig-${kind}" id="dvx-lab" aria-labelledby="dvx-sig-h"><h3 class="dvx-sigh" id="dvx-sig-h">${esc(h)}</h3><p class="dvx-sigl">${esc(sub)}</p>
     ${DVX_LABN[kind](M,A)}
-    <details class="dvx-fold dvx-num" id="dvx-f-num"><summary class="dvx-row"><span><b>数字の内訳と根拠</b><small>${ns}</small></span><span class="dvx-arr" aria-hidden="true">›</span></summary><div class="dvx-foldb"></div></details>
+    <details class="dvx-fold dvx-num" id="dvx-f-num"><summary class="dvx-row"><span><b>数字の内訳と根拠</b><small>${ns}</small></span><span class="dvx-arr" aria-hidden="true"></span></summary><div class="dvx-foldb"></div></details>
   </section>`;
 }
 /* 押したら描き直す。棒は前の長さから新しい長さへ動かす（動きを減らす設定では動かない＝CSS）。焦点は同じボタンに戻す */
@@ -353,8 +375,8 @@ function dvxUseHTML(M,alt){
   return `<div class="dvx-act">
     ${alt?`<div class="dvx-ctx">${dvxAltBtn(alt)}</div>`:''}
     <ul class="dvx-rows dvx-lk">
-      <li><button type="button" class="dvx-row" data-dvxk="party" data-duparty><span><b>${two?'おすすめの型を':'この型を'}パーティに入れる</b><small>持ち物・技・能力ポイントごと、空いている枠へ</small></span><span class="dvx-arr" aria-hidden="true">›</span></button></li>
-      <li><button type="button" class="dvx-row" data-dpgo="4"><span><b>ほかの型を見る</b><small>型・育成のタブ（使用データ・当サイトの提案・自分で組む）</small></span><span class="dvx-arr" aria-hidden="true">›</span></button></li>
+      <li><button type="button" class="dvx-row" data-dvxk="party" data-duparty><span><b>${two?'おすすめの型を':'この型を'}パーティに入れる</b><small>持ち物・技・能力ポイントごと、空いている枠へ</small></span><span class="dvx-arr" aria-hidden="true"></span></button></li>
+      <li><button type="button" class="dvx-row" data-dpgo="4"><span><b>ほかの型を見る</b><small>型・育成のタブ（使用データ・当サイトの提案・自分で組む）</small></span><span class="dvx-arr" aria-hidden="true"></span></button></li>
     </ul></div>`;
 }
 /* 苦手な相手（3匹）：受けるダメージと、その相手からのダメージを計算 */
@@ -373,15 +395,15 @@ function dvxThreatHTML(M,A){
 /* ---- ③ 調べる ---- */
 function dvxExploreHTML(M){
   const q=M.form||M.p,D=monDef(q),wk=D.filter(x=>x.m>=2).length,res=D.filter(x=>x.m>0&&x.m<1).length,imm=D.filter(x=>x.m===0).length;
-  const tab=(i,t,s)=>`<li><button type="button" class="dvx-row" data-dpgo="${i}"><span><b>${t}</b><small>${s}</small></span><span class="dvx-arr" aria-hidden="true">›</span></button></li>`;
+  const tab=(i,t,s)=>`<li><button type="button" class="dvx-row" data-dpgo="${i}"><span><b>${t}</b><small>${s}</small></span><span class="dvx-arr" aria-hidden="true"></span></button></li>`;
   /* たたみの中身は開いたときに作る（はじめの部品の数を減らす。1対1の表だけで約700） */
-  const fold=(id,t,s)=>`<li><details class="dvx-fold" id="${id}"><summary class="dvx-row"><span><b>${t}</b><small>${s}</small></span><span class="dvx-arr" aria-hidden="true">›</span></summary><div class="dvx-foldb"></div></details></li>`;
+  const fold=(id,t,s)=>`<li><details class="dvx-fold" id="${id}"><summary class="dvx-row"><span><b>${t}</b><small>${s}</small></span><span class="dvx-arr" aria-hidden="true"></span></summary><div class="dvx-foldb"></div></details></li>`;
   DVX_FOLD.M=M;
   return `<section class="dvx-ex" aria-labelledby="dvx-ex-h">
     <h2 class="dvx-layer" id="dvx-ex-h">もっと調べる</h2>
     <ul class="dvx-rows">
-      ${M.mu.length?fold('dvx-f-mu','よく使われた相手との1対1',`${M.mu.length}匹のうち 有利${M.win.length}・五分${M.even.length}・苦手${M.lose.length}`):''}
-      ${M.spe!=null&&M.mu.length?fold('dvx-f-spd','素早さの並び',`この型は${M.spe}。${M.mu.length}匹のうち${dvxSpdTxt(M)}`):''}
+      ${M.mu.length?fold('dvx-f-mu','よく使われた相手との1対1',`${esc(dvxWhen(M))}によく使われた${M.mu.length}匹と、1匹ずつ計算した表`):''}
+      ${M.spe!=null&&M.mu.length?fold('dvx-f-spd','素早さの並び',`この型の素早さは${M.spe}。よく使われた${M.mu.length}匹と並べる`):''}
       ${tab(1,'能力',`種族値の合計 ${q.s.reduce((a,b)=>a+b,0)}・実数値の計算`)}
       ${tab(2,'相性',`弱点${wk}・いまひとつ${res}${imm?`・効かない${imm}`:''}（受けるダメージの倍率）`)}
       ${tab(3,'技・特性','覚える技と、目的ごとの技')}
@@ -426,7 +448,7 @@ function dvxOverviewHTML(p,g,rest){
   dvxPartnerLoad();
   return `<div class="dxo dxd-o du-x dvx-x dvx-a-${A.k}" data-du="${p.no}" data-q="${q.no}" data-arch="${A.k}" data-sig="${kind}" style="--ty1:${COL[q.t[0]]};--ty2:${COL[q.t[1]||q.t[0]]}">
     <section class="dvx-know" id="dvx-know" aria-labelledby="dvx-head">
-      <div class="dvx-hero">
+      <div class="dvx-hero"><span class="dvy-por" aria-hidden="true">${dvyPortrait(q)}</span>
         <p class="dvx-role"><span class="ds-hex" aria-hidden="true"></span><span>${esc(DS_ARCHN[A.k](A.k==='weather'?A.w:A.side))}</span><span class="dvx-pt"${dvxIsPartner(q)?'':' hidden'}>あなたの相棒</span></p>
         ${V?`<p class="dvx-voice">${V.map(esc).join('<br>')}</p>`:''}
         <h2 class="dvx-head${V?' dvx-ans':''}" id="dvx-head">${jaWrapHTML(dsHeadline(M,A))}</h2>
@@ -479,9 +501,9 @@ function dvxSide(){
   const el=document.querySelector('#ovpanel .dvx-x');
   if(!el||!DVX_LAST||+el.dataset.du!==DVX_LAST.no||!el.querySelector('.dvx-b-calc')){if(t)t.remove();return}
   const P=el.querySelector('.dvx-bp:not([hidden])')||el.querySelector('.dvx-bd'),bt=P.querySelector('.dvx-bt'),bs=P.querySelector('.dvx-bds'),src=P.querySelector('.dvx-src'),ql=P.querySelector('.dvx-ql'),cl=P.querySelector('.dvx-cta span'),pr=el.querySelector('[data-duparty] b');
-  const h=`<h2>${ql?esc(ql.textContent):'この型'}で使う</h2>${src?`<p class="dvx-sdk">${src.outerHTML}</p>`:''}<p class="dvx-sdn">${bt?bt.innerHTML:''}</p><p class="dvx-sds">${bs?bs.innerHTML:''}</p>
+  const h=`<h2>${ql?esc(ql.textContent):'この型'}で使う</h2>${src?`<p class="dvx-sdk">${src.outerHTML}</p>`:''}<p class="dvx-sdn">${bt?bt.innerHTML:''}</p><p class="dvx-sds">${bs?bs.innerHTML:''}</p>${(P.querySelector('.dvy-figs')||{outerHTML:''}).outerHTML}
     <button type="button" class="dvx-cta" data-dvxp="calc">${SVG(DXU_IC.calc,18)}<span>${cl?esc(cl.textContent):'この型でダメージ計算'}</span></button>
-    <button type="button" class="dvx-sdr" data-dvxp="party"><span>${pr?esc(pr.textContent):'この型をパーティに入れる'}</span><span aria-hidden="true">›</span></button>
+    <button type="button" class="dvx-sdr" data-dvxp="party"><span>${pr?esc(pr.textContent):'この型をパーティに入れる'}</span><span aria-hidden="true"></span></button>
     <p class="dvx-sdl"><a href="#dvx-th">苦手な相手</a><a href="#dvx-ex-h">もっと調べる</a></p>`;
   if(!t){t=document.createElement('section');t.id='dvx-side';t.className='pcs-box dvx-side';t.setAttribute('aria-label','この型で使う');const s=side.querySelector('.pcs-search');s?s.after(t):side.prepend(t)}
   if(t.dataset.h!==h){t.dataset.h=h;t.innerHTML=h}

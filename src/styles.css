@@ -5715,3 +5715,242 @@ body:has(#view .dxd-h.dxd-v) #ovpanel:has(>.dgu-loading){min-height:calc(100vh +
 @media (prefers-reduced-motion:reduce){#view .dvx-labr.is-on .dvx-drops{animation:none}}
 #view .dvx-pt[hidden]{display:none}
 #view .dvx-bd2 .dvx-bdk>.dvx-ql{display:none}
+/* ===== 案Y（2026/12/05、ブランチ claude/dex-y-hgbcq1）：見た目の作りこみ（docs/design-system/y.md）
+   ・面：枠線をやめ、地（--du-bg）＋1段だけ浮いた面（--gy-card）＋くぼみ（--du-s2）の3つ。影は面に1種類
+   ・文字：太字は名前・ひとこと・数だけ。数はどこでも GKBarlowC（--gy-num）
+   ・色：タイプの色は「空気」（上の見出しの後ろのにじみ）・肖像・結果の棒だけ。操作はテーマの色、いちばん大事なボタンは墨
+   ・形：角は 20（面）・14（ボタン・くぼみ）・10（小さな部品）。矢印は線で描く（文字の › を使わない） */
+:root:has(#view .dxd-h.dxd-v){--du-bg:#0c0e11;--du-s:#15181d;--du-s2:#1e2228;--du-1:#f1f3f6;--du-2:#b4bac4;--du-3:#8e95a0;--du-ln:rgba(241,243,246,.09);
+  --bg:#0c0e11;--elev:#15181d;--elev2:#1e2228;--line:rgba(241,243,246,.09);--fg:#f1f3f6;--dim:#b4bac4;--glass:rgba(12,14,17,.8);--glass-p:rgba(21,24,29,.96);
+  --gy-card:0 0 0 1px rgba(255,255,255,.06),inset 0 1px 0 rgba(255,255,255,.05),0 12px 32px -16px rgba(0,0,0,.6);
+  --gy-num:GKBarlowC,system-ui,sans-serif;--gy-air1:34%;--gy-air2:24%;--gy-r1:20px;--gy-r2:14px;--gy-r3:10px;--gy-lip:rgba(0,0,0,.45);--gk-voice:clamp(24px,6.7vw,30px)}
+:root[data-theme=light]:has(#view .dxd-h.dxd-v){--du-bg:#f7f7f4;--du-s:#fff;--du-s2:#f0f0ec;--du-1:#14161a;--du-2:#4d525b;--du-3:#676c75;--du-ln:rgba(20,22,26,.09);
+  --bg:#f7f7f4;--elev:#fff;--elev2:#f0f0ec;--line:rgba(20,22,26,.09);--fg:#14161a;--dim:#4d525b;--glass:rgba(247,247,244,.8);--glass-p:rgba(255,255,255,.97);
+  --gy-card:0 0 0 1px rgba(20,22,26,.05),0 1px 2px rgba(20,22,26,.04),0 12px 28px -18px rgba(20,22,26,.18);--gy-air1:26%;--gy-air2:18%;--gy-lip:rgba(20,22,26,.22)}
+@media (prefers-color-scheme:light){:root:not([data-theme]):has(#view .dxd-h.dxd-v){--du-bg:#f7f7f4;--du-s:#fff;--du-s2:#f0f0ec;--du-1:#14161a;--du-2:#4d525b;--du-3:#676c75;--du-ln:rgba(20,22,26,.09);
+  --bg:#f7f7f4;--elev:#fff;--elev2:#f0f0ec;--line:rgba(20,22,26,.09);--fg:#14161a;--dim:#4d525b;--glass:rgba(247,247,244,.8);--glass-p:rgba(255,255,255,.97);
+  --gy-card:0 0 0 1px rgba(20,22,26,.05),0 1px 2px rgba(20,22,26,.04),0 12px 28px -18px rgba(20,22,26,.18);--gy-air1:26%;--gy-air2:18%;--gy-lip:rgba(20,22,26,.22)}}
+/* --- 空気：見出しの後ろに、そのポケモンのタイプ2色のにじみ（上から下へ消える） --- */
+body:has(#view .dxd-h.dxd-v) #view{isolation:isolate}
+#view .dxd-h.dxd-v{position:relative}
+#view .dxd-h.dxd-v::before{content:'';position:absolute;z-index:-1;pointer-events:none;top:-72px;left:-16px;right:-16px;height:520px;
+  background:radial-gradient(78% 62% at 88% 22%,color-mix(in oklab,var(--t1) var(--gy-air1),transparent),transparent 72%),radial-gradient(70% 58% at 4% 6%,color-mix(in oklab,var(--t2) var(--gy-air2),transparent),transparent 70%);
+  -webkit-mask-image:linear-gradient(#000 38%,transparent);mask-image:linear-gradient(#000 38%,transparent)}
+/* --- 見出し：名前を主役に。小さな印は出さない（肖像は概要の中） --- */
+#view .dxd-h.dxd-v .dxd-art{display:none}
+#view .dxd-h.dxd-v .ph-nm h2{font-size:30px;letter-spacing:-.025em;font-weight:700}
+#view .dxd-h.dxd-v .dxd-no{font-family:var(--gy-num);font-size:15px;font-weight:600;letter-spacing:.06em;color:var(--du-2)}
+#view .dxd-h.dxd-v .dxd-ty .chip{font-family:var(--ff);font-size:13px;letter-spacing:0;font-weight:600;color:var(--du-1)!important;margin:0 0 0 10px}
+#view .dxd-h.dxd-v .dxd-seg{background:color-mix(in srgb,var(--du-1) 7%,transparent);border-radius:var(--gy-r2);padding:3px}
+#view .dxd-h.dxd-v .dxd-seg>*{border-radius:11px;min-height:40px;font-size:14px;transition:background .2s,color .2s,transform .15s}
+#view .dxd-h.dxd-v .dxd-seg>*:active{transform:scale(.97)}
+#view .dxd-h.dxd-v .dxd-seg>[aria-pressed=true]{background:var(--du-s);box-shadow:0 0 0 .5px var(--du-ln),0 1px 3px rgba(0,0,0,.14)}
+body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg) 78%,transparent)!important;-webkit-backdrop-filter:blur(18px) saturate(1.5)!important;backdrop-filter:blur(18px) saturate(1.5)!important;border-bottom:1px solid var(--du-ln)!important}
+body:has(#view .dxd-h.dxd-v) #view #seg button{font-size:14px;font-weight:500}
+body:has(#view .dxd-h.dxd-v) #view #seg button[aria-selected=true]{font-weight:700;box-shadow:inset 0 -2px 0 var(--du-1)}
+/* --- 概要：ひとこと＋肖像 --- */
+#view .dvx-x{font-feature-settings:"palt"}
+#view .dvx-x b,#view .dvx-x strong{font-weight:600}
+#view .dvx-know{padding-top:var(--dv-4)}
+#view .dvx-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"r p" "v p" "a a";align-items:start;column-gap:var(--dv-3);padding-left:0;margin-bottom:var(--dv-4)}
+#view .dvx-hero::before{display:none}
+#view .dvx-hero .dvx-role{grid-area:r;margin:2px 0 var(--dv-2);font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--du-2)}
+#view .dvx-hero .dvx-role .ds-hex{display:none}
+#view .dvx-voice{grid-area:v;font-weight:700;letter-spacing:-.02em;line-height:1.28;margin:0}
+#view .dvx-head.dvx-ans{grid-area:a;margin-top:var(--dv-3);font-size:15px;line-height:1.65;font-weight:400;color:var(--du-2)}
+#view .dvx-hero>.dvx-head:not(.dvx-ans){grid-area:v}
+#view .dvy-por{grid-area:p;width:104px;height:104px;margin:-6px -4px 0 0;display:block;color:var(--du-1)}
+#view .dvy-pt{display:block;width:100%;height:100%;overflow:visible}
+#view .dvy-ring{fill:none;stroke:currentColor;stroke-opacity:.13;stroke-width:.6;vector-effect:non-scaling-stroke}
+#view .dvy-body{filter:drop-shadow(0 6px 10px color-mix(in srgb,var(--ty1) 38%,transparent))}
+#view .dvy-edge{fill:none;stroke-width:1.2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#view .dvy-ghost{fill:none;stroke:currentColor;stroke-opacity:.5;stroke-width:1;stroke-dasharray:3 3;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#view .dvx-pt{margin-left:var(--dv-2);min-height:22px;font-weight:600;background:color-mix(in srgb,var(--pk-ty1) 18%,transparent);box-shadow:none}
+/* --- 弱点：枠のない札。×4 だけ赤 --- */
+#view .dvx-qw{align-items:center;gap:var(--dv-2) var(--dv-3)}
+#view .dvx-qw>.dvx-ql{font-size:12px;letter-spacing:.04em;color:var(--du-2)}
+#view .dvx-tc{gap:6px}
+#view .dvx-tc li{min-height:30px;padding:0 10px 0 8px;gap:6px;border-radius:var(--gy-r3);background:color-mix(in srgb,var(--c) 13%,var(--du-s));box-shadow:none;font-weight:600}
+#view .dvx-tc li::before{width:7px;height:7px}
+#view .dvx-tc li b{font:600 15px/1 var(--gy-num);color:var(--du-2)}
+#view .dvx-tc li:has(b:is([data-m="4"])) b{color:var(--du-b)}
+/* --- 面（型・図）：枠線なし、影は1種類 --- */
+#view .dvx-bd,#view .dvx-sig{border-radius:var(--gy-r1);background:var(--du-s);box-shadow:var(--gy-card)}
+#view .dvx-bd{padding:var(--dv-2) var(--dv-4) var(--dv-4)}
+#view .dvx-bdk>.dvx-ql{font-size:12px;letter-spacing:.04em}
+#view .dvx-src,#dvx-side .dvx-src{min-height:20px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500;color:var(--du-2);background:var(--du-s2);box-shadow:none;outline:0}
+#view .dvx-src-site,#dvx-side .dvx-src-site{outline:0;box-shadow:none}
+#view .dvx-bt{font-size:20px;letter-spacing:-.01em}
+#view .dvx-more{font-weight:500;color:var(--du-2)}
+#view .dvx-arr{font-size:0;width:7px;height:7px;margin:0 3px;border:solid currentColor;border-width:1.6px 1.6px 0 0;transform:rotate(45deg);color:var(--du-3)}
+#view .dvx-more .dvx-arr{transform:rotate(135deg) translate(-2px,2px)}
+#view .dvx-bdd[open] .dvx-more .dvx-arr{transform:rotate(-45deg) translate(-1px,1px)}
+#view .dvy-figs{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 var(--dv-3);padding:var(--dv-3) 0 0;border-top:1px solid var(--du-ln)}
+#view .dvy-figs div{display:grid;gap:2px;padding-left:var(--dv-3);border-left:1px solid var(--du-ln)}
+#view .dvy-figs div:first-child{padding-left:0;border-left:0}
+#view .dvy-figs dt{font-size:12px;line-height:1.4;color:var(--du-2)}
+#view .dvy-figs dd{margin:0;display:flex;align-items:baseline;gap:6px;font:600 30px/1 var(--gy-num);font-variant-numeric:tabular-nums;color:var(--du-1)}
+#view .dvy-figs dd small{font:600 14px/1 var(--gy-num);padding:3px 5px;border-radius:5px;color:var(--du-1);background:color-mix(in srgb,var(--pk-ty1) 24%,transparent);transform:translateY(-3px)}
+/* --- ボタン：墨（いちばん大事）・面（2つ目）・鍵（試す）。押すと少し沈む --- */
+#view .dvx-cta,.dvx-side .dvx-cta{min-height:52px;border-radius:var(--gy-r2);font-weight:600;letter-spacing:.01em;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.2);transition:transform .12s,filter .15s}
+#view .dvx-cta:active,.dvx-side .dvx-cta:active{transform:scale(.985);filter:brightness(.92)}
+#view .dvx-b2,.dvx-side .dvx-b2{min-height:48px;border-radius:var(--gy-r2);box-shadow:none;background:var(--du-s2);transition:transform .12s,background .15s}
+#view .dvx-b2:hover{box-shadow:none;background:color-mix(in srgb,var(--du-1) 10%,var(--du-s2))}
+#view .dvx-b2:active{transform:scale(.985)}
+#view .dvx-b3{border-radius:var(--gy-r3);box-shadow:none;background:var(--du-s2);font-weight:500}
+#view .dvx-b3:hover{box-shadow:none;background:color-mix(in srgb,var(--du-1) 10%,var(--du-s2))}
+#view .dvx-try{min-height:44px;border-radius:var(--gy-r2);background:var(--gk-playf);color:var(--gk-onplay);font-weight:600;box-shadow:0 3px 0 color-mix(in srgb,var(--gk-playf) 62%,#000),inset 0 1px 0 rgba(255,255,255,.22);transform:translateY(-1px);transition:transform .08s,box-shadow .08s,background .2s}
+#view .dvx-try:hover{filter:brightness(1.06)}
+#view .dvx-try:active{transform:translateY(2px);box-shadow:0 0 0 color-mix(in srgb,var(--gk-playf) 62%,#000),inset 0 1px 0 rgba(255,255,255,.22)}
+#view .dvx-try[aria-pressed=true]{background:var(--du-s2);color:var(--du-1);box-shadow:0 3px 0 var(--gy-lip),inset 0 1px 0 rgba(255,255,255,.1)}
+#view .dvx-try[aria-pressed=true]:active{box-shadow:0 0 0 var(--gy-lip)}
+#view .dvx-sw2{min-height:44px;font-weight:600;box-shadow:none;background:color-mix(in srgb,var(--du-1) 10%,transparent);transition:background .2s}
+#view .dvx-sw2::before{width:34px;height:34px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+#view .dvx-x :focus-visible,#dvx-side :focus-visible{outline:2px solid var(--du-a);outline-offset:3px}
+/* --- 図（共通） --- */
+#view .dvx-sig{padding:var(--dv-4) var(--dv-4) var(--dv-1)}
+#view .dvx-sigh{font-size:18px;letter-spacing:-.01em}
+#view .dvx-msg{background:var(--du-s2);border-radius:var(--gy-r2);font-size:14px;line-height:1.65}
+#view .dvx-ctl1 .dvx-msg{background:none;padding:0;color:var(--du-2)}
+#view .dvx-ctl li{border-top:0;min-height:56px;padding:var(--dv-1) 0}
+#view .dvx-ctl{margin-top:var(--dv-2)}
+#view .dvx-ctl li>span b{font-weight:600}
+/* マリルリ：攻撃は同じものさしの上で（112・224・896）、HPは半分の目もり */
+#view .dvx-rd{grid-template-columns:1fr;gap:var(--dv-2)}
+#view .dvx-rdi{background:none;padding:0;border-radius:0}
+#view .dvy-atk{padding:var(--dv-4) var(--dv-4) var(--dv-3);border-radius:var(--gy-r2);background:linear-gradient(180deg,color-mix(in srgb,var(--pk-ty1) 9%,var(--du-s2)),var(--du-s2))}
+#view .dvy-big{display:flex;align-items:baseline;gap:var(--dv-2)}
+#view .dvy-atk .dvx-rdv{font:700 64px/.92 var(--gy-num);letter-spacing:-.01em}
+#view .dvy-x{font:600 20px/1 var(--gy-num);padding:4px 7px;border-radius:7px;color:var(--du-2);background:color-mix(in srgb,var(--du-1) 9%,transparent)}
+#view .dvy-x.is-up{color:var(--du-1);background:color-mix(in srgb,var(--pk-ty1) 28%,transparent)}
+#view .dvy-scale{position:relative;display:block;margin-top:var(--dv-3);padding-bottom:22px}
+#view .dvy-scale .dvx-rdb{height:10px;border-radius:5px;margin:0;background:color-mix(in srgb,var(--du-1) 10%,transparent)}
+#view .dvy-scale .dvx-rdb::after{border-radius:5px}
+#view .dvy-tk{position:absolute;top:0;left:var(--x);transform:translateX(-50%);padding-top:14px;font:600 13px/1 var(--gy-num);font-variant-numeric:tabular-nums;color:var(--du-3)}
+#view .dvy-tk::before{content:'';position:absolute;top:-3px;left:50%;width:1.5px;height:16px;margin-left:-.75px;border-radius:1px;background:var(--du-s2);box-shadow:0 0 0 .5px color-mix(in srgb,var(--du-1) 30%,transparent)}
+#view .dvy-tk:last-child{transform:translateX(-100%)}#view .dvy-tk:last-child::before{left:100%}
+#view .dvy-tk.is-on{color:var(--du-1)}
+#view .dvy-hp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"l v" "b b";align-items:baseline;gap:6px var(--dv-3);padding:var(--dv-3) var(--dv-4);border-radius:var(--gy-r2);background:var(--du-s2)}
+#view .dvy-hp .dvx-ql{grid-area:l}
+#view .dvy-hp .dvx-rdv{grid-area:v;justify-self:end;font:600 26px/1 var(--gy-num)}
+#view .dvy-hp .dvx-rdv small{font-size:16px;font-weight:600;color:var(--du-3)}
+#view .dvy-hp .dvx-rdb{grid-area:b;height:8px;margin:0;background:color-mix(in srgb,var(--du-1) 10%,transparent)}
+#view .dvy-hp .dvx-rdb::after{background:var(--du-g)}
+#view .dvy-hp .dvx-rdb.is-cost::after{background:var(--du-m)}
+#view .dvy-hp .dvx-rdb::before{content:'';position:absolute;z-index:1;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--du-s2)}
+/* ガブリアス：姿の切りかえ（区切りのあるつまみ）→ 種族値の肖像（点線＝元の姿）→ 変わる3つの数 */
+#view .dvx-fsel{gap:3px;padding:3px;border-radius:var(--gy-r2);background:var(--du-s2)}
+#view .dvx-fsel button{min-height:44px;grid-auto-flow:row;border-radius:11px;background:none;font-size:14px;font-weight:500;color:var(--du-2);align-content:center}
+#view .dvx-fsel .dvx-fcm{display:none}
+#view .dvx-fsel button[aria-pressed=true]{background:var(--du-s);color:var(--du-1);font-weight:600;box-shadow:0 0 0 .5px var(--du-ln),0 1px 3px rgba(0,0,0,.14)}
+#view .dvx-fsel small{font-size:12px;color:var(--du-3)}
+#view .dvx-fview{grid-template-columns:1fr;gap:var(--dv-2);margin-top:var(--dv-3)}
+#view .dvx-emb.dvy-radar{width:100%;height:auto;max-width:320px;justify-self:center;display:grid;color:var(--du-1)}
+#view .dvx-emb.dvy-radar::before{display:none}
+#view .dvx-emb.dvy-radar svg{width:100%;height:auto;animation:none}
+#view .dvy-radar .dvy-body{transform-origin:0 0;animation:dvyIn .45s var(--gk-ease) both}
+@keyframes dvyIn{from{transform:scale(.9);opacity:.3}to{transform:none;opacity:1}}
+#view .dvy-ln{font-size:7px;fill:var(--du-2);font-weight:500}
+#view .dvy-lv{font:600 11px var(--gy-num);fill:var(--du-1)}
+#view .dvy-lv .dvy-up{fill:var(--du-g);font-size:8.5px}#view .dvy-lv .dvy-dn{fill:var(--du-b);font-size:8.5px}
+#view .dvy-lg{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--du-2)}
+#view .dvy-lg i{width:18px;border-top:1.5px dashed currentColor;opacity:.7}
+#view .dvx-fms{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--dv-2)}
+#view .dvx-fm{grid-template-columns:1fr;gap:6px;padding:var(--dv-3);border-radius:var(--gy-r3);background:var(--du-s2);align-items:start}
+#view .dvx-fm>span{display:grid;gap:0;font-size:12px;color:var(--du-2)}
+#view .dvx-fm>span b{font-weight:600;color:var(--du-1);font-size:13px}
+#view .dvx-fmv{justify-content:flex-start;font:600 26px/1 var(--gy-num)}
+#view .dvx-fmv small{font-size:14px}
+#view .dvx-fm .dvx-m{height:4px;border-radius:2px}
+#view .dvx-fm .dvx-m::after,#view .dvx-fm .dvx-m-a::after,#view .dvx-fm .dvx-m-c::after,#view .dvx-fm .dvx-m-s::after{background:linear-gradient(90deg,var(--ty1),var(--ty2))}
+#view .dvx-fgo a{font-weight:500}
+/* ペリッパー：空（晴れた灰色 → 雨）。場の帯を小さな景色に */
+#view .dvx-fld2.dvy-sky{min-height:104px;align-items:end;padding:0 var(--dv-4) var(--dv-3);border-radius:var(--gy-r2);background:linear-gradient(180deg,color-mix(in srgb,var(--du-1) 9%,var(--du-s2)),var(--du-s2));font-size:12px;transition:background .5s}
+#view .dvy-sky b{align-self:center;font-size:17px;font-weight:700;letter-spacing:-.01em}
+#view .dvy-sky::after{content:'';position:absolute;left:var(--dv-4);right:var(--dv-4);bottom:10px;height:1px;background:color-mix(in srgb,var(--du-1) 22%,transparent)}
+#view .dvy-sky>span:not(.dvx-drops):not(.dvy-cloud){padding-bottom:6px;font-weight:500}
+#view .dvy-cloud{position:absolute;left:0;right:0;top:0;height:34px;opacity:0;transform:translateY(-8px);background:radial-gradient(60px 26px at 22% 0,color-mix(in srgb,var(--pk-ty1) 55%,var(--du-2)) 0 60%,transparent 62%),radial-gradient(90px 30px at 52% -4px,color-mix(in srgb,var(--pk-ty1) 45%,var(--du-2)) 0 60%,transparent 62%),radial-gradient(70px 24px at 82% 0,color-mix(in srgb,var(--pk-ty1) 55%,var(--du-2)) 0 60%,transparent 62%);transition:opacity .5s,transform .5s var(--gk-ease)}
+#view .dvx-labr.is-on .dvy-cloud{opacity:.55;transform:none}
+#view .dvx-labr.is-on .dvy-sky{background:linear-gradient(180deg,color-mix(in srgb,var(--pk-ty1) 34%,var(--du-s2)),color-mix(in srgb,var(--pk-ty1) 10%,var(--du-s2)))}
+#view .dvy-sky .dvx-drops{background:repeating-linear-gradient(104deg,transparent 0 13px,color-mix(in srgb,var(--pk-ty1) 70%,var(--du-1)) 13px 14.2px) 0 0/100% 52px;-webkit-mask-image:linear-gradient(transparent 12%,#000 40%,#000 80%,transparent);mask-image:linear-gradient(transparent 12%,#000 40%,#000 80%,transparent)}
+#view .dvx-labr.is-on .dvx-drops{opacity:.5}
+#view .dvx-wxt tbody>tr>*{border-top:0;padding:10px var(--dv-2)}
+#view .dvx-wxt tbody tr+tr>*{box-shadow:inset 0 1px 0 var(--du-ln)}
+#view .dvx-wxt td{font:600 16px/1.4 var(--gy-num);letter-spacing:.01em}
+#view .dvx-wxt td .dvx-nw,#view .dvx-wxt td{font-family:var(--gy-num),var(--ff)}
+#view .dvx-wxt thead th{font-weight:500}
+#view .dvx-labr:not(.is-on) td.dvx-c0{background:none}
+#view .dvx-labr.is-on td.dvx-c1{background:color-mix(in srgb,var(--pk-ty1) 16%,transparent)}
+#view .dvx-labr.is-on tr:first-child td.dvx-c1{border-radius:var(--gy-r3) var(--gy-r3) 0 0}#view .dvx-labr.is-on tr:last-child td.dvx-c1{border-radius:0 0 var(--gy-r3) var(--gy-r3)}
+/* --- 強み・弱み、まとまりの見出し、行 --- */
+#view .dvx-swh{font-size:12px;letter-spacing:.04em}
+#view .dvx-swt{font-size:15px}
+#view .dvx-layer{margin:40px 0 var(--dv-2);font-size:20px;letter-spacing:-.01em}
+#view .dvx-layer::after{display:none}
+#view .dvx-rows{border-top:0}
+#view .dvx-rows>li{border-bottom:0;box-shadow:inset 0 -1px 0 var(--du-ln)}
+#view .dvx-row b{font-weight:500}
+#view .dvx-h{font-size:18px}
+#view .dvx-thl li{border-top:0;box-shadow:inset 0 1px 0 var(--du-ln)}
+@media (max-width:389px){#view .dvy-por{width:84px;height:84px}#view .dvy-atk .dvx-rdv{font-size:56px}#view .dvx-fms{gap:6px}#view .dvx-fm{padding:var(--dv-2)}}
+@media (min-width:700px){
+  #view .dxd-h.dxd-v::before{left:-24px;right:-24px}
+  #view .dvy-por{width:128px;height:128px;margin-top:-10px}
+  #view .dvx-rd{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  #view .dvy-hp{align-content:start}
+  #view .dvx-fview{grid-template-columns:minmax(0,300px) minmax(0,1fr);align-items:center;gap:var(--dv-5)}
+  #view .dvx-fms{grid-template-columns:1fr}
+  #view .dvx-fm{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  #view .dvx-fm .dvx-m{grid-column:1/-1}
+}
+@media (prefers-reduced-motion:reduce){#view .dvy-radar .dvy-body{animation:none}}
+/* 案Y：見直し1 */
+body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg) 58%,transparent)!important}
+#view .dvy-por{width:116px;height:116px;margin:-10px -6px 0 0}
+#view .dvy-ring{stroke-opacity:.17}
+#view .dvx-fld2.dvy-sky>.dvy-cloud{position:absolute}
+#view .dvx-wxt td,#view .dvx-wxt td .dvx-nw{font:600 14px/1.5 var(--ff);font-variant-numeric:tabular-nums}
+/* スイッチ：ことば＋みぞ（52×32）＋つまみ。押せる広さは44pxのまま */
+#view .dvx-sw2,#view .dvx-sw2[aria-checked=true]{flex-direction:row;min-width:0;padding:0;gap:var(--dv-2);background:none;color:var(--du-2);font-size:13px;font-weight:500;box-shadow:none}
+#view .dvx-sw2::before{display:none}
+#view .dvx-sw2::after{content:'';flex:none;width:52px;height:32px;border-radius:16px;background:radial-gradient(circle,#fff 0 12.5px,transparent 13.5px) 2px 50%/28px 28px no-repeat,color-mix(in srgb,var(--du-1) 22%,transparent);transition:background-position .22s var(--gk-ease),background-color .2s;filter:drop-shadow(0 1px 1px rgba(0,0,0,.12))}
+#view .dvx-sw2[aria-checked=true]{color:var(--du-1)}
+#view .dvx-sw2[aria-checked=true]::after{background-position:22px 50%;background-color:var(--du-g)}
+@media (max-width:389px){#view .dvy-por{width:88px;height:88px}}
+@media (min-width:700px){#view .dvy-por{width:136px;height:136px}}
+/* 案Y：見直し2（PC の組み立て。左のメニューは一歩ひかえ、右は「使う」の面1つ） */
+@media (min-width:700px){
+  #view .dxd-h.dxd-v::before{-webkit-mask-image:radial-gradient(120% 100% at 50% 0,#000 28%,transparent 72%);mask-image:radial-gradient(120% 100% at 50% 0,#000 28%,transparent 72%);height:560px}
+  body:has(#view .dxd-h.dxd-v) .tabbar .tb{color:var(--du-2)}
+  body:has(#view .dxd-h.dxd-v) .tabbar .tb[aria-current=page]{color:var(--du-1)}
+  body:has(#view .dxd-h.dxd-v) .pc-post{border-radius:var(--gy-r2);box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+}
+@media (min-width:1280px){
+  body:has(#view .dxd-h.dxd-v) .pcside #dvx-side.pcs-box{border:0;border-radius:var(--gy-r1);background:var(--du-s);box-shadow:var(--gy-card);padding:var(--dv-4);gap:var(--dv-2);margin-top:var(--dv-3)}
+  #dvx-side h2{font-size:12px;letter-spacing:.04em}
+  #dvx-side .dvx-sdn{font-size:20px;letter-spacing:-.01em}
+  #dvx-side .dvy-figs{display:grid;grid-template-columns:repeat(3,1fr);margin:var(--dv-1) 0 var(--dv-2);padding:var(--dv-3) 0 0;border-top:1px solid var(--du-ln)}
+  #dvx-side .dvy-figs div{display:grid;gap:2px;padding-left:var(--dv-3);border-left:1px solid var(--du-ln)}
+  #dvx-side .dvy-figs div:first-child{padding-left:0;border-left:0}
+  #dvx-side .dvy-figs dt{font-size:12px;color:var(--du-2)}
+  #dvx-side .dvy-figs dd{margin:0;display:flex;align-items:baseline;gap:4px;font:600 26px/1 var(--gy-num);color:var(--du-1)}
+  #dvx-side .dvy-figs dd small{font:600 13px/1 var(--gy-num);color:var(--du-2)}
+  #dvx-side .dvx-sdr{border-top:0;font-weight:500;min-height:48px}
+  #dvx-side .dvx-sdr span:last-child{font-size:0;width:7px;height:7px;border:solid var(--du-3);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin-right:4px}
+  #dvx-side .dvx-sdl{border-top:1px solid var(--du-ln);padding-top:var(--dv-1)}
+  #dvx-side .dvx-sdl a{font-weight:500}
+  body:has(#dvx-side) #view .dvx-bd .dvy-figs{margin-bottom:0}
+}
+/* 案Y：見直し3（押す所44px・矢印の文字・文字200%） */
+#view .dxd-h.dxd-v .dxd-seg>*{min-height:44px}
+#view .dvx-arr,#dvx-side .dvx-sdr span:last-child{font-size:12px;line-height:1;box-sizing:content-box}
+#view .dvy-figs,#dvx-side .dvy-figs{grid-template-columns:repeat(auto-fit,minmax(min(100%,4.4em),1fr));row-gap:var(--dv-2)}
+#view .dvy-big{flex-wrap:wrap}
+#view .dvx-fms{grid-template-columns:repeat(auto-fit,minmax(min(100%,5.2em),1fr))}
+#view .dvx-fm>span,#view .dvy-figs dt{overflow-wrap:anywhere}
+@media (min-width:700px){#view .dvx-fms{grid-template-columns:1fr}}
+body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg) 36%,transparent)!important}
+#view .dvx-qw{align-items:start}#view .dvx-qw>.dvx-ql{line-height:30px}
+/* 案Y：見直し4（参考の画面と並べて：空気がひとことの所まで届くように） */
+#view .dxd-h.dxd-v::before{height:660px;background:radial-gradient(80% 46% at 90% 44%,color-mix(in oklab,var(--t1) var(--gy-air1),transparent),transparent 72%),radial-gradient(74% 40% at 2% 4%,color-mix(in oklab,var(--t2) var(--gy-air2),transparent),transparent 70%);-webkit-mask-image:linear-gradient(#000 50%,transparent);mask-image:linear-gradient(#000 50%,transparent)}
+@media (min-width:700px){#view .dxd-h.dxd-v::before{height:620px}}
