@@ -43,7 +43,7 @@ const dxuRow=(f,q)=>typeof mvpRowOf==='function'?mvpRowOf(f,q.base||q.no,q.base?
 let DXU_C={};
 function dxuModel(p,g){
   const f=DPF||FMT,base=p.base||p.no,stone=p.base?p.stone:null,meta=mvpMeta(f),row=dxuRow(f,p);
-  const key=[p.no,f,MVP_DATA.version,typeof TEAMS!=='undefined'?0:0].join('|');if(DXU_C[key])return DXU_C[key];
+  const key=[p.no,f,MVP_DATA.version,typeof TEAMS!=='undefined'?0:0,DX_DIR==='v'?'v':''].join('|');if(DXU_C[key])return DXU_C[key];
   /* ② 型：集計のいちばん多い組み合わせ（振り方は集計でいちばん多い1つ）。集計に無ければ「型・育成」タブのおすすめ（bgEntries） */
   let sv=null,src=null,m=null,entry=null;const M0={};
   if(row){m=mvpSet(f,base,{stone,anyLegal:true,anyMv:true});
@@ -51,7 +51,8 @@ function dxuModel(p,g){
       /* 集計の項目ごとの1位を組み合わせると筋が通らないとき（攻める技の能力に1ポイントも振らず、性格でも上げない等）は、
          使い方の違う型が混ざっている。うそにならないよう「型・育成」タブのおすすめを先に出し、理由を書く */
       if(!dxuCoherent(sv)){M0.mixed=dxuMixTxt(row);sv=null;src=null}}}
-  if(!sv){let L=[];try{L=bgEntries(p,g,f)}catch(e){}entry=dxPick(L);if(entry){sv=entry.saved;src={k:'entry',e:entry}}}
+  /* 案V/W/X：おすすめの型には、あなたがパーティに登録した型を使わない（あなたの型は別に出して比べる。2026/12/05 案Xで、W までは「当サイトの提案」と書いてあなたの型を出すことがあったのを直した） */
+  if(!sv){let L=[];try{L=bgEntries(p,g,f)}catch(e){}if(DX_DIR==='v')L=L.filter(x=>x.kind!=='mine');entry=dxPick(L);if(entry){sv=entry.saved;src={k:'entry',e:entry}}}
   const forms=dxnFormsOf(p).map(q=>({q,r:dxuRow(f,q)}));
   const M={p,g,f,base,stone,meta,row,sv,src,m,entry,forms,mu:[],skip:[],spe:null,st:null,mixed:M0.mixed||null};
   if(!sv)return DXU_C[key]=M;
