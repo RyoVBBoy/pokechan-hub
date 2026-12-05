@@ -252,7 +252,7 @@ document.addEventListener('click',ev=>{
 /* PC（1280px以上）：右の列の上に、このページの目次 */
 function dxuSide(){
   const side=document.querySelector('.pcside');if(!side)return;let t=document.getElementById('du-toc');
-  const on=!!document.querySelector('#ovpanel .du-x');
+  const on=DX_DIR==='u'&&!!document.querySelector('#ovpanel .du-x');
   if(!on){if(t)t.remove();return}
   const L=[['du-stand','使用率の順位'],['du-build','型'],['du-sw','強みと弱み'],['du-mu','よく使われる相手との1対1'],['du-spd','素早さ'],['du-def','受けるダメージの倍率'],['du-st','種族値'],['du-tm','一緒に使われるポケモン'],['du-src','出典と前提']].filter(([id])=>document.getElementById(id));
   const h=`<h2>このページ</h2><ol>${L.map(([id,n])=>`<li><a href="#${id}">${esc(n)}</a></li>`).join('')}</ol>`;

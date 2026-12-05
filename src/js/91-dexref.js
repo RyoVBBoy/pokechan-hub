@@ -5,7 +5,7 @@
    中身は当サイトのデータ（種族値・タイプ相性・特性・覚える技・型）と計算の決まりから作る。見出しの文は仕様書 §3 の見出し案。
    公式の画像・ほかのサイトの文章は使わない。計算・型の判定は変えない。英語では前のまま。 */
 const DXREF=new Set([445,184,279]);
-const dxRefOn=p=>!!p&&(DXREF.has(p.no)||/* 次の案（m・d）だけ、見本のメガシンカの姿も同じ形に */!!p.base&&DXREF.has(p.base)&&typeof DX_DIR!=='undefined'&&/^[mdftgpqru]$/.test(DX_DIR))&&!(typeof LANG!=='undefined'&&LANG==='en');
+const dxRefOn=p=>!!p&&(DXREF.has(p.no)||/* 次の案（m・d）だけ、見本のメガシンカの姿も同じ形に */!!p.base&&DXREF.has(p.base)&&typeof DX_DIR!=='undefined'&&/^[mdftgpqrus]$/.test(DX_DIR))&&!(typeof LANG!=='undefined'&&LANG==='en');
 /* 仕様 v1 §3 の見出し案。ほかのポケモンへ広げるときは、データから作る見出しを足す */
 const DX_HEAD={445:'火力と速さ。その両方を武器に。',184:'種族値だけでは、測れない強さ。',279:'雨を呼び、仲間の力を引き出す。'};
 const dxAbs=p=>(p.base&&p.ab?[[p.ab,0]]:ABD[p.no]||(p.ab?[[p.ab,0]]:[])).map(a=>a[0]);
