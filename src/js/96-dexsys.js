@@ -43,7 +43,7 @@ function dsJw(h){const hira=c=>c>='ぁ'&&c<='ゟ';let q='',out='';
     for(const c of t){if(q&&((hira(q)&&!hira(c)&&!/[\s、。，．！？!?・…ー）」』】)]/.test(c))||/[、。，！？!?]/.test(q)))o+='<wbr>';o+=c==='\u0001'?ents[k++]:c;q=c}
     out+=o}
   return `<span class="jwrap">${out}</span>`}
-function dsPoints(M,A){
+function dsPoints(M,A,o){
   const {p}=M,q=M.form||p,D=monDef(q),S=[],W=[],sv=M.sv,ab=A.ab,prioMv=(sv.mv||[]).find(x=>x&&(mvInfo(x.id)||{}).pri>0&&(mvInfo(x.id)||{}).pow>0);
   const abTxt=ab&&ABDS[ab]?[`<b>${esc(ABN[ab]||ab)}</b>`,ABDS[ab]]:null;
   if(A.k==='weather'){const L=DX_WXFXL[A.w]||[];
@@ -66,7 +66,7 @@ function dsPoints(M,A){
   if(M.mu.length&&fast>=Math.ceil(M.mu.length*.6))W.push({t:`よく使われた${M.mu.length}匹のうち<b>${fast}匹</b>が先に動く`,d:`この型の素早さ${M.spe}（種族値${q.s[5]}）`,ev:'s',h:'#du-spd'});
   if(w2.length)W.push({t:`<b>${w2.map(x=>esc(x.t)).join('・')}</b>の技が2倍`,d:`${q.t.join('・')}タイプ`,ev:'f',h:'#du-def'});
   const cau=dxCautions(p).filter(t=>!/別の姿です/.test(t));if(cau.length)W.push({t:esc(cau[0]),d:'特性の選び方',ev:'f',h:'#ds-build'});
-  return{S:S.slice(0,3),W:W.slice(0,3)};
+  return o&&o.all?{S,W}:{S:S.slice(0,3),W:W.slice(0,3)};/* 案V（96-dexv.js）は全部を受けとって自分で選ぶ */
 }
 function dsHeadline(M,A){
   const q=M.form||M.p;
