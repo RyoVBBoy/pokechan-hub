@@ -7,10 +7,10 @@
    どれも：名前と形式を1つの低い見出しにまとめる・役割の図を最初の画面に・役割は主な2〜3個（ほかはたたむ）・おすすめの型と持ち物を最初の画面に・
    下のメニューと⚡で中身を隠さない。計算・型・保存・形式の切りかえは前と同じもの（bgEntries・bgToCalc・dxBind・DPF）を使う。 */
 const DX_DIR=(()=>{try{const q=(location.search.match(/[?&]dxdir=([a-z]+)/)||[])[1];
-  if(q){if(q==='off')localStorage.removeItem('pcdxdir');else if(/^[abcmdftgpqru]$/.test(q))localStorage.setItem('pcdxdir',q)}
-  const v=localStorage.getItem('pcdxdir');return /^[abcmdftgpqru]$/.test(v||'')?v:''}catch(e){return''}})();
+  if(q){if(q==='off')localStorage.removeItem('pcdxdir');else if(/^[abcmdftgpqrus]$/.test(q))localStorage.setItem('pcdxdir',q)}
+  const v=localStorage.getItem('pcdxdir');return /^[abcmdftgpqrus]$/.test(v||'')?v:''}catch(e){return''}})();
 /* A++ の見出し（戻る・名前・図鑑のリンク）を使う案：a・m・d */
-const DX_HD=/^[amdftgpqru]$/.test(DX_DIR);
+const DX_HD=/^[amdftgpqrus]$/.test(DX_DIR);
 const dxDirOn=p=>!!DX_DIR&&dxRefOn(p);
 const DX_DIR_N={a:'A+ スコアボード',b:'スポットライト',c:'ワークベンチ'};
 /* 主な役割：特性・型が根拠のものを、そのポケモンらしさの強い順に3つまで */
@@ -23,7 +23,7 @@ function dxRolesSplit(tags){
 function dxHeadHTML(p,fam){
   const f=DPF||FMT,r=typeof bgReg==='function'?bgReg(p):null,u=typeof zukanUrl==='function'?zukanUrl(p):'';
   const c1=COL[p.t[0]],c2=COL[p.t[1]||p.t[0]];
-  return `<section class="dxd-h dxd-${DX_HD?'a':DX_DIR}${DX_HD&&DX_DIR!=='a'?' dxd-'+DX_DIR:''}" style="--t1:${c1};--t2:${c2}">
+  return `<section class="dxd-h dxd-${DX_HD?'a':DX_DIR}${DX_HD&&DX_DIR!=='a'?' dxd-'+DX_DIR:''}${DX_DIR==='s'?' dxd-u':''}" style="--t1:${c1};--t2:${c2}">
     <div class="dxd-id">${DX_HD?`<a class="ibtn dxa-back" href="#/dex" data-back aria-label="戻る">${SVG(I.back,22)}</a>`:''}
       <div class="dxd-art" id="artslot" aria-hidden="true">${artHTML(p)}</div>
       <div class="dxd-nm">
@@ -123,6 +123,7 @@ function dxDirOverviewHTML(p,g,rest){
   if(d==='g'&&typeof dxkOn==='function'&&dxkOn(p))return dxkOverviewHTML(p,g,rest);
   if(/^[pqr]$/.test(d)&&typeof dxaOn==='function'&&dxaOn(p))return dxaOverviewHTML(p,g,rest);
   if(d==='u'&&typeof dxuOn==='function'&&dxuOn(p))return dxuOverviewHTML(p,g,rest);
+  if(d==='s'&&typeof dxsOn==='function'&&dxsOn(p))return dsOverviewHTML(p,g,rest);
   if((d==='m'||d==='d'||d==='f'||d==='t'||d==='g'||d==='p'||d==='q'||d==='r')&&typeof dxnOverviewHTML==='function')return dxnOverviewHTML(p,g,rest);
   if(d==='b')return `<div class="dxo dxd-o dxd-ob" style="--t1:${COL[p.t[0]]};--t2:${COL[p.t[1]||p.t[0]]}">
     <section class="dxd-spot" aria-labelledby="dxo-h">${head}${dxRolesHTML(tags,'b')}${dxBuildLine(p,g)}${dxHeroC(p)}</section>
