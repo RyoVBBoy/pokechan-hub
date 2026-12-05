@@ -5341,198 +5341,258 @@ body:has(#view .dxd-h.dxd-s) #ovpanel:has(>.dgu-loading){min-height:calc(100vh +
 #view .ds-x .no,#view .ds-x .ftag{font-size:12px}
 #view .ds-cmp thead th a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;text-underline-offset:3px}
 /* ===================== 図鑑：入口としての概要（案V・?dxdir=v、96-dexv.js、2026/12/05・別のブランチだけ） =====================
-   知る（役わりの一文＋そのポケモンだけの図＋強み・弱み）→ 使う（おすすめの型・計算・苦手な相手）→ 調べる（たたみ・タブへの行）。
-   色・線は案Uの変数（--du-*）。タイプの色はポケモンの印と図の中だけ。出どころはまとまりごとに1行（.dvx-prov） */
-#view .dvx-x{padding:0 16px 32px}
-:root:has(#view .dxd-h.dxd-v){--ds-g:var(--du-g);--ds-b:var(--du-b);--ds-m:var(--du-m)}
-#view .dvx-know{padding:22px 0 4px}
-#view .dvx-role{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;font-weight:700;color:var(--du-2);letter-spacing:.02em}
-#view .dvx-head{margin:0 0 22px;font-size:26px;line-height:1.38;font-weight:800;letter-spacing:-.015em;color:var(--du-1);text-wrap:balance}
-@media (max-width:359px){#view .dvx-head{font-size:23px}}
+   2026/12/05 見直し（docs/design-system/v3.md）：
+   ・間隔は 4/8/12/16/24/32 だけ（--dv-1〜6）、角は 面16・中の部品12・小さい部品8・札999
+   ・文字：名前28（上の帯の題名の切りかえが名前の位置を見ているので変えない）・見出し23（PC24）・まとまりの見出し17・本文15（行1.6）・補い13・いちばん小さい12。太字は見出しと数だけ
+   ・色：テーマの青（--du-a）はリンクと選んでいる印だけ。いちばん大事なボタンは「墨」（--dv-ink）。良い／悪いは --du-g/--du-b、タイプの色は印・線・下地だけ
+   ・面は「おすすめの型」と「そのポケモンだけの図」の2つ。影は小さく1つ */
+:root:has(#view .dxd-h.dxd-v){--ds-g:var(--du-g);--ds-b:var(--du-b);--ds-m:var(--du-m);
+  --dv-1:4px;--dv-2:8px;--dv-3:12px;--dv-4:16px;--dv-5:24px;--dv-6:32px;--dv-rl:16px;--dv-rm:12px;--dv-rs:8px;
+  --dv-ink:#e8ecf3;--dv-onink:#121418;--dv-sh:0 1px 2px rgba(0,0,0,.28)}
+:root[data-theme=light]:has(#view .dxd-h.dxd-v){--dv-ink:#17191e;--dv-onink:#fff;--dv-sh:0 1px 2px rgba(23,25,30,.08)}
+@media (prefers-color-scheme:light){:root:not([data-theme]):has(#view .dxd-h.dxd-v){--dv-ink:#17191e;--dv-onink:#fff;--dv-sh:0 1px 2px rgba(23,25,30,.08)}}
+#view .dvx-x{padding:0 var(--dv-4) var(--dv-6);font-size:15px;line-height:1.6}
+#view .dvx-x b,#view .dvx-x strong{font-weight:600}
+#view .dvx-nw{word-break:keep-all;overflow-wrap:anywhere}
+#view .dvx-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#view .dvx-x :focus-visible{outline:2px solid var(--du-a);outline-offset:2px;border-radius:var(--dv-rs)}
+/* 見出し（名前・姿・形式・タブ）：大きさと選んでいる形をそろえる。タブは透けない下地、選んでいないタブも読める濃さ */
+#view .dxd-h.dxd-v .ph-nm h2{font-weight:700}
+#view .dxd-h.dxd-v .dxd-ctl{gap:var(--dv-2);margin-top:var(--dv-3)}
+#view .dxd-h.dxd-v .dxd-seg>*{min-height:44px;font-weight:500}
+#view .dxd-h.dxd-v .dxd-seg>[aria-pressed=true]{font-weight:600;box-shadow:var(--dv-sh)}
+body:has(#view .dxd-h.dxd-v) #view #seg{background:var(--du-bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+body:has(#view .dxd-h.dxd-v) #view #seg button{color:var(--du-2)!important;font-weight:500;min-height:44px}
+body:has(#view .dxd-h.dxd-v) #view #seg button[aria-selected=true]{color:var(--du-1)!important;font-weight:700;box-shadow:inset 0 -2px 0 var(--du-1)}
+/* スマホの下のメニュー（この案のページだけ）：透けるガラス・ふちの光・大きな影をやめ、透けない面と小さな影 */
+@media (max-width:699px){
+  body:has(#view .dxd-h.dxd-v) .tabbar{background:var(--du-s)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:0 0 0 1px var(--du-ln),0 4px 12px rgba(0,0,0,.18)!important}
+  :root[data-theme=light] body:has(#view .dxd-h.dxd-v) .tabbar{box-shadow:0 0 0 1px var(--du-ln),0 4px 12px rgba(23,25,30,.08)!important}
+  body:has(#view .dxd-h.dxd-v) .tabbar::before{display:none}
+}
+/* ① 知る */
+#view .dvx-know{padding:var(--dv-5) 0 0}
+#view .dvx-role{display:flex;align-items:center;gap:var(--dv-2);margin:0 0 var(--dv-2);font-size:13px;line-height:1.5;font-weight:600;color:var(--du-2)}
+#view .dvx-head{margin:0 0 var(--dv-4);font-size:23px;line-height:1.45;font-weight:700;letter-spacing:-.01em;color:var(--du-1);text-wrap:pretty}
 #view .dvx-fcm{display:inline-grid;place-items:center;width:32px;height:32px;flex:none}
 #view .dvx-fcm svg{width:100%;height:100%;display:block}
-/* そのポケモンだけの図（ページで唯一の面） */
-#view .dvx-sig{margin:0 0 26px;padding:18px 16px 4px;border-radius:20px;background:var(--du-s);box-shadow:0 0 0 1px var(--du-ln),0 8px 24px -16px rgba(0,0,0,.25)}
-#view .dvx-sigh{margin:0 0 4px;font-size:17px;line-height:1.4;font-weight:800;color:var(--du-1)}
-#view .dvx-sigl{margin:0 0 12px;font-size:13px;line-height:1.55;color:var(--du-2)}
-/* ガブリアス：姿を選ぶ */
-#view .dvx-forms.fam-pills{display:grid;gap:8px;padding:0;margin:0}
-#view .dvx-fc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);grid-template-areas:"h b" "r b" "a u";gap:4px 14px;align-items:start;padding:12px 12px 10px;border-radius:14px;border:1px solid var(--du-ln);color:var(--du-1);text-decoration:none;transition:background .2s,border-color .2s}
-#view .dvx-fc:hover{background:var(--du-s2)}
-#view .dvx-fc.is-cur{border-color:var(--du-a);box-shadow:inset 0 0 0 1px var(--du-a)}
-#view .dvx-fc:focus-visible{outline:2px solid var(--du-a);outline-offset:2px}
-#view .dvx-fch{grid-area:h;display:flex;align-items:center;gap:8px;min-width:0}
-#view .dvx-fcn{display:grid;min-width:0}
-#view .dvx-fcn b{font-size:16px;line-height:1.3}
-#view .dvx-fcn small{font-size:12px;color:var(--du-2)}
-#view .dvx-now{margin-left:auto;font-size:12px;font-weight:700;color:var(--du-a);white-space:nowrap}
-#view .dvx-fcr{grid-area:r;font-size:13px;line-height:1.45;font-weight:600;color:var(--du-1)}
-#view .dvx-fca{grid-area:a;font-size:12px;color:var(--du-2)}
-#view .dvx-fca b{color:var(--du-1)}
-#view .dvx-fcu{grid-area:u;font-size:12px;color:var(--du-3);align-self:end;text-align:right}
-#view .dvx-fcb{grid-area:b;list-style:none;margin:2px 0 0;padding:0;display:grid;gap:6px;align-self:center}
-#view .dvx-fcb li{display:grid;grid-template-columns:3.3em minmax(0,1fr) max-content;align-items:center;gap:6px;font-size:12px;color:var(--du-2)}
-#view .dvx-fcb i{height:6px;border-radius:3px;background:var(--du-s2);position:relative;overflow:hidden}
-#view .dvx-fc.is-cur .dvx-fcb i,#view .dvx-fc:hover .dvx-fcb i{background:var(--du-bg)}
-#view .dvx-fcb i::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:3px;background:var(--du-3)}
-#view .dvx-fcb li.is-top i::after{background:var(--ty1)}
-#view .dvx-fcb b{min-width:1.9em;white-space:nowrap;font:700 15px/1 GKBarlowC,system-ui,sans-serif;text-align:right;color:var(--du-2);font-variant-numeric:tabular-nums}
-#view .dvx-fcb li.is-top b{color:var(--du-1)}
-#view .dvx-fcb6{margin:6px 0 10px}
-/* マリルリ：ちからの仕組み */
-#view .dvx-pow{list-style:none;margin:6px 0 4px;padding:0}
-#view .dvx-pow li{display:grid;grid-template-columns:minmax(0,7.4em) minmax(0,1fr) minmax(2.2em,max-content);gap:12px;align-items:center;padding:8px 0}
-#view .dvx-pwt{display:grid;min-width:0}
-#view .dvx-pwt b{font-size:14px;line-height:1.35}
-#view .dvx-pwt small{font-size:12px;color:var(--du-2);line-height:1.4}
-#view .dvx-pwb{display:block;height:12px;border-radius:6px;background:var(--du-s2);position:relative;overflow:hidden}
-#view .dvx-pwb i{position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:6px;background:var(--du-3);transform-origin:left;animation:dvxGrow .7s cubic-bezier(.2,.8,.2,1) both}
-#view .dvx-pow li:nth-child(2) .dvx-pwb i{animation-delay:.12s}#view .dvx-pow li:nth-child(3) .dvx-pwb i{animation-delay:.24s}
-#view .dvx-pow li.is-last .dvx-pwb i{background:var(--ty1)}
-#view .dvx-pwv{white-space:nowrap;font:700 22px/1 GKBarlowC,system-ui,sans-serif;text-align:right;font-variant-numeric:tabular-nums;color:var(--du-1)}
-#view .dvx-pow li.is-last .dvx-pwv{font-size:32px}
-#view .dvx-pow li.dvx-ref{border-top:1px dashed var(--du-ln);margin-top:4px}
-#view .dvx-pow li.dvx-ref .dvx-pwb i{background:none;box-shadow:inset 0 0 0 1.5px var(--du-3)}
-#view .dvx-pow li.dvx-ref .dvx-pwv{font-size:18px;color:var(--du-2)}
-@keyframes dvxGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-#view .dvx-cost{margin:6px 0 4px;padding:12px 0 0;border-top:1px solid var(--du-ln)}
-#view .dvx-cost p{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:8px;margin:4px 0 8px;font-size:15px;line-height:1.5;color:var(--du-1)}
-#view .dvx-k{font-size:12px;font-weight:700;color:var(--du-2);padding-top:3px}
-#view .dvx-bad{color:var(--du-b)}
-/* ペリッパー：雨と仲間 */
-#view .dvx-sky{position:relative;overflow:hidden;margin:6px 0 4px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--ty1) 13%,var(--du-s))}
-#view .dvx-rainl{display:block;height:22px;margin:-16px -16px 8px;background:repeating-linear-gradient(106deg,transparent 0 11px,color-mix(in srgb,var(--ty1) 55%,transparent) 11px 12.5px);-webkit-mask-image:linear-gradient(to bottom,#000,transparent);mask-image:linear-gradient(to bottom,#000,transparent)}
-#view .dvx-sky>*{position:relative}
-#view .dvx-skyh{display:flex;align-items:center;gap:10px;margin:0}
-#view .dvx-skyh>span:last-child{display:grid}
-#view .dvx-skyh b{font-size:16px}
-#view .dvx-skyh small{font-size:12px;color:var(--du-2);line-height:1.45}
-#view .dvx-fx{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}
-#view .dvx-fx li{display:grid;gap:1px}
-#view .dvx-fx span{font-size:12px;line-height:1.4;color:var(--du-2)}
-#view .dvx-fx b{font-size:17px;line-height:1.3;color:var(--du-1)}
-#view .dvx-matesh{margin:16px 0 2px;font-size:13px;font-weight:700;color:var(--du-2);display:flex;align-items:center;gap:6px}
-#view .dvx-matesh::before{content:'';width:2px;height:14px;border-radius:1px;background:var(--ty1)}
-#view .dvx-mates{list-style:none;margin:0;padding:0}
-#view .dvx-mates a{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:56px;padding:8px 0;border-top:1px solid var(--du-ln);color:var(--du-1);text-decoration:none}
-#view .dvx-mates li:first-child a{border-top:0}
-#view .dvx-mates a:focus-visible{outline:2px solid var(--du-a);outline-offset:2px;border-radius:8px}
-#view .dvx-mn{display:block;min-width:0}
-#view .dvx-mn b{display:block;font-size:15px;line-height:1.35}
-#view .dvx-mn small{display:block;font-size:12px;color:var(--du-2)}
-#view .dvx-gain{display:inline-block;margin:3px 6px 0 0;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.5;color:var(--du-1);background:color-mix(in srgb,var(--ty1) 20%,transparent)}
-#view .dvx-mp{font:700 16px/1 GKBarlowC,system-ui,sans-serif;color:var(--du-2);font-variant-numeric:tabular-nums}
-/* 強み・弱み */
-#view .dvx-sw{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}
-@media (max-width:359px){#view .dvx-sw{grid-template-columns:1fr}}
-#view .dvx-swh{margin:0 0 2px;font-size:13px;font-weight:700;color:var(--du-2)}
-#view .dvx-sw ul{list-style:none;margin:0;padding:0}
-#view .dvx-sw li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;padding:7px 0}
-#view .dvx-swt{display:block;font-size:15px;line-height:1.45;color:var(--du-1);word-break:keep-all;overflow-wrap:anywhere}
-#view .dvx-sw small{display:block;margin-top:1px;font-size:12px;line-height:1.45;color:var(--du-2)}
-/* 層の見出し */
-#view .dvx-layer{display:flex;align-items:center;gap:10px;margin:40px 0 14px;font-size:13px;font-weight:800;letter-spacing:.08em;color:var(--du-2)}
-#view .dvx-layer span{width:10px;height:11px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:linear-gradient(90deg,var(--ty1) 50%,var(--ty2) 50%)}
-#view .dvx-layer::after{content:'';flex:1;height:1px;background:var(--du-ln)}
-/* 使う：おすすめの型 */
-#view .dvx-build{padding:20px 18px 6px;border-radius:20px;background:var(--du-s);box-shadow:0 0 0 1px var(--du-ln),0 8px 24px -16px rgba(0,0,0,.25)}
-#view .dvx-eye{margin:0 0 2px;font-size:12px;font-weight:700;color:var(--du-a);letter-spacing:.04em}
-#view .dvx-bt{margin:0 0 14px;font-size:21px;line-height:1.35;font-weight:800;color:var(--du-1)}
-#view .dvx-spec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 14px}
+#view .dvx-ql{display:block;font-size:12px;line-height:1.5;font-weight:600;color:var(--du-2)}
+#view .dvx-qw{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:var(--dv-3);margin:0 0 var(--dv-4)}
+#view .dvx-qw>.dvx-ql{line-height:32px}
+#view .dvx-tc{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:var(--dv-2)}
+#view .dvx-tc li{display:inline-flex;align-items:center;gap:var(--dv-2);min-height:32px;box-sizing:border-box;padding:0 var(--dv-3) 0 10px;border-radius:999px;font-size:13px;font-weight:600;color:var(--du-1);background:var(--du-s);box-shadow:inset 0 0 0 1px var(--du-ln)}
+#view .dvx-tc li::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c)}
+#view .dvx-tc li b{font:600 14px/1 GKBarlowC,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--du-b)}
+/* おすすめの型（面1）：たたみの見出し＝名前・持ち物・特性、押すと中身。いちばん大事なボタンはたたみの外 */
+#view .dvx-bd{margin:0 0 var(--dv-5);padding:var(--dv-1) var(--dv-4) var(--dv-4);border-radius:var(--dv-rl);background:var(--du-s);box-shadow:0 0 0 1px var(--du-ln),var(--dv-sh)}
+#view .dvx-bdd>summary{list-style:none;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"k k" "m o";gap:var(--dv-1) var(--dv-3);align-items:end;min-height:44px;padding:var(--dv-3) 0;cursor:pointer}
+#view .dvx-bdd>summary::-webkit-details-marker{display:none}
+#view .dvx-bdk{grid-area:k;display:flex;flex-wrap:wrap;align-items:center;gap:var(--dv-2)}
+#view .dvx-src{display:inline-flex;align-items:center;min-height:22px;padding:0 var(--dv-2);border-radius:999px;font-size:12px;font-weight:500;line-height:1.4;color:var(--du-2);box-shadow:inset 0 0 0 1px var(--du-ln)}
+#view .dvx-src-site{box-shadow:none;outline:1px dashed var(--du-3);outline-offset:-1px}
+#view .dvx-bdm{grid-area:m;display:grid;min-width:0}
+#view .dvx-bt{font-size:19px;line-height:1.4;font-weight:700;color:var(--du-1)}
+#view .dvx-bds{font-size:13px;line-height:1.5;color:var(--du-2)}
+#view .dvx-more{grid-area:o;display:inline-flex;align-items:center;gap:var(--dv-1);min-height:44px;font-size:13px;font-weight:600;color:var(--du-a);white-space:nowrap}
+#view .dvx-mc,#view .dvx-bdd[open] .dvx-mo{display:none}
+#view .dvx-bdd[open] .dvx-mc{display:inline}
+#view .dvx-arr{flex:none;display:inline-block;font-size:20px;line-height:1;color:var(--du-3);transition:transform .2s}
+#view .dvx-more .dvx-arr{color:inherit;transform:rotate(90deg)}
+#view .dvx-bdd[open] .dvx-more .dvx-arr{transform:rotate(-90deg)}
+#view .dvx-bdb{padding:var(--dv-1) 0 var(--dv-2);border-top:1px solid var(--du-ln)}
+#view .dvx-spec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--dv-3);margin:var(--dv-3) 0}
 #view .dvx-spec div{display:grid;gap:2px;align-content:start;min-width:0}
 #view .dvx-spec dt{font-size:12px;color:var(--du-2)}
-#view .dvx-spec dd{margin:0;font-size:15px;line-height:1.35;font-weight:700;color:var(--du-1);word-break:keep-all;overflow-wrap:anywhere}
-#view .dvx-spec dd small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--du-2)}
-#view .dvx-mv{list-style:none;margin:0 0 10px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#view .dvx-mv li{display:grid;padding:8px 10px;border-radius:4px 12px 12px 4px;background:var(--du-s2);border-left:3px solid var(--mc);min-width:0}
-#view .dvx-mv b{font-size:15px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+#view .dvx-spec dd{margin:0;font-size:15px;line-height:1.4;font-weight:600;color:var(--du-1);word-break:keep-all;overflow-wrap:anywhere}
+#view .dvx-spec dd small{display:block;margin-top:2px;font-size:12px;font-weight:400;color:var(--du-2);font-variant-numeric:tabular-nums}
+#view .dvx-mv{list-style:none;margin:0 0 var(--dv-3);padding:0;display:grid;grid-template-columns:1fr 1fr;gap:var(--dv-2)}
+#view .dvx-mv li{display:grid;padding:var(--dv-2) var(--dv-3);border-radius:var(--dv-rs);background:var(--du-s2);box-shadow:inset 3px 0 0 var(--mc);min-width:0}
+#view .dvx-mv b{font-size:15px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere}
 #view .dvx-mv small{font-size:12px;color:var(--du-2)}
-#view .dvx-sp{margin:0 0 16px;font-size:13px;color:var(--du-1)}
-#view .dvx-sp span{margin-right:10px;font-size:12px;color:var(--du-2)}
-#view .dvx-acts .du-btn{width:100%;margin:0}
-#view .dvx-b-alt{width:100%;margin:8px 0 0}
-#view .dvx-links{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:4px}
-#view .dvx-links .du-more{margin-top:4px;justify-content:flex-start;gap:4px}
-/* 出どころ（まとまりごとに1行）と前提 */
-#view .dvx-prov{margin:12px 0 0;padding-top:2px;font-size:13px;line-height:1.55;color:var(--du-2)}
-#view details.dvx-provd>summary{list-style:none;display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:10px 0;cursor:pointer;border-top:1px solid var(--du-ln)}
-#view details.dvx-provd>summary::-webkit-details-marker{display:none}
-#view details.dvx-provd>summary:focus-visible{outline:2px solid var(--du-a);outline-offset:2px;border-radius:6px}
-#view .dvx-asl{flex:none;margin-left:auto;font-weight:700;color:var(--du-a);white-space:nowrap}
-#view .dvx-asl::after{content:'›';display:inline-block;margin-left:4px;transition:transform .2s}
-#view details.dvx-provd[open] .dvx-asl::after{transform:rotate(90deg)}
-#view details.dvx-provd ul{margin:0 0 12px;padding-left:1.2em}
-#view details.dvx-provd li{margin:4px 0}
-/* 苦手な相手 */
-#view .dvx-th{margin-top:28px}
-#view .dvx-h{margin:0 0 4px;font-size:17px;line-height:1.4;font-weight:800;color:var(--du-1)}
-#view .dvx-note{margin:2px 0 6px;font-size:13px;line-height:1.55;color:var(--du-2)}
-#view .dvx-thl{list-style:none;margin:6px 0 0;padding:0}
-#view .dvx-thl li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--du-ln)}
+#view .dvx-sp{margin:0;font-size:13px;color:var(--du-1);font-variant-numeric:tabular-nums}
+#view .dvx-sp span{margin-right:var(--dv-3);font-size:12px;color:var(--du-2)}
+#view .dvx-acts{margin-top:var(--dv-1)}
+/* ボタン：墨の塗り（いちばん大事な1つ）・面のボタン（2つ目の計算）・枠のボタン（苦手な相手） */
+#view .dvx-cta,.dvx-side .dvx-cta{display:flex;align-items:center;justify-content:center;gap:var(--dv-2);width:100%;min-height:48px;margin:0;padding:var(--dv-2) var(--dv-4);border:0;border-radius:var(--dv-rm);background:var(--dv-ink);color:var(--dv-onink);font:inherit;font-size:15px;font-weight:600;line-height:1.4;text-align:center;cursor:pointer}
+#view .dvx-b2,.dvx-side .dvx-b2{display:flex;align-items:center;justify-content:center;gap:var(--dv-2);width:100%;min-height:48px;margin:0;padding:var(--dv-2) var(--dv-4);border:0;border-radius:var(--dv-rm);background:var(--du-s2);color:var(--du-1);font:inherit;font-size:15px;font-weight:600;line-height:1.4;text-align:center;cursor:pointer;box-shadow:inset 0 0 0 1px var(--du-ln)}
+#view .dvx-b3{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0;padding:0 var(--dv-3);border:0;border-radius:var(--dv-rm);background:none;color:var(--du-1);font:inherit;font-size:13px;font-weight:600;line-height:1.3;cursor:pointer;box-shadow:inset 0 0 0 1px var(--du-ln);white-space:nowrap}
+#view .dvx-cta:hover{filter:brightness(1.08)}#view .dvx-b2:hover,#view .dvx-b3:hover{background:var(--du-s2);box-shadow:inset 0 0 0 1px var(--du-3)}
+#view .dvx-cta svg,#view .dvx-b2 svg,#view .dvx-b3 svg{flex:none}
+#view .dvx-ctx{margin:var(--dv-4) 0 0}
+/* そのポケモンだけの図（面2） */
+#view .dvx-sig{margin:0 0 var(--dv-5);padding:var(--dv-4) var(--dv-4) var(--dv-1);border-radius:var(--dv-rl);background:var(--du-s);box-shadow:0 0 0 1px var(--du-ln),var(--dv-sh)}
+#view .dvx-sig figcaption{margin:0 0 var(--dv-3)}
+#view .dvx-sigh{margin:0 0 var(--dv-1);font-size:17px;line-height:1.45;font-weight:700;color:var(--du-1)}
+#view .dvx-sigl{margin:0;font-size:13px;line-height:1.6;color:var(--du-2)}
+/* ガブリアス：3つの姿の表。列の見出しが姿の切りかえ。攻撃＝塗り・特攻＝しま・素早さ＝点で、色にたよらず見分ける */
+#view .dvx-cmpw{overflow-x:auto;margin:0 calc(-1*var(--dv-1));padding:0 var(--dv-1);-webkit-overflow-scrolling:touch}
+#view .dvx-forms.fam-pills{display:block;gap:0;flex-wrap:nowrap}
+#view .dvx-ct{width:100%;min-width:288px;border-collapse:separate;border-spacing:0;table-layout:fixed;font-variant-numeric:tabular-nums}
+#view .dvx-ct .dvx-c0{width:4.6em}
+#view .dvx-ct th[scope=row]{padding:var(--dv-2) var(--dv-2) var(--dv-2) 0;font-size:12px;line-height:1.4;font-weight:500;color:var(--du-2);text-align:left;vertical-align:top}
+#view .dvx-ct th[scope=row] small{display:block;font-size:12px;color:var(--du-3)}
+#view .dvx-ct td{padding:var(--dv-2) var(--dv-1);border-top:1px solid var(--du-ln);font-size:13px;line-height:1.45;color:var(--du-1);vertical-align:top;word-break:keep-all;overflow-wrap:anywhere}
+#view .dvx-ct tbody th[scope=row]{border-top:1px solid var(--du-ln)}
+#view .dvx-ct thead th,#view .dvx-ct thead td{padding:0 var(--dv-1) var(--dv-2);vertical-align:bottom;border-top:0}
+#view .dvx-fc{display:grid;justify-items:start;gap:2px;min-height:44px;padding:var(--dv-2);border-radius:var(--dv-rm);color:var(--du-1);text-decoration:none;box-shadow:inset 0 0 0 1px var(--du-ln);transition:background .2s}
+#view .dvx-fc:hover{background:var(--du-s2)}
+#view .dvx-fc.is-cur{background:var(--du-bg);box-shadow:inset 0 0 0 2px var(--du-1)}
+#view .dvx-fc .dvx-fcm{width:28px;height:28px}
+#view .dvx-fc b{font-size:13px;line-height:1.35;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+#view .dvx-fc small{font-size:12px;color:var(--du-2)}
+#view .dvx-fc.is-cur small{color:var(--du-1);font-weight:600}
+#view .dvx-cv{display:flex;align-items:baseline;gap:6px}
+#view .dvx-cv b{font:600 20px/1.1 GKBarlowC,system-ui,sans-serif;color:var(--du-2)}
+#view .dvx-cn.is-top .dvx-cv b{color:var(--du-1);font-weight:700}
+#view .dvx-cv small{font:600 13px/1 GKBarlowC,system-ui,sans-serif}
+#view .dvx-up{color:var(--du-g)}#view .dvx-dn{color:var(--du-b)}#view .dvx-eq{color:var(--du-3)}
+#view .dvx-m{display:block;height:6px;margin-top:6px;border-radius:3px;background:var(--du-s2);position:relative;overflow:hidden}
+#view .dvx-m::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:3px;background:var(--du-3)}
+#view .dvx-m-c::after{background:repeating-linear-gradient(135deg,var(--du-3) 0 3px,transparent 3px 5px)}
+#view .dvx-m-s::after{background:radial-gradient(circle,var(--du-3) 1.5px,transparent 1.7px) 0 50%/5px 6px repeat-x}
+#view .dvx-cn.is-top .dvx-m::after{background-color:var(--ty1)}
+#view .dvx-cn.is-top .dvx-m-a::after{background:var(--du-1)}
+#view .dvx-cn.is-top .dvx-m-c::after{background:repeating-linear-gradient(135deg,var(--du-1) 0 3px,transparent 3px 5px)}
+#view .dvx-cn.is-top .dvx-m-s::after{background:radial-gradient(circle,var(--du-1) 1.5px,transparent 1.7px) 0 50%/5px 6px repeat-x}
+#view .dvx-ru td{color:var(--du-2)}
+#view .dvx-diff{list-style:none;margin:var(--dv-3) 0 0;padding:0;display:grid;gap:var(--dv-2)}
+#view .dvx-diff li{display:grid;gap:var(--dv-1);padding:var(--dv-3);border-radius:var(--dv-rm);background:var(--du-s2)}
+#view .dvx-dfn{font-size:15px;font-weight:700;color:var(--du-1)}
+#view .dvx-dfr{display:grid;grid-template-columns:5em minmax(0,1fr);gap:var(--dv-2);font-size:13px;line-height:1.55;color:var(--du-1)}
+#view .dvx-dfk{font-size:12px;font-weight:600;line-height:1.85}
+#view .dvx-dfk-g{color:var(--du-g)}#view .dvx-dfk-b{color:var(--du-b)}
+/* マリルリ：種族値 → 実数値 → 特性 → ランク の表（攻撃と HP） */
+#view .dvx-seq{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+#view .dvx-seq thead th{padding:0 0 var(--dv-2);font-size:12px;font-weight:500;color:var(--du-2);text-align:left}
+#view .dvx-seq thead th:first-child{width:46%}
+#view .dvx-seq tbody>tr>*{padding:var(--dv-3) var(--dv-2) var(--dv-3) 0;border-top:1px solid var(--du-ln);vertical-align:top}
+#view .dvx-seq th[scope=row]{display:grid;gap:2px;text-align:left;font-weight:400}
+#view .dvx-qk{font-size:12px;font-weight:600;color:var(--du-2)}
+#view .dvx-seq th[scope=row] b{font-size:15px;line-height:1.4;font-weight:600;color:var(--du-1)}
+#view .dvx-seq th[scope=row] small{font-size:12px;line-height:1.5;color:var(--du-2)}
+#view .dvx-seq td b{display:block;font:600 22px/1.1 GKBarlowC,system-ui,sans-serif;color:var(--du-1)}
+#view .dvx-seq .dvx-q-base td b{font-size:18px;color:var(--du-2)}
+#view .dvx-seq td i{display:block;height:8px;margin-top:var(--dv-2);border-radius:4px;background:linear-gradient(var(--du-3),var(--du-3)) 0 0/var(--w) 100% no-repeat,var(--du-s2);transform-origin:left;animation:dvxGrow .6s cubic-bezier(.2,.8,.2,1) both}
+#view .dvx-seq tr.is-last .dvx-qa b{font-size:32px}
+#view .dvx-seq tr.is-last .dvx-qa i{background:linear-gradient(var(--ty1),var(--ty1)) 0 0/var(--w) 100% no-repeat,var(--du-s2)}
+#view .dvx-seq td.is-cost b{color:var(--du-b)}
+#view .dvx-seq td.is-cost i{background:linear-gradient(var(--du-b),var(--du-b)) 0 0/var(--w) 100% no-repeat,var(--du-s2)}
+#view .dvx-seq td.is-cost small{display:block;margin-top:var(--dv-1);font:600 13px/1 GKBarlowC,system-ui,sans-serif;color:var(--du-b)}
+@keyframes dvxGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+#view .dvx-then{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:var(--dv-2);margin:var(--dv-3) 0 0;padding-top:var(--dv-3);border-top:1px solid var(--du-ln);font-size:15px;line-height:1.6;color:var(--du-1)}
+#view .dvx-then .dvx-qk{line-height:1.6rem}
+/* ペリッパー：場全体の状態。こちら・あいての両方に同じ帯 */
+#view .dvx-fld{position:relative;overflow:hidden;padding:0 var(--dv-4) var(--dv-2);border-radius:var(--dv-rm);background:color-mix(in srgb,var(--ty1) 11%,var(--du-s))}
+#view .dvx-rainl{display:block;height:16px;margin:0 calc(-1*var(--dv-4));background:repeating-linear-gradient(106deg,transparent 0 11px,color-mix(in srgb,var(--ty1) 55%,transparent) 11px 12.5px);-webkit-mask-image:linear-gradient(to bottom,#000,transparent);mask-image:linear-gradient(to bottom,#000,transparent)}
+#view .dvx-sides{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--dv-2);margin:var(--dv-1) 0 var(--dv-2);font-size:12px;color:var(--du-2)}
+#view .dvx-sides b{display:flex;align-items:center;gap:var(--dv-2);font-size:13px;font-weight:600;color:var(--du-1);white-space:nowrap}
+#view .dvx-sides b::before,#view .dvx-sides b::after{content:'';flex:1;min-width:8px;height:2px;border-radius:1px;background:color-mix(in srgb,var(--ty1) 60%,transparent)}
+#view .dvx-fxg{display:grid;gap:0;margin:0}
+#view .dvx-fxg>div{padding:var(--dv-3) 0;border-top:1px solid var(--du-ln)}
+#view .dvx-fxg dt{display:grid;gap:2px;margin:0 0 var(--dv-2)}
+#view .dvx-fxg dt b{font-size:13px;font-weight:700;color:var(--du-1)}
+#view .dvx-fxg dt small{font-size:12px;line-height:1.5;color:var(--du-2)}
+#view .dvx-fxg dd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--dv-1) var(--dv-3);margin:0;padding:2px 0;font-size:13px;color:var(--du-2)}
+#view .dvx-fxg dd b{font-size:15px;font-weight:600;color:var(--du-1);font-variant-numeric:tabular-nums;text-align:right}
+#view .dvx-cond{margin:var(--dv-3) 0 0;display:grid}
+#view .dvx-cond>div{display:grid;grid-template-columns:5em minmax(0,1fr);gap:var(--dv-2);padding:var(--dv-2) 0;border-top:1px solid var(--du-ln)}
+#view .dvx-cond>div:first-child{border-top:0}
+#view .dvx-cond dt{font-size:12px;font-weight:600;line-height:1.85;color:var(--du-2)}
+#view .dvx-cond dd{margin:0;font-size:13px;line-height:1.6;color:var(--du-1)}
+#view .dvx-matesh{margin:var(--dv-5) 0 var(--dv-1);font-size:15px;line-height:1.45;font-weight:700;color:var(--du-1)}
+#view .dvx-mates{list-style:none;margin:var(--dv-2) 0 0;padding:0}
+#view .dvx-mates a{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:var(--dv-3);align-items:center;min-height:56px;padding:var(--dv-2) 0;border-top:1px solid var(--du-ln);color:var(--du-1);text-decoration:none}
+#view .dvx-mn{display:block;min-width:0}
+#view .dvx-mn b{display:block;font-size:15px;line-height:1.4}
+#view .dvx-mn small{display:block;font-size:12px;color:var(--du-2)}
+#view .dvx-gl{display:flex;flex-wrap:wrap;align-items:center;gap:var(--dv-1) 6px;margin-top:var(--dv-1)}
+#view .dvx-glk{font-size:12px;color:var(--du-2)}
+#view .dvx-gain{display:inline-block;padding:1px var(--dv-2);border-radius:999px;font-size:12px;font-weight:600;line-height:1.6;color:var(--du-1);background:color-mix(in srgb,var(--ty1) 18%,transparent)}
+#view .dvx-mp{font:600 16px/1 GKBarlowC,system-ui,sans-serif;color:var(--du-2);font-variant-numeric:tabular-nums}
+#view .dvx-fcb6{list-style:none;margin:0 0 var(--dv-3);padding:0;display:grid;gap:var(--dv-2)}
+#view .dvx-fcb6 li{display:grid;grid-template-columns:3.4em minmax(0,1fr) 2.2em;align-items:center;gap:var(--dv-2);font-size:13px;color:var(--du-2)}
+#view .dvx-fcb6 i{height:6px;border-radius:3px;background:linear-gradient(var(--du-3),var(--du-3)) 0 0/var(--w) 100% no-repeat,var(--du-s2)}
+#view .dvx-fcb6 b{text-align:right;font:600 15px/1 GKBarlowC,system-ui,sans-serif;color:var(--du-1);font-variant-numeric:tabular-nums}
+/* 強み・弱み */
+#view .dvx-sw{display:grid;grid-template-columns:1fr 1fr;gap:0 var(--dv-5)}
+@media (max-width:389px){#view .dvx-sw{grid-template-columns:1fr}}
+#view .dvx-swh{margin:0 0 var(--dv-1);font-size:13px;font-weight:600;color:var(--du-2)}
+#view .dvx-sw ul{list-style:none;margin:0 0 var(--dv-3);padding:0}
+#view .dvx-sw li{display:grid;grid-template-columns:16px minmax(0,1fr);gap:var(--dv-2);padding:var(--dv-2) 0}
+#view .dvx-swt{display:block;font-size:15px;line-height:1.55;color:var(--du-1);word-break:keep-all;overflow-wrap:anywhere}
+#view .dvx-swt b{font-weight:600}
+#view .dvx-sw small{display:block;margin-top:2px;font-size:12px;line-height:1.5;color:var(--du-2)}
+/* 層の見出し */
+#view .dvx-layer{display:flex;align-items:center;gap:var(--dv-3);margin:var(--dv-6) 0 var(--dv-3);font-size:17px;line-height:1.45;font-weight:700;color:var(--du-1)}
+#view .dvx-layer::after{content:'';flex:1;height:1px;background:var(--du-ln)}
+/* ② 使う */
+#view .dvx-act .dvx-ctx{margin:0 0 var(--dv-3)}
+#view .dvx-th{margin-top:var(--dv-5)}
+#view .dvx-h{margin:0 0 var(--dv-1);font-size:17px;line-height:1.45;font-weight:700;color:var(--du-1)}
+#view .dvx-note{margin:0 0 var(--dv-2);font-size:13px;line-height:1.6;color:var(--du-2)}
+#view .dvx-thl{list-style:none;margin:var(--dv-2) 0 0;padding:0}
+#view .dvx-thl li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:var(--dv-3);align-items:center;padding:var(--dv-2) 0;border-top:1px solid var(--du-ln)}
 #view .dvx-thn{display:grid;min-width:0}
-#view .dvx-thn b{font-size:15px;line-height:1.35}
-#view .dvx-thn small{font-size:12px;line-height:1.45;color:var(--du-2)}
-#view .dvx-thc.du-btn3{width:auto;min-width:72px;min-height:44px;margin:0}
-/* 調べる */
+#view .dvx-thn b{font-size:15px;line-height:1.4}
+#view .dvx-thn small{font-size:12px;line-height:1.5;color:var(--du-2)}
+@media (max-width:389px){#view .dvx-thl li{grid-template-columns:32px minmax(0,1fr)}#view .dvx-thl .dvx-thc{grid-column:2;justify-self:start}}
+/* 出どころ（まとまりごとに1行）と前提 */
+#view .dvx-prov{margin:var(--dv-3) 0 0;font-size:13px;line-height:1.6;color:var(--du-2)}
+#view details.dvx-provd>summary{list-style:none;display:flex;align-items:flex-start;gap:var(--dv-3);min-height:44px;padding:var(--dv-3) 0;cursor:pointer;border-top:1px solid var(--du-ln)}
+#view details.dvx-provd>summary::-webkit-details-marker{display:none}
+#view .dvx-asl{flex:none;margin-left:auto;font-weight:600;color:var(--du-a);white-space:nowrap}
+#view .dvx-asl::after{content:'›';display:inline-block;margin-left:var(--dv-1);transition:transform .2s}
+#view details.dvx-provd[open] .dvx-asl::after{transform:rotate(90deg)}
+#view details.dvx-provd ul{margin:0 0 var(--dv-3);padding-left:1.2em}
+#view details.dvx-provd li{margin:var(--dv-1) 0}
+/* ③ 調べる・行 */
 #view .dvx-rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--du-ln)}
-#view .dvx-rows>li{border-bottom:1px solid var(--du-ln)}
-#view .dvx-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:62px;padding:10px 0;margin:0;background:none;border:0;color:var(--du-1);text-align:left;font:inherit;cursor:pointer;list-style:none}
+#view .dvx-rows>li{border-bottom:1px solid var(--du-ln);min-width:0}
+#view .dvx-row{display:flex;align-items:center;justify-content:space-between;gap:var(--dv-3);width:100%;min-height:56px;padding:var(--dv-3) 0;margin:0;background:none;border:0;color:var(--du-1);text-align:left;font:inherit;cursor:pointer;list-style:none}
 #view .dvx-row::-webkit-details-marker{display:none}
-#view .dvx-row b{display:block;font-size:16px;line-height:1.4;font-weight:700}
-#view .dvx-row small{display:block;font-size:13px;line-height:1.45;color:var(--du-2)}
-#view .dvx-row:focus-visible{outline:2px solid var(--du-a);outline-offset:2px;border-radius:6px}
-#view .dvx-arr{flex:none;font-size:20px;color:var(--du-3);transition:transform .2s}
+#view .dvx-row>span:first-child{min-width:0}
+#view .dvx-row b{display:block;font-size:15px;line-height:1.45;font-weight:600}
+#view .dvx-row small{display:block;font-size:13px;line-height:1.5;color:var(--du-2)}
 #view details.dvx-fold[open]>summary .dvx-arr{transform:rotate(90deg)}
-#view .dvx-foldb{padding:0 0 18px}
+#view .dvx-foldb{padding:0 0 var(--dv-4)}
 #view .dvx-foldb>section{padding-top:0;border-top:0}
-#view .dvx-kv{margin:0 0 10px;display:grid}
-#view .dvx-kv>div{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;padding:10px 0;border-top:1px solid var(--du-ln)}
+#view .dvx-kv{margin:0 0 var(--dv-3);display:grid}
+#view .dvx-kv>div{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:var(--dv-2);padding:var(--dv-3) 0;border-top:1px solid var(--du-ln)}
 #view .dvx-kv dt{font-size:13px;color:var(--du-2)}
-#view .dvx-kv dd{margin:0;font-size:15px;color:var(--du-1)}
-#view .dvx-ex .du-srcd{margin-top:8px}
-#view .dvx-empty{font-size:15px;color:var(--du-2);margin:20px 0 12px}
-@media (min-width:700px){#view .dvx-head{font-size:28px}#view .dvx-sig,#view .dvx-build{padding-left:20px;padding-right:20px}}
-/* PC（1280px以上）：右の列は「この型で使う」。左のメニューと重なる「すぐ使う」「コミュニティ」は出さない */
+#view .dvx-kv dd{margin:0;font-size:15px;color:var(--du-1);font-variant-numeric:tabular-nums}
+#view .dvx-ex .du-srcd{margin-top:var(--dv-2)}
+#view .dvx-empty{font-size:15px;color:var(--du-2);margin:var(--dv-5) 0 var(--dv-3)}
+/* ページの下の「パーティに追加」（ポケモンだけ入れる）は、概要の「この型をパーティに入れる」と重なるのでこの案では出さない */
+:root:has(#view .dvx-x [data-duparty]) #view .dp-acts #addbtn{display:none!important}
+@media (min-width:430px){#view .dvx-fxg{grid-template-columns:1fr 1fr;column-gap:var(--dv-5)}#view .dvx-fxg>div:nth-child(2){border-top:1px solid var(--du-ln)}}
+@media (min-width:700px){
+  #view .dvx-x{padding-left:var(--dv-5);padding-right:var(--dv-5)}
+  #view .dvx-head{font-size:24px}
+  #view .dvx-sig,#view .dvx-bd{padding-left:var(--dv-5);padding-right:var(--dv-5)}
+  #view .dvx-ex .dvx-rows{display:grid;grid-template-columns:1fr 1fr;column-gap:var(--dv-5)}
+  #view .dvx-ex .dvx-rows>li:has(>details){grid-column:1/-1}
+  #view .dvx-diff{grid-template-columns:1fr 1fr}
+  #view .dvx-ct .dvx-c0{width:6em}
+}
+/* PC（1280px以上）：右の列は「この型で使う」。本文の同じボタン（計算・パーティ）は隠す（押すのは右の列から、受けわたしは同じ） */
 @media (min-width:1280px){
   body:has(#view .dxd-h.dxd-v) .pcside #pcs-tools,body:has(#view .dxd-h.dxd-v) .pcside .pcs-box--cm{display:none}
   body:has(#view .dxd-h.dxd-v):has(#ovpanel>.dgu-loading) .pcside .pcs-foot{visibility:hidden}
-  .dvx-side h2{margin:0 0 6px;font-size:13px;font-weight:700;color:var(--du-2)}
-  .dvx-side .dvx-sdn{margin:0;font-size:19px;line-height:1.35;font-weight:800;color:var(--du-1)}
-  .dvx-side .dvx-sds{margin:2px 0 14px;font-size:13px;color:var(--du-2)}
-  .dvx-side .du-btn,.dvx-side .du-btn2{width:100%;min-height:48px;border-radius:14px;font:inherit;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:0;padding:6px 14px;text-align:center}
-  .dvx-side .du-btn{background:var(--du-a);color:var(--du-at);margin:0}
-  .dvx-side .du-btn2{background:var(--du-s2);color:var(--du-1);margin:8px 0 0}
-  .dvx-side .du-more{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin-top:6px;background:none;border:0;padding:0;color:var(--du-a);font:inherit;font-weight:700;font-size:14px;cursor:pointer}
-  .dvx-side .du-more span{font-size:20px}
-  .dvx-side :focus-visible{outline:2px solid var(--du-a);outline-offset:2px}
-  .dvx-side .dvx-sdl{display:flex;gap:18px;margin:8px 0 0;font-size:14px}
-  .dvx-side .dvx-sdl a{color:var(--du-a);font-weight:700;display:inline-flex;align-items:center;min-height:44px}
+  body:has(#dvx-side) #view .dvx-bd .dvx-acts,body:has(#dvx-side) #view .dvx-lk>li:has([data-dvxk=party]){display:none}
+  #dvx-side.pcs-box{padding:var(--dv-4) var(--dv-4) var(--dv-3);display:grid;gap:var(--dv-2)}
+  #dvx-side h2{margin:0;padding:0;font-size:13px;font-weight:600;color:var(--du-2)}
+  #dvx-side p{margin:0}
+  #dvx-side .dvx-src{display:inline-flex;align-items:center;min-height:22px;padding:0 var(--dv-2);border-radius:999px;font-size:12px;color:var(--du-2);box-shadow:inset 0 0 0 1px var(--du-ln)}
+  #dvx-side .dvx-src-site{box-shadow:none;outline:1px dashed var(--du-3);outline-offset:-1px}
+  #dvx-side .dvx-sdn{font-size:19px;line-height:1.4;font-weight:700;color:var(--du-1)}
+  #dvx-side .dvx-sds{margin-bottom:var(--dv-2);font-size:13px;color:var(--du-2)}
+  #dvx-side .dvx-nw{word-break:keep-all;overflow-wrap:anywhere}
+  #dvx-side .dvx-sdr{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;margin:0;padding:0;background:none;border:0;border-top:1px solid var(--du-ln);color:var(--du-1);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+  #dvx-side .dvx-sdr span:last-child{font-size:20px;color:var(--du-3)}
+  #dvx-side :focus-visible{outline:2px solid var(--du-a);outline-offset:2px;border-radius:var(--dv-rs)}
+  #dvx-side .dvx-sdl{display:flex;gap:var(--dv-4);font-size:14px}
+  #dvx-side .dvx-sdl a{color:var(--du-a);font-weight:600;display:inline-flex;align-items:center;min-height:44px;padding:0;background:none}
 }
 body:has(#view .dxd-h.dxd-v) #ovpanel:has(>.dgu-loading){min-height:calc(100vh + 200px)}
-@media (prefers-reduced-motion:reduce){#view .dvx-x *{animation:none!important;transition:none!important}}
-/* 最初の画面の帯（弱点・おすすめの型・計算） */
-#view .dvx-q{margin:-6px 0 22px;display:grid;gap:10px}
-#view .dvx-ql{display:block;font-size:12px;font-weight:700;color:var(--du-2)}
-#view .dvx-qw{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
-#view .dvx-nw{white-space:nowrap}
-#view .dvx-tc{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-#view .dvx-tc li{display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 8px;border-radius:999px;font-size:13px;font-weight:700;color:var(--du-1);background:var(--du-s);box-shadow:inset 0 0 0 1px var(--du-ln)}
-#view .dvx-tc li::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--c)}
-#view .dvx-tc li b{font:700 14px/1 GKBarlowC,system-ui,sans-serif;color:var(--du-b)}
-#view .dvx-tc li.dvx-tcx::before{display:none}
-#view .dvx-qb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 10px 10px 14px;border-radius:16px;background:var(--du-s);box-shadow:0 0 0 1px var(--du-ln)}
-#view .dvx-qbn{display:grid;min-width:0;min-height:44px;color:var(--du-1);text-decoration:none}
-#view .dvx-qbn b{font-size:16px;line-height:1.35}
-#view .dvx-qbn small{font-size:12px;color:var(--du-2)}
-#view .dvx-qbn:focus-visible{outline:2px solid var(--du-a);outline-offset:2px;border-radius:8px}
-#view .dvx-qc.du-btn{min-height:48px;padding:0 18px;border-radius:12px}
-/* 案V：見直し（弱点の札が2行になっても「弱点」は1行目にそろえる・PC の右の列の余白・PC では右の列と同じ帯のボタンを出さない） */
-#view .dvx-qw{align-items:start}
-#view .dvx-qw>.dvx-ql{line-height:30px}
-#view .dvx-tc li{min-height:30px;box-sizing:border-box}
-@media (min-width:1280px){
-  #dvx-side.pcs-box{padding:16px 18px}
-  #dvx-side h2{margin:0 0 6px;padding:0;font-size:13px;font-weight:700;color:var(--du-2)}
-  #dvx-side .dvx-sdl a{padding:0;background:none}
-  body:has(#dvx-side) #view .dvx-q .dvx-qb{display:none}
-}
+@media (prefers-reduced-motion:reduce){#view .dvx-x *,#dvx-side *{animation:none!important;transition:none!important}}
+#view .dvx-bd .du-bs:empty{display:none}

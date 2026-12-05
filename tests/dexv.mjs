@@ -1,10 +1,11 @@
 /* 図鑑：入口としての概要（案V、96-dexv.js、?dxdir=v。別のブランチだけ）
    見本のページ（ガブリアス・メガ・メガZ・マリルリ・ペリッパー）：
-   ① 3つの層（知る・使う・調べる）の順。最初の画面（390×844）に 役わりの一文・弱点のタイプ・おすすめの型・計算のボタン
-   ② そのポケモンだけの図：ガブリアス＝姿の比べ（種族値はデータと同じ）／マリルリ＝112→224→896・HP 207→104／ペリッパー＝雨と仲間（メガはメガの特性で）
+   ① 3つの層（知る・使う・調べる）の順。最初の画面（390×844）に 役わりの一文・弱点のタイプ・おすすめの型（たたみ）・計算のボタン
+   ② そのポケモンだけの図：ガブリアス＝3つの姿の表（種族値・元の姿との差はデータと同じ）／マリルリ＝種族値→実数値112→224→896・HP 207→104（相手との比べは出さない）／
+      ペリッパー＝あめは両方の場・ダメージの補正と技の威力の変化と命中を分ける・はじまりと終わり・仲間は「理由とは限らない」（メガはメガの特性で）
    ③ 出どころは札をくり返さず、まとまりごとの1行と「前提」のたたみ（前提の文は消さない）。使用率の順位は最初の層に出さない
    ④ 計算への受けわたし：型のボタン・帯の「計算」・右の列（PC）＝画面の型そのまま、積んだあと＝ランク、スカーフ＝持ち物だけ、あめ＝天気だけ、苦手な相手＝相手の型
-   ⑤ 幅320/390/1280×明暗：はみ出しなし・明るさの比4.5以上・押す所44px以上（文の中は24px）・文字12px以上・ずれ0.1未満・エラーなし
+   ⑤ 幅320/390/430/1280×明暗・文字200%・キーボード・動きを減らす設定・部品の数：はみ出しなし・明るさの比4.5以上・押す所44px以上（文の中は24px）・文字12px以上・ずれ0.1未満・エラーなし
    ⑥ ほかの案（U・S）は変わらない */
 import {chromium} from 'playwright';
 import {fileURLToPath} from 'url';import path from 'path';
@@ -29,46 +30,73 @@ for(const no of PAGES)for(const fmt of ['single','double']){
     const know=document.getElementById('dvx-know'),use=X.querySelector('.dvx-use'),ex=X.querySelector('.dvx-ex');
     const out={arch:X.dataset.arch,k:A.k,kind:dvxSigKind(M,A),head:X.querySelector('.dvx-head').textContent,headWant:dsHeadline(M,A).replace(/<[^>]+>/g,''),
       order:[know,use,ex].every(Boolean)&&know.compareDocumentPosition(use)&4&&use.compareDocumentPosition(ex)&4,
-      knowTxt:[...know.querySelectorAll('*')].filter(e=>!e.closest('.dvx-prov')&&[...e.childNodes].some(t=>t.nodeType===3)).map(e=>[...e.childNodes].filter(t=>t.nodeType===3).map(t=>t.textContent).join('')).join(' '),role:y('.dvx-role'),q:y('.dvx-q'),qc:y('.dvx-qc'),qb:y('.dvx-qbn'),
-      wk:[...X.querySelectorAll('.dvx-tc li:not(.dvx-tcx) span')].map(e=>e.textContent),wkWant:monDef(q).filter(x=>x.m>=2).sort((a,b)=>b.m-a.m).slice(0,4).map(x=>x.t),
+      knowTxt:[...know.querySelectorAll('*')].filter(e=>!e.closest('.dvx-prov,.dvx-ru,.dvx-sr')&&[...e.childNodes].some(t=>t.nodeType===3)).map(e=>[...e.childNodes].filter(t=>t.nodeType===3).map(t=>t.textContent).join('')).join(' '),role:y('.dvx-role'),qc:y('.dvx-b-calc'),qb:y('#dvx-bdd>summary'),bdOpen:document.getElementById('dvx-bdd').open,ru:(X.querySelector('.dvx-ru th')||{}).textContent||'',
+      wk:[...X.querySelectorAll('.dvx-tc li:not(.dvx-tcx) span')].map(e=>e.textContent),wkWant:monDef(q).filter(x=>x.m>=2).sort((a,b)=>b.m-a.m).map(x=>x.t),
       S:X.querySelectorAll('.dvx-sw-g').length,W:X.querySelectorAll('.dvx-sw-b').length,
       badges:X.querySelectorAll('.ds-ev').length,prov:[...X.querySelectorAll('.dvx-prov')].map(e=>({d:e.tagName==='DETAILS',li:e.querySelectorAll('li').length,t:e.textContent})),
-      tabs:[...X.querySelectorAll('.dvx-rows > li > button[data-dpgo]')].map(e=>+e.dataset.dpgo),
+      tabs:[...X.querySelectorAll('.dvx-ex .dvx-rows > li > button[data-dpgo]')].map(e=>+e.dataset.dpgo),
       folds:[...X.querySelectorAll('.dvx-fold')].map(e=>({id:e.id,open:e.open})),
       past:(document.getElementById('dvx-f-past')||{}).textContent||'',
-      quickHref:(X.querySelector('.dvx-qbn')||{}).getAttribute?X.querySelector('.dvx-qbn').getAttribute('href'):'',build:!!document.getElementById('dvx-build'),
-      dup:X.querySelectorAll('.dvx-b-calc').length};
-    if(out.kind==='forms'){out.forms=[...X.querySelectorAll('.dvx-fc')].map(a=>({no:+a.getAttribute('href').split('/').pop(),cur:a.getAttribute('aria-current'),v:[...a.querySelectorAll('.dvx-fcb b')].map(e=>+e.textContent)}));
-      out.formsWant=M.forms.map(({q})=>({no:q.no,cur:q.no===M.p.no?'page':'false',v:[q.s[1],q.s[3],q.s[5]]}));out.pills=!!X.querySelector('.dvx-forms.fam-pills')}
-    if(out.kind==='power'){const k=DS_STK[A.su.k],base=M.st[k],hp=A.ab==='huge-power'||A.ab==='pure-power',two=hp&&k===1?base*2:base;
-      out.pow={got:[...X.querySelectorAll('.dvx-pow li:not(.dvx-ref) .dvx-pwv')].map(e=>+e.textContent),want:[base,...(hp&&k===1?[two]:[]),Math.floor(two*dsMul(A.su.st))],
-        ref:+((X.querySelector('.dvx-ref .dvx-pwv')||{}).textContent||0),refWant:Math.max(...M.mu.map(x=>x.op.o&&x.op.o.st?x.op.o.st[k]:0)),
-        hp:[...X.querySelectorAll('.dvx-cost .ds-num')].map(e=>+e.textContent),hpWant:A.su.id===187?[M.st[0],M.st[0]-Math.floor(M.st[0]/2)]:[]}}
+      sumTxt:(X.querySelector('#dvx-bdd>summary')||{}).textContent||'',roleWant:bgRoleName(M.sv,bgTy(M.p,M.sv)),srcK:(X.querySelector('#dvx-bdd .dvx-src')||{}).textContent||'',srcWant:M.src.k==='data'?'集計から組んだ型':'当サイトの提案',
+      dup:X.querySelectorAll('.dvx-b-calc').length,cta:X.querySelectorAll('.dvx-cta').length,
+      altIn:(()=>{const a=X.querySelector('.dvx-b-alt');return a?(a.closest('.dvx-sig')?'sig':a.closest('.dvx-use')?'use':'?'):null})(),alts:X.querySelectorAll('.dvx-b-alt').length,
+      addHidden:(()=>{const a=document.getElementById('addbtn');return !a||getComputedStyle(a).display==='none'})(),party:X.querySelectorAll('[data-duparty]').length,
+      nodes:X.querySelectorAll('*').length,hdOut:document.querySelector('#view .dxd-h').classList.contains('dxd-out'),legacy:!!X.querySelector('.du-rest0')};
+    if(out.kind==='forms'){const col=(c,i)=>[...X.querySelectorAll(`.dvx-rs-${c} td`)][i];
+      out.forms=[...X.querySelectorAll('.dvx-fc')].map((a,i)=>({no:+a.getAttribute('href').split('/').pop(),cur:a.getAttribute('aria-current'),v:['a','c','s'].map(c=>+col(c,i).querySelector('.dvx-cv b').textContent),d:['a','c','s'].map(c=>(col(c,i).querySelector('.dvx-cv small')||{}).textContent||'')}));
+      const b0=M.forms[0].q,sg=v=>v>0?'+'+v:v<0?'−'+(-v):'±0';
+      out.formsWant=M.forms.map(({q})=>({no:q.no,cur:q.no===M.p.no?'page':'false',v:[q.s[1],q.s[3],q.s[5]],d:q.no===b0.no?['','','']:[1,3,5].map(i=>sg(q.s[i]-b0.s[i]))}));out.pills=!!X.querySelector('.dvx-forms.fam-pills');
+      out.rowsH=[...X.querySelectorAll('.dvx-ct tbody th')].map(e=>e.textContent);out.diff=[...X.querySelectorAll('.dvx-diff li')].map(e=>e.textContent);out.textures=['a','c','s'].map(c=>getComputedStyle(X.querySelector(`.dvx-m-${c}`),'::after').backgroundImage);}
+    if(out.kind==='power'){const k=DS_STK[A.su.k],base=M.st[k],hp=A.ab==='huge-power'||A.ab==='pure-power',two=hp&&k===1?base*2:base,sig=X.querySelector('.dvx-sig');
+      out.pow={got:[...X.querySelectorAll('.dvx-seq .dvx-qa b')].map(e=>+e.textContent),want:[q.s[k],base,...(hp&&k===1?[two]:[]),Math.floor(two*dsMul(A.su.st))],
+        kinds:[...X.querySelectorAll('.dvx-seq tbody tr')].map(e=>e.className.replace(/ ?is-last/,'')),
+        ref:!!X.querySelector('.dvx-ref')||M.mu.some(x=>sig.textContent.includes(x.op.n)),
+        hp:[...X.querySelectorAll('.dvx-seq .dvx-qh b')].map(e=>+e.textContent),hpWant:[q.s[0],M.st[0],...(hp&&k===1?[M.st[0]]:[]),A.su.id===187?M.st[0]-Math.floor(M.st[0]/2):M.st[0]],
+        cost:(X.querySelector('.dvx-qh.is-cost small')||{}).textContent||'',costWant:A.su.id===187?'−'+Math.floor(M.st[0]/2):'',note:/ダメージ/.test(sig.querySelector('figcaption').textContent)}}
     if(out.kind==='rain'){const gain=WX_GAIN[A.w]||[];
       out.rain={w:A.w,mates:[...X.querySelectorAll('.dvx-mates a')].map(a=>{const x=byNo[+a.getAttribute('href').split('/').pop()];const abs=x.base?[x.ab]:(ABD[x.no]||[]).map(z=>z[0]);
         return {n:x.n,mega:!!x.base,chips:[...a.querySelectorAll('.dvx-gain')].map(e=>e.textContent),hasGain:abs.some(z=>gain.includes(z)),water:x.t.includes('みず')}}),
-        want:(M.row.tm||[]).map(([id])=>dvxMateForm(M.f,id)).filter(Boolean).slice(0,3).map(x=>x.n)}}
+        want:(M.row.tm||[]).map(([id])=>dvxMateForm(M.f,id)).filter(Boolean).slice(0,3).map(x=>x.n),
+        groups:[...X.querySelectorAll('.dvx-fxg>div>dt b')].map(e=>e.textContent),fx:X.querySelector('.dvx-fxg').textContent,wb:mvInfo(311).pow,acc:[mvInfo(87).acc,mvInfo(542).acc],
+        sides:X.querySelector('.dvx-sides').textContent,cond:[...X.querySelectorAll('.dvx-cond dt')].map(e=>e.textContent),sig:X.querySelector('.dvx-sig').textContent}}
     return out});
   const k=`${no} ${fmt}`;
   ok(r,`${k}：概要が出る`);if(!r)continue;
   ok(r.k===r.arch&&r.kind===SIG[no],`${k}：役わり（${r.k}）・図の種類（${r.kind}）`);
   ok(r.order,`${k}：知る → 使う → 調べる の順`);
   ok(r.head===r.headWant,`${k}：役わりの一文（${r.head}）`);
-  ok(r.role&&r.role.top>=0&&r.qc&&r.qc.bottom<=844&&r.qb.bottom<=844,`${k}：最初の画面に 役わり・おすすめの型・計算（計算の下端 ${r.qc&&Math.round(r.qc.bottom)}）`);
+  ok(r.role&&r.role.top>=0&&r.qc&&r.qc.bottom<=844&&r.qb&&r.qb.bottom<=844,`${k}：最初の画面に 役わり・おすすめの型・計算（計算の下端 ${r.qc&&Math.round(r.qc.bottom)}）`);
   ok(JSON.stringify(r.wk)===JSON.stringify(r.wkWant),`${k}：弱点のタイプ（${r.wk}）`);
-  ok(r.quickHref==='#dvx-build'&&r.build&&r.dup===1,`${k}：帯の「おすすめの型」は型のカードへ、型の計算ボタンは1つ`);
+  ok(!r.bdOpen&&r.sumTxt.includes(r.roleWant)&&r.srcK===r.srcWant,`${k}：おすすめの型はたたみ（見出しに型の名前・種類「${r.srcK}」）`);
+  ok(r.dup===1&&r.cta===1,`${k}：塗りのボタンは「この型でダメージ計算」の1つ（${r.dup}・${r.cta}）`);
+  ok(r.alts<=1&&(r.kind==='forms'||r.kind==='stat'?r.altIn!=='sig':r.altIn==='sig'),`${k}：2つ目の計算は1つ、図に合うときは図の中（${r.altIn}）`);
+  ok(r.party===1&&r.addHidden,`${k}：パーティに入れる所は1つ（ページの下の「パーティに追加」は出さない）`);
+  ok(!r.hdOut,`${k}：はじめは上の帯に名前を重ねて出さない（名前は1回）`);
+  ok(!r.legacy&&r.nodes<1000,`${k}：前の概要を中に入れない・部品の数 ${r.nodes}`);
   ok(r.S>=1&&r.S<=2&&r.W>=1&&r.W<=2,`${k}：強み・弱みは2つまで（${r.S}・${r.W}）`);
-  ok(!/\d+位|使用率/.test(r.knowTxt.replace(/過去の使用率 [\d.]+%|過去の集計の上位外/g,'')),`${k}：知る層に順位を出さない（姿のカードの使用率だけ）`);
+  ok(!/\d+位|使用率/.test(r.knowTxt)&&(r.kind!=='forms'||r.ru==='過去の使用率'),`${k}：知る層に順位を出さない（姿の表の「過去の使用率」だけ）`);
   ok(r.badges===0,`${k}：根拠の札をくり返さない（${r.badges}）`);
   ok(r.prov.length>=3&&r.prov.filter(p=>p.d).every(p=>p.li>=1),`${k}：まとまりごとの出どころ（${r.prov.length}）・前提は消さない`);
   ok(r.prov.some(p=>/M[-‑]C/.test(p.t)&&/2026年10月/.test(p.t)),`${k}：集計はいつのものか書く`);
   ok(JSON.stringify(r.tabs)==='[1,2,3,4,5]',`${k}：今あるタブへの行（${r.tabs}）`);
   ok(r.folds.length>=2&&r.folds.every(f=>!f.open)&&/M[-‑]C/.test(r.past),`${k}：くわしい分析はたたむ（${r.folds.map(f=>f.id)}）`);
-  if(r.forms){ok(r.pills&&JSON.stringify(r.forms)===JSON.stringify(r.formsWant),`${k}：姿のカード＝データの種族値 ${JSON.stringify(r.forms)}`)}
-  if(r.pow){ok(JSON.stringify(r.pow.got)===JSON.stringify(r.pow.want),`${k}：ちからの流れ（${r.pow.got}/${r.pow.want}）`);
-    ok(r.pow.ref===r.pow.refWant,`${k}：参考の相手の最大値（${r.pow.ref}/${r.pow.refWant}）`);
-    ok(JSON.stringify(r.pow.hp)===JSON.stringify(r.pow.hpWant),`${k}：はらだいこのHP（${r.pow.hp}）`)}
+  {const f=await pg.evaluate(async()=>{const out={};for(const id of ['dvx-f-mu','dvx-f-spd','dvx-f-past']){const d=document.getElementById(id);if(!d)continue;const b0=d.querySelector('.dvx-foldb').childElementCount;d.open=true;await new Promise(r=>setTimeout(r,60));out[id]=[b0,d.querySelector('.dvx-foldb').childElementCount,d.textContent.length];d.open=false}return out});
+   ok(Object.values(f).length>=2&&Object.values(f).every(([a,b2])=>a===0&&b2>0),`${k}：たたみの中身は開いたときに作る ${JSON.stringify(f)}`);
+   ok(!f['dvx-f-past']||await pg.evaluate(()=>/いまのルール/.test(document.getElementById('dvx-f-past').textContent)),`${k}：過去の使用データは「いまのルールとは別」と書く`)}
+  if(r.forms){ok(r.pills&&JSON.stringify(r.forms)===JSON.stringify(r.formsWant),`${k}：姿の表＝データの種族値と元の姿との差 ${JSON.stringify(r.forms)}`);
+    ok(/攻撃物理/.test(r.rowsH.join('|'))&&/特攻特殊/.test(r.rowsH.join('|'))&&r.rowsH.includes('素早さ'),`${k}：攻撃（物理）・特攻（特殊）・素早さを別の行 ${r.rowsH}`);
+    ok(new Set(r.textures).size===3,`${k}：3つの棒は色でなく形で見分ける`);
+    ok(r.diff.length===r.forms.length-1&&r.diff.every(t=>/得る/.test(t)&&/代わりに/.test(t)),`${k}：姿ごとに得るものと代わりに失うもの ${r.diff.join(' / ').slice(0,200)}`)}
+  if(r.pow){ok(JSON.stringify(r.pow.got)===JSON.stringify(r.pow.want),`${k}：種族値→実数値→特性→ランク（${r.pow.got}/${r.pow.want}）`);
+    ok(JSON.stringify(r.pow.kinds)==='["dvx-q-base","dvx-q-stat","dvx-q-ab","dvx-q-stage"]',`${k}：段階を分ける ${r.pow.kinds}`);
+    ok(!r.pow.ref,`${k}：相手との比べは出さない`);ok(r.pow.note,`${k}：能力の値でダメージではないと書く`);
+    ok(JSON.stringify(r.pow.hp)===JSON.stringify(r.pow.hpWant)&&r.pow.cost===r.pow.costWant,`${k}：はらだいこのHP（${r.pow.hp} ${r.pow.cost}）`)}
   if(r.rain){ok(r.rain.mates.length>0&&JSON.stringify(r.rain.mates.map(m=>m.n))===JSON.stringify(r.rain.want),`${k}：仲間は集計の順（メガはメガの姿）${r.rain.mates.map(m=>m.n)}`);
+    ok(/こちら/.test(r.rain.sides)&&/あいて/.test(r.rain.sides)&&/味方にも相手にも/.test(r.rain.sig),`${k}：あめは両方の場に効く`);
+    ok(JSON.stringify(r.rain.groups)==='["ダメージの補正","技が変わる","命中","素早さ"]'&&/威力はそのまま/.test(r.rain.fx),`${k}：ダメージの補正と技の威力を分ける ${r.rain.groups}`);
+    ok(r.rain.fx.includes(`威力${r.rain.wb}→${r.rain.wb*2}`)&&r.rain.fx.includes(`ふだん${r.rain.acc[0]}%・${r.rain.acc[1]}%`)&&/必ず当たる/.test(r.rain.fx),`${k}：ウェザーボールの威力・命中の例外（データの値）`);
+    ok(JSON.stringify(r.rain.cond.slice(0,2))==='["はじまり","終わり"]'&&!/\dターン/.test(r.rain.sig),`${k}：はじまりと終わりの条件（ターン数は書かない）${r.rain.cond}`);
+    ok(/理由とは限りません/.test(r.rain.sig),`${k}：仲間は「一緒に使われた」だけと書く`);
     ok(r.rain.mates.every(m=>m.chips.some(c=>/すいすい|すなかき|ようりょくそ|ゆきかき|サンパワー|すなのちから|あめうけざら|かんそうはだ|うるおいボディ/.test(c))===m.hasGain&&m.chips.includes('みず技1.5倍')===m.water),`${k}：仲間の得は特性・タイプと合う ${JSON.stringify(r.rain.mates)}`)}
   ok(!errs.length,`${k}：エラーなし ${errs.join('|').slice(0,200)}`);
   await pg.close();
@@ -91,10 +119,10 @@ for(const no of PAGES)for(const fmt of ['single','double']){
     const want=await pg.evaluate(()=>{const M=dxuCur(),c=savedToCalc(M.base,M.sv),A=dsArch(M);return {item:c.item||'',ab:c.ab||'',sp:M.sv.sp.join('.'),up:M.sv.up,dn:M.sv.dn,mv:c.moves.filter(m=>!m.prot&&m.pow>0).map(m=>m.n).join(','),
       alt:(dvxAlt(M,A)||{}).k||null,su:A.k==='setup'?{k:A.su.k,st:A.su.st}:null,w:A.w||null,
       op:M.lose.slice().sort((a,b)=>a.op.rank-b.op.rank).slice(0,1).map(x=>({key:x.op.key,no:x.op.no}))[0]||null}});
-    for(const sel of ['.dvx-b-calc','.dvx-qc']){
+    for(const sel of ['.dvx-b-calc']){
       await pg.evaluate(s=>document.querySelector('#ovpanel '+s).click(),sel);await pg.waitForTimeout(400);
       const a=await got();
-      ok(same(a,want)&&a.src==='guide'&&!/[1-6]/.test(a.stg),`${no}：${sel==='.dvx-qc'?'帯の「計算」':'型のボタン'}＝型そのまま（ランクは上げない）${JSON.stringify(a)}`);
+      ok(same(a,want)&&a.src==='guide'&&!/[1-6]/.test(a.stg),`${no}：型のボタン＝型そのまま（ランクは上げない）${JSON.stringify(a)}`);
       await back()}
     ok(await pg.evaluate(()=>document.querySelector('#seg [aria-selected=true]').textContent.trim()==='概要'),`${no}：計算から戻ると概要`);
     if(want.alt){await pg.evaluate(()=>document.querySelector('#ovpanel .dvx-b-alt').click());await pg.waitForTimeout(400);
@@ -117,6 +145,7 @@ for(const no of ['445','184','279']){
   const s=await pg.evaluate(()=>{const t=document.getElementById('dvx-side');return t?{n:t.querySelectorAll('[data-dvxp]').length,alt:!!t.querySelector('[data-dvxp=alt]'),dead:[...t.querySelectorAll('.dvx-sdl a')].filter(a=>!document.querySelector(a.getAttribute('href'))).length,
     tools:document.getElementById('pcs-tools').getBoundingClientRect().height,top:t.getBoundingClientRect().top}:null});
   ok(s&&s.n>=2&&!s.dead&&s.tools===0&&s.top<900,`${no} 1280：右の列に「この型で使う」（${JSON.stringify(s)}）`);
+  ok(await pg.evaluate(()=>getComputedStyle(document.querySelector('#ovpanel .dvx-bd .dvx-acts')).display==='none'),`${no} 1280：本文の同じボタンは出さない（右の列だけ）`);
   await pg.evaluate(()=>document.querySelector('#dvx-side [data-dvxp=calc]').click());await pg.waitForTimeout(400);
   const a=await pg.evaluate(()=>({h:location.hash,item:CS.a.item,mv:CS.a.moves.map(m=>m.n).join(','),sp:CS.a.sp.join('.')}));
   ok(a.h==='#/calc'&&a.item===want.item&&a.mv===want.mv&&a.sp===want.sp,`${no} 1280：右の列の計算＝本文と同じ ${JSON.stringify(a)}`);
@@ -124,8 +153,54 @@ for(const no of ['445','184','279']){
   ok(await pg.evaluate(()=>!!document.getElementById('dvx-side')),`${no} 1280：戻っても右の列がある`);
   ok(!errs.length,`${no} 1280：エラーなし ${errs.join('|').slice(0,200)}`);await pg.close();
 }
+
+/* あなたの型：この型をパーティに入れる → 「あなたの型でダメージ計算」＝パーティの育成そのまま */
+{
+  const {pg,errs}=await open('184',390,'light');
+  const before=await pg.evaluate(()=>document.querySelectorAll('#ovpanel [data-dvxcalc^="mine:"]').length);
+  ok(before===0,`あなたの型：はじめは出ない（${before}）`);
+  await pg.evaluate(()=>document.querySelector('#ovpanel .dvx-x [data-duparty]').click());await pg.waitForTimeout(500);
+  await pg.goto('file://'+dist+'/index.html#/');await pg.waitForTimeout(300);await pg.goto('file://'+dist+'/index.html#/p/184');await pg.waitForSelector('#ovpanel .dvx-x',{timeout:20000});await pg.waitForTimeout(400);
+  const want=await pg.evaluate(()=>{const M=dxuCur(),e=bgMine(M.p)[0];if(!e)return null;const c=savedToCalc(M.base,e.saved);return {item:c.item||'',ab:c.ab||'',mv:c.moves.filter(m=>!m.prot&&m.pow>0).map(m=>m.n).join(','),n:document.querySelectorAll('#ovpanel [data-dvxcalc^="mine:"]').length}});
+  ok(want&&want.n===1,`あなたの型：パーティに入れると「あなたの型でダメージ計算」が出る（${JSON.stringify(want)}）`);
+  if(want){await pg.evaluate(()=>document.querySelector('#ovpanel [data-dvxcalc="mine:0"]').click());await pg.waitForTimeout(400);
+    const a=await pg.evaluate(()=>({h:location.hash,item:CS.a.item,ab:CS.a.ab,mv:CS.a.moves.map(m=>m.n).join(','),lb:CS.a.guide&&CS.a.guide.label,stg:JSON.stringify(CS.a.stg||{})}));
+    ok(a.h==='#/calc'&&a.item===want.item&&a.ab===want.ab&&a.mv===want.mv&&/あなたの育成/.test(a.lb)&&!/[1-6]/.test(a.stg),`あなたの型：パーティの育成そのまま ${JSON.stringify(a)}`)}
+  ok(!errs.length,`あなたの型：エラーなし ${errs.join('|').slice(0,200)}`);await pg.close();
+}
+/* 文字200%（設定の文字サイズと同じしくみ --fsk）：はみ出さない・切れない */
+for(const no of PAGES)for(const W of [320,390]){
+  const {pg,errs}=await open(no,W,'light');
+  await pg.evaluate(()=>document.documentElement.style.setProperty('--fsk','2'));await pg.waitForTimeout(300);
+  const m=await pg.evaluate(()=>{const X=document.querySelector('#ovpanel .dvx-x'),vr=document.getElementById('view').getBoundingClientRect(),out=[],clip=[];
+    for(const el of X.querySelectorAll('*')){if(el.closest('details:not([open])')&&!el.closest('summary'))continue;if(el.closest('svg,.dvx-cmpw,.dvx-sr'))continue;const R=el.getBoundingClientRect();if(!R.width)continue;
+      if(R.right>vr.right+1||R.left<vr.left-1)out.push((el.className||el.tagName)+':'+el.textContent.trim().slice(0,8));
+      if([...el.childNodes].some(t=>t.nodeType===3&&t.textContent.trim())&&el.scrollWidth>el.clientWidth+1&&getComputedStyle(el).overflowX==='hidden')clip.push(el.textContent.trim().slice(0,8))}
+    const fs=parseFloat(getComputedStyle(X.querySelector('.dvx-head')).fontSize);
+    return {sw:document.documentElement.scrollWidth,iw:innerWidth,out,clip,fs}});
+  const k=`${no} ${W} 文字200%`;
+  ok(m.fs>=44,`${k}：文字が大きくなる（見出し ${m.fs}px）`);ok(m.sw<=m.iw&&!m.out.length,`${k}：横にはみ出さない ${m.out.slice(0,4).join(',')}`);ok(!m.clip.length,`${k}：文字が切れない ${m.clip.slice(0,4)}`);
+  ok(!errs.length,`${k}：エラーなし`);await pg.close();
+}
+/* キーボード：Tab で「この型でダメージ計算」に届く・Enter で計算へ。おすすめの型のたたみも Enter で開く */
+{
+  const {pg,errs}=await open('445',1000,'light');
+  let hit=0,sum=0;for(let i=0;i<80&&!hit;i++){await pg.keyboard.press('Tab');const w=await pg.evaluate(()=>{const a=document.activeElement;return a?(a.matches('.dvx-b-calc')?2:a.matches('#dvx-bdd>summary')?1:0):0});if(w===1&&!sum){sum=1;await pg.keyboard.press('Enter');ok(await pg.evaluate(()=>document.getElementById('dvx-bdd').open),'キーボード：Enter でおすすめの型が開く')}if(w===2)hit=i+1}
+  ok(sum&&hit,`キーボード：Tab で計算のボタンへ（${hit}回）`);
+  const fv=await pg.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle);ok(fv!=='none',`キーボード：焦点が見える（${fv}）`);
+  await pg.keyboard.press('Enter');await pg.waitForTimeout(400);ok(await pg.evaluate(()=>location.hash==='#/calc'),'キーボード：Enter で計算の画面へ');
+  ok(!errs.length,'キーボード：エラーなし');await pg.close();
+}
+/* 動きを減らす設定：概要の中で動くものがない */
+{
+  const pg=await b.newPage({viewport:{width:390,height:844},locale:'ja-JP',reducedMotion:'reduce'});
+  await pg.addInitScript(()=>{localStorage.setItem('pctoolsguide','1');localStorage.setItem('pchowto','{"all":1}');localStorage.setItem('pcdxdir','v')});
+  await pg.route(/^https?:/,r=>r.abort());await pg.goto('file://'+dist+'/index.html#/p/184');await pg.waitForSelector('#ovpanel .dvx-x',{timeout:20000});
+  const n=await pg.evaluate(()=>document.querySelector('#ovpanel .dvx-x').getAnimations({subtree:true}).filter(a=>a.playState==='running').length);
+  ok(n===0,`動きを減らす設定：動くものなし（${n}）`);await pg.close();
+}
 /* ⑤ 見た目の決まり・ずれ */
-for(const no of PAGES)for(const W of [320,390,1280])for(const th of ['dark','light']){
+for(const no of PAGES)for(const W of [320,390,430,1280])for(const th of ['dark','light']){
   const {pg,errs}=await open(no,W,th);
   const m=await pg.evaluate(()=>{
     const X=document.querySelector('#ovpanel .dvx-x'),H=document.querySelector('#view .dxd-h'),vr=document.getElementById('view').getBoundingClientRect();
