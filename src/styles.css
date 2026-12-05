@@ -5995,17 +5995,6 @@ body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg
   -webkit-mask-image:linear-gradient(#000 60%,transparent 98%),linear-gradient(96deg,rgba(0,0,0,.16) 0,rgba(0,0,0,.5) 34%,#000 66%);mask-image:linear-gradient(#000 60%,transparent 98%),linear-gradient(96deg,rgba(0,0,0,.16) 0,rgba(0,0,0,.5) 34%,#000 66%)}
 #view .dvz-own .dvz-e2{opacity:1}
 #view .dvz-own .dvz-far{opacity:.8}
-@media (prefers-reduced-motion:no-preference){
-  /* ガブリアス：刃のあとが一気に走る（1回だけ） */
-  #view .dvz-k-dive .dvz-sig{transform-origin:309px 288px;animation:dvzDive .5s cubic-bezier(.16,.9,.2,1) both}
-  /* マリルリ：あわがゆっくりはずむ */
-  #view .dvz-k-deep .dvz-bob{animation:dvzBob 3.6s ease-in-out infinite alternate;animation-delay:calc(var(--i)*-.52s)}
-  /* ペリッパー：雨が風にのって流れつづける */
-  #view .dvz-k-front .dvz-rainf{animation:dvzRain 1.1s linear infinite}
-}
-@keyframes dvzDive{from{transform:scale(1.7);opacity:0}}
-@keyframes dvzBob{from{transform:translateY(5px)}to{transform:translateY(-7px)}}
-@keyframes dvzRain{from{transform:translate(4px,-11px);opacity:.25}30%{opacity:1}to{transform:translate(-4px,11px);opacity:.25}}
 /* ===== 素材の決まり（2026/12/05 依頼主「背景だけでなく、カード・線・影・光・透明感をそろえる」） =====
    光は右上（紋章の側）から1つ。面は少しだけ透けて景色とつながり、右上にその子の色がうすくうつる。くぼみもその子の色をほんの少し含む。
    角は 20／14／10、影は1種類（--gy-card）のまま。ぼかしは使わない（重くしない） */
@@ -6016,28 +6005,70 @@ body:has(#view .dxd-h.dxd-v) #view #seg{background:color-mix(in srgb,var(--du-bg
 @media (prefers-color-scheme:light){:root:not([data-theme]) #view .dvx-x{--du-s2:#f0f0ec}}
 /* いちばん大事なボタンの印は、紋章の石と同じ2色 */
 #view .dvx-x .dvx-cta>svg{background:linear-gradient(135deg,color-mix(in srgb,var(--ty1) 82%,#000),color-mix(in srgb,var(--ty2,var(--ty1)) 82%,#000))}
-/* 8匹での検証（2026/12/05）：その子の動き方 */
+/* ===== 景色の作りこみ（2026/12/05 依頼主「線・丸・多角形から先へ。光・空気・質感・余白」） =====
+   色：--z1・--z2＝その子の2色（1タイプの子は景色の色 --zb を2色目に）、--zk＝かげの色。明るい色のときは濃く、暗い色のときは明るくして、どちらでも読み取れるようにする。
+   構図（data-comp）：focus＝紋章のまわり／wrap＝包みこむ／land＝景色が広がる／shift＝状態で変わる。左（文字の場所）は、どの構図でもうすくする。
+   動き：はじめに1回＋ゆっくり2〜3回で止まる（ずっと動かし続けない）。動きを減らす設定では動かさない。 */
+#view .dvz-env.dvz-own{--z1:color-mix(in srgb,var(--t1) 74%,#1b1e26);--z2:color-mix(in srgb,var(--zb) 74%,#1b1e26);--zk:#20242e}
+:root[data-theme=dark] #view .dvz-env.dvz-own{--z1:color-mix(in srgb,var(--t1) 88%,#fff);--z2:color-mix(in srgb,var(--zb) 88%,#fff);--zk:#05060a}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) #view .dvz-env.dvz-own{--z1:color-mix(in srgb,var(--t1) 88%,#fff);--z2:color-mix(in srgb,var(--zb) 88%,#fff);--zk:#05060a}}
+:root:has(#view .dxd-h.dxd-v){--dvz-oo:.74}:root[data-theme=dark]:has(#view .dxd-h.dxd-v){--dvz-oo:.7}
+#view .dxd-h.dxd-v>.dvz-env.dvz-c-wrap,#view .dxd-h.dxd-v>.dvz-env.dvz-c-land{-webkit-mask-image:linear-gradient(#000 62%,transparent 98%),linear-gradient(94deg,rgba(0,0,0,.26) 0,rgba(0,0,0,.52) 36%,#000 64%);mask-image:linear-gradient(#000 62%,transparent 98%),linear-gradient(94deg,rgba(0,0,0,.26) 0,rgba(0,0,0,.52) 36%,#000 64%)}
+@media (min-width:700px){#view .dxd-h.dxd-v>.dvz-env.dvz-own{width:552px;right:-24px}}
+#view .dvz-own .dvz-dim{opacity:.42}:root[data-theme=dark] #view .dvz-own .dvz-dim{opacity:1}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) #view .dvz-own .dvz-dim{opacity:1}}
+/* 状態で変わる構図：ギルガルドはスイッチで、盾の壁がひらいて剣が光る */
+#view .dvz-k-stance .dvz-blade{opacity:.5;transition:opacity .45s ease}#view .dvz-k-stance .dvz-ward{transform-origin:var(--fx) var(--fy);transition:opacity .45s ease,transform .45s cubic-bezier(.2,.8,.2,1)}
+#view:has(#bsw[aria-checked=true]) .dvz-k-stance .dvz-blade{opacity:1}
+#view:has(#bsw[aria-checked=true]) .dvz-k-stance .dvz-ward{opacity:.22;transform:scale(1.22)}
+@media (prefers-reduced-motion:reduce){#view .dvz-k-stance .dvz-blade,#view .dvz-k-stance .dvz-ward{transition:none}}
 @media (prefers-reduced-motion:no-preference){
-  #view .dvz-k-sleep .dvz-breath{transform-origin:250px 540px;animation:dvzBreath 5.2s ease-in-out infinite alternate}
-  #view .dvz-k-sleep .dvz-zz{animation:dvzZz 5.2s ease-in-out infinite;animation-delay:calc(var(--i)*.5s)}
-  #view .dvz-k-sleep .dvz-hop{animation:dvzHop 1.3s cubic-bezier(.3,0,.4,1) infinite alternate;animation-delay:calc(var(--i)*-.6s)}
-  #view .dvz-k-veil .dvz-sway{transform-origin:250px 300px;animation:dvzSway 6s ease-in-out infinite alternate}
-  #view .dvz-k-shadow .dvz-slip{animation:dvzSlip 7s cubic-bezier(.6,0,.3,1) infinite}
-  #view .dvz-k-forge .dvz-vent{animation:dvzVent .18s steps(2) infinite;animation-delay:calc(var(--i)*-.05s)}
-  #view .dvz-k-guard .dvz-rise{animation:dvzRise 7s ease-in-out infinite;animation-delay:calc(var(--i)*-1s)}
-  #view .dvz-k-sun .dvz-ember{animation:dvzEmber 4.6s linear infinite;animation-delay:calc(var(--i)*-.66s)}
-  #view .dvz-k-stance .dvz-blade{animation:dvzStA 6s ease-in-out infinite alternate}
-  #view .dvz-k-stance .dvz-ward{animation:dvzStB 6s ease-in-out infinite alternate}
-  #view .dvz-k-copy .dvz-wob{transform-origin:168px 288px;animation:dvzWob 5s ease-in-out infinite alternate}
+  #view .dvz-own .dvz-far{animation:dvzAir .9s ease both}
+  #view .dvz-k-dive .dvz-sig{transform-origin:var(--fx) var(--fy);animation:dvzDive .5s cubic-bezier(.16,.9,.2,1) both}
+  #view .dvz-k-deep .dvz-bob{animation:dvzBob 3.6s ease-in-out 3 alternate;animation-delay:calc(var(--i)*-.52s)}
+  #view .dvz-k-front .dvz-rainf{animation:dvzRain 1.2s linear 6}
+  #view .dvz-k-sleep .dvz-breath{transform-origin:var(--fx) calc(var(--fy) + 240px);animation:dvzBreath 4.6s ease-in-out 4 alternate}
+  #view .dvz-k-sleep .dvz-hop{animation:dvzHop .9s cubic-bezier(.3,0,.4,1) 6 alternate;animation-delay:calc(var(--i)*.3s)}
+  #view .dvz-own .dvz-zz{animation:dvzZz 4.8s ease-in-out 2;animation-delay:calc(var(--i)*.45s)}
+  #view .dvz-k-veil .dvz-sway{transform-origin:var(--fx) calc(var(--fy) - 90px);animation:dvzSway 5s ease-in-out 2 alternate}
+  #view .dvz-k-shadow .dvz-slip{animation:dvzSlip 6s cubic-bezier(.6,0,.3,1) 2}
+  #view .dvz-k-forge .dvz-jaw-u{animation:dvzJawU .7s cubic-bezier(.2,.9,.2,1) both}#view .dvz-k-forge .dvz-jaw-d{animation:dvzJawD .7s cubic-bezier(.2,.9,.2,1) both}
+  #view .dvz-k-forge .dvz-vent{animation:dvzVent 2.4s ease-in-out 3 alternate;animation-delay:calc(var(--i)*-.4s)}
+  #view .dvz-k-guard .dvz-rise{animation:dvzRise 6s ease-in-out 2 both;animation-delay:calc(var(--i)*.5s)}
+  #view .dvz-k-sun .dvz-ember{animation:dvzEmber 4.6s linear 2 both;animation-delay:calc(var(--i)*.4s)}
+  #view .dvz-k-copy .dvz-wob{transform-origin:var(--fx) var(--fy);animation:dvzWob 3.4s ease-in-out 3 alternate}
+  #view .dvz-k-dome .dvz-flow{animation:dvzFlow 3s linear 3;animation-delay:calc(var(--i)*-.6s)}
+  #view .dvz-k-gust .dvz-spin{stroke-dasharray:900;animation:dvzSpin 1.6s cubic-bezier(.3,.7,.2,1) both}
+  #view .dvz-k-gust .dvz-puff{animation:dvzPuff 1s ease both;animation-delay:calc(.5s + var(--i)*.14s)}
+  #view .dvz-k-quake .dvz-thud{transform-origin:var(--fx) calc(var(--fy) + 44px);animation:dvzThud 1.1s ease-out 2 both;animation-delay:calc(var(--i,0)*.12s)}
+  #view .dvz-k-quake .dvz-fall{animation:dvzFall 1.2s cubic-bezier(.5,0,.8,.4) both;animation-delay:calc(var(--i)*.09s)}
+  #view .dvz-k-quake .dvz-sand{animation:dvzSand 2.2s linear 4}
+  #view .dvz-k-kiln .dvz-smoke{animation:dvzSmoke 5s ease-in-out 2 alternate;animation-delay:calc(var(--i)*-.7s)}
+  #view .dvz-k-pulse .dvz-ring{transform-origin:var(--fx) var(--fy);animation:dvzRing 2.6s ease-out 2 both;animation-delay:calc(var(--i)*.16s)}
+  #view .dvz-k-pulse .dvz-beat{transform-box:fill-box;transform-origin:center;animation:dvzBeat 1.1s ease-in-out 5;animation-delay:calc(var(--i,0)*.14s)}
+  #view .dvz-k-frost .dvz-armor{transform-origin:var(--fx) var(--fy);animation:dvzArmor .8s cubic-bezier(.2,.9,.2,1) both}
 }
-@keyframes dvzBreath{from{transform:scaleY(1)}to{transform:scaleY(1.035)}}
-@keyframes dvzZz{0%,100%{opacity:.15;transform:translateY(6px)}50%{opacity:1;transform:translateY(-4px)}}
-@keyframes dvzHop{from{transform:translateY(0)}to{transform:translateY(-12px)}}
-@keyframes dvzSway{from{transform:skewX(-1.6deg)}to{transform:skewX(1.6deg)}}
-@keyframes dvzSlip{0%,55%,100%{transform:translate(0,0)}70%,85%{transform:translate(-22px,10px)}}
-@keyframes dvzVent{from{transform:translateX(-1px)}to{transform:translateX(1px)}}
-@keyframes dvzRise{0%{transform:translateY(14px);opacity:0}30%,70%{opacity:1}100%{transform:translateY(-30px);opacity:0}}
-@keyframes dvzEmber{0%{transform:translate(6px,-26px);opacity:0}20%,80%{opacity:1}100%{transform:translate(-6px,30px);opacity:0}}
-@keyframes dvzStA{from{opacity:1}to{opacity:.35}}
-@keyframes dvzStB{from{opacity:.35}to{opacity:1}}
-@keyframes dvzWob{from{transform:scale(1) rotate(0)}to{transform:scale(1.05,.95) rotate(-3deg)}}
+@keyframes dvzAir{from{opacity:0}}
+@keyframes dvzDive{from{transform:scale(1.7);opacity:0}}
+@keyframes dvzBob{from{transform:translateY(5px)}to{transform:translateY(-7px)}}
+@keyframes dvzRain{from{transform:translate(3.7px,-8.2px)}to{transform:translate(0,0)}}
+@keyframes dvzBreath{from{transform:scale(1)}to{transform:scale(1.018)}}
+@keyframes dvzZz{0%,100%{opacity:1;transform:translateY(0)}50%{opacity:.35;transform:translateY(-4px)}}
+@keyframes dvzHop{from{transform:translateY(0)}to{transform:translateY(-11px)}}
+@keyframes dvzSway{from{transform:skewX(-1.4deg)}to{transform:skewX(1.4deg)}}
+@keyframes dvzSlip{0%,40%,100%{transform:translate(0,0)}60%,82%{transform:translate(-20px,8px)}}
+@keyframes dvzJawU{from{transform:translate(26px,-22px);opacity:0}}@keyframes dvzJawD{from{transform:translate(26px,22px);opacity:0}}
+@keyframes dvzVent{from{transform:translateX(-2px);opacity:.5}to{transform:translateX(2px);opacity:1}}
+@keyframes dvzRise{0%{transform:translateY(16px);opacity:0}35%{opacity:1}100%{transform:translateY(0);opacity:1}}
+@keyframes dvzEmber{0%{transform:translate(6px,-26px);opacity:0}25%{opacity:1}100%{transform:translate(0,0);opacity:1}}
+@keyframes dvzWob{from{transform:scale(1) rotate(0)}to{transform:scale(1.04,.96) rotate(-2.5deg)}}
+@keyframes dvzFlow{from{stroke-dashoffset:46}to{stroke-dashoffset:0}}
+@keyframes dvzSpin{from{stroke-dashoffset:900;opacity:0}to{stroke-dashoffset:0;opacity:1}}
+@keyframes dvzPuff{from{transform:translateY(-8px);opacity:0}}
+@keyframes dvzThud{0%{transform:scale(.5);opacity:0}30%{opacity:1}100%{transform:scale(1)}}
+@keyframes dvzFall{from{transform:translate(-8px,-40px);opacity:0}}
+@keyframes dvzSand{from{transform:translateX(0)}to{transform:translateX(-28px)}}
+@keyframes dvzSmoke{from{transform:translate(0,6px)}to{transform:translate(5px,-8px)}}
+@keyframes dvzRing{0%{transform:scale(.8);opacity:0}40%{opacity:1}100%{transform:scale(1)}}
+@keyframes dvzBeat{0%,100%{transform:scale(1)}30%{transform:scale(1.3)}}
+@keyframes dvzArmor{from{transform:scale(1.25) rotate(8deg);opacity:0}}

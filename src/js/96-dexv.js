@@ -309,159 +309,13 @@ const DVZ_ENV={
     o+=`<path d="M-20 ${yy+70}C90 ${yy-b} 200 ${yy+b+30} 300 ${yy-10}S400 ${yy-70} 430 ${yy-90}" fill="none" stroke="${c}" stroke-width="${(2-i*.18).toFixed(2)}" stroke-linecap="round" opacity="${(.75-i*.09).toFixed(2)}"/>`}return o},
   _:(c,x,y)=>{let o='';for(let i=0;i<5;i++)o+=`<circle cx="${x}" cy="${y}" r="${40+i*38}" fill="none" stroke="${c}" stroke-width="1.2" opacity="${(.6-i*.1).toFixed(2)}"/>`;return o}
 };
-/* ---- そのポケモンだけの景色（2026/12/05）：タイプの色や模様の使い回しではなく、1匹ずつ「らしさ」から作る ----
-   id：①印象 ②戦い方 ③すみか ④好きになる所 ⑤景色への置きかえ（docs/design-system/identity.md に全文）。
-   draw(c1,c2,F)：F＝紋章の中心。奥（.dvz-far）・主役の形（.dvz-sig）・手前（.dvz-near）の3層。公式の絵・輪郭は使わない。
-   ここに無いポケモンはタイプの模様（DVZ_ENV）で描く。足すときは図鑑番号で1つ足す（メガシンカの姿は元の姿と同じ景色） */
-const DVZ_ID={
-  /* ガブリアス：火山の山にすみ、風の刃を引いて獲物へ飛びこむ（図鑑：音速で飛ぶ・つばさが空気の刃を生む・火山の山。地熱のほら穴・宝石・頭のセンサーは、文字と重なるので景色には入れていない） */
-  445:{k:'dive',sig:'風の刃と火山の山',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';const hy=fy-18;
-    far+=`<path d="M150 ${hy}L206 ${hy-26} 232 ${hy-20} 268 ${hy-62} 300 ${hy-96} 318 ${hy-88} 346 ${hy-150} 366 ${hy-132} 384 ${hy-168} 410 ${hy-150} 410 ${hy}Z" fill="${c2}" opacity=".3"/><path d="M346 ${hy-150}l-12 26 10-6 5 12 8-15 9 4z" fill="${c2}" opacity=".28"/>`;
-    far+=`<line x1="0" y1="${hy}" x2="400" y2="${hy}" stroke="${c2}" stroke-width="1" opacity=".55"/>`;
-    [340,372,420,486].forEach((y,i)=>{far+=`<path d="M-10 ${y}Q${fx-120} ${y-10-i*3} 410 ${y+4}" fill="none" stroke="${c2}" stroke-width="${(.9+i*.4).toFixed(2)}" opacity="${(.3+i*.07).toFixed(2)}"/>`});
-    for(let i=0;i<9;i++){const tx=-70+i*66,w=(.8+Math.abs(i-4)*.2).toFixed(2);far+=`<line x1="${fx}" y1="${fy}" x2="${tx}" y2="540" stroke="${c2}" stroke-width="${w}" opacity=".36"/>`}
-    [[150,-20,10,.62],[232,-20,7,.46],[316,-20,5,.34],[60,-20,4,.26]].forEach(([x,y,w,o],i)=>{const dx=fx-x,dy=fy-y,ex=x+dx*.9,ey=y+dy*.9;
-      sig+=`<polygon points="${x-w},${y} ${x+w},${y} ${ex.toFixed(1)},${ey.toFixed(1)}" fill="${c1}" opacity="${o}"/>${i<2?`<line x1="${x+w}" y1="${y}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="#fff" stroke-width=".8" opacity=".5"/>`:''}`});
-    /* 圧：紋章の足もとに着地の輪とひび。頼れる強さ：太い地面の帯 */
-    sig+=`<ellipse cx="${fx}" cy="${fy+41}" rx="60" ry="6" fill="${c2}" opacity=".32"/><ellipse cx="${fx}" cy="${fy+41}" rx="42" ry="3.6" fill="none" stroke="${c2}" stroke-width="1.3" opacity=".8"/>`;
-    [[-58,2,-16,4],[62,1,15,3]].forEach(([x,y,dx,dy])=>{sig+=`<path d="M${fx+x} ${fy+41+y}l${dx} ${dy} ${dx*.5} ${-dy*.3}" fill="none" stroke="${c2}" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>`});
-    /* 捕食者：刃の先から散って逃げる小さな点（群れ） */
-    [[236,246,-9,-3],[222,238,-10,-6],[244,236,-6,-8],[208,250,-12,-1],[228,256,-9,3]].forEach(([x,y,dx,dy])=>{far+=`<circle cx="${x}" cy="${y}" r="1.7" fill="${c1}"/><line x1="${x}" y1="${y}" x2="${x-dx*.5}" y2="${y-dy*.5}" stroke="${c1}" stroke-width=".9" opacity=".55"/>`});
-    /* 手前：切られて後ろへ飛ぶ、うろこのようにとがったかけら */
-    let r=7;for(let i=0;i<12;i++){r=(r*61+17)%211;const x=fx-150+(r%230),y=fy+34+((r*5)%160),l=4+(r%6);near+=`<path d="M${x} ${y}l${-l*2.2} ${l*.3} ${l*1.2} ${l*.5}z" fill="${c2}" opacity="${(.34+(r%4)*.12).toFixed(2)}"/>`}
-    return [far,sig,near]}},
-  /* マリルリ：晴れた日の水面に浮かぶ。あわで小さな子を守り、耳で水の中の音を聞く。水面の下に大きな力（図鑑：空気のあわでルリリを包む・おぼれた子を助ける・耳はセンサー・おなかのあわ模様・ひなたぼっこ） */
-  184:{k:'deep',sig:'守るあわと水面の下の大きな玉',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    far+=`<line x1="0" y1="${fy}" x2="400" y2="${fy}" stroke="${c1}" stroke-width="1" opacity=".5"/>`;
-    /* 晴れた日の水面の光 */
-    [[150,22],[186,12],[212,30],[372,20],[128,8]].forEach(([x,w],i)=>{far+=`<line x1="${x}" y1="${fy-5-(i%2)*5}" x2="${x+w}" y2="${fy-5-(i%2)*5}" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>`});
-    /* 耳をすます：水の中へ広がる音の輪 */
-    [74,112,156].forEach((rx,i)=>{far+=`<ellipse cx="${fx}" cy="${fy}" rx="${rx}" ry="${(rx*.2).toFixed(1)}" fill="none" stroke="${c1}" stroke-width="${(1.5-i*.3).toFixed(1)}" opacity="${(.7-i*.18).toFixed(2)}"/>`});
-    const bx=fx-26,by=fy+168;
-    sig+=`<circle cx="${bx}" cy="${by}" r="142" fill="url(#dvzdeep)"/><circle cx="${bx}" cy="${by}" r="142" fill="none" stroke="${c1}" stroke-width="1.6" opacity=".7"/><path d="M${fx-136} ${fy+118}A118 118 0 0 1 ${fx-52} ${fy+52}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>`;
-    /* おなかのあわ模様 */
-    [[-58,-52,20],[-8,-84,12],[-96,-6,11]].forEach(([dx,dy,r])=>{sig+=`<circle cx="${bx+dx}" cy="${by+dy}" r="${r}" fill="#fff" opacity=".2"/>`});
-    /* 守るあわ：大きなあわの中に、小さな子 */
-    sig+=`<g class="dvz-bob" style="--i:2"><circle cx="${fx-98}" cy="${fy-38}" r="15" fill="${c2}" fill-opacity=".16" stroke="${c1}" stroke-width="1.6" opacity=".95"/><path d="M${fx-108} ${fy-42}a11 11 0 0 1 8-9" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/><circle cx="${fx-96}" cy="${fy-35}" r="4.2" fill="${c2}" opacity=".95"/></g><path d="M${fx-110} ${fy-14}q5 4 10 0M${fx-94} ${fy-12}q4 3 8 0" fill="none" stroke="${c1}" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>`;
-    [[-150,60,13,c2],[-118,128,7,c1],[52,64,10,c1],[-190,150,5,c2],[30,150,16,c2],[-60,30,5,c1],[64,196,6,c1]].forEach(([dx,dy,rr,c],i)=>{const x=fx+dx,y=fy+dy;
-      near+=`<g class="dvz-bob" style="--i:${i}"><circle cx="${x}" cy="${y}" r="${rr}" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width="1.3" opacity=".85"/><path d="M${x-rr*.55} ${y-rr*.2}a${rr*.6} ${rr*.6} 0 0 1 ${rr*.45}-${rr*.42}" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".75"/></g>`});
-    return [`<defs><radialGradient id="dvzdeep" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="${c2}" stop-opacity=".5"/><stop offset=".55" stop-color="${c1}" stop-opacity=".36"/><stop offset="1" stop-color="${c1}" stop-opacity=".08"/></radialGradient></defs>`+far,sig,near]}},
-  /* ペリッパー：波すれすれを飛び、あずかったものを海辺のがけの巣（安全な場所）へ届ける。雨もいっしょに運ぶ（図鑑：空の運び屋・海面すれすれ・けわしいがけに巣・上昇気流／特性あめふらし） */
-  279:{k:'front',sig:'がけの巣へ届ける道すじ',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    [70,108,150,196,246].forEach((rx,i)=>{far+=`<ellipse cx="236" cy="86" rx="${rx}" ry="${(rx*.56).toFixed(1)}" transform="rotate(-14 236 86)" fill="none" stroke="${c2}" stroke-width="${(1.5-i*.18).toFixed(2)}" opacity="${(.56-i*.08).toFixed(2)}"/>`});
-    far+=`<path d="M-10 496q52-12 104 0t104 0 104 0 108 0" fill="none" stroke="${c1}" stroke-width="1.2" opacity=".5"/><path d="M-10 512q52-10 104 0t104 0 104 0 108 0" fill="none" stroke="${c1}" stroke-width="1" opacity=".34"/>`;
-    /* けわしい海辺のがけと、上昇気流 */
-    far+=`<path d="M410 ${fy-134}L360 ${fy-134} 360 ${fy-124} 378 ${fy-122} 374 ${fy-40} 384 ${fy-34} 380 ${fy+70} 388 ${fy+76} 384 ${fy+214} 410 ${fy+214}Z" fill="${c2}" opacity=".34"/>`;
-    [366,374].forEach((x,i)=>{far+=`<path d="M${x} ${fy+190}q-8-50 0-96t0-160" fill="none" stroke="${c2}" stroke-width="1" stroke-dasharray="1 6" stroke-linecap="round" opacity="${.6-i*.2}"/>`});
-    /* 道すじ：波すれすれ → 紋章 → がけの巣 */
-    sig+=`<path d="M-20 474C70 484 140 478 196 410S262 ${fy+10} ${fx} ${fy-4}S352 ${fy-60} 364 ${fy-134}" fill="none" stroke="${c2}" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="2 11" opacity=".95"/>`;
-    sig+=`<path d="M355 ${fy-140}h24" fill="none" stroke="${c2}" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="367" cy="${fy-146}" rx="3.6" ry="4.6" fill="#fff" opacity=".92"/>`;
-    /* 来てくれる安心：巣のまわりのあかり。運ぶ役：道すじの上の。海辺の暮らし：波に浮いて休む印 */
-    sig+=`<circle cx="367" cy="${fy-146}" r="22" fill="#fff" opacity=".1"/>`;
-    far+=`<path d="M52 494q8 7 16 0" fill="none" stroke="${c2}" stroke-width="2" stroke-linecap="round" opacity=".8"/><circle cx="60" cy="490" r="2" fill="${c2}" opacity=".8"/>`;
-    sig+=`<path d="M150 ${fy+36}q28-16 56 0t56 0 56 0 40 0" fill="none" stroke="${c1}" stroke-width="9" stroke-linecap="round" opacity=".3"/>`;
-    let r=5,d='';for(let i=0;i<30;i++){r=(r*53+29)%199;const x=160+(r%188),y=fy+52+((r*3)%140);d+=`M${x} ${y}l-6 17`}
-    near+=`<path class="dvz-rainf" d="${d}" fill="none" stroke="${c1}" stroke-width="1.5" stroke-linecap="round" opacity=".75"/>`;
-    return [far,sig,near]}},
-  /* カビゴン：食べて眠るだけ。おなかの上で子どもが遊べるほどおとなしい。本気を出すとすごい力（図鑑） */
-  143:{k:'sleep',sig:'寝息をたてる大きな丘',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    [0,1,2].forEach(i=>{far+=`<path d="M${fx-46-i*26} ${fy-70-i*34}q${46+i*26}-${22+i*8} ${92+i*52} 0" fill="none" stroke="${c1}" stroke-width="${1.6-i*.3}" stroke-linecap="round" opacity="${.6-i*.16}" class="dvz-zz" style="--i:${i}"/>`});
-    sig+=`<g class="dvz-breath"><path d="M-30 540C-10 ${fy+60} 150 ${fy+8} 250 ${fy+8}S440 ${fy+60} 450 540Z" fill="url(#dvzhill)"/><path d="M-10 ${fy+170}C40 ${fy+56} 160 ${fy+8} 250 ${fy+8}S400 ${fy+40} 420 ${fy+130}" fill="none" stroke="${c1}" stroke-width="1.8" opacity=".75"/><path d="M110 ${fy+58}Q176 ${fy+20} 250 ${fy+20}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".5"/></g>`;
-    /* おなかの上で遊ぶ、小さな2つ */
-    [[372,0],[388,1]].forEach(([x,i])=>{sig+=`<circle class="dvz-hop" style="--i:${i}" cx="${x}" cy="${fy+44+i*6}" r="${4.2-i}" fill="#fff" opacity=".9"/>`});
-    /* 食べたあと：転がる木の実 */
-    [[150,170,6],[176,186,4],[330,176,5],[356,150,3.5],[120,196,3]].forEach(([x,dy,r])=>{near+=`<circle cx="${x}" cy="${fy+dy}" r="${r}" fill="${c1}" fill-opacity=".2" stroke="${c1}" stroke-width="1.2" opacity=".8"/>`});
-    return [`<defs><linearGradient id="dvzhill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}" stop-opacity=".55"/><stop offset="1" stop-color="${c1}" stop-opacity=".06"/></linearGradient></defs>`+far,sig,near]}},
-  /* ミミッキュ：さびしがり。日の当たらない暗い所にすみ、こわい姿を古い布でかくして、人やポケモンに近づこうとする（図鑑） */
-  778:{k:'veil',sig:'ぬい目のある布と遠いあかり',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    /* 遠くの、あたたかいあかり（近づきたい相手） */
-    far+=`<circle cx="356" cy="${fy-150}" r="40" fill="${c2}" opacity=".12"/><circle cx="356" cy="${fy-150}" r="20" fill="${c2}" opacity=".2"/><circle cx="356" cy="${fy-150}" r="7" fill="#fff" opacity=".9"/>`;
-    /* 布：上からたれて、すそがほつれている。ぬい目 */
-    const hem=`M120 ${fy+40}l22 14 20-12 24 16 22-14 26 12 20-14 24 16 22-12 26 14 22-12 24 10 20-8V540H120Z`;
-    sig+=`<g class="dvz-sway"><path d="${hem}" fill="${c1}" opacity=".3"/><path d="M120 ${fy+40}l22 14 20-12 24 16 22-14 26 12 20-14 24 16 22-12 26 14 22-12 24 10 20-8" fill="none" stroke="${c1}" stroke-width="1.6" stroke-linejoin="round" opacity=".85"/><path d="M196 ${fy+70}V${fy+230}" stroke="${c1}" stroke-width="1.5" stroke-dasharray="6 6" opacity=".8"/><path d="M300 ${fy+96}l18 30" stroke="${c1}" stroke-width="1.5" stroke-dasharray="5 5" opacity=".7"/><rect x="246" y="${fy+120}" width="22" height="18" rx="2" fill="none" stroke="${c1}" stroke-width="1.3" stroke-dasharray="4 3" opacity=".7"/></g>`;
-    /* 布の下からのびて、あかりに届かない細いかげ */
-    sig+=`<path d="M236 ${fy+52}C232 ${fy-30} 300 ${fy-60} 322 ${fy-104}" fill="none" stroke="${c1}" stroke-width="2" stroke-linecap="round" opacity=".75"/><circle cx="324" cy="${fy-108}" r="2.6" fill="${c1}"/>`;
-    [[170,-120],[224,-150],[282,-190],[150,-40],[380,-70]].forEach(([x,dy],i)=>{near+=`<circle cx="${x}" cy="${fy+dy}" r="${1.2+i%2}" fill="${c2}" opacity=".6"/>`});
-    return [far,sig,near]}},
-  /* ゲンガー：満月の夜、人のかげになりすまして追いこし、おどろかせて笑う。ひそむと、あたりが冷える（図鑑） */
-  94:{k:'shadow',sig:'追いこしていく、もう1つのかげ',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    far+=`<circle cx="392" cy="${fy-196}" r="50" fill="#fff" opacity=".16"/><circle cx="392" cy="${fy-196}" r="50" fill="none" stroke="#fff" stroke-width="1" opacity=".45"/>`;
-    far+=`<line x1="0" y1="${fy+44}" x2="400" y2="${fy+44}" stroke="${c1}" stroke-width="1" opacity=".4"/>`;
-    /* 紋章のほんとうのかげ */
-    sig+=`<path d="M${fx-40} ${fy+44}L${fx+40} ${fy+44} ${fx-70} ${fy+210} ${fx-190} ${fy+210}Z" fill="${c1}" opacity=".22"/>`;
-    /* 勝手に動く、もう1つのかげ（少し大きく、ふちがゆらぐ） */
-    sig+=`<g class="dvz-slip"><path d="M${fx-52} ${fy+44}L${fx+24} ${fy+44}Q${fx-40} ${fy+120} ${fx-150} ${fy+236}q-14 6-26-2-10 10-24 0-12 8-26-2-10 8-22-4Q${fx-170} ${fy+120} ${fx-52} ${fy+44}Z" fill="${c1}" opacity=".42"/><path d="M${fx-176} ${fy+196}q16 12 34 0" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".55"/></g>`;
-    /* 冷える：下がっていく目もり */
-    [0,1,2,3,4].forEach(i=>{near+=`<line x1="${384-i*3}" y1="${fy+70+i*22}" x2="396" y2="${fy+70+i*22}" stroke="${c2}" stroke-width="1.3" opacity="${.8-i*.12}"/>`});
-    [[150,96],[204,150],[262,84],[340,170]].forEach(([x,dy])=>{near+=`<path d="M${x} ${fy+dy-4}v8M${x-4} ${fy+dy}h8" stroke="#fff" stroke-width="1" opacity=".5"/>`});
-    return [far,sig,near]}},
-  /* ハッサム：はがねのかたさ。重いはさみで岩もくだく。はねは飛ぶためではなく、体が熱くなりすぎないようにあおぐ（図鑑） */
-  212:{k:'forge',sig:'しめつける2本のはがねと放熱',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    for(let i=0;i<9;i++){far+=`<line x1="${130+i*34}" y1="${fy+60}" x2="${130+i*34}" y2="${fy+60+(i%4?6:13)}" stroke="${c2}" stroke-width="1.2" opacity=".6"/>`}
-    far+=`<line x1="110" y1="${fy+60}" x2="410" y2="${fy+60}" stroke="${c2}" stroke-width="1" opacity=".5"/>`;
-    /* 上と下から、紋章の1点へしめつける厚い板 */
-    sig+=`<path d="M150 ${fy+84}L${fx-56} ${fy+4}l6 20L158 ${fy+118}Z" fill="${c2}" opacity=".34"/><path d="M150 ${fy+84}L${fx-56} ${fy+4}" stroke="#fff" stroke-width="1" opacity=".5"/>`;
-    sig+=`<path d="M420 ${fy+70}L${fx+56} ${fy+4}l-6 20L420 ${fy+104}Z" fill="${c2}" opacity=".34"/><path d="M420 ${fy+70}L${fx+56} ${fy+4}" stroke="#fff" stroke-width="1" opacity=".5"/>`;
-    [[-62,-4,-9,-7],[-66,10,-11,0],[62,-4,9,-7],[66,10,11,0]].forEach(([x,y,dx,dy])=>{sig+=`<line x1="${fx+x}" y1="${fy+y}" x2="${fx+x+dx}" y2="${fy+y+dy}" stroke="${c1}" stroke-width="1.4" stroke-linecap="round" opacity=".85"/>`});
-    /* 放熱：はねであおぐ細かい波 */
-    [0,1,2,3].forEach(i=>{near+=`<path class="dvz-vent" style="--i:${i}" d="M${[fx-74,fx-86,fx+74,fx+86][i]} ${fy-8}q4-6 0-12t0-12 0-12" fill="none" stroke="${c1}" stroke-width="1.4" stroke-linecap="round" opacity="${.75-i*.1}"/>`});
-    return [far,sig,near]}},
-  /* サーナイト：心を通わせたトレーナーを命がけで守る。未来を読む。重力を感じず浮かぶ。小さなブラックホールを作る（図鑑） */
-  282:{k:'guard',sig:'包みこむ2つの弧と、そらされる危険',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    /* 危険：遠くから来る線が、小さな黒い点へ曲げられる */
-    far+=`<circle cx="176" cy="${fy-42}" r="8" fill="#000" opacity=".55"/><circle cx="176" cy="${fy-42}" r="13" fill="none" stroke="${c1}" stroke-width="1.2" opacity=".7"/>`;
-    [[-150,.7],[-110,.55],[-70,.4]].forEach(([dy,o])=>{far+=`<path d="M-10 ${fy+dy}Q120 ${fy+dy+20} 170 ${fy-46}" fill="none" stroke="${c1}" stroke-width="1.2" opacity="${o}"/>`});
-    /* 守り：紋章を両側から包む弧（内側ほど明るい） */
-    [[78,1.8,.85],[100,1.3,.55],[124,1,.34]].forEach(([r,w,o])=>{sig+=`<path d="M${fx-r*.62} ${fy-r*.78}A${r} ${r} 0 0 0 ${fx-r*.62} ${fy+r*.78}" fill="none" stroke="${c2}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/><path d="M${fx+r*.62} ${fy-r*.78}A${r} ${r} 0 0 1 ${fx+r*.62} ${fy+r*.78}" fill="none" stroke="${c2}" stroke-width="${w}" stroke-linecap="round" opacity="${o}"/>`});
-    sig+=`<circle cx="${fx}" cy="${fy}" r="92" fill="${c2}" opacity=".1"/>`;
-    /* 未来を読む：少し先の位置に、点線のもう1つの弧 */
-    sig+=`<path d="M${fx-112} ${fy+124}A150 150 0 0 0 ${fx+60} ${fy+180}" fill="none" stroke="${c1}" stroke-width="1.2" stroke-dasharray="2 7" stroke-linecap="round" opacity=".7"/>`;
-    /* 重力がない：上へただよう粒 */
-    [[160,150,2.6],[214,196,1.8],[262,120,2.2],[344,170,3],[378,110,1.6],[300,220,2],[120,210,1.6]].forEach(([x,dy,r],i)=>{near+=`<circle class="dvz-rise" style="--i:${i}" cx="${x}" cy="${fy+dy}" r="${r}" fill="${i%2?c1:c2}" opacity=".75"/>`});
-    return [far,sig,near]}},
-  /* ウルガモス：火山灰で空が暗くなったとき、太陽の代わりになった。燃えるりんぷんをまき、寒さに苦しむものを救う（図鑑） */
-  637:{k:'sun',sig:'灰の空にのぼる、もう1つの太陽',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    /* 灰の空 */
-    [[-250,.34],[-222,.26],[-190,.2]].forEach(([dy,o],i)=>{far+=`<path d="M-10 ${fy+dy}q60-${10+i*3} 120 0t120 0 120 0 70 0" fill="none" stroke="#888" stroke-width="${12-i*3}" stroke-linecap="round" opacity="${o}"/>`});
-    /* 太陽：紋章の後ろの円と、6まいのはねの光 */
-    sig+=`<circle cx="${fx}" cy="${fy}" r="118" fill="url(#dvzsun)"/><circle cx="${fx}" cy="${fy}" r="84" fill="none" stroke="${c2}" stroke-width="1.4" opacity=".7"/>`;
-    for(let i=0;i<6;i++){const a=(-90+[-75,-45,-15,15,45,75][i])*Math.PI/180,r1=96,r2=142+(i%2)*14,w=.07;
-      sig+=`<path d="M${(fx+Math.cos(a-w)*r1).toFixed(1)} ${(fy+Math.sin(a-w)*r1).toFixed(1)}L${(fx+Math.cos(a)*r2).toFixed(1)} ${(fy+Math.sin(a)*r2).toFixed(1)} ${(fx+Math.cos(a+w)*r1).toFixed(1)} ${(fy+Math.sin(a+w)*r1).toFixed(1)}Z" fill="${c2}" opacity=".34"/>`}
-    /* 降ってくる火の粉（りんぷん） */
-    let r=11;for(let i=0;i<16;i++){r=(r*37+11)%193;const x=140+(r%250),y=fy+70+((r*7)%190),s=2+(r%3);near+=`<path class="dvz-ember" style="--i:${i%7}" d="M${x} ${y-s}l${s*.7} ${s}-${s*.7} ${s}-${s*.7}-${s}z" fill="${i%3?c2:'#fff'}" opacity=".85"/>`}
-    return [`<defs><radialGradient id="dvzsun"><stop offset="0" stop-color="${c2}" stop-opacity=".5"/><stop offset=".6" stop-color="${c2}" stop-opacity=".2"/><stop offset="1" stop-color="${c2}" stop-opacity="0"/></radialGradient></defs>`+far,sig,near]}},
-  /* ギルガルド：代々の王につかえ、王の素質を見ぬく。守りの構えでは、はがねの体と霊力の壁で攻撃をへらす（図鑑）。戦いでは剣と盾を切りかえる */
-  681:{k:'stance',sig:'王の間の1本の剣すじと、盾の壁',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    /* 王の間：奥へ並ぶ柱 */
-    [[150,.3,1],[196,.4,1.4],[236,.5,1.8]].forEach(([x,o,w])=>{far+=`<line x1="${x}" y1="${fy-250}" x2="${x}" y2="${fy+250}" stroke="${c1}" stroke-width="${w}" opacity="${o}"/><line x1="${x+2*(fx-x)}" y1="${fy-250}" x2="${x+2*(fx-x)}" y2="${fy+250}" stroke="${c1}" stroke-width="${w}" opacity="${o}"/>`});
-    /* 見ぬいた1人をしめす、小さな3つのしるし */
-    [[-16,3],[0,4.6],[16,3]].forEach(([dx,r])=>{far+=`<path d="M${fx+dx} ${160-r}l${r*.8} ${r}-${r*.8} ${r}-${r*.8}-${r}z" fill="#fff" opacity=".85"/>`});
-    /* 剣：上からまっすぐ下りる光のすじと、つば */
-    sig+=`<g class="dvz-blade"><path d="M${fx-5} ${fy-270}L${fx+5} ${fy-270} ${fx+2} ${fy+230} ${fx} ${fy+246} ${fx-2} ${fy+230}Z" fill="${c1}" opacity=".6"/><line x1="${fx}" y1="${fy-270}" x2="${fx}" y2="${fy+236}" stroke="#fff" stroke-width=".9" opacity=".6"/><path d="M${fx-46} ${fy+70}h92" stroke="${c1}" stroke-width="3" stroke-linecap="round" opacity=".8"/></g>`;
-    /* 盾：紋章の前に重なる、霊力の壁 */
-    sig+=`<g class="dvz-ward">`+[[86,.75],[108,.5],[132,.3]].map(([r,o])=>`<path d="M${fx-r} ${fy-r*.5}Q${fx-r} ${fy+r*.9} ${fx} ${fy+r*1.16}Q${fx+r} ${fy+r*.9} ${fx+r} ${fy-r*.5}" fill="none" stroke="${c2}" stroke-width="1.6" opacity="${o}"/>`).join('')+`</g>`;
-    [[170,120],[214,180],[372,140],[392,200],[150,220]].forEach(([x,dy],i)=>{near+=`<path d="M${x} ${fy+dy}v${8+i*2}" stroke="${c2}" stroke-width="1.2" stroke-linecap="round" opacity=".6"/>`});
-    return [far,sig,near]}},
-  /* メタモン：見たものに変身する。思い出して変身すると、細かい所をまちがえる。笑うと変身がとける（図鑑） */
-  132:{k:'copy',sig:'お手本と、少しまちがえた写し',draw:(c1,c2,[fx,fy])=>{let far='',sig='',near='';
-    const hex=(cx,cy,r)=>[0,1,2,3,4,5].map(i=>{const a=(i*60-90)*Math.PI/180;return `${(cx+Math.cos(a)*r).toFixed(1)},${(cy+Math.sin(a)*r).toFixed(1)}`}).join(' ');
-    /* 鏡の線 */
-    far+=`<line x1="238" y1="${fy-240}" x2="238" y2="${fy+250}" stroke="${c1}" stroke-width="1" stroke-dasharray="3 6" opacity=".55"/>`;
-    /* 写し：六角形になろうとして、角を1つまるくまちがえた形（だんだん、やわらかい形にもどる） */
-    sig+=`<g class="dvz-wob"><path d="M168 ${fy-52}L213 ${fy-26} 213 ${fy+26} 168 ${fy+52}Q118 ${fy+44} 123 ${fy+26}L123 ${fy-26}Z" fill="${c1}" fill-opacity=".14" stroke="${c1}" stroke-width="1.8" stroke-linejoin="round" opacity=".9"/></g>`;
-    sig+=`<polygon points="${hex(fx,fy,66)}" fill="none" stroke="${c1}" stroke-width="1" stroke-dasharray="2 5" opacity=".7"/>`;
-    [[150,150,34,.7],[214,206,24,.5],[300,176,30,.6],[366,224,18,.4]].forEach(([x,dy,r,o],i)=>{const y=fy+dy,k=i/3;
-      sig+=`<path d="M${x} ${y-r}Q${x+r*(1+k*.2)} ${y-r*(1-k*.5)} ${x+r*.87} ${y+r*.5}Q${x+r*.2} ${y+r*(1+k*.3)} ${x-r*.87} ${y+r*.5}Q${x-r*(1+k*.3)} ${y-r*.4} ${x} ${y-r}Z" fill="${c1}" fill-opacity="${.08+k*.08}" stroke="${c1}" stroke-width="1.3" opacity="${o}"/>`});
-    [[262,96],[340,120],[186,250]].forEach(([x,dy])=>{near+=`<circle cx="${x}" cy="${fy+dy}" r="2.4" fill="${c1}" opacity=".6"/>`});
-    return [far,sig,near]}}
-};
-const DVZ_STUDY=[143,778,94,212,282,637,681,132];
-try{const q=new URLSearchParams(location.search).get('dxstudy');if(q==='1')localStorage.setItem('pcdxstudy','1');else if(q==='0')localStorage.removeItem('pcdxstudy');
-  if(localStorage.getItem('pcdxstudy')==='1'&&typeof DXREF!=='undefined')DVZ_STUDY.forEach(n=>DXREF.add(n))}catch(e){}
+/* そのポケモンだけの景色（DVZ_ID）と編集部の言葉（DVX_ED）は 96-dexid.js */
 function dvzEnv(q){
   const sd=q.s.reduce((a,b)=>a+b,0)%17,t1=q.t[0],t2=q.t[1],e=k=>DVZ_ENV[k]||DVZ_ENV._,base=byNo[q.base]||q,I=DVZ_ID[q.no]||DVZ_ID[base.no];
   const head=`<svg class="dvz-env${I?' dvz-own dvz-k-'+I.k:''}" data-e1="${t1}"${t2?` data-e2="${t2}"`:''}${I?` data-id="${base.no}" data-sig="${esc(I.sig)}"`:''} viewBox="0 0 400 520" preserveAspectRatio="xMaxYMin slice" aria-hidden="true" focusable="false">`;
-  if(I){const[far,sig,near]=I.draw('var(--t1)','var(--t2)',[309,typeof FORM_SWITCH!=='undefined'&&FORM_SWITCH[base.no]?334:288]);return `${head}<g class="dvz-e1"><g class="dvz-far">${far}</g><g class="dvz-sig">${sig}</g></g><g class="dvz-e2 dvz-near">${near}</g></svg>`}
+  if(I){const F=DVZ_F||[309,288],[far,sig,near]=I.draw('var(--z1)','var(--z2)','var(--zk)',F,'z'+base.no);dvzFitSoon();
+    const at=`style="--zb:${I.acc||(t2?'var(--t2)':'var(--t1)')};--fx:${F[0]}px;--fy:${F[1]}px" data-comp="${I.comp}" data-f="${F.join(',')}" class="dvz-c-${I.comp} dvz-env`;
+    return `${head.replace('class="dvz-env',at)}<g class="dvz-e1"><g class="dvz-far">${far}</g><g class="dvz-sig">${sig}</g></g><g class="dvz-e2 dvz-near">${near}</g></svg>`}
   return `${head}<g class="dvz-e1">${e(t1)('var(--t1)',318,318,sd)}</g>${t2?`<g class="dvz-e2">${e(t2)('var(--t2)',318,318,sd)}</g>`:''}</svg>`;
 }
 const DVX_LAB={};
@@ -628,8 +482,6 @@ document.addEventListener('toggle',ev=>{const d=ev.target;if(!d.matches||!d.matc
 /* ---- まとめ ---- */
 /* ---- ひとこと（編集部の言葉）と相棒 ---- */
 /* ポケモンごとのひとこと。性能・条件に反しないものだけ。すぐ下に事実の一文（dsHeadline）を必ず添える。ないポケモンは事実の一文だけ */
-const DVX_VOICE={445:['速さも火力も。','戦い方は、ひとつじゃない。'],184:['小さな体に、','大きな力。'],279:['雨が降れば、','仲間も変わる。']};
-const dvxVoice=q=>DVX_VOICE[q.base||q.no]||null;
 /* 相棒は「プロフィールで利用者が自分で選んだ相棒」だけ（/api/u/ID の partner）。お気に入り☆からは決めない。読めるまでは出さない */
 let DVX_PARTNER={h:null,no:null,st:0};
 const dvxBaseNo=n=>{const z=byNo[n];return z&&z.base?z.base:n};
@@ -647,12 +499,13 @@ function dvxOverviewHTML(p,g,rest){
   if(!M.sv)return `<div class="dxo dxd-o du-x dvx-x" data-du="${p.no}"><p class="dvx-empty">この姿・形式の型を組めませんでした。「型・育成」タブで自分で組めます。</p><button type="button" class="dvx-b2" data-dpgo="4">型・育成を開く</button>${dxuSrcHTML(M,'')}</div>`;
   const A=dsArch(M),q=M.form||p,kind=dvxSigKind(M,A),alt=dvxAlt(M,A),V=dvxVoice(q);DVX_LAST={no:p.no,A:A.k};
   dvxPartnerLoad();
+  dvzFitSoon();
   return `<div class="dxo dxd-o du-x dvx-x dvx-a-${A.k}" data-du="${p.no}" data-q="${q.no}" data-arch="${A.k}" data-sig="${kind}" style="--ty1:${COL[q.t[0]]};--ty2:${COL[q.t[1]||q.t[0]]}">
     <section class="dvx-know" id="dvx-know" aria-labelledby="dvx-head">
       <div class="dvx-hero"><span class="dvy-por dvz-por">${dvzEmblem(q)}<span class="dvz-cap" title="種族値でいちばん高い能力"><small>最高</small>${dvzTop(q)[0]}<b>${dvzTop(q)[1]}</b></span></span>
-        <p class="dvx-role"><span class="ds-hex" aria-hidden="true"></span><span>${esc(DS_ARCHN[A.k](A.k==='weather'?A.w:A.side))}</span><span class="dvx-pt"${dvxIsPartner(q)?'':' hidden'}>あなたの相棒</span></p>
+        <p class="dvx-role"><span class="ds-hex" aria-hidden="true"></span><span>${esc(dvxRole(M,A))}</span><span class="dvx-pt"${dvxIsPartner(q)?'':' hidden'}>あなたの相棒</span></p>
         ${V?`<p class="dvx-voice">${V.map(esc).join('<br>')}</p>`:''}
-        <h2 class="dvx-head${V?' dvx-ans':''}" id="dvx-head">${jaWrapHTML(dsHeadline(M,A))}</h2>
+        <h2 class="dvx-head${V?' dvx-ans':''}" id="dvx-head">${jaWrapHTML(dvxHead(M,A))}</h2>
       </div>
       ${dvxWeakHTML(M)}
       ${dvxBuildHTML(M)}

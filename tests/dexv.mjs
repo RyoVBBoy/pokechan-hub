@@ -32,7 +32,7 @@ for(const no of PAGES)for(const fmt of ['single','double']){
   const r=await pg.evaluate(()=>{const X=document.querySelector('#ovpanel .dvx-x');if(!X)return null;
     const M=dxuCur(),A=dsArch(M),q=M.form||M.p,y=s=>{const e=X.querySelector(s);return e?e.getBoundingClientRect():null};
     const know=document.getElementById('dvx-know'),use=X.querySelector('.dvx-use'),ex=X.querySelector('.dvx-ex');
-    const out={arch:X.dataset.arch,k:A.k,kind:dvxSigKind(M,A),head:X.querySelector('.dvx-head').textContent,headWant:dsHeadline(M,A).replace(/<[^>]+>/g,''),voice:(X.querySelector('.dvx-voice')||{}).textContent||'',voiceWant:(dvxVoice(q)||[]).join(''),pt:X.querySelector('.dvx-pt').hidden,
+    const out={arch:X.dataset.arch,k:A.k,kind:dvxSigKind(M,A),head:X.querySelector('.dvx-head').textContent,headWant:dvxHead(M,A).replace(/<[^>]+>/g,''),voice:(X.querySelector('.dvx-voice')||{}).textContent||'',voiceWant:(dvxVoice(q)||[]).join(''),pt:X.querySelector('.dvx-pt').hidden,
       order:[know,use,ex].every(Boolean)&&know.compareDocumentPosition(use)&4&&use.compareDocumentPosition(ex)&4,
       knowTxt:[...know.querySelectorAll('*')].filter(e=>!e.closest('.dvx-prov,.dvx-ru,.dvx-sr')&&[...e.childNodes].some(t=>t.nodeType===3)).map(e=>[...e.childNodes].filter(t=>t.nodeType===3).map(t=>t.textContent).join('')).join(' '),role:y('.dvx-role'),qc:y('.dvx-b-calc'),qb:y('#dvx-bdd>summary'),bdOpen:document.getElementById('dvx-bdd').open,ru:(X.querySelector('.dvx-ru th')||{}).textContent||'',
       wk:[...X.querySelectorAll('.dvx-tc li:not(.dvx-tcx) span')].map(e=>e.textContent),wkWant:monDef(q).filter(x=>x.m>=2).sort((a,b)=>b.m-a.m).map(x=>x.t),
@@ -363,10 +363,35 @@ for(const d of ['u','s']){
   ok(new Set([O[445].k,O[184].k,O[279].k]).size===3&&new Set([O[445].s,O[184].s,O[279].s]).size===3&&new Set([O[445].near,O[184].near,O[279].near]).size===3,'3匹の景色は主役の形も手前の形もちがう（色だけの違いではない）');
   ok(O[10058].id==='445'&&O[10058].k===O[445].k,'メガシンカの姿は元の姿と同じ景色');
   {const {pg}=await open(184,390,'light');await pg.emulateMedia({reducedMotion:'reduce'});const an=await pg.evaluate(()=>[...document.querySelectorAll('#view .dvz-env *')].filter(x=>getComputedStyle(x).animationName!=='none').length);ok(an===0,`動きを減らす設定では景色が動かない（${an}）`);await pg.close()}}
-/* 景色の検証（8匹）：決まりどおりか＝動き方・主役の形がすべてちがう、3層とも中身がある、絵や文字を入れていない。ふだん（?dxstudy なし）は見本の3匹だけ */
-{const {pg}=await open(445,390,'dark');const r=await pg.evaluate(()=>{const ids=Object.keys(DVZ_ID).map(Number),out=ids.map(n=>{const I=DVZ_ID[n],L=I.draw('#111','#222',[309,288]);return {n,k:I.k,sig:I.sig,ok:L.length===3&&L.every(x=>x.length>40),bad:/<image|<text|<use|href/.test(L.join(''))}});
-  return {out,study:DVZ_STUDY.slice(),ref:DVZ_STUDY.filter(n=>DXREF.has(n)).length,all:DVZ_STUDY.every(n=>byNo[n]&&DVZ_ID[n])}});await pg.close();
-  ok(r.out.length===11&&r.all,`景色のあるポケモン＝見本3匹＋検証8匹（${r.out.length}）`);ok(new Set(r.out.map(x=>x.k)).size===r.out.length&&new Set(r.out.map(x=>x.sig)).size===r.out.length,'11匹とも動き方と主役の形がちがう');
-  ok(r.out.every(x=>x.ok&&!x.bad),'11匹とも3層に中身があり、絵・文字を入れていない');ok(r.ref===0,'検証の8匹は、ふだんは新しいページに出さない（?dxstudy=1 のときだけ）')}
+/* 景色と言葉（17匹）：動き方・主役の形がすべてちがう、3層とも中身がある、絵や文字を入れていない。ふだん（?dxstudy なし）は見本の3匹だけ */
+{const {pg}=await open(445,390,'dark');const r=await pg.evaluate(()=>{const ids=Object.keys(DVZ_ID).map(Number),out=ids.map(n=>{const I=DVZ_ID[n],L=I.draw('#111','#222','#000',[309,288],'t'+n);return {n,k:I.k,sig:I.sig,comp:I.comp,ok:L.length===3&&L.every(x=>x.length>40),bad:/<image|<text|<use|href/.test(L.join('')),grad:/Gradient/.test(L[0])}});
+  /* 言葉：17匹×2形式。役わり・事実の一文が出る。文に出てくる技・特性・持ち物は、その型に本当に入っている。今の形式で使える */
+  const ed=[];for(const n of ids){const p=byNo[n],g=monGuide(p,{parts:true}),E=DVX_ED[n];for(const f of ['single','double']){const sv=FMT;FMT=f;if(typeof DPF!=='undefined')DPF=f;const M=dxuModel(p,g);FMT=sv;if(typeof DPF!=='undefined')DPF=sv;
+      if(!M.sv){ed.push({n,f,none:1});continue}const A=dsArch(M),h=dvxHead(M,A),ro=dvxRole(M,A),own=!!(E&&E.head&&(()=>{try{return E.head(dvxB(M))}catch(e){return null}})());
+      const mv=(M.sv.mv||[]).filter(x=>x&&x.id!=null).map(x=>mName(x.id)),ls=((LSD[n]||[0,[]])[1]||[]).map(i=>mName(i)).filter(x=>x&&x.length>=3);
+      const wrongMv=ls.filter(x=>h.includes(x)&&!mv.includes(x)&&!mv.some(m=>m.includes(x)&&h.includes(m))),abs=(ABD[n]||[]).map(a=>ABN[a[0]]).filter(Boolean),wrongAb=abs.filter(x=>h.includes(x)&&!(M.sv.ab&&M.sv.ab.n===x));
+      const its=['きあいのタスキ','こだわりスカーフ','たべのこし','オボンのみ','いのちのたま'],wrongIt=its.filter(x=>h.includes(x)&&!(M.sv.it&&M.sv.it.n===x));
+      ed.push({n,f,h,ro,own,v:(E&&E.v)||null,wrong:[...wrongMv,...wrongAb,...wrongIt],legal:mvpLegal(n).st})}}
+  return {out,ed,study:DVZ_STUDY.slice(),ref:DVZ_STUDY.filter(n=>DXREF.has(n)).length,all:DVZ_STUDY.every(n=>byNo[n]&&DVZ_ID[n]&&DVX_ED[n])}});await pg.close();
+  ok(r.out.length===17&&r.all&&r.study.length===14,`景色と言葉のあるポケモン＝見本3匹＋検証14匹（${r.out.length}）`);ok(new Set(r.out.map(x=>x.k)).size===17&&new Set(r.out.map(x=>x.sig)).size===17,'17匹とも動き方と主役の形がちがう');
+  ok(r.out.every(x=>x.ok&&!x.bad&&x.grad),'17匹とも3層に中身があり、光のぼかし（グラデーション）を使い、絵・文字を入れていない');ok(new Set(r.out.map(x=>x.comp)).size===4,'構図は4種類（紋章のまわり・包みこむ・景色・状態で変わる）');
+  ok(r.ref===0,'検証の14匹は、ふだんは新しいページに出さない（?dxstudy=1 のときだけ）');
+  const E=r.ed.filter(x=>!x.none);ok(E.length>=32&&E.every(x=>x.h&&x.ro&&x.v&&x.v.length===2),`17匹×2形式に、ひとこと・役わり・事実の一文がある（${E.length}）`);
+  const bad=E.filter(x=>x.wrong.length);ok(!bad.length,`事実の一文に出てくる技・特性・持ち物は、その型に入っている ${bad.map(x=>x.n+x.f+':'+x.wrong.join('/')).join(' ')}`);
+  ok(E.every(x=>x.legal==='ok'),'17匹とも、今のルールで使えると確認できた');
+  const sg=E.filter(x=>x.f==='single');ok(new Set(sg.map(x=>x.h)).size===sg.length&&new Set(sg.map(x=>x.v.join(''))).size===sg.length,'17匹の事実の一文・ひとことは、すべてちがう（使い回さない）');
+  const gen=E.filter(x=>/高い(攻撃|特攻)で、重い一撃を入れる|先に動いて大きく削る/.test(x.h));ok(!gen.length,`どのポケモンにも当てはまる自動の文が残っていない ${gen.map(x=>x.n+x.f).join(' ')}`);
+  ok(E.filter(x=>x.own).length>=E.length-4,`編集部の文が型に合って出ている数 ${E.filter(x=>x.own).length}/${E.length}`)}
+/* 紋章と景色の中心が合う（スマホ・PC、メガシンカの切りかえやスイッチのあるポケモンも）。ひとことは3行まで。動きは止まる（ずっと動かさない） */
+for(const [no,W] of [[445,390],[445,1280],[681,390],[143,390],[94,1280],[132,320]]){const {pg,errs}=await open(no,W,'dark');
+  if(!(await pg.$('#ovpanel .dvx-x'))){await pg.addInitScript(()=>{localStorage.setItem('pcdxstudy','1')});await pg.reload();await pg.waitForSelector('#ovpanel .dvx-x',{timeout:20000});await pg.waitForTimeout(900)}
+  const m=await pg.evaluate(()=>{const el=document.querySelector('#view .dvz-env.dvz-own'),em=document.querySelector('#view .dvz-por .dvz-em'),r=el.getBoundingClientRect(),e=em.getBoundingClientRect(),k=Math.max(r.width/400,r.height/520),F=el.dataset.f.split(',').map(Number);
+    const cx=r.right-400*k+F[0]*k,cy=r.top+F[1]*k,v=document.querySelector('#view .dvx-voice'),lh=parseFloat(getComputedStyle(v).lineHeight);
+    return {dx:Math.abs(cx-(e.left+e.width/2)),dy:Math.abs(cy-(e.top+e.height/2)),lines:Math.round(v.getBoundingClientRect().height/lh),inf:[...el.querySelectorAll('*')].filter(x=>getComputedStyle(x).animationIterationCount==='infinite').length,sw:document.documentElement.scrollWidth,iw:innerWidth}});
+  ok(m.dx<6&&m.dy<6,`${no} ${W}：景色の中心が紋章に合う（ずれ ${m.dx.toFixed(1)}・${m.dy.toFixed(1)}）`);ok(m.lines<=3,`${no} ${W}：ひとことは3行まで（${m.lines}）`);ok(m.inf===0,`${no} ${W}：ずっと動き続ける部品がない`);ok(m.sw<=m.iw+1&&!errs.length,`${no} ${W}：はみ出し・エラーなし ${errs.join(' ')}`);await pg.close()}
+/* ギルガルド：スイッチで景色が変わる（盾の壁がうすく、剣が濃く） */
+{const {pg}=await open(445,390,'dark');await pg.addInitScript(()=>{localStorage.setItem('pcdxstudy','1')});await pg.evaluate(()=>{location.hash='#/p/681'});await pg.reload();await pg.waitForSelector('#ovpanel .dvx-x',{timeout:20000});await pg.emulateMedia({reducedMotion:'reduce'});
+  const g=()=>pg.evaluate(()=>[+getComputedStyle(document.querySelector('#view .dvz-blade')).opacity,+getComputedStyle(document.querySelector('#view .dvz-ward')).opacity]);
+  const a=await g();await pg.locator('#bsw').click();await pg.waitForTimeout(300);const c=await g();ok(a[0]<a[1]&&c[0]>c[1],`ギルガルド：スイッチで剣と盾の強さが入れかわる ${a} → ${c}`);await pg.close()}
 await b.close();
 console.log(`dexv: ${n-fail}/${n} OK`);if(fail)process.exit(1);
